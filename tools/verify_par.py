@@ -114,10 +114,10 @@ def main():
     print(f"first-party functions scanned: {fp_total}")
     print(f"  MATCH              {fp_match} ({100 * fp_match / fp_total:.1f}%)" if fp_total else "")
     for st in ("STUB", "NONMATCHING", "STALE_NONMATCHING", "MISMATCH", "SIZE_MISMATCH", "WRONG_SYMBOL",
-               "NO_SYMBOL", "COMPILE_ERROR", "UNKNOWN_ADDR"):
+               "NO_SYMBOL", "COMPILE_ERROR", "SKIPPED", "UNKNOWN_ADDR"):
         if fp_counts.get(st):
             print(f"  {st:<18} {fp_counts[st]}")
-    bad = [r for r in all_results if r["status"] not in ("MATCH", "STUB", "NONMATCHING")]
+    bad = V.failing_rows(all_results)
     if args.json:
         V.write_report(args.json, dict(summary=counts, summary_first_party=fp_counts, results=all_results))
         print(f"report: {args.json}")

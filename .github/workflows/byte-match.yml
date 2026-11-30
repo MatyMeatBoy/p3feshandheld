@@ -1,6 +1,7 @@
 name: Byte-match build
 
-# DRAFT, DISABLED until the owner sets it up (docs/ci-byte-match.md lists exactly what).
+# Enabled: the job runs when the repository variable P3_BYTE_MATCH is "true" (the switch) and the deploy key, the
+# private repository and its variables are set up; docs/ci-byte-match.md lists exactly what.
 #
 # Builds the tree with the real compiler (Metrowerks mwccps2 3.0.1 b210 under wibo) and the owner's retail
 # executable, then proves the numbers this repository publishes:
@@ -133,7 +134,7 @@ jobs:
           python configure.py
           ninja
 
-      # verify.py exits 1 whenever any row is worse than NONMATCHING (one SIZE_MISMATCH row is known), so its status is
+      # verify.py exits nonzero whenever any row is worse than NONMATCHING (a SKIPPED row is not), so its status is
       # not the gate; the report it writes is, through the progress check below.
       - name: Verify every function
         run: |

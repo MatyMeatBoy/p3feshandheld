@@ -33,8 +33,6 @@
 void FUN_002dc550(BtlAction* action, u32 flags);
 extern u16 FUN_002bff60(BtlAction* action, BtlTarget* target,
                          u16 commandId, u32 flags);
-extern ScrHeader* uGpffffb7dc;
-extern ScrHeader* uGpffffb7e0;
 extern f32 FUN_004c6af0(f32*);
 extern f32 FUN_0052e9e8(f32);
 extern f32 FUN_0052ea18(f32, f32);
@@ -811,10 +809,10 @@ BtlPacket* FUN_002d1d00(BtlAction* action, u16 mode,
     switch (mode)
     {
         case 1:
-            work->script = uGpffffb7dc;
+            work->script = gBtlPcAiScript;
             break;
         case 2:
-            work->script = uGpffffb7e0;
+            work->script = gBtlEcAiScript;
             break;
     }
     work->action = action;

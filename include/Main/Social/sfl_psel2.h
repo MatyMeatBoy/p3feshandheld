@@ -2,6 +2,7 @@
 #define MAIN_SOCIAL_SFL_PSEL2_H
 
 #include "Utils.h"
+#include "Main/Social/sfl_psel.h"
 void sflPsel00260a50(void);
 void sflPsel00260bd0(void);
 void sflPsel00260c20(void);
@@ -11,6 +12,6 @@ void sflPsel00260c70(void);
 void sflPselAdvanceOpenFrames(void);
 
 /* sfl_psel2's work: br_item.c's init stores it, sfl_psel2.c's functions work on it */
-extern u32* gSflPsel2Work;                // 007ce378
+extern SflPselOverlayWork* gSflPsel2Work;                // 007ce378
 
 #endif

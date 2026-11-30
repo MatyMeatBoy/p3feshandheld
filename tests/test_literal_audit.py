@@ -659,7 +659,9 @@ class AuditReportTests(unittest.TestCase):
                 return unit, None, [], "compile failed"
             return unit, [], [(unit_rows[0], "stale")] if unit.endswith("old.c") else [], None
 
-        with mock.patch.object(L, "_unit_task", fake_task):
+        # these rows name CRI units too: the compiler check is about the filters here, not about ee-gcc
+        # (tests/test_verify_skipped.py covers a unit whose compiler is not configured)
+        with mock.patch.object(L, "_unit_task", fake_task),                 mock.patch.object(L.V.TC, "compiler_unavailable", return_value=None):
             return L.audit_report(rows, {}, None, GP, jobs=2, **kwargs), sorted(calls)
 
     def test_rows_are_grouped_by_unit_and_non_candidates_are_dropped(self):
@@ -690,7 +692,7 @@ class GateTests(unittest.TestCase):
     def run_main(self, findings, gate, stale=(), errors=()):
         row = {"file": "src/x.c", "name": "f", "addr": "00200000"}
         result = dict(findings=[(row, f) for f in findings], stale=list(stale), errors=list(errors),
-                      skipped=[], units=1, functions=1, references=1, literals=1, listing=[])
+                      skipped=[], units=1, functions=1, references=1, literals=1, listing=[], uncompiled={})
         with tempfile.TemporaryDirectory() as td:
             report = Path(td) / "verify.json"
             report.write_text(json.dumps({"results": []}))

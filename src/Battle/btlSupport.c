@@ -86,6 +86,14 @@ typedef struct BtlSoundSlotWork
     u16 soundId;
     u16 param;
 } BtlSoundSlotWork;
+/* The payload of the cue packets (0x901): retail reads it as halfwords of both signs (lhu in btlSoundStopChannel 002dd180, lh in
+ * btlSoundPlayCue 002dd1b0), so the fields are u16 and the play side casts to s16. */
+typedef struct BtlSoundCueWork
+{
+    u16 channel;
+    u16 cue;
+    u16 variant;
+} BtlSoundCueWork;
 typedef struct BtlSoundStreamWork
 {
     u16 channel;       /* 0x00 */
@@ -1031,26 +1039,26 @@ u32 func_002dd020(BtlSoundSlotWork* work)
 BtlPacket* btlSoundCreateChannelCuePacket(u16 channel, u16 cue, u16 variant)
 {
     BtlPacket* packet = btlPacketCreate(0x902, 6);
-    u16* work;
+    BtlSoundSlotWork* work;
 
     packet->initFunc = (BtlPacketInitFunc)func_002dcfb0;
     packet->updateFunc = (BtlPacketUpdateFunc)func_002dd020;
-    work = (u16*)packet->workData;
-    work[0] = channel;
-    work[1] = cue;
-    work[2] = variant;
+    work = (BtlSoundSlotWork*)packet->workData;
+    work->slot = channel;
+    work->soundId = cue;
+    work->param = variant;
     return packet;
 }
 
 // FUN_002dd180
-void btlSoundStopChannel(u16* work)
+void btlSoundStopChannel(BtlSoundCueWork* work)
 {
-    H_Snd_FUN_0010a0e0(0, (s16)*work);
+    H_Snd_FUN_0010a0e0(0, (s16)work->channel);
 }
 // FUN_002dd1b0
-u32 btlSoundPlayCue(s16* work)
+u32 btlSoundPlayCue(BtlSoundCueWork* work)
 {
-    sdkSndStartStream(0, work[0], work[1], work[2]);
+    sdkSndStartStream(0, (s16)work->channel, (s16)work->cue, (s16)work->variant);
     return 1;
 }
 
@@ -1058,14 +1066,14 @@ u32 btlSoundPlayCue(s16* work)
 BtlPacket* btlSoundCreateCuePacket(u16 channel, u16 cue, u16 variant)
 {
     BtlPacket* packet = btlPacketCreate(0x901, 6);
-    u16* work;
+    BtlSoundCueWork* work;
 
     packet->initFunc = (BtlPacketInitFunc)btlSoundStopChannel;
     packet->updateFunc = (BtlPacketUpdateFunc)btlSoundPlayCue;
-    work = (u16*)packet->workData;
-    work[0] = channel;
-    work[1] = cue;
-    work[2] = variant;
+    work = (BtlSoundCueWork*)packet->workData;
+    work->channel = channel;
+    work->cue = cue;
+    work->variant = variant;
     return packet;
 }
 

@@ -814,9 +814,9 @@ void func_0021b4a0(void* resourceData)
 extern int printf(const char* format, ...);
 
 // FUN_0021b650
-void bseInit(u32* work)
+void bseInit(BseSelectionWork* work)
 {
-    *work = 0;
+    work->flags = 0;
     gBseMainWork = work;
 }
 

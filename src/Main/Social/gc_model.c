@@ -1132,11 +1132,14 @@ void sflRes0020d6c0(void* work)
 }
 
 // FUN_0020d710
-void sflRes0020d710(u32* work)
+void sflRes0020d710(void* work)
 {
-    K_ASSERT(work[1] == 0, 0x67e);
-    work[0x5c] |= 2;
-    work[0] |= 2;
+    SflSprite* sprite;
+
+    sprite = work;
+    K_ASSERT(sprite->kind == 0, 0x67e);
+    sprite->value |= 2;
+    sprite->flags |= 2;
 }
 /* W389 measured opt_lifetimes on: nd632/1492B -> nd627/1492B (window 1504B). */
 // FUN_0020d770

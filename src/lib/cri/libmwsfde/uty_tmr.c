@@ -686,10 +686,12 @@ void FUN_00780828(void)
 // following 88 bytes, 0x780A88..0x780ADF, are ten nop words followed by six
 // data-table pairs at 0x780AB0..0x780ADC. A whole-image reference scan found
 // no code or data reference into this tail, so FUN_00780A20's nd0
-// SIZE_MISMATCH (104-byte object versus 192-byte window) is a permanent
-// padding/data-window artifact.
+// size difference (104-byte object versus 192-byte window) is a permanent
+// padding/data-window artifact. The tail is not zero padding, so verify.py
+// would report SIZE_MISMATCH (a failing status); the marker carries
+// NONMATCHING as FUN_00780AE0's does, for the same window artifact.
 // Retail kernel handler recovered from 0x00780A20-0x00780A84.
-// FUN_00780A20
+// FUN_00780A20 NONMATCHING
 asm void FUN_00780a20(void)
 {
   .set noreorder

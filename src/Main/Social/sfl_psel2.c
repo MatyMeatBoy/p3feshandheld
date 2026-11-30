@@ -13,16 +13,6 @@
 
 
 
-/* Work area of the persona-change panels (gSflPsel2Work). */
-typedef struct SflPselPanelWork
-{
-    u32 flags;              // 0x000
-    u32 mode;               // 0x004
-    s32 frame;              // 0x008. Frames since the panels opened
-    u8  unk_00c[4];         // 0x00c
-    BcmPanelSlot slots[8];  // 0x010. Eight 0x100-byte render records
-    BcmPanelSlot ninth;     // 0x810. The final triangular overlay.
-} SflPselPanelWork;
 void sflPselDrawFrame();
 extern void func_0021d8e0(void* destination, const f32* rect);
 extern void func_0021d950(void* destination, const u8* color);
@@ -67,35 +57,35 @@ void sflPsel00260a10(void)
 // FUN_00260a50
 void sflPsel00260a50(void)
 {
-    SflPselPanelWork* work;
+    SflPselOverlayWork* work;
     void* texture;
     void* frame;
     f32 timer;
 
     K_ASSERT(gSflPsel2Work != NULL, 0x57);
-    work = (SflPselPanelWork*)gSflPsel2Work;
+    work = gSflPsel2Work;
     texture = sflResGetPersonaChangeSprite();
     frame = func_0021cca0(texture, 0x34);
-    func_0021d3b0(&work->slots[4], frame);
+    func_0021d3b0(work->quad34, frame);
     timer = func_0021ea00(0x1e);
-    func_0021eac0(&work->slots[4], timer);
+    func_0021eac0(work->quad34, timer);
     frame = func_0021cca0(texture, 0x35);
-    func_0021d3b0(&work->slots[5], frame);
+    func_0021d3b0(work->quad35, frame);
     timer = func_0021ea00(0x1e);
-    func_0021eac0(&work->slots[5], timer);
+    func_0021eac0(work->quad35, timer);
     frame = func_0021cca0(texture, 0x36);
-    func_0021d3b0(&work->slots[6], frame);
+    func_0021d3b0(work->quad36, frame);
     timer = func_0021ea00(0x1e);
-    func_0021eac0(&work->slots[6], timer);
+    func_0021eac0(work->quad36, timer);
     frame = func_0021cca0(texture, 0x3a);
-    func_0021d3b0(&work->slots[7], frame);
+    func_0021d3b0(work->quad3a, frame);
     timer = func_0021ea00(0x32);
-    func_0021eac0(&work->slots[7], timer);
+    func_0021eac0(work->quad3a, timer);
     timer = func_0021ea00(0x32);
     /* Initialize the three overlay vertices to the same depth. */
-    work->ninth.vertices[0].u.els.scrVertex.z = timer;
-    work->ninth.vertices[1].u.els.scrVertex.z = timer;
-    work->ninth.vertices[2].u.els.scrVertex.z = timer;
+    work->tri[0].u.els.scrVertex.z = timer;
+    work->tri[1].u.els.scrVertex.z = timer;
+    work->tri[2].u.els.scrVertex.z = timer;
     sflPsel00260c20();
     sflPselDrawFrame();
     work->flags |= 1;
@@ -111,63 +101,63 @@ void sflPsel00260a50(void)
 void sflPsel00260bd0(void)
 {
     K_ASSERT(gSflPsel2Work != NULL, 0x57);
-    *gSflPsel2Work &= 0xfffffffe;
+    (gSflPsel2Work)->flags &= 0xfffffffe;
 }
 
 // FUN_00260c20
 void sflPsel00260c20(void)
 {
-    u32* work;
+    SflPselOverlayWork* work;
 
     K_ASSERT(gSflPsel2Work != NULL, 0x57);
     work = gSflPsel2Work;
-    work[2] = 0;
-    work[1] = 0;
-    *work |= 2;
+    work->frame = 0;
+    work->mode = 0;
+    work->flags |= 2;
 }
 
 // FUN_00260c70
 void sflPsel00260c70(void)
 {
-    u32* work;
+    SflPselOverlayWork* work;
 
     K_ASSERT(gSflPsel2Work != NULL, 0x57);
     work = gSflPsel2Work;
-    work[2] = 0;
-    work[1] = 1;
-    *work |= 2;
+    work->frame = 0;
+    work->mode = 1;
+    work->flags |= 2;
 }
 
 // FUN_00260cd0
 u32 sflPsel00260cd0(void)
 {
     K_ASSERT(gSflPsel2Work != NULL, 0x57);
-    return *gSflPsel2Work & 2;
+    return (gSflPsel2Work)->flags & 2;
 }
 
 // FUN_00260D20
 void sflPselAdvanceOpenFrames(void)
 {
-    u32* work;
+    SflPselOverlayWork* work;
 
     K_ASSERT(gSflPsel2Work != NULL, 0x57);
     work = gSflPsel2Work;
-    if (((~*work) & 1) != 0)
+    if ((~work->flags & 1) != 0)
         return;
 
-    switch (work[1])
+    switch (work->mode)
     {
     case 0:
-        if ((s32)work[2] < 10)
-            work[2] += 1;
+        if (work->frame < 10)
+            work->frame += 1;
         else
-            *work &= ~2u;
+            work->flags &= ~2u;
         break;
     case 1:
-        if ((s32)work[2] < 10)
-            work[2] += 1;
+        if (work->frame < 10)
+            work->frame += 1;
         else
-            *work &= ~2u;
+            work->flags &= ~2u;
         break;
     }
     sflPselDrawFrame();
@@ -176,12 +166,12 @@ void sflPselAdvanceOpenFrames(void)
 // FUN_00260E00
 void sflPselDrawScreen(void)
 {
-    SflPselPanelWork* work;
+    SflPselOverlayWork* work;
     void* sprites;
     RwRaster* raster;
 
     K_ASSERT(gSflPsel2Work != NULL, 0x57);
-    work = (SflPselPanelWork*)gSflPsel2Work;
+    work = gSflPsel2Work;
     if ((~work->flags & 1) != 0) {
         return;
     }
@@ -193,24 +183,24 @@ void sflPselDrawScreen(void)
     RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)SCE_GS_SET_TEST(1, 5, 127, 1, 0, 0, 1, 3));
     RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)SCE_GS_SET_ALPHA(0, 1, 0, 1, 0));
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
-    RwIm2DRenderTriangle(work->slots[3].vertices, 4, 0, 1, 2);
-    RwIm2DRenderTriangle(work->slots[3].vertices, 4, 0, 2, 3);
+    RwIm2DRenderTriangle(work->fadeQuad, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->fadeQuad, 4, 0, 2, 3);
     RwRenderStateSet(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
     RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, TRUE);
     RwRenderStateSet(rwRENDERSTATEZTESTENABLE, NULL);
     RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)SCE_GS_SET_TEST(1, 5, 127, 1, 0, 0, 1, 3));
     RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)SCE_GS_SET_ALPHA(0, 1, 0, 1, 0));
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
-    RwIm2DRenderTriangle(work->slots[0].vertices, 4, 0, 1, 2);
-    RwIm2DRenderTriangle(work->slots[0].vertices, 4, 0, 2, 3);
+    RwIm2DRenderTriangle(work->bg0, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->bg0, 4, 0, 2, 3);
     RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, NULL);
     RwRenderStateSet(rwRENDERSTATEZTESTENABLE, TRUE);
     raster = func_0021cce0(func_0021cca0(sprites, 0x3a));
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, raster);
-    RwIm2DRenderTriangle(work->slots[7].vertices, 4, 0, 1, 2);
-    RwIm2DRenderTriangle(work->slots[7].vertices, 4, 0, 2, 3);
+    RwIm2DRenderTriangle(work->quad3a, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->quad3a, 4, 0, 2, 3);
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
-    RwIm2DRenderTriangle(work->ninth.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->tri, 4, 0, 1, 2);
     RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, TRUE);
     RwRenderStateSet(rwRENDERSTATEZTESTENABLE, TRUE);
     RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)SCE_GS_SET_TEST(1, 5, 127, 1, 0, 0, 1, 3));
@@ -219,24 +209,24 @@ void sflPselDrawScreen(void)
     RwRenderStateSet(rwRENDERSTATEZTESTENABLE, TRUE);
     RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, TRUE);
     RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
-    RwIm2DRenderTriangle(work->slots[2].vertices, 4, 0, 1, 2);
-    RwIm2DRenderTriangle(work->slots[2].vertices, 4, 0, 2, 3);
+    RwIm2DRenderTriangle(work->bg2, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->bg2, 4, 0, 2, 3);
     /* The mode selects whether panel 1 is depth-tested. */
     switch (work->mode) {
     case 0: {
         RwRenderStateSet(rwRENDERSTATEZTESTENABLE, TRUE);
         RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, TRUE);
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
-        RwIm2DRenderTriangle(work->slots[1].vertices, 4, 0, 1, 2);
-        RwIm2DRenderTriangle(work->slots[1].vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(work->bg1, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->bg1, 4, 0, 2, 3);
         break;
     }
     case 1: {
         RwRenderStateSet(rwRENDERSTATEZTESTENABLE, NULL);
         RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, TRUE);
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
-        RwIm2DRenderTriangle(work->slots[1].vertices, 4, 0, 1, 2);
-        RwIm2DRenderTriangle(work->slots[1].vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(work->bg1, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->bg1, 4, 0, 2, 3);
         break;
     }
     }
@@ -248,23 +238,23 @@ void sflPselDrawScreen(void)
         RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, NULL);
         raster = func_0021cce0(func_0021cca0(sprites, 0x34));
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER, raster);
-        RwIm2DRenderTriangle(work->slots[4].vertices, 4, 0, 1, 2);
-        RwIm2DRenderTriangle(work->slots[4].vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(work->quad34, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->quad34, 4, 0, 2, 3);
         raster = func_0021cce0(func_0021cca0(sprites, 0x35));
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER, raster);
-        RwIm2DRenderTriangle(work->slots[5].vertices, 4, 0, 1, 2);
-        RwIm2DRenderTriangle(work->slots[5].vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(work->quad35, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->quad35, 4, 0, 2, 3);
         raster = func_0021cce0(func_0021cca0(sprites, 0x36));
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER, raster);
-        RwIm2DRenderTriangle(work->slots[6].vertices, 4, 0, 1, 2);
-        RwIm2DRenderTriangle(work->slots[6].vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(work->quad36, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->quad36, 4, 0, 2, 3);
     }
 }
 
 // FUN_00261480
 void sflPselDrawFrame(void)
 {
-    SflPselPanelWork* work;
+    SflPselOverlayWork* work;
     void* sprites;
     const BpTexFrameData* frame;
     f32 slide;
@@ -283,7 +273,7 @@ void sflPselDrawFrame(void)
     f32 edge;
 
     K_ASSERT(gSflPsel2Work != NULL, 0x57);
-    work = (SflPselPanelWork*)gSflPsel2Work;
+    work = gSflPsel2Work;
     slide = 150.0f;
     sprites = sflResGetPersonaChangeSprite();
 
@@ -321,12 +311,12 @@ void sflPselDrawFrame(void)
     }
     rect[2] = (f32)width;
     rect[3] = (f32)height;
-    func_0021d8e0(&work->slots[4], rect);
+    func_0021d8e0(work->quad34, rect);
     color[0] = 0xff;
     color[1] = 0xff;
     color[2] = 0xff;
     color[3] = (u8)(255.0f * alpha);
-    func_0021d950(&work->slots[4], color);
+    func_0021d950(work->quad34, color);
 
     /* text quad */
     frame = func_0021cca0(sprites, 0x35);
@@ -363,12 +353,12 @@ void sflPselDrawFrame(void)
     }
     rect[2] = (f32)width;
     rect[3] = (f32)height;
-    func_0021d8e0(&work->slots[5], rect);
+    func_0021d8e0(work->quad35, rect);
     color[0] = 0xff;
     color[1] = 0xff;
     color[2] = 0xff;
     color[3] = (u8)(255.0f * alpha);
-    func_0021d950(&work->slots[5], color);
+    func_0021d950(work->quad35, color);
 
     /* number quad */
     frame = func_0021cca0(sprites, 0x36);
@@ -405,12 +395,12 @@ void sflPselDrawFrame(void)
     }
     rect[2] = (f32)width;
     rect[3] = (f32)height;
-    func_0021d8e0(&work->slots[6], rect);
+    func_0021d8e0(work->quad36, rect);
     color[0] = 0xff;
     color[1] = 0xff;
     color[2] = 0xff;
     color[3] = (u8)(255.0f * alpha);
-    func_0021d950(&work->slots[6], color);
+    func_0021d950(work->quad36, color);
 
     /* dark wedge behind the panel */
     switch (work->mode) {
@@ -464,13 +454,13 @@ void sflPselDrawFrame(void)
         }
         break;
     }
-    func_0021d890(&work->slots[0], rect);
-    func_0021eac0(&work->slots[0], func_0021ea00(0x32));
+    func_0021d890(work->bg0, rect);
+    func_0021eac0(work->bg0, func_0021ea00(0x32));
     color[0] = 0;
     color[1] = 0;
     color[2] = 0;
     color[3] = 0;
-    func_0021d950(&work->slots[0], color);
+    func_0021d950(work->bg0, color);
 
     /* two bands */
     switch (work->mode) {
@@ -516,13 +506,13 @@ void sflPselDrawFrame(void)
         }
         break;
     }
-    func_0021d890(&work->slots[1], rect);
-    func_0021eac0(&work->slots[1], func_0021ea00(0x23));
+    func_0021d890(work->bg1, rect);
+    func_0021eac0(work->bg1, func_0021ea00(0x23));
     color[0] = 4;
     color[1] = 0x29;
     color[2] = 0x46;
     color[3] = (u8)(255.0f * alpha);
-    func_0021d950(&work->slots[1], color);
+    func_0021d950(work->bg1, color);
 
     switch (work->mode) {
     case 0:
@@ -553,47 +543,47 @@ void sflPselDrawFrame(void)
         rect[7] = -320.0f + edge + shift;
         break;
     }
-    func_0021d890(&work->slots[2], rect);
-    func_0021eac0(&work->slots[2], func_0021ea00(0x23));
+    func_0021d890(work->bg2, rect);
+    func_0021eac0(work->bg2, func_0021ea00(0x23));
     color[0] = 0x4f;
     color[1] = 0xa4;
     color[2] = 0xff;
     color[3] = 0xff;
-    func_0021d950(&work->slots[2], color);
+    func_0021d950(work->bg2, color);
 
     rect[0] = 0.0f;
     rect[1] = 0.0f;
     rect[2] = 640.0f;
     rect[3] = 448.0f;
-    func_0021d8e0(&work->slots[7], rect);
+    func_0021d8e0(work->quad3a, rect);
     color[0] = 0xff;
     color[1] = 0xff;
     color[2] = 0xff;
     color[3] = 0xff;
-    func_0021d950(&work->slots[7], color);
+    func_0021d950(work->quad3a, color);
 
-    work->ninth.vertices[0].u.els.scrVertex.x = 517.0f;
-    work->ninth.vertices[0].u.els.scrVertex.y = 448.0f;
-    work->ninth.vertices[1].u.els.scrVertex.x = 640.0f;
-    work->ninth.vertices[1].u.els.scrVertex.y = 325.0f;
-    work->ninth.vertices[2].u.els.scrVertex.x = 640.0f;
-    work->ninth.vertices[2].u.els.scrVertex.y = 448.0f;
+    work->tri[0].u.els.scrVertex.x = 517.0f;
+    work->tri[0].u.els.scrVertex.y = 448.0f;
+    work->tri[1].u.els.scrVertex.x = 640.0f;
+    work->tri[1].u.els.scrVertex.y = 325.0f;
+    work->tri[2].u.els.scrVertex.x = 640.0f;
+    work->tri[2].u.els.scrVertex.y = 448.0f;
     color[0] = 0x4f;
     color[1] = 0xa4;
     color[2] = 0xff;
     color[3] = 0xff;
-    work->ninth.vertices[0].u.els.color.r = (f32)color[0];
-    work->ninth.vertices[0].u.els.color.g = (f32)color[1];
-    work->ninth.vertices[0].u.els.color.b = (f32)color[2];
-    work->ninth.vertices[0].u.els.color.a = (f32)color[3];
-    work->ninth.vertices[1].u.els.color.r = (f32)color[0];
-    work->ninth.vertices[1].u.els.color.g = (f32)color[1];
-    work->ninth.vertices[1].u.els.color.b = (f32)color[2];
-    work->ninth.vertices[1].u.els.color.a = (f32)color[3];
-    work->ninth.vertices[2].u.els.color.r = (f32)color[0];
-    work->ninth.vertices[2].u.els.color.g = (f32)color[1];
-    work->ninth.vertices[2].u.els.color.b = (f32)color[2];
-    work->ninth.vertices[2].u.els.color.a = (f32)color[3];
+    work->tri[0].u.els.color.r = (f32)color[0];
+    work->tri[0].u.els.color.g = (f32)color[1];
+    work->tri[0].u.els.color.b = (f32)color[2];
+    work->tri[0].u.els.color.a = (f32)color[3];
+    work->tri[1].u.els.color.r = (f32)color[0];
+    work->tri[1].u.els.color.g = (f32)color[1];
+    work->tri[1].u.els.color.b = (f32)color[2];
+    work->tri[1].u.els.color.a = (f32)color[3];
+    work->tri[2].u.els.color.r = (f32)color[0];
+    work->tri[2].u.els.color.g = (f32)color[1];
+    work->tri[2].u.els.color.b = (f32)color[2];
+    work->tri[2].u.els.color.a = (f32)color[3];
 }
 
 

@@ -12,6 +12,7 @@
 #include "Graphics/Effect/effMisc.h"
 #include "comuSasoiData.h"
 #include "comuSasoi.h"
+#include "comuTimerSequence.h"
 #include "datCalendarCondition.h"
 #include "Scene/resrcManager.h"
 #include "Graphics/Model/mdlManager.h"
@@ -3656,44 +3657,41 @@ void* FUN_003bf510(KwlnTask* task)
 }
 
 // FUN_003BF610
-
 void* FUN_003bf610(KwlnTask* task)
 {
-  int state;
-  u32 done;
-  int *work;
-  u32 status;
-  u16 packet [14];
+    ComuTimerWork* work;
+    u32 status;
+    u32 done;
+    u16 packet[14];
 
-  work = kwlnTaskGetWorkData(task);
-  state = *work;
-  switch (state) {
-  case 0:
-    work[1] = 0;
-    work[2] = 2;
-    *work = 1;
-    break;
-  case 1:
-    memset(packet,0,0x1c);
-    packet[0] = 7;
-    packet[1] = 1;
-    packet[2] = 0;
-    packet[4] = 0;
-    adminiChangeSeq(2,packet,0x1c,0);
-    *work = 2;
-    break;
-  case 2:
-    status = FUN_0027c2b0();
-    if ((status == 0) && ((status = FUN_0027c330()) == -1)) {
-      done = 1;
+    work = (ComuTimerWork*)kwlnTaskGetWorkData(task);
+    switch (work->state) {
+    case 0:
+        work->timer = 0;
+        work->timerMax = 2;
+        work->state = 1;
+        break;
+    case 1:
+        memset(packet, 0, 0x1c);
+        packet[0] = 7;
+        packet[1] = 1;
+        packet[2] = 0;
+        packet[4] = 0;
+        adminiChangeSeq(2, packet, 0x1c, 0);
+        work->state = 2;
+        break;
+    case 2:
+        status = FUN_0027c2b0();
+        if ((status == 0) && ((status = FUN_0027c330()) == -1)) {
+            done = 1;
+        }
+        else {
+            done = 0;
+        }
+        if (done == 1) {
+            return KWLNTASK_STOP;
+        }
+        break;
     }
-    else {
-      done = 0;
-    }
-    if (done == 1) {
-      return KWLNTASK_STOP;
-    }
-    break;
-  }
-  return KWLNTASK_CONTINUE;
+    return KWLNTASK_CONTINUE;
 }

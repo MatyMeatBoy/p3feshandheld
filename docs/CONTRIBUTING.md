@@ -33,9 +33,8 @@ Create the machine-local config (gitignored) at `tools/verify_config.local.json`
 
 `P3_MWCC` and `P3_RETAIL_ELF` override the same two paths. A few units were built by another
 compiler (the CRI ADX middleware with ee-gcc 2.96);
-they are listed with their evidence in `config/compilers.txt`, and
-`python tools/verify.py --skip-nondefault-units` skips them on a machine that lacks that
-compiler. The RenderWare 3.7 library functions (`src/rw/b119`) are `INCLUDE_ASM` pending a
+they are listed with their evidence in `config/compilers.txt`; on a machine that lacks that
+compiler `python tools/verify.py` reports their functions `SKIPPED` (not a failure, never a match). The RenderWare 3.7 library functions (`src/rw/b119`) are `INCLUDE_ASM` pending a
 clean-room decompilation from the binary ([vendor-code.md](vendor-code.md)); no unit is built
 with their compiler.
 
@@ -306,7 +305,7 @@ verify concurrently; each run uses separate temporary object files.
 | Gate | Command | What it proves |
 |---|---|---|
 | Per-function | `python tools/verify.py [file.c]` | the function's C compiles to the retail bytes, padding included |
-| Plausibility | `python tools/plausibility_audit.py --gate --unions --unions2 --puns --launder --pragmas --rwslots` | no `MATCH` claim reads like decompiler output or carries a comma operator, and no union overlays one field under two types |
+| Plausibility | `python tools/plausibility_audit.py --gate --callcast --unions --unions2 --puns --launder --pragmas --rwslots` (`ninja plausibility`) | no `MATCH` claim reads like decompiler output or carries a comma operator, and no union overlays one field under two types |
 | Source lint | `ninja lint` (`python tools/decomp_lint.py --severity error`) | no error-tier finding of `tools/decomp_lint.py` in `src/` and `include/`: a banned pragma (`optimization_level 0/1`, `schedule off`, `opt_common_subs off`, `opt_rebuildconditionals`) or a `volatile` with no `measured` note within three lines (or above the marker), a pragma state left on or off at the end of a unit, an `INCLUDE_ASM` fallback behind a `MATCH` marker, a symbol declared twice with different signatures, mixed line endings |
 | Relocations | `ninja reloc` | masked relocation fields name the right symbols, including `lui`/`addiu` function-address pairs |
 | Literals | `ninja literals` | the strings, floats, tables and statics a matched function reads, and the strings its pointer tables name, are retail's bytes at the address retail's instruction reaches |

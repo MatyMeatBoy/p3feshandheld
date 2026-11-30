@@ -62,7 +62,7 @@ typedef struct BrCardWork
     u32 rewardPoints;                // 0x1fd58
     s32 retryCount;                 // 0x1fd5c
     SflResultWork result;            // 0x1fd60
-    u32 pselWork[(0x29320 - 0x23280) / 4]; // 0x23280 (func_00215a50)
+    SflPselWork pselWork;                    // 0x23280 (func_00215a50)
     SflPselOverlayWork overlay;       // 0x29320
     u32 countWork[(0x2a200 - 0x29bf0) / 4]; // 0x29bf0 (sflCount0025b4a0)
     u32 personaWork[(0x2a210 - 0x2a200) / 4]; // 0x2a200 (sflPersonaInit)

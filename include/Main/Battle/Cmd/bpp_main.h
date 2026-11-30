@@ -3,7 +3,45 @@
 
 #include "Utils.h"
 
-void bppMain0020ed50(u32* work);
+// 0x1690 bytes. One party member record of the battle-order panel.
+typedef struct BppMainEntry
+{
+    u32 flags;          // 0x000
+    u16 pcId;           // 0x004
+    u16 unk_006;        // 0x006
+    u8  unk_008[8];     // 0x008
+    s32 value10;        // 0x010
+    s32 value14;        // 0x014
+    s32 value18;        // 0x018
+    s32 value1c;        // 0x01c
+    u8  panel[0x510];   // 0x020
+    u32 unk_530;        // 0x530
+    f32 unk_534;        // 0x534
+    u8  unk_538[0x320]; // 0x538
+    u32 maxHp;          // 0x858
+    u32 unk_85c;        // 0x85c
+    u32 sp;             // 0x860
+    u8  unk_864[0xe2c]; // 0x864
+} BppMainEntry;         // 0x1690
+typedef char BppMainEntry_size_must_be_0x1690[sizeof(BppMainEntry) == 0x1690 ? 1 : -1];
+
+// Work area of the battle-order panel (gBppMainWork).
+typedef struct BppMainWork
+{
+    u32 flags;                // 0x0000
+    u8  unk_0004[0x0c];       // 0x0004
+    BppMainEntry entries[4];  // 0x0010
+    s32 entryCount;           // 0x5a50
+    u32 selectedId;           // 0x5a54. Selected BtlUnit id
+    u16 selectedDatId;        // 0x5a58. Selected DatUnit id
+    u16 unk_5a5a;             // 0x5a5a
+    s32 transition;           // 0x5a5c
+    s32 duration;             // 0x5a60
+    u8  unk_5a64[0x0c];       // 0x5a64. Pads the area to 0x5a70, the size BpRootWork reserves
+} BppMainWork;
+typedef char BppMainWork_size_must_be_0x5a70[sizeof(BppMainWork) == 0x5a70 ? 1 : -1];
+
+void bppMain0020ed50(BppMainWork* work);
 void bppMain0020ed70(void);
 void bppMain0020edc0(void);
 void bppMain0020edf0(void);
@@ -25,6 +63,6 @@ void bppMain0020fd80(void);
 void bppMain0020fdd0(void);
 
 /* bpp_main's work: sfl_res.c's init stores it, bpp_main.c's functions work on it */
-extern u32* gBppMainWork;                // 007ce2f4
+extern BppMainWork* gBppMainWork;                // 007ce2f4
 
 #endif

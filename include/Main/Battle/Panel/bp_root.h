@@ -4,6 +4,11 @@
 #include "Utils.h"
 #include "rw/rwplcore.h"
 #include "Main/Battle/Cmd/bsa_main.h"
+#include "Main/Battle/Cmd/bpp_main.h"
+#include "Main/Battle/Cmd/bpc_main.h"
+#include "Main/Battle/Cmd/bse_main.h"
+#include "Main/Battle/Cmd/bpo_main.h"
+#include "Main/Battle/Cmd/bpd_main.h"
 
 typedef struct KwlnTask KwlnTask;
 
@@ -18,12 +23,12 @@ typedef struct BpRootWork
     u8 unk_14[0xc];             // 0x00014
     u8 command[0x77c0];        // 0x00020
     u8 autoSupport[0x4760];    // 0x077e0
-    u32 personaMenu[0x169c];    // 0x0bf40
+    BppMainWork personaMenu;    // 0x0bf40
     BsaWork analyze;            // 0x119b0
-    u8 socialResource[0xc];     // 0x1c080
+    BseSelectionWork selection; // 0x1c080
     u8 selectionEffect[0x94];   // 0x1c08c
     u8 information[0xf500];    // 0x1c120
-    u8 battleCommand[0x72f0];   // 0x2b620
+    BpcWork battleCommand;      // 0x2b620
     u8 messagePanel[0x610];     // 0x32910
     u8 extraPanel[0x10];        // 0x32f20
     u8 statusList[0x10];        // 0x32f30
@@ -31,8 +36,8 @@ typedef struct BpRootWork
     s32 mode33310;              // 0x33310
     u8 pose[0x14];              // 0x33314
     u8 tutorial[0x18];          // 0x33328
-    u8 tutorialAdvance[0x310];  // 0x33340
-    u8 operation[0xb60];        // 0x33650
+    BpoVoiceWork tutorialAdvance; // 0x33340
+    BpdPanelWork operation;     // 0x33650
     u8 counter[0x530];          // 0x341b0
     u32 dialog[0x208];          // 0x346e0
     u8 persona[0x10];           // 0x34f00

@@ -28,43 +28,6 @@ extern void func_0022e900(void* panel, u32 value);
 extern void func_0022e9a0(void* panel, u32 value);
 extern void func_0022f1c0(void* panel, u32 value);
 
-// 0x1690 bytes. One party member record of the battle-order panel.
-typedef struct BppMainEntry
-{
-    u32 flags;          // 0x000
-    u16 pcId;           // 0x004
-    u16 unk_006;        // 0x006
-    u8  unk_008[8];     // 0x008
-    s32 value10;        // 0x010
-    s32 value14;        // 0x014
-    s32 value18;        // 0x018
-    s32 value1c;        // 0x01c
-    u8  panel[0x510];   // 0x020
-    u32 unk_530;        // 0x530
-    f32 unk_534;        // 0x534
-    u8  unk_538[0x320]; // 0x538
-    u32 maxHp;          // 0x858
-    u32 unk_85c;        // 0x85c
-    u32 sp;             // 0x860
-    u8  unk_864[0xe2c]; // 0x864
-} BppMainEntry;         // 0x1690
-typedef char BppMainEntry_size_must_be_0x1690[sizeof(BppMainEntry) == 0x1690 ? 1 : -1];
-
-// Work area of the battle-order panel (gBppMainWork).
-typedef struct BppMainWork
-{
-    u32 flags;                // 0x0000
-    u8  unk_0004[0x0c];       // 0x0004
-    BppMainEntry entries[4];  // 0x0010
-    s32 entryCount;           // 0x5a50
-    u32 selectedId;           // 0x5a54. Selected BtlUnit id
-    u16 selectedDatId;        // 0x5a58. Selected DatUnit id
-    u16 unk_5a5a;             // 0x5a5a
-    s32 transition;           // 0x5a5c
-    s32 duration;             // 0x5a60
-} BppMainWork;
-
-
 static inline BppMainEntry* bppMainLookupEntry(u16 pcId)
 {
     BppMainWork* work;
@@ -74,7 +37,7 @@ static inline BppMainEntry* bppMainLookupEntry(u16 pcId)
     s32 entryCount;
 
     K_ASSERT(gBppMainWork != NULL, 0x43);
-    work = (BppMainWork*)gBppMainWork;
+    work = gBppMainWork;
     i = 0;
     id = pcId;
     entryCount = work->entryCount;
@@ -92,7 +55,7 @@ static inline BppMainEntry* bppMainLookupEntry(u16 pcId)
 void bppMain0020ed70(void)
 {
     K_ASSERT(gBppMainWork != NULL, 0x43);
-    *gBppMainWork |= 0x80;
+    gBppMainWork->flags |= 0x80;
 }
 
 // FUN_0020edc0
@@ -126,7 +89,7 @@ void bppMain0020edf0(void)
     s32 transition;
 
     K_ASSERT(gBppMainWork != NULL, 0x43);
-    work = (BppMainWork*)gBppMainWork;
+    work = gBppMainWork;
     initialFlags = work->flags;
     if ((~initialFlags & 0x80) != 0) {
         return;
@@ -248,7 +211,7 @@ void bppMain0020f260(void)
     s32 reverse;
 
     K_ASSERT(gBppMainWork != NULL, 0x43);
-    work = (BppMainWork*)gBppMainWork;
+    work = gBppMainWork;
     if ((~work->flags & 0x80) != 0) {
         return;
     }
@@ -281,7 +244,7 @@ void bppMain0020f3b0(void)
     s32 i;
 
     K_ASSERT(gBppMainWork != NULL, 0x43);
-    work = (BppMainWork*)gBppMainWork;
+    work = gBppMainWork;
     count = bpMisc001ff5b0();
     for (i = 0; i < count; i++) {
         entry = &work->entries[i];
@@ -318,7 +281,7 @@ void bppMain0020f3b0(void)
 // FUN_0020f570
 void bppMain0020f570(void)
 {
-    u32* work;
+    BppMainWork* work;
     s32 count;
     s32 i;
     u8* bppMain0020f720();
@@ -327,19 +290,19 @@ void bppMain0020f570(void)
     work = gBppMainWork;
     bppMain0020f680();
     bppMain0020f3b0();
-    if ((*work & 4) != 0) {
+    if ((work->flags & 4) != 0) {
         count = bpMisc001ff5b0();
         for (i = 0; i < count; i++) {
-            if ((u16)work[0x1696] == (u16)FUN_001FF630(i)) {
+            if (work->selectedDatId == (u16)FUN_001FF630(i)) {
                 break;
             }
         }
         if (i == count) {
-            *work &= ~4u;
-            *work &= ~1u;
+            work->flags &= ~4u;
+            work->flags &= ~1u;
         } else {
             bppPanelShow((BppPanelWork*)(
-                bppMain0020f720((u16)work[0x1696]) + 0x20));
+                bppMain0020f720(work->selectedDatId) + 0x20));
         }
     }
 }
@@ -351,7 +314,7 @@ void bppMain0020f680(void)
     s32 i;
 
     K_ASSERT(gBppMainWork != NULL, 0x43);
-    work = (BppMainWork*)gBppMainWork;
+    work = gBppMainWork;
     for (i = 0; i < work->entryCount; i++) {
         func_0022c850(&work->entries[i].panel[0]);
     }
@@ -443,41 +406,41 @@ void bppMain0020fb60(u16 pcId)
 void bppMain0020fc40(void)
 {
     K_ASSERT(gBppMainWork != NULL, 0x43);
-    *gBppMainWork |= 0x10;
+    gBppMainWork->flags |= 0x10;
 }
 
 // FUN_0020fc90
 void bppMain0020fc90(void)
 {
     K_ASSERT(gBppMainWork != NULL, 0x43);
-    *gBppMainWork &= 0xffffffef;
+    gBppMainWork->flags &= 0xffffffef;
 }
 // FUN_0020fce0
 void bppMain0020fce0(void)
 {
     K_ASSERT(gBppMainWork != NULL, 0x43);
-    *gBppMainWork |= 0x20;
+    gBppMainWork->flags |= 0x20;
 }
 
 // FUN_0020fd30
 void bppMain0020fd30(void)
 {
     K_ASSERT(gBppMainWork != NULL, 0x43);
-    *gBppMainWork &= 0xffffffdf;
+    gBppMainWork->flags &= 0xffffffdf;
 }
 
 // FUN_0020fd80
 void bppMain0020fd80(void)
 {
     K_ASSERT(gBppMainWork != NULL, 0x43);
-    *gBppMainWork |= 0x40;
+    gBppMainWork->flags |= 0x40;
 }
 
 // FUN_0020fdd0
 void bppMain0020fdd0(void)
 {
     K_ASSERT(gBppMainWork != NULL, 0x43);
-    *gBppMainWork &= 0xffffffbf;
+    gBppMainWork->flags &= 0xffffffbf;
 }
 
 

@@ -67,6 +67,13 @@ class ToolchainError(RuntimeError):
     """Bad toolchain configuration (table syntax, unknown id, missing binary)."""
 
 
+class CompilerNotConfigured(ToolchainError):
+    """A unit names a compiler whose binary is not configured on this machine.
+
+    Not a build failure: tools/verify.py reports the unit's functions as SKIPPED (a clone without ee-gcc
+    can still verify everything it can compile); a compile that is asked for anyway still raises it."""
+
+
 @dataclass(frozen=True)
 class Compiler:
     id: str
@@ -235,12 +242,26 @@ def compiler_binary(path: Path | str, cfg: dict) -> str:
     target = binary and Path(binary)
     ok = bool(target) and (target.is_dir() if COMPILERS[cid].kind == "eegcc" else target.is_file())
     if not ok:
-        raise ToolchainError(
+        raise CompilerNotConfigured(
             f"{unit_key(path)} is built with {cid} ({COMPILERS[cid].what}), which is not "
             f"configured{'' if not binary else ': ' + binary + ' does not exist'}. "
             f"Add it to `compilers` in tools/verify_config.local.json, e.g. "
             f'{{"compilers": {{"{cid}": "<path>"}}}}, or set {env_name(cid)}.')
     return str(binary)
+
+
+def compiler_unavailable(path: Path | str, cfg: dict) -> str | None:
+    """Why a unit's compiler is not configured on this machine (the message of compiler_binary), else None.
+
+    The default compiler is not asked: tools/verify.py refuses to run without it, so a missing b210 is an
+    error there, never a reason to skip."""
+    if unit_compiler_id(path) == DEFAULT_COMPILER:
+        return None
+    try:
+        compiler_binary(path, cfg)
+    except CompilerNotConfigured as error:
+        return str(error)
+    return None
 
 
 def tool_identity(path: Path | str, cfg: dict) -> dict:

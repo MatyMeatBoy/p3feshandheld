@@ -14,6 +14,10 @@ typedef struct BtlAiConditionEntry
     u32 flag;                // 0x08. 1 for the status and skill-use conditions
 } BtlAiConditionEntry;
 extern BtlAiConditionEntry gBtlAiConditionTable[72];
+/* The AI script files (ScrHeader*) of the party and the enemy characters: retail only ever loads them; btlAICommand and btlTarget start procedures from
+ * them and btlVoice / btlBossElizabeth look the boss AI_EVENT_xxx procedures up in the enemy one. */
+extern struct ScrHeader* gBtlPcAiScript; // 007ce4cc
+extern struct ScrHeader* gBtlEcAiScript; // 007ce4d0
 u32 btlAICommandSideIdQueryMyHp(void);
 u32 btlAICommandOppSideIdQueryMyHp(void);
 s32 func_002c6300(BtlAction* action, BtlAction* target, s16 category, s32 mode);

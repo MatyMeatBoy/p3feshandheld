@@ -1063,7 +1063,7 @@ void sflPsel00260970(SflPselOverlayWork* work)
     color[2] = 0xff;
     color[3] = 0;
     func_0021d950(work->fadeQuad, color);
-    gSflPsel2Work = (u32*)work;
+    gSflPsel2Work = work;
 }
 
 

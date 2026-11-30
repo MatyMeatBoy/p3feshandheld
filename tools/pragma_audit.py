@@ -33,7 +33,7 @@ REPO = Path(__file__).resolve().parent.parent
 PRAGMA = re.compile(r'^\s*#\s*pragma\s+(\w+)\s*(\w*)')
 KNOBS = set(S.DEFAULTS) | {'push', 'pop'}
 MARK = re.compile(r'^\s*//\s*(?:FUN_|func_)?([0-9A-Fa-f]{8})\b')
-RANK = {'MATCH': 0, 'NONMATCHING': 1, 'MISMATCH': 2, 'SIZE_MISMATCH': 2, 'STUB': 1, 'COMPILE_ERROR': 3}
+RANK = {'MATCH': 0, 'NONMATCHING': 1, 'MISMATCH': 2, 'SIZE_MISMATCH': 2, 'STUB': 1, 'COMPILE_ERROR': 3, 'SKIPPED': 1}
 
 
 def load_bytes(path):

@@ -22,6 +22,8 @@ Statuses:
   STUB           function body is a `// TODO` placeholder
   NO_SYMBOL      marker present but symbol missing from the object
   COMPILE_ERROR  the containing file failed to compile
+  SKIPPED        the unit is built with a compiler (ee-gcc 2.96, mwcc b119) that is not configured on this
+                 machine, so the function was not compiled; not a failure, and never counted as a match
   UNKNOWN_ADDR   marker address is not a known Ghidra function entry
 
 Configuration (first hit wins):
@@ -29,7 +31,8 @@ Configuration (first hit wins):
   2. tools/verify_config.local.json   (machine-local, gitignored)
   3. tools/verify_config.json         (committed defaults)
 Units built with another compiler (`mwcc-b119`, `ee-gcc2.96`) need it under
-`compilers` in the local config, or in P3_CC_MWCC_B119 / P3_CC_EE_GCC2_96.
+`compilers` in the local config, or in P3_CC_MWCC_B119 / P3_CC_EE_GCC2_96; without it their
+functions are reported SKIPPED (the default compiler, b210, is required: verify stops without it).
 
 Usage:
   python tools/verify.py                  # verify whole repo, print summary
@@ -37,7 +40,7 @@ Usage:
   python tools/verify.py --json report.json
   python tools/verify.py --show-mismatches
 Exit code is nonzero if any MISMATCH / SIZE_MISMATCH / NO_SYMBOL /
-COMPILE_ERROR / UNKNOWN_ADDR is found (stubs are expected and do not fail).
+COMPILE_ERROR / UNKNOWN_ADDR is found (stubs, NONMATCHING and SKIPPED rows do not fail).
 """
 
 from pathlib import Path
@@ -895,13 +898,20 @@ def verify_file(cpath, cfg, retail, boundaries, objdir):
     if not markers:
         return results
     opath = objdir / (rel.as_posix().replace("/", "_") + ".o")
-    ok, log = TC.compile_unit(cpath, cfg, opath, cwd=REPO)
-    if not ok:
-        for mk in markers:
-            results.append(dict(file=str(rel), **mk, status="COMPILE_ERROR",
-                                detail=log.strip()[:400]))
-        return results
-    obj = ObjectFile(opath)
+    # A unit whose compiler is not configured here is skipped, not failed: its functions that need the
+    # object report SKIPPED, the rows that never needed a compile (stubs, assembly-only, unknown
+    # addresses) keep their ordinary status, so the counts of everything else do not move.
+    skipped = TC.compiler_unavailable(cpath, cfg)
+    if skipped:
+        obj = None
+    else:
+        ok, log = TC.compile_unit(cpath, cfg, opath, cwd=REPO)
+        if not ok:
+            for mk in markers:
+                results.append(dict(file=str(rel), **mk, status="COMPILE_ERROR",
+                                    detail=log.strip()[:400]))
+            return results
+        obj = ObjectFile(opath)
     marker_addrs = {m["name"]: m["addr"] for m in markers if m["name"]}
     compiler = TC.unit_compiler_id(cpath)
     for mk in markers:
@@ -928,6 +938,10 @@ def verify_file(cpath, cfg, retail, boundaries, objdir):
         if mk.get("asm_only"):
             entry.update(status="NONMATCHING", window=window,
                          detail="assembly only; no C body to compare")
+            results.append(entry)
+            continue
+        if obj is None:
+            entry.update(status="SKIPPED", window=window, detail=skipped)
             results.append(entry)
             continue
         try:
@@ -982,6 +996,16 @@ def verify_file(cpath, cfg, retail, boundaries, objdir):
 
 class VerificationInputError(RuntimeError):
     """The files or result rows did not describe one stable checkout."""
+
+
+# Rows that do not fail a verification run: a stub is expected, a NONMATCHING function is known work in
+# progress, and a SKIPPED one was not compiled because its unit's compiler is not configured here.
+PASSING_STATUSES = ("MATCH", "STUB", "NONMATCHING", "SKIPPED")
+
+
+def failing_rows(results):
+    """The rows that make `verify.py` exit 1 (everything except PASSING_STATUSES)."""
+    return [r for r in results if r["status"] not in PASSING_STATUSES]
 
 
 class ResultCountError(VerificationInputError):
@@ -1070,8 +1094,9 @@ def main():
     ap.add_argument("--show-mismatches", action="store_true",
                     help="print per-function detail for every non-MATCH/non-STUB")
     ap.add_argument("--skip-nondefault-units", action="store_true",
-                    help="omit units config/compilers.txt gives another compiler, for a "
-                         "machine without mwcc b119 / ee-gcc")
+                    help="leave out of the report (and the compile) every unit config/compilers.txt gives "
+                         "another compiler; without it a unit whose compiler is not configured reports its "
+                         "functions as SKIPPED")
     args = ap.parse_args()
 
     explicit = [Path(name).resolve() for name in args.files]
@@ -1145,7 +1170,7 @@ def main():
     fp_total = sum(fp_counts.values())
     print(f"functions scanned: {total}")
     for st in ("MATCH", "STUB", "NONMATCHING", "STALE_NONMATCHING", "MISMATCH",
-               "SIZE_MISMATCH", "WRONG_SYMBOL", "NO_SYMBOL", "COMPILE_ERROR", "UNKNOWN_ADDR"):
+               "SIZE_MISMATCH", "WRONG_SYMBOL", "NO_SYMBOL", "COMPILE_ERROR", "SKIPPED", "UNKNOWN_ADDR"):
         if counts.get(st):
             print(f"  {st:<14} {counts[st]}")
     fp_match = fp_counts.get("MATCH", 0)
@@ -1153,12 +1178,16 @@ def main():
     print(f"first-party functions scanned: {fp_total}")
     print(f"  MATCH          {fp_match}{fp_pct}")
     for st in ("STUB", "NONMATCHING", "STALE_NONMATCHING", "MISMATCH",
-               "SIZE_MISMATCH", "WRONG_SYMBOL", "NO_SYMBOL", "COMPILE_ERROR", "UNKNOWN_ADDR"):
+               "SIZE_MISMATCH", "WRONG_SYMBOL", "NO_SYMBOL", "COMPILE_ERROR", "SKIPPED", "UNKNOWN_ADDR"):
         if fp_counts.get(st):
             print(f"  {st:<14} {fp_counts[st]}")
 
-    bad = [r for r in all_results
-           if r["status"] not in ("MATCH", "STUB", "NONMATCHING")]
+    skipped = [r for r in all_results if r["status"] == "SKIPPED"]
+    if skipped:
+        reasons = sorted({r.get("compiler", "?") for r in skipped})
+        print(f"skipped: {len(skipped)} functions in {len({r['file'] for r in skipped})} units "
+              f"({', '.join(reasons)} not configured; see docs/toolchain.md); they are not counted as matches")
+    bad = failing_rows(all_results)
     if args.show_mismatches:
         for r in bad:
             print(f"\n{r['status']}: {r['file']}:{r.get('line','?')} "

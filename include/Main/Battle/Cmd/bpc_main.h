@@ -45,10 +45,11 @@ typedef struct BpcWork
     s32 blinkTimer;                     // 0x72d4
     u32 pad_0x72d8;                     // 0x72d8
     RwV2d cursorScreenPos;              // 0x72dc
+    u8 unk_72e4[0xc];                   // 0x72e4. Pads the area to 0x72f0, the size BpRootWork reserves
 } BpcWork;
 
-typedef char BpcWork_size_must_be_0x72e4[
-    sizeof(BpcWork) == 0x72e4 ? 1 : -1];
+typedef char BpcWork_size_must_be_0x72f0[
+    sizeof(BpcWork) == 0x72f0 ? 1 : -1];
 
 typedef struct BpcPanelWork
 {
@@ -63,6 +64,9 @@ typedef char BpcPanelWork_size_must_be_0x610[
     sizeof(BpcPanelWork) == 0x610 ? 1 : -1];
 
 extern BpcPanelWork* sBpc324; // 007ce324
+/* The battle command target panel: bi_main.c's FUN_00242c40 stores it, FUN_00242c60 clears it, bpc_main.c works on it */
+extern BpcWork* gBpcWork; // 007ce320
+void FUN_00242c40(BpcWork* work);
 
 void bpcSelectUnit(u32 unitId);
 u32 bpcGetSelectedUnitId(void);

@@ -6,6 +6,7 @@
 #include "Main/Battle/Cmd/bp_res.h"
 #include "Main/Battle/Panel/bp_tex.h"
 #include "Main/Social/bi_main.h"
+#include "Main/Battle/Cmd/bpc_main.h"
 #include "Battle/btlUnit.h"
 
 
@@ -13,7 +14,7 @@
 /* bi_main.c owns 16 battle-information slots, each 0xF50 bytes. */
 typedef struct BiMainWork BiMainWork;
 static BiMainWork* sBiMain; // DAT_007CE31C / GP -0x49D4
-/* 0x00242C40 switches to bpc_main.c and its DAT_007CE320 work pointer. */
+/* 0x00242C40 switches to bpc_main.c and its gBpcWork work pointer. */
 
 
 /* One battle-information slot (sizeof(BiSlot) bytes). */
@@ -122,11 +123,6 @@ typedef unsigned int uint;
 typedef unsigned short ushort;
 typedef unsigned int ulong;
 
-/* BPC state rooted at DAT_007CE320 / GP-0x49D0. */
-extern u32* DAT_007ce320;
-#define sBpcWork DAT_007ce320
-
-
 // Typed aliases preserve the established ABI of unrelated callers.
 extern u32 func_002d20a0_vec(const RwV3d* projected, RwV2d* screen);
 extern s32 func_003b19d0(u32 resource);
@@ -137,7 +133,6 @@ extern int printf(const char* format, ...);
 
 
 /* High-gap entry points; declarations keep cross-calls typed under MWCC. */
-void FUN_00242c40(u32*);
 void func_00243150(void);
 void bpcAddSelectedUnit(u32);
 void func_002441b0(u32);
@@ -1380,12 +1375,12 @@ void func_00242c20(void* work, u32 leftValue, u32 rightValue)
     slot->rightValue = rightValue;
 }
 // FUN_00242C40
-void FUN_00242c40(u32* work)
+void FUN_00242c40(BpcWork* work)
 {
-    work[0] = 0;
-    work[2] = 0;
-    work[0x1cb5] = 0;
-    sBpcWork = work;
+    work->flags = 0;
+    work->selectedCount = 0;
+    work->blinkTimer = 0;
+    gBpcWork = work;
 }
 
 

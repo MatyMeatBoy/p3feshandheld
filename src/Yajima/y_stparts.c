@@ -4642,6 +4642,7 @@ RwV2d FUN_00447f90(KwlnTask *task, char slot)
     // counting loop is where retail lost one: with the body `if (entry[i].id == entry[slot].id) { row = i; }` and `row` never
     // read, the function measures 0 edit instructions and the loop is emitted empty with its three short-loop nops, as here.
     // Not applied: the body is a guess about code the compiler removed, and it needs a local nobody reads.
+    // Refused (ruling): the 0-edit spelling is `for (i = 0; i < gYSmapCfg->entryCount; i++) { if (gYSmapCfg->entry[i].id == gYSmapCfg->entry[slot].id) { row = i; } }` with an unread `s32 row;` -- a dead local whose only effect is codegen shape.
     RwV2d position;
     f32 spriteY;
     s8 selected;

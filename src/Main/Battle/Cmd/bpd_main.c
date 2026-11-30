@@ -38,32 +38,6 @@ typedef struct BpdCardWork
     u32 unk_12880;         // 0x12880
 } BpdCardWork;             // 0x12884
 
-/* One entry of the battle-result action panel. */
-typedef struct BpdPanelEntry
-{
-    u32 unk_00;        // 0x000
-    u32 id;            // 0x004
-    u32 unk_08;        // 0x008
-    u32 unk_0c;        // 0x00c
-    BcmPanelSlot slot; // 0x010
-    f32 x;             // 0x110
-    f32 y;             // 0x114
-    f32 alpha;         // 0x118
-    u32 unk_11c;       // 0x11c
-} BpdPanelEntry;       // 0x120
-
-/* Work area of the action panel (gBpdMainWork). */
-typedef struct BpdPanelWork
-{
-    u32 flags;                 // 0x0000
-    u32 unk_0004;              // 0x0004
-    s32 mode;                  // 0x0008
-    u32 unk_000c;              // 0x000c
-    BpdPanelEntry entries[10]; // 0x0010
-    s32 count;                 // 0x0b50
-    s32 frame;                 // 0x0b54
-} BpdPanelWork;
-
 /* Frame info of a texture atlas entry (func_0021cca0 result). */
 typedef struct BpdFrameInfo
 {
@@ -87,14 +61,14 @@ void func_0021d3b0(void* destination, void* frame);
 void bpd00252e90(void)
 {
     K_ASSERT(gBpdMainWork != NULL, 0x25);
-    *gBpdMainWork |= 1;
+    gBpdMainWork->flags |= 1;
 }
 
 // FUN_00252ee0
 void bpd00252ee0(void)
 {
     K_ASSERT(gBpdMainWork != NULL, 0x25);
-    *gBpdMainWork &= ~1;
+    gBpdMainWork->flags &= ~1;
 }
 
 // FUN_00252F30
@@ -128,7 +102,7 @@ void FUN_00252f30(void)
     } layout;
 
     K_ASSERT(gBpdMainWork != NULL, 0x25);
-    work = (BpdPanelWork*)gBpdMainWork;
+    work = gBpdMainWork;
     texture = func_0021c3f0(1);
     battle = (Battle*)gBtl;
     if (((~work->flags & 2) == 0) && ((~work->flags & 1) == 0))
@@ -195,7 +169,7 @@ void FUN_002532b0(void)
     BpdFrameInfo* frame;
 
     K_ASSERT(gBpdMainWork != NULL, 0x25);
-    work = (BpdPanelWork*)gBpdMainWork;
+    work = gBpdMainWork;
     texture = func_0021c3f0(1);
     if (((~work->flags & 2) == 0) && ((~work->flags & 1) == 0))
     {
@@ -221,7 +195,7 @@ void bpd00253410(void)
     s32 i;
 
     K_ASSERT(gBpdMainWork != NULL, 0x25);
-    work = (BpdPanelWork*)gBpdMainWork;
+    work = gBpdMainWork;
     frame = func_0021cca0(func_0021c3f0(1), 0x4c);
     for (i = 0; i < 10; i++)
     {

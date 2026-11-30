@@ -79,8 +79,6 @@ extern s32 DAT_00696fb0[];
 extern BtlAction* func_0029a210(u32);
 extern u8 DAT_007cc740;
 extern u8* DAT_007ce41c;
-extern u8* DAT_007ce4cc;
-extern u8* DAT_007ce4d0;
 
 
 /* Target forward declarations. */
@@ -720,7 +718,7 @@ void btlAICommandSetUnitAction(BtlAction *action, BtlTarget *target)
     u16 actionId;
     BtlAiRecord *records;
     BtlAiWeightedCommand *entry;
-    u32 data;
+    ScrHeader* data;
     u32 actionWord;
     u32 result;
 
@@ -730,16 +728,16 @@ void btlAICommandSetUnitAction(BtlAction *action, BtlTarget *target)
     switch (genus) {
     case 0:
         actionId = baseActionId;
-        data = (u32)DAT_007ce4cc;
+        data = gBtlPcAiScript;
         break;
     case 1:
         records = (BtlAiRecord *)DAT_007ce41c;
         actionId = records[baseActionId].procedure;
-        data = (u32)DAT_007ce4d0;
+        data = gBtlEcAiScript;
         break;
     }
     if (actionId > 0) {
-        func_002c6f50(action, target, (ScrHeader*)data, actionId);
+        func_002c6f50(action, target, data, actionId);
         target->procedureActive = 1;
     } else {
         actionId = btlAICommandPickTableAction(action);

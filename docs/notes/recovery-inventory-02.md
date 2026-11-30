@@ -1,6 +1,6 @@
 # Recovery inventory 02
 
-Each address reached `MATCH` in owning-unit `tools/verify.py` and source/relocation gates. This table records the predecessor's 25 targets; see [`batch-continuation.md`](batch-continuation.md) for 13 more, 38/120 cumulatively. Do not count upstream changes as batch work.
+Each address reached `MATCH` in owning-unit `tools/verify.py` and source/relocation gates. This table records the predecessor's 25 targets; see [`notes-01.md`](notes-01.md) for 13 more, 38/120 cumulatively. Do not count upstream changes as batch work.
 
 | Address | Recovery |
 | --- | --- |

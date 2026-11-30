@@ -214,9 +214,9 @@ void bpTutaClose(void)
 }
 
 // FUN_00251f20
-void bpo00251f20(u32* work)
+void bpo00251f20(BpoVoiceWork* work)
 {
-    *work = 0;
+    work->flags = 0;
     gBpoMainWork = work;
 }
 

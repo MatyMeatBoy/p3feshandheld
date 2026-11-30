@@ -321,7 +321,7 @@ extern void func_00276910(void* work);
 extern void func_00276d10(void* work);
 extern void* func_001f2080(void* work);
 extern RuntimeWork* gAfPackFieldWork;
-extern u32 D_007CDF0C;
+extern u32 gSndBgmVoiceDuck;
 static void Runtime_Clear(RuntimeWork* work, u32 first, u32 count)
 {
     u32 i;
@@ -1182,7 +1182,7 @@ KwlnTask* func_001ef500(KwlnTask* parent)
         work->requestFlags |= 2;
     }
     work->state = 0;
-    D_007CDF0C = 0;
+    gSndBgmVoiceDuck = 0;
     return task;
 }
 

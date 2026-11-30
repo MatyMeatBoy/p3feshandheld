@@ -91,20 +91,15 @@ void* bpRootUpdateBattlePanelTask(KwlnTask*);
 void* bpRootUpdateBattlePanelDrawTask(KwlnTask*);
 void func_00208ad0(void*);
 void FUN_00201730_y2(void*);
-void bppMain0020ed50(u32*);
 void FUN_0020fe20(void*);
-void FUN_0021b650(void*);
 void func_0021b920(void*);
 void func_0023f480(void*);
-void FUN_00242c40(void*);
 void FUN_00248490(void*);
 void FUN_00249240(void*);
 void FUN_0024a6c0(void*);
 void FUN_0024c100(void*);
 void FUN_00251050(void*);
 void FUN_00251a70(void*);
-void FUN_00251f20(void*);
-void FUN_00252e60(void*);
 void FUN_0025bdf0(void*);
 void FUN_0025cf00(void*);
 void FUN_00266eb0(void*);
@@ -163,7 +158,6 @@ void bpRushClearSecondaryHideRequest(void);
 void func_0027bae0(void);
 #include "Battle/battle.h"
 #include "h_pad.h"
-extern u8* gBcmWork;
 extern void func_002518b0(u32 mode);
 extern void bpTutaStart(void);
 extern u32 func_00249650(u16 id);
@@ -192,7 +186,7 @@ typedef struct PanelSkillRow
 } PanelSkillRow;
 
 
-u8* gBcmWork; // 007ce2e8
+BcmWork* gBcmWork; // 007ce2e8
 
 void FUN_00201A50(void);
 u32 FUN_00201AF0(void);
@@ -265,7 +259,7 @@ void FUN_001ff890(void)
     BmdHeader* message;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     if (work->panelFlags & 1)
         printf(gBcmAttackOff);
     else
@@ -358,7 +352,7 @@ void FUN_001FFC60(void)
     s32 i;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     for (i = 0; i < work->actionCount; i++)
     {
         action = &work->actions[i];
@@ -457,7 +451,7 @@ void FUN_001FFF40(void)
     s32 actionId;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     battle = gBtl;
     flags = work->flags;
     if ((flags & 0x08000000) || (flags & 0x10000000)) {
@@ -1095,7 +1089,7 @@ void FUN_002016B0(void)
     u32 state;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    state = ((BcmWork*)gBcmWork)->state;
+    state = gBcmWork->state;
     if (state == 11)
     {
         return;
@@ -1123,7 +1117,7 @@ void FUN_00201730(void* work)
     p->unk_0008 = 0;
     p->unk_0020 = bpMisc001ff740();
     func_0021f0c0(&p->panel);
-    gBcmWork = (u8*)p;
+    gBcmWork = p;
 }
 
 
@@ -1135,7 +1129,7 @@ void FUN_00201780(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     if (work->flags & 0x800000)
     {
         bcmDestroyOwnedResourceImpl();
@@ -1177,7 +1171,7 @@ void FUN_00201880(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     for (i = 0; i < 7; i++)
     {
         u32 loopRequest;
@@ -1235,7 +1229,7 @@ void FUN_00201A50(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     FUN_00201880();
     work->flags |= 0x40;
     func_0021f150(work->commandMessageIndex);
@@ -1257,7 +1251,7 @@ u32 FUN_00201AF0(void)
     u32 flags;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    flags = *(u32*)gBcmWork;
+    flags = gBcmWork->flags;
     return ((flags & 1) != 0 || (flags & 0x20000000) != 0);
 }
 
@@ -1268,9 +1262,9 @@ void FUN_00201B50(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    *(u32*)gBcmWork |= 1;
+    gBcmWork->flags |= 1;
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     FUN_00201880();
     if (work->flags & 2) FUN_002025E0();
     if (work->flags & 4) FUN_002031C0();
@@ -1285,9 +1279,9 @@ void FUN_00201C30(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    *(u32*)gBcmWork |= 0x20000000;
+    gBcmWork->flags |= 0x20000000;
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     FUN_00201880();
     if (work->flags & 2) FUN_002025E0();
     if (work->flags & 4) FUN_002031C0();
@@ -1431,11 +1425,11 @@ void FUN_00201D10(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     work->flags &= ~1u;
     work->flags |= 0x40;
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     FUN_00201880();
     if (work->flags & 2) FUN_002025E0();
     if (work->flags & 4) FUN_002031C0();
@@ -1450,11 +1444,11 @@ void FUN_00201E00(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     work->flags &= ~0x20000000u;
     work->flags |= 0x40;
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     FUN_00201880();
     if (work->flags & 2) FUN_002025E0();
     if (work->flags & 4) FUN_002031C0();
@@ -1472,7 +1466,7 @@ void FUN_00201EF0(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     persona = datPersonaGetByPcId(1);
     count = datPersonaCountValidSkills(persona);
     special = func_0030c0c0();
@@ -1515,7 +1509,7 @@ void FUN_00202010(void)
     BtlUnit* misc2;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    p = (BcmWork*)gBcmWork;
+    p = gBcmWork;
     rowBase = p->panel.records.a;
     misc = bpMisc001ff500(1);
     K_ASSERT((~p->flags & 2) != 0, 0x7c0);
@@ -1687,7 +1681,7 @@ void FUN_002024B0(void)
     FrFontLineLayout** slot;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    p = (BcmWork*)gBcmWork;
+    p = gBcmWork;
     frFontSetFlagBits(1);
     frFontClearFlagBits(2);
     for (i = 0; i < p->rowCount; i++)
@@ -1718,7 +1712,7 @@ void FUN_002025E0(void)
     BtlSkillData* record;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     rowBase = work->panel.records.a;
     K_ASSERT((work->flags & 2) != 0, 0x87c);
     unit = (BtlUnit*)bpMisc001ff500(1);
@@ -1773,7 +1767,7 @@ void FUN_00202830(void)
     FrFontLineLayout* handle;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     work->flags |= 0x20;
     frFontSetFlagBits(1);
     frFontClearFlagBits(2);
@@ -1819,7 +1813,7 @@ void FUN_00202A10(void)
     FrFontLineLayout* description;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     for (destroyIndex = 0; destroyIndex < work->rowCount;
          destroyIndex++)
     {
@@ -1864,7 +1858,7 @@ void FUN_00202BC0(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     K_ASSERT((work->flags & 2) != 0, 0x910);
     for (i = 0; i < work->rowCount; i++)
     {
@@ -1887,7 +1881,7 @@ void FUN_00202C90(void)
     s32 i;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    p = (BcmWork*)gBcmWork;
+    p = gBcmWork;
     for (i = 0; i < 0xdf; i++)
     {
         if (FUN_00205650((u16)(0xfa0 + i)) &&
@@ -1926,7 +1920,7 @@ void FUN_00202D70(void)
     u32 selectedValue;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     rows = work->panel.records.b;
     out = 0;
     for (scan = 0; scan < 0xdf; scan++)
@@ -2021,7 +2015,7 @@ void FUN_00203030(void)
     FrFontLineLayout **slot;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     frFontSetFlagBits(1);
     frFontClearFlagBits(2);
     for (i = 0; i < 4; i++)
@@ -2069,7 +2063,7 @@ void FUN_002031C0(void)
     FrFontLineLayout **handle;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     rows = work->panel.records.b;
     K_ASSERT((work->flags & 4) != 0, 0x9e0);
     FUN_00203410();
@@ -2110,7 +2104,7 @@ void bcmDestroyCommandResources(void)
     int i;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     for (i = 0; i < work->itemCount; i++) {
         FrFontLineLayout **handle = &work->listHandles[i];
 
@@ -2135,7 +2129,7 @@ void FUN_00203410(void)
     FrFontLineLayout **slot;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     for (destroyIndex = 0; destroyIndex < work->itemCount;
          destroyIndex++)
     {
@@ -2189,7 +2183,7 @@ void FUN_00203630(void)
     s32 selectedId;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     work->flags |= 0x20;
     frFontSetFlagBits(1);
     frFontClearFlagBits(2);
@@ -2216,7 +2210,7 @@ void FUN_00203760(void)
     DatPersonaWork* persona;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     count = (u16)FUN_001756f0();
     heroId = datPersonaGetByPcId(1)->id;
     for (i = 0; i < count; i++)
@@ -2247,7 +2241,7 @@ void FUN_00203850(void)
     BcmPersonaRow* persona;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     itemBase = work->panel.records.d;
     FUN_00203990();
     work->personaList.flags = 0;
@@ -2294,7 +2288,7 @@ void FUN_00203990(void)
     FrFontLineLayout** slot;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     personaCount = (u16)FUN_001756f0();
     count = 0;
     persona = datPersonaGetByPcId(1);
@@ -2344,7 +2338,7 @@ void FUN_00203B70(void)
     s32 i;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    p = (BcmWork*)gBcmWork;
+    p = gBcmWork;
     K_ASSERT((p->flags & 8) != 0, 0xaf6);
     for (i = 0; i < p->personaShown; i++)
     {
@@ -2368,7 +2362,7 @@ void FUN_00203C30(void)
     s32 j;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     rows = work->panel.records.d;
     K_ASSERT((work->flags & 8) != 0, 0xb07);
     FUN_00203DE0();
@@ -2416,7 +2410,7 @@ void FUN_00203DE0(void)
     s32 i;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     heroId = datPersonaGetByPcId(1)->id;
     for (i = 0; i < work->personaShown; i++)
     {
@@ -2482,7 +2476,7 @@ void FUN_00204000(void)
     s32 j;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     battle = gBtl;
     K_ASSERT((~work->flags & 0x10) != 0, 0xb85);
     partyCount = 0;
@@ -2612,7 +2606,7 @@ void FUN_00204480(void)
     s32 selected;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     rows = work->panel.records.c;
     work->actionList.flags = 0;
     work->actionList.shown = work->handlePairCount;
@@ -2735,7 +2729,7 @@ void FUN_00204760(void)
     FrFontLineLayout *handle;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     K_ASSERT((~work->flags & 0x10) != 0, 0xca2);
     frFontSetFlagBits(1);
     frFontClearFlagBits(2);
@@ -2831,7 +2825,7 @@ void FUN_00204AF0(void)
     s32 i;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     for (i = 0; i < work->actionCount; i++)
     {
         entry = &work->actions[i];
@@ -2864,7 +2858,7 @@ void FUN_00204BE0(void)
     s32 i;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     K_ASSERT((work->flags & 0x10) != 0, 0xd30);
     for (i = 0; i < work->handlePairCount; i++)
     {
@@ -2893,7 +2887,7 @@ void FUN_00204CC0(void)
     FrFontLineLayout *handle;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     rows = work->panel.records.c;
     K_ASSERT((work->flags & 0x10) != 0, 0xd47);
     FUN_00205000();
@@ -2984,7 +2978,7 @@ void FUN_00205000(void)
     s32 j;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     for (i = 0; i < work->handlePairCount; i++)
     {
         if (work->handlePairs[i].first != NULL)
@@ -3085,7 +3079,7 @@ void FUN_00205000(void)
 u32 FUN_002053C0(void)
 {
     K_ASSERT(gBcmWork != NULL, 0x164);
-    return *(u32*)gBcmWork & 0x20;
+    return gBcmWork->flags & 0x20;
 }
 
 // FUN_00205410
@@ -3094,7 +3088,7 @@ void FUN_00205410(void)
     BcmWork* work;
     u32 state;
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     state = work->state;
     switch (state)
     {
@@ -3116,7 +3110,7 @@ void FUN_00205410(void)
 u32 FUN_002054C0(void)
 {
     K_ASSERT(gBcmWork != NULL, 0x164);
-    return ((BcmWork*)gBcmWork)->commandMessageIndex;
+    return gBcmWork->commandMessageIndex;
 }
 
 // FUN_00205500
@@ -3125,7 +3119,7 @@ u16 FUN_00205500(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     return work->rows[work->rowList.selected].id;
 }
 
@@ -3135,7 +3129,7 @@ u16 FUN_00205550(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     return work->itemIds[work->itemList.selected];
 }
 
@@ -3145,7 +3139,7 @@ u16 FUN_002055A0(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     return work->personaRows[work->personaList.selected].id;
 }
 // FUN_002055F0
@@ -3187,24 +3181,24 @@ u32 FUN_00205650(s32 id)
 void FUN_002056A0(void)
 {
     K_ASSERT(gBcmWork != NULL, 0x164);
-    if ((((BcmWork*)gBcmWork)->panelFlags & 1) == 0)
-        ((BcmWork*)gBcmWork)->unk_000C |= 0x20;
+    if ((gBcmWork->panelFlags & 1) == 0)
+        gBcmWork->unk_000C |= 0x20;
 }
 
 // FUN_00205700
 void FUN_00205700(void)
 {
     K_ASSERT(gBcmWork != NULL, 0x164);
-    if ((((BcmWork*)gBcmWork)->panelFlags & 0x10) == 0)
-        ((BcmWork*)gBcmWork)->unk_000C |= 0x10;
+    if ((gBcmWork->panelFlags & 0x10) == 0)
+        gBcmWork->unk_000C |= 0x10;
 }
 
 // FUN_00205760
 void FUN_00205760(void)
 {
     K_ASSERT(gBcmWork != NULL, 0x164);
-    if ((((BcmWork*)gBcmWork)->panelFlags & 0x20) == 0)
-        ((BcmWork*)gBcmWork)->unk_000C |= 0x40;
+    if ((gBcmWork->panelFlags & 0x20) == 0)
+        gBcmWork->unk_000C |= 0x40;
 }
 
 #pragma push
@@ -3223,7 +3217,7 @@ void FUN_002057C0(void)
     u32 tactic;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     K_ASSERT((~work->flags & 0x1000) != 0, 0xe89);
     count = 0;
     for (id = 1; id < 11; id++)
@@ -3373,7 +3367,7 @@ void FUN_00205D60(void)
     s32 index;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     records = &work->panel.records;
     for (i = 0; i < work->handlePairCount; i++)
     {
@@ -3454,7 +3448,7 @@ void FUN_002060B0(void)
     s32 i;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     FUN_00206170();
     for (i = 0; i < work->unk_0400; i++)
     {
@@ -3484,7 +3478,7 @@ void FUN_00206170(void)
     FrFontLineLayout** slot;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     for (destroyIndex = 0; destroyIndex < work->unk_0400;
          destroyIndex++)
     {
@@ -3527,7 +3521,7 @@ void FUN_00206310(void)
     s32 i;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     K_ASSERT((work->flags & 0x1000) != 0, 0x1000);
     FUN_003b0170(work->unk_77A8);
     if (work->unk_77AC != 0)
@@ -3552,7 +3546,7 @@ void FUN_002063F0(void)
     u32 type;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     id = work->ids3b0[work->tacticsList.selected];
     switch (id)
     {
@@ -3615,7 +3609,7 @@ void FUN_002065A0(void)
     u32 type;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     K_ASSERT(work->ids3b0[work->tacticsList.selected] == 7,
              0x105f);
     dispatchRow = &work->actions[work->actionList.selected];
@@ -3678,7 +3672,7 @@ void FUN_00206740(void)
     s32 targetIndex;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     K_ASSERT((~work->flags & 0x2000) != 0, 0x109f);
     K_ASSERT(work->unk_0020 != 2, 0x10a0);
     count = 0;
@@ -3853,7 +3847,7 @@ void FUN_00206E40(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     FUN_002255F0();
     sdkSndStartStream(0, 0, 0, 4);
     work->unk_0018 = 9;
@@ -3867,7 +3861,7 @@ void FUN_00206EB0(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     K_ASSERT((work->flags & 0x2000) != 0, 0x1192);
     FUN_003b0170(work->unk_77A8);
     for (i = 0; i < work->unk_0424; i++)
@@ -3888,7 +3882,7 @@ void FUN_00206F70(void)
     s32 i;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    p = (BcmWork*)gBcmWork;
+    p = gBcmWork;
     FUN_00207010();
     for (i = 0; i < p->panel.overlay.count; i++)
     {
@@ -3915,7 +3909,7 @@ void FUN_00207010(void)
     u32 type;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     for (rowIndex = 0; rowIndex < work->unk_0424; rowIndex++)
     {
         slot = &work->overlayActionLabels[rowIndex];
@@ -3996,7 +3990,7 @@ void FUN_00207340(void)
     s32* typeEntry;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     typeEntry = &work->types408[work->targetList.selected];
     switch (*typeEntry)
     {
@@ -4130,7 +4124,7 @@ void FUN_002078A0(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     values = (u16*)func_0030c0c0();
     K_ASSERT(values != NULL, 0x12d0);
     func_00249420(values[0], values[1], values[2]);
@@ -4166,56 +4160,56 @@ u32 FUN_00207960(u32 id)
 void FUN_002079C0(void)
 {
     K_ASSERT(gBcmWork != NULL, 0x164);
-    ((BcmWork*)gBcmWork)->panelFlags |= 1;
+    gBcmWork->panelFlags |= 1;
 }
 
 // FUN_00207a10
 void bcm00207a10(void)
 {
     K_ASSERT(gBcmWork != NULL, 0x164);
-    ((BcmWork*)gBcmWork)->panelFlags |= 2;
+    gBcmWork->panelFlags |= 2;
 }
 
 // FUN_00207A60
 void FUN_00207A60(void)
 {
     K_ASSERT(gBcmWork != NULL, 0x164);
-    ((BcmWork*)gBcmWork)->panelFlags |= 4;
+    gBcmWork->panelFlags |= 4;
 }
 
 // FUN_00207AB0
 void FUN_00207AB0(void)
 {
     K_ASSERT(gBcmWork != NULL, 0x164);
-    ((BcmWork*)gBcmWork)->panelFlags |= 8;
+    gBcmWork->panelFlags |= 8;
 }
 
 // FUN_00207B00
 void FUN_00207B00(void)
 {
     K_ASSERT(gBcmWork != NULL, 0x164);
-    ((BcmWork*)gBcmWork)->panelFlags |= 0x10;
+    gBcmWork->panelFlags |= 0x10;
 }
 
 // FUN_00207B50
 void FUN_00207B50(void)
 {
     K_ASSERT(gBcmWork != NULL, 0x164);
-    ((BcmWork*)gBcmWork)->panelFlags |= 0x20;
+    gBcmWork->panelFlags |= 0x20;
 }
 
 // FUN_00207BA0
 void FUN_00207BA0(void)
 {
     K_ASSERT(gBcmWork != NULL, 0x164);
-    ((BcmWork*)gBcmWork)->panelFlags |= 0x40;
+    gBcmWork->panelFlags |= 0x40;
 }
 
 // FUN_00207bf0
 void bcm00207bf0(void)
 {
     K_ASSERT(gBcmWork != NULL, 0x164);
-    ((BcmWork*)gBcmWork)->panelFlags &= ~1;
+    gBcmWork->panelFlags &= ~1;
 }
 
 
@@ -4246,7 +4240,7 @@ void func_00207c40(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     work->panelFlags &= ~2u;
 }
 
@@ -4256,7 +4250,7 @@ void func_00207c90(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     work->panelFlags &= ~4u;
 }
 
@@ -4266,7 +4260,7 @@ void func_00207ce0(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     work->panelFlags &= ~8u;
 }
 
@@ -4276,7 +4270,7 @@ void func_00207d30(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     work->panelFlags &= ~0x10u;
 }
 
@@ -4286,7 +4280,7 @@ void func_00207d80(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     work->panelFlags &= ~0x20u;
 }
 
@@ -4296,7 +4290,7 @@ void func_00207dd0(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     work->panelFlags &= ~0x40u;
 }
 
@@ -4308,7 +4302,7 @@ void bcmStartTacticsTutorial(void)
     u32 state;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     state = btlGetEncountId();
     switch (state) {
     case 0x1d2:
@@ -4338,7 +4332,7 @@ void bcmStartBasicTutorial(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     bpTutaStart();
     bppMain0020fc40();
     work->state = 0xb;
@@ -4350,7 +4344,7 @@ u32 func_00207f70(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     return work->flags & 0x02000000;
 }
 
@@ -4360,7 +4354,7 @@ u32 func_00207fc0(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     return work->flags & 0x04000000;
 }
 
@@ -4449,7 +4443,7 @@ void bcmStoreOwnedResource(FrFontLineLayout* value)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     K_ASSERT((~work->flags & 0x00800000) != 0, 0x13e6);
     work->ownedLayout = value;
     work->panel.ownedLayout = value;
@@ -4462,7 +4456,7 @@ void bcmDestroyOwnedResource(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     K_ASSERT((work->flags & 0x00800000) != 0, 0x13f1);
     bcmDestroyOwnedResourceImpl();
 }
@@ -4473,7 +4467,7 @@ void bcmDestroyOwnedResourceImpl(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     K_ASSERT((work->flags & 0x00800000) != 0, 0x13f9);
     FUN_003b0170(work->ownedLayout);
     work->flags &= ~0x00800000u;
@@ -4486,7 +4480,7 @@ void bcmFinishPanelTransition(void)
     s32 state;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     state = work->state;
     switch (state) {
     case 1:
@@ -4540,7 +4534,7 @@ void func_002085e0(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     work->flags |= 0x08000000;
 }
 
@@ -4550,7 +4544,7 @@ void func_00208630(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     work->flags &= ~0x08000000u;
 }
 
@@ -4560,7 +4554,7 @@ void func_00208680(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     work->flags |= 0x10000000;
 }
 
@@ -4570,7 +4564,7 @@ void func_002086d0(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     work->flags &= ~0x10000000u;
 }
 
@@ -4580,7 +4574,7 @@ u32 bcmIsCommandInputReady(void)
     BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     if (work->state == 0 && (~work->flags & 0x20) != 0) {
         return 1;
     }
@@ -4602,7 +4596,7 @@ void bcmPlayRandomPartyVoice(void)
     BcmActionEntry* entry;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (BcmWork*)gBcmWork;
+    work = gBcmWork;
     count = 0;
     i = 0;
     total = work->actionCount;

@@ -89,13 +89,14 @@ typedef struct SflPselWork
 typedef char SflPselWork_size_must_be_0x60a0[
     sizeof(SflPselWork) == 0x60a0 ? 1 : -1];
 
-// 0x8d0 bytes. Overlay panel work area initialized by sflPsel00260970.
+// 0x8d0 bytes. Overlay panel work area of the persona-change screen (gSflPsel2Work), initialized by sflPsel00260970.
+// quad34..quad3a are named after the frame of the persona-change sprite each one shows (sflPsel00260a50).
 typedef struct SflPselOverlayWork
 {
     u32 flags;                  // 0x000
     u32 mode;                   // 0x004
-    s32 timer;                  // 0x008
-    u32 pad_0c;                 // 0x00c
+    s32 frame;                  // 0x008. Frames since the panels opened
+    u32 unk_00c;                // 0x00c
     RwIm2DVertex bg0[4];        // 0x010
     RwIm2DVertex bg1[4];        // 0x110
     RwIm2DVertex bg2[4];        // 0x210
@@ -109,7 +110,7 @@ typedef struct SflPselOverlayWork
 
 typedef char SflPselOverlayWork_size_must_be_0x8d0[sizeof(SflPselOverlayWork) == 0x8d0 ? 1 : -1];
 
-void func_00215a50(u32* work);
+void func_00215a50(SflPselWork* work);
 void func_00215aa0(void);
 void func_00215b00(void);
 void func_00215fc0(void);

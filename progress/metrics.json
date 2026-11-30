@@ -24720,12 +24720,11 @@
     "raw_rows": 14047,
     "scope_ignored_unknown_rows": 0,
     "scope_rows": 8289,
-    "verifier_report": "build\\merged517.json"
+    "verifier_report": "build\\merged518.json"
   },
   "status_counts": {
     "MATCH": 8183,
-    "NONMATCHING": 105,
-    "SIZE_MISMATCH": 1
+    "NONMATCHING": 106
   },
   "total": 8289,
   "whole_executable": {
@@ -44272,8 +44271,7 @@
     },
     "status_counts": {
       "MATCH": 10188,
-      "NONMATCHING": 3856,
-      "SIZE_MISMATCH": 1,
+      "NONMATCHING": 3857,
       "STUB": 2
     },
     "total": 14048

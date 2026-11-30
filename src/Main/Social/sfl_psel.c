@@ -16,7 +16,7 @@
 #include "Main/Social/sfl_persona.h"
 #include "nmCmdList.h"
 
-static u32* sSflPsel; // gSflPsel2Work
+static SflPselWork* sSflPsel; // 007ce2f8
 void sflPselDrawFrame();
 extern char D_007cc424[4]; /* "%d"; sized so it is gp-relative small data, as in retail */
 extern void func_0021d8e0(void* destination, const f32* rect);
@@ -72,14 +72,14 @@ extern void FUN_0021d890(void*, const void*);
 
 
 // FUN_00215A50
-void func_00215a50(u32* work)
+void func_00215a50(SflPselWork* work)
 {
     if (sSflPsel != NULL)
     {
         K_ASSERT(0, 0xd1);
     }
-    work[0] = 0;
-    work[1] = 0;
+    work->flags = 0;
+    work->entryCount = 0;
     sSflPsel = work;
 }
 
@@ -87,7 +87,7 @@ void func_00215a50(u32* work)
 void func_00215aa0(void)
 {
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    if ((*sSflPsel & 1) != 0)
+    if ((sSflPsel->flags & 1) != 0)
     {
         func_00216800();
     }
@@ -113,7 +113,7 @@ void func_00215b00(void)
     void* frame;
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    work = (SflPselWork*)sSflPsel;
+    work = sSflPsel;
     sprite = sflResGetPersonaChangeSprite();
     equipped = datPersonaGetByPcId(1);
     personaCount = FUN_001756f0();
@@ -214,7 +214,7 @@ void func_00215fc0(void)
     s32 previous;
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    work = (SflPselWork*)sSflPsel;
+    work = sSflPsel;
     sflPselAdvanceOpenFrames();
     if ((~work->flags & 1) == 0) {
         if ((work->flags & 4) != 0) {
@@ -431,25 +431,25 @@ void func_00215fc0(void)
 // FUN_00216800
 void func_00216800(void)
 {
-    u32* work;
+    SflPselWork* work;
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
     work = sSflPsel;
-    K_ASSERT((*work & 1) != 0, 0x2af);
+    K_ASSERT((work->flags & 1) != 0, 0x2af);
     sflPsel00260bd0();
     func_002172c0();
-    if ((*work & 8) != 0)
+    if ((work->flags & 8) != 0)
     {
         func_00219b00();
     }
-    *work &= ~1u;
+    work->flags &= ~1u;
 }
 
 // FUN_002168A0
 u32 func_002168a0(void)
 {
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    return *sSflPsel & 0x20;
+    return sSflPsel->flags & 0x20;
 }
 
 /* opt_lifetimes on: func_002168f0 nd777 -> nd716, object 1992 -> 1992/2000; measured W328. */
@@ -465,7 +465,7 @@ void func_002168f0(void)
     void* sprite;
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    work = (SflPselWork*)sSflPsel;
+    work = sSflPsel;
     sflPselDrawScreen();
     if ((~work->flags & 1) == 0) {
         sprite = sflResGetPersonaChangeSprite();
@@ -559,7 +559,7 @@ void func_002170c0(void)
     s32 i;
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    work = (SflPselWork*)sSflPsel;
+    work = sSflPsel;
     frFontSetFlagBits(1);
     frFontClearFlagBits(2);
     for (i = 0; i < work->visibleCount; i++)
@@ -605,7 +605,7 @@ void func_002172c0(void)
     s32 i;
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    work = (SflPselWork*)sSflPsel;
+    work = sSflPsel;
     for (i = 0; i < work->visibleCount; i++)
     {
         /* Lever E.5: materialize panel pointer first for base-first addu. */
@@ -622,7 +622,7 @@ void func_00217350(void)
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    work = (SflPselWork*)sSflPsel;
+    work = sSflPsel;
     for (i = 0; i < work->visibleCount; i++)
     {
         /* Lever E.5: materialize panel pointer first for base-first addu. */
@@ -640,7 +640,7 @@ void func_00217410(u16* ids, s32* count)
     s32 output;
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    work = (SflPselWork*)sSflPsel;
+    work = sSflPsel;
     output = 0;
     for (i = 0; i < (s32)work->entryCount; i++)
     {
@@ -662,7 +662,7 @@ void func_002174d0(u16* ids, s32* count)
     s32 output;
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    work = (SflPselWork*)sSflPsel;
+    work = sSflPsel;
     output = 0;
     for (i = 0; i < (s32)work->entryCount; i++)
     {
@@ -683,7 +683,7 @@ void func_00217590(u16 id)
     SflPselEntry* entry;
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    work = (SflPselWork*)sSflPsel;
+    work = sSflPsel;
     entry = &work->entries[work->entryCount];
     entry->flags = 0;
     entry->id = id;
@@ -698,7 +698,7 @@ void func_00217610(void)
     s32 i;
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    work = (SflPselWork*)sSflPsel;
+    work = sSflPsel;
     (void)sflResGetPersonaChangeSprite();
     for (i = 0; i < work->visibleCount; i++)
     {
@@ -735,7 +735,7 @@ void func_00217780(void)
     s32 i;
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    work = (SflPselWork*)sSflPsel;
+    work = sSflPsel;
     sprite = sflResGetPersonaChangeSprite();
     for (i = 0; i < work->visibleCount; i++) {
         u32 listIndex = i + work->cursor.scroll;
@@ -1001,7 +1001,7 @@ void func_002187b0(void)
     SflPselWork* work;
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    work = (SflPselWork*)sSflPsel;
+    work = sSflPsel;
     work->fadeFrame = 0;
     work->fadeDir = 1;
     work->flags |= 4;
@@ -1328,7 +1328,7 @@ void func_00219970(void)
     FrFontLineLayout* handle;
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    work = (SflPselWork*)sSflPsel;
+    work = sSflPsel;
     listIndex = work->cursor.selected;
     work->previewEntryIndex = work->orderIndices[listIndex];
     entry = &work->entries[work->previewEntryIndex];
@@ -1357,7 +1357,7 @@ void func_00219ab0(void)
     SflPselWork* work;
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    work = (SflPselWork*)sSflPsel;
+    work = sSflPsel;
     work->previewFadeFrame = 0;
     work->previewFadeDir = 0;
     work->flags |= 0x10;
@@ -1369,7 +1369,7 @@ void func_00219b00(void)
     SflPselWork* work;
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    work = (SflPselWork*)sSflPsel;
+    work = sSflPsel;
     K_ASSERT((work->flags & 8) != 0, 0x81b);
     FUN_003b0170(work->previewPanel.fontHandle);
     work->flags &= ~8u;
@@ -1384,7 +1384,7 @@ void func_00219b90(void)
     SflPselWork* resetWork;
 
     K_ASSERT(sSflPsel != NULL, 0xcb);
-    work = (SflPselWork*)sSflPsel;
+    work = sSflPsel;
     listIndex = work->cursor.selected;
     entry = &work->entries[work->orderIndices[listIndex]];
     if ((entry->flags & 4) != 0)
@@ -1397,7 +1397,7 @@ void func_00219b90(void)
         FUN_003c7430(0x2e);
         FUN_003c74e0(0x30);
         K_ASSERT(sSflPsel != NULL, 0xcb);
-        resetWork = (SflPselWork*)sSflPsel;
+        resetWork = sSflPsel;
         resetWork->fadeFrame = 0;
         resetWork->fadeDir = 0;
         resetWork->flags |= 4;

@@ -576,11 +576,11 @@ void sflResDestroyPersonaChangeSprite(void)
     work->loadedFlags &= 0xffffffef;
 }
 // FUN_0020ed50
-void bppMain0020ed50(u32* work)
+void bppMain0020ed50(BppMainWork* work)
 {
-    work[0] = 0;
-    work[0x1694] = 0;
-    work[0x1697] = 0;
-    work[0x1698] = 0;
+    work->flags = 0;
+    work->entryCount = 0;
+    work->transition = 0;
+    work->duration = 0;
     gBppMainWork = work;
 }

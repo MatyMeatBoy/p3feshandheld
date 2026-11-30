@@ -735,7 +735,8 @@ def audit_report(rows, cfg, retail, gp, jobs=8, follow=True, first_party=False, 
     """Audit every candidate row. -> dict(findings, stale, errors, units, functions, references, ...).
 
     With UNMARKED every unit of the report is compiled (not only those with a MATCH row that reads data) and its
-    strings are looked up in retail's image: out["unmarked"] lists (unit, finding)."""
+    strings are looked up in retail's image: out["unmarked"] lists (unit, finding). Units whose compiler is not
+    configured here are not compiled (out["uncompiled"]: unit -> reason)."""
     keep = lambda r: (not (first_party and RA.is_third_party(r["file"]))
                       and file_filter in r["file"].replace("\\", "/"))
     wanted = [r for r in rows if wants_audit(r) and keep(r)]
@@ -748,9 +749,17 @@ def audit_report(rows, cfg, retail, gp, jobs=8, follow=True, first_party=False, 
         for row in rows:
             if keep(row):
                 by_unit.setdefault(row["file"], [])
+    # a unit whose compiler is not configured here (ee-gcc on a clone without it) cannot be compiled: it is
+    # left out and reported, not counted as a failure (tools/verify.py reports its rows SKIPPED)
+    uncompiled = {}
+    for unit in list(by_unit):
+        why = V.TC.compiler_unavailable(REPO / unit.replace("\\", "/"), cfg)
+        if why:
+            uncompiled[unit] = why
+            del by_unit[unit]
     tasks = [(unit, unit_rows, cfg, retail, gp, follow, image) for unit, unit_rows in sorted(by_unit.items())]
     out = dict(findings=[], stale=[], errors=[], skipped=[], units=len(tasks), functions=0,
-               references=0, literals=0, listing=[], unmarked=[], scanned=bool(unmarked))
+               references=0, literals=0, listing=[], unmarked=[], scanned=bool(unmarked), uncompiled=uncompiled)
     lock = threading.Lock()
     done = [0]
 
@@ -843,6 +852,9 @@ def main(argv=None):
                   f"{ref.literal.name} ({ref.literal.section_name}, {ref.literal.size}B) "
                   f"retail {ref.retail_start:#x}")
     distinct = {(row["file"], f["literal"], f.get("via")) for row, f in result["findings"]}
+    if result.get("uncompiled"):
+        print(f"{len(result['uncompiled'])} units not audited: their compiler is not configured here "
+              f"(not a failure; see docs/toolchain.md)")
     print(f"literal audit: {result['functions']} functions in {result['units']} units, "
           f"{result['references']} data references, {result['literals']} distinct literals checked, "
           f"{len(result['skipped'])} unresolved, {len(result['stale'])} stale, "

@@ -29,16 +29,6 @@ void FUN_00251f40(s32 param_1);
 void func_00252340(void);
 
 
-/* Work area of the battle-order voice prompt (gBpoMainWork). */
-typedef struct BpoVoiceWork
-{
-    u32 flags;              // 0x000
-    s32 timer;              // 0x004
-    s32 mode;               // 0x008
-    u32 unk_00c;            // 0x00c
-    RwIm2DVertex quads[3][4];  // 0x010
-} BpoVoiceWork;
-
 void func_00252340(void);
 
 static inline f32 bpoMul(f32 left, f32 right)
@@ -54,15 +44,15 @@ static inline f32 bpoMul(f32 left, f32 right)
 void FUN_00251f40(s32 mode)
 {
     u32 flags;
-    u32 *work;
+    BpoVoiceWork* work;
     void*texture;
     void*frame;
 
     K_ASSERT(gBpoMainWork != NULL, 0x36);
     work = gBpoMainWork;
     texture = func_0021c3f0(1);
-    *work = 0;
-    work[2] = mode;
+    work->flags = 0;
+    work->mode = mode;
     switch (mode) {
     case 0:
         frame = func_0021cca0(texture, 0x39);
@@ -71,33 +61,33 @@ void FUN_00251f40(s32 mode)
         frame = func_0021cca0(texture, 0x3a);
         break;
     }
-    func_0021d3b0(work + 4, frame);
-    func_0021d3b0(work + 0x44, frame);
-    func_0021d3b0(work + 0x84, frame);
+    func_0021d3b0(work->quads[0], frame);
+    func_0021d3b0(work->quads[1], frame);
+    func_0021d3b0(work->quads[2], frame);
     sdkSndStartStream(1, 0xf, 2, 0xf);
-    work[1] = 0;
-    flags = *work | 1;
-    *work = flags;
-    *work = flags | 2;
+    work->timer = 0;
+    flags = work->flags | 1;
+    work->flags = flags;
+    work->flags = flags | 2;
 }
 
 /* Recovered battle-misc harvest: 0x00251F40-0x00252340 */
 // FUN_00252060
 void bpo00252060(void)
 {
-    u32* p;
+    BpoVoiceWork* p;
 
     K_ASSERT(gBpoMainWork != NULL, 0x36);
     p = gBpoMainWork;
-    if ((~p[0] & 1) == 0)
+    if ((~p->flags & 1) == 0)
     {
-        if ((int)p[1] < 0x1e)
+        if ((int)p->timer < 0x1e)
         {
-            p[1] = p[1] + 1;
+            p->timer = p->timer + 1;
         }
         else
         {
-            p[0] &= 0xfffffffe;
+            p->flags &= 0xfffffffe;
         }
         func_00252340();
     }
@@ -112,7 +102,7 @@ void FUN_002520f0(void)
     void* frame;
 
     K_ASSERT(gBpoMainWork != NULL, 0x36);
-    work = (BpoVoiceWork*)gBpoMainWork;
+    work = gBpoMainWork;
     texture = func_0021c3f0(1);
     flags = work->flags;
     if ((~flags & 1) == 0) {
@@ -175,7 +165,7 @@ void func_00252340(void)
     s32 n;
 
     K_ASSERT(gBpoMainWork != NULL, 0x36);
-    work = (BpoVoiceWork*)gBpoMainWork;
+    work = gBpoMainWork;
     texture = func_0021c3f0(1);
     switch (work->mode) {
     case 0:
@@ -359,10 +349,10 @@ void func_00252340(void)
 
 
 // FUN_00252e60
-void bpd00252e60(u32* work)
+void bpd00252e60(BpdPanelWork* work)
 {
-    *work = 0;
-    work[0x2d5] = 0;
+    work->flags = 0;
+    work->frame = 0;
     gBpdMainWork = work;
 }
 

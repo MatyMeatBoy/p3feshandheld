@@ -186,7 +186,7 @@ extern void func_0054d1a8(void* handle, s32 value);
 extern void func_0054d238(void* handle, s32 value);
 extern void func_0054d2b0(void* handle, s32 parameter);
 extern void func_0054d328(void* handle);
-extern u32 uGpffffb21c;
+extern u32 gSndBgmVoiceDuck;
 extern s32 func_0054d148(void* handle);
 extern void func_0054d208(void* handle, s32 enabled);
 extern void func_0054d220(void* handle, s32 frames);
@@ -357,7 +357,7 @@ void H_Snd_00109180(s32 channelIndex)
 
     if (channelIndex == 0)
     {
-        if (uGpffffb21c == 1)
+        if (gSndBgmVoiceDuck == 1)
         {
             func_0054d1a8(sChannels[0].handle, -0x32);
         }

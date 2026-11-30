@@ -76,41 +76,13 @@ void bpRushRequestHide(void);
 void bpRushClearHideRequest(void);
 
 
-typedef struct PanelSkillRow
-{
-    u32 flags;
-    u32 handle;
-    u32 type;
-    u32 icon;
-} PanelSkillRow;
 
 
 
-static u8* panelWork(void)
-{
-    K_ASSERT(gBcmWork != NULL, 0x164);
-    return gBcmWork;
-}
 
-static inline u32 panelWork32(u32 offset)
-{
-    return *(u32*)(gBcmWork + offset);
-}
 
-static inline void panelSetWork32(u32 offset, u32 value)
-{
-    *(u32*)(gBcmWork + offset) = value;
-}
 
-static inline u16 panelWork16(u32 offset)
-{
-    return *(u16*)(gBcmWork + offset);
-}
 
-static inline void panelSetWork16(u32 offset, u16 value)
-{
-    *(u16*)(gBcmWork + offset) = value;
-}
 
 void FUN_00201880(void);
 void FUN_002024B0(void);
@@ -209,19 +181,14 @@ void* bpRootUpdateBattlePanelTask(KwlnTask*);
 void* bpRootUpdateBattlePanelDrawTask(KwlnTask*);
 void func_00208ad0(void*);
 void FUN_00201730(void*);
-void bppMain0020ed50(u32*);
-void FUN_0021b650(void*);
 void func_0021b920(void*);
 void func_0023f480(void*);
-void FUN_00242c40(void*);
 void FUN_00248490(void*);
 void FUN_00249240(void*);
 void FUN_0024a6c0(void*);
 void FUN_0024c100(void*);
 void FUN_00251050(void*);
 void FUN_00251a70(void*);
-void FUN_00251f20(void*);
-void FUN_00252e60(void*);
 void FUN_0025bdf0(void*);
 void FUN_00266eb0(void*);
 void func_0027b5b0(void*);
@@ -248,20 +215,20 @@ KwlnTask* bpRootCreateTasks(KwlnTask* parent)
     sBtlPanelTask = task;
     func_00208ad0(workData->autoSupport);
     FUN_00201730(workData->command);
-    bppMain0020ed50(workData->personaMenu);
+    bppMain0020ed50(&workData->personaMenu);
     bsaMain0020fe20(&workData->analyze);
-    FUN_0021b650(workData->socialResource);
+    bseInit(&workData->selection);
     func_0021b920(workData->selectionEffect);
     func_0023f480(workData->information);
-    FUN_00242c40(workData->battleCommand);
+    FUN_00242c40(&workData->battleCommand);
     FUN_00248490(workData->messagePanel);
     FUN_00249240(workData->extraPanel);
     FUN_0024a6c0(workData->statusList);
     FUN_0024c100(workData->resultResources);
     FUN_00251050(workData->pose);
     FUN_00251a70(workData->tutorial);
-    FUN_00251f20(workData->tutorialAdvance);
-    FUN_00252e60(workData->operation);
+    bpo00251f20(&workData->tutorialAdvance);
+    bpd00252e60(&workData->operation);
     FUN_0025bdf0(workData->counter);
     FUN_0025cf00(workData->dialog);
     FUN_00266eb0(workData->persona);
@@ -1110,15 +1077,6 @@ static u32 panelDataType(u16 id)
 
 
 
-static u32 panelSkillAccept(u16 id)
-{
-    return FUN_002055F0(id);
-}
-
-static PanelSkillRow* panelSkillRow(u32 index)
-{
-    return (PanelSkillRow*)(panelWork() + 0x4a90 + index * 0x2d0);
-}
 
 
 
@@ -1128,10 +1086,7 @@ static PanelSkillRow* panelSkillRow(u32 index)
 
 
 
-static PanelSkillRow* panelItemRow(u32 index)
-{
-    return (PanelSkillRow*)(panelWork() + 0x4a90 + index * 0x310);
-}
+
 
 
 

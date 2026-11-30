@@ -4,7 +4,7 @@ Matching decompilation of Persona 3 FES (USA), PlayStation 2, retail executable
 `SLUS_216.21` (SHA-1 `3929cd7c02be944f25ec6b924e5f1eab9bc5e9cb`, 9,096,860 bytes).
 
 **Read [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) first.** It is the single contributor
-guide: setup, matching rules, the plausibility gate and grandfathered policy, the seven merge
+guide: setup, matching rules, the plausibility gate and grandfathered policy, the eight merge
 gates, the recovery workflow, linking and translation units. This file does not repeat it; it
 holds the working rules that only matter when an agent is driving the repository.
 

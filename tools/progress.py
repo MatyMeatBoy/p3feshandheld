@@ -146,6 +146,12 @@ def report_results(report: dict[str, Any], windows: dict[int, int | None]) -> li
         canonical_address(row.get("addr"))
         if not isinstance(row.get("file"), str) or not row["file"]:
             raise ProgressError("malformed verifier report: every result needs a source file")
+    skipped = sum(1 for row in results if row["status"] == "SKIPPED")
+    if skipped:
+        # SKIPPED rows (a unit whose compiler was not configured where the report was made) are counted as
+        # rows but never as matches: the figures below undercount the units that need that compiler.
+        print(f"progress: warning: {skipped} verifier rows are SKIPPED (compiler not configured); "
+              f"the matched figures exclude them", file=sys.stderr)
     return results
 
 

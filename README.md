@@ -71,15 +71,23 @@ Requirements:
 - GNU MIPS little-endian binutils with R5900 support: `mipsel-linux-gnu-as` and
   `mipsel-linux-gnu-objcopy` (`binutils-mipsel-linux-gnu` on Debian/WSL).
 - The CodeWarrior PS2 toolchain `mwcps2-3.0.1b210-060308`, including `mwccps2.exe` and
-  `mwldps2.exe`. It is not stored in this repository.
-- Your own retail `SLUS_216.21`.
+  `mwldps2.exe`. It is a third-party package that this repository neither stores nor links to:
+  you supply it. Keep the package folder intact: it holds the FLEXlm DLLs (`LMGR326B.DLL`,
+  `LMGR8C.DLL`) the Windows executables load, and `mwldps2.exe` is looked up beside `mwccps2.exe`.
+  The toolchain table in [ci-byte-match.md](docs/ci-byte-match.md) names the public release the CI
+  draft downloads its pinned copy of this package from (and of ee-gcc 2.96, which only verifying the
+  CRI units needs).
+- Your own retail `SLUS_216.21`: the game's executable, an ELF of 9,096,860 bytes that sits in the
+  root of the disc (named by `BOOT2` in its `SYSTEM.CNF`). Copy that one file out of your disc or
+  disc image with any tool that reads PS2 discs; the disc image itself is not used.
 
 ```sh
 git clone https://github.com/Megami-Decomps/p3fes-decomp.git
 cd p3fes-decomp
 python -m pip install -r requirements.txt
 
-# Point the ignored local config at your toolchain and your executable:
+# Point the ignored local config at your toolchain and your executable
+# (JSON: use forward slashes, or double the backslashes):
 cat > tools/verify_config.local.json <<'JSON'
 { "mwcc": "path/to/mwcps2-3.0.1b210-060308/mwccps2.exe",
   "retail_elf": "path/to/your/SLUS_216.21" }
@@ -97,7 +105,15 @@ assembles the rest of the image, links, splices into the retail ELF wrapper and 
 and prints `build/SLUS_216.21: FAILED` otherwise. Re-run `configure.py` after adding or
 removing a source file or changing a `NONMATCHING` marker.
 
-For one function's claim, run `python tools/verify.py <file.c>`. [Building](docs/building.md)
+A successful `ninja` ends with `loadable image sha1: ... OK` and `SLUS_216.21 sha1: ... OK`.
+A first `configure.py` took about 2 minutes and a first `ninja -j2` about 13 minutes on a Windows
+host with the binutils run through WSL (building.md describes a native build, about 5 minutes).
+
+For one function's claim, run `python tools/verify.py <file.c>`. Without arguments it checks every
+function. A clone that has only the b210 compiler (the quickstart) cannot compile the CRI ADX units,
+which need ee-gcc 2.96 ([toolchain](docs/toolchain.md)): their functions report `SKIPPED`, which is
+not a failure and never a match, and `verify.py` exits 0 when everything it could compile matches or
+is a known `NONMATCHING`. [Building](docs/building.md)
 lists every target, the generated files and checksum troubleshooting; the
 [toolchain notes](docs/toolchain.md) explain the compilers, the assembler and the units built
 by other tools.
@@ -111,7 +127,8 @@ still produces a byte-identical executable.
 
 A change is merged only when every gate is green: `python tools/verify.py` (no status
 changes elsewhere), `ninja plausibility`, `ninja lint`, `ninja reloc`, `ninja literals`,
-`ninja defuse`, and `python configure.py && ninja` for the checksum.
+`ninja defuse`, `ninja data`, and `python configure.py && ninja` for the checksum
+([Building](docs/building.md#gates-on-a-clone-without-the-extra-compilers) says what they do without ee-gcc).
 
 The [documentation index](docs/README.md) lists every reference, including
 [reading progress](docs/progress.md), the [matching levers](docs/matching-levers.md), the

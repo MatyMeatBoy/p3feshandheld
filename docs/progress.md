@@ -27,7 +27,8 @@ means writing the compiler runtime's own source; they stay `INCLUDE_ASM`/`NONMAT
 
 `tools/verify.py` compiles each marked function with its unit's compiler and flags, compares
 the bytes with retail and reports one of `MATCH`, `NONMATCHING`, `STALE_NONMATCHING`,
-`SIZE_MISMATCH`, `STUB` or `WRONG_SYMBOL`. Relocation fields are masked in the comparison, so
+`SIZE_MISMATCH`, `STUB`, `WRONG_SYMBOL` or, for a unit whose compiler is not configured on the machine
+that made the report, `SKIPPED`. Relocation fields are masked in the comparison, so
 the reloc gate covers what the byte comparison cannot (see [Building](building.md)). Only
 `MATCH` counts as matching; a `NONMATCHING` body is a useful draft, not a match.
 
@@ -65,10 +66,9 @@ From the committed [`progress/metrics.json`](../progress/metrics.json):
 | Essential (`config/function_scope.json`) | 8,289 | 8,183 (98.721%) | 8,182 (98.709%) |
 | Whole executable | 14,048 (14,047 with a verifier row) | 10,188 (72.523%) | 9,337 (66.465%) |
 
-Essential statuses: 8,183 `MATCH`, 105 `NONMATCHING` and 1 `SIZE_MISMATCH`. Whole-executable
-statuses: 10,188 `MATCH`, 3,856 `NONMATCHING`, 1 `SIZE_MISMATCH` and 2 `STUB`. Matched body
-bytes (the compiled object sizes, not the retail windows) are 3,417,396 in the essential scope
-and 3,526,000 executable-wide.
+Essential statuses: 8,183 `MATCH` and 106 `NONMATCHING`. Whole-executable statuses: 10,188
+`MATCH`, 3,857 `NONMATCHING` and 2 `STUB`. Matched body bytes (the compiled object sizes, not
+the retail windows) are 3,417,396 in the essential scope and 3,526,000 executable-wide.
 
 ## Regenerating the snapshots
 

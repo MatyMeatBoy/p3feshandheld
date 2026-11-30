@@ -60,5 +60,5 @@ jobs:
           echo "GNU as R5900 ok"
 
   # The full byte-match build (the real compiler and the retail executable, neither of which can be published) is
-  # byte-match.yml: it builds on a GitHub-hosted runner with the executable fetched from a private repository, and is
-  # disabled until docs/ci-byte-match.md has been followed.
+  # byte-match.yml: it builds on a GitHub-hosted runner with the executable fetched from a private repository, and
+  # runs while the repository variable P3_BYTE_MATCH is "true" (docs/ci-byte-match.md).

@@ -85,10 +85,15 @@ binaries in the machine-local `tools/verify_config.local.json` (gitignored):
 }
 ```
 
-A unit that names a compiler with no configured binary is an error, never a
-silent fallback to b210 (that would score its functions against the wrong
-compiler). `python tools/verify.py --skip-nondefault-units` omits such units on a
-machine without the extra compilers.
+A unit that names a compiler with no configured binary is never compiled with b210 (that would
+score its functions against the wrong compiler): `tools/toolchain.py` raises `CompilerNotConfigured`
+when asked to compile it, and `tools/verify.py` reports its functions `SKIPPED` (not a failure, never a
+match). `python tools/verify.py --skip-nondefault-units` leaves such units out of the report
+instead. Neither extra compiler is distributed with or linked from this repository (the toolchain table in [ci-byte-match.md](ci-byte-match.md) names the public release the CI
+draft downloads its pinned copies from), and the default
+`ninja` build does not need them: only mwcc units link as C (see
+[Building](building.md#gates-on-a-clone-without-the-extra-compilers)); only verifying and auditing the CRI
+units does.
 
 * **b119** (unused at present) needs the FLEXlm DLLs next to it on Windows (copy `LMGR326B.DLL` and
   `LMGR8C.DLL` from the b210 install).

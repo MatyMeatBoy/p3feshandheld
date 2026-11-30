@@ -95,6 +95,14 @@ typedef struct FldReaperWork
     s32 spawned;   // 0x14
 } FldReaperWork;
 
+// 12 bytes. Task data of the enemy material animation task (K_FldUnit_CreateEnemyMaterialAnimTask)
+typedef struct FldEnemyMaterialAnimWork
+{
+    s32 unk_00;    // 0x00
+    Model* model;  // 0x04. The enemy model whose colour is pulsed
+    s32 frame;     // 0x08. 0..0x1e, the phase of the pulse
+} FldEnemyMaterialAnimWork;
+
 // 20 bytes. Task data of the status effect task of a party member (K_FldUnit_CreateBadstatCtlTask)
 typedef struct FldUnitStatusWork
 {

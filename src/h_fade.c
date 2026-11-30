@@ -880,7 +880,7 @@ u32 H_Fade_IsFadeOutDone()
 static HsndChannel sChannels[16];
 static HsndSlotWork sSlotWork[HSND_SLOT_COUNT];
 static HsndBackendControl sBackendControls[HSND_CHANNEL_COUNT];
-extern u32 uGpffffb21c;
+extern u32 gSndBgmVoiceDuck;
 static void* sChannelData0[HSND_CHANNEL_COUNT];
 static u32 sChannelData1[HSND_CHANNEL_COUNT];
 static void* sChannelData2[HSND_CHANNEL_COUNT];
@@ -1134,7 +1134,7 @@ void func_00108740(void)
         sChannels[j].state = HSND_CHANNEL_INACTIVE;
         sChannels[j].resetId = HSND_BGM_NONE;
     }
-    uGpffffb21c = 0;
+    gSndBgmVoiceDuck = 0;
 }
 #pragma opt_loop_invariants reset
 

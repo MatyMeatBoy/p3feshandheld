@@ -10,11 +10,22 @@ You need, besides the tools the README lists:
 
 - `tools/verify_config.local.json` (ignored) naming `mwcc` (`mwccps2.exe`) and
   `retail_elf` (your `SLUS_216.21`), or the `P3_MWCC` / `P3_RETAIL_ELF`
-  environment variables. `mwldps2.exe` is looked up beside `mwccps2.exe`.
+  environment variables. The paths are JSON strings: write them with forward slashes
+  (`C:/tools/mwcps2-3.0.1b210-060308/mwccps2.exe`) or double the backslashes. `mwldps2.exe` is looked up beside
+  `mwccps2.exe`.
+- The CodeWarrior package is third-party and is not distributed with or linked from this repository. Use
+  it from its own folder, which holds the FLEXlm DLLs `LMGR326B.DLL` and `LMGR8C.DLL` the Windows
+  executables load; keep them together (`.gitignore` lists the same two DLLs at the repository root, the one
+  other place a copy has been kept).
+- `retail_elf` is the game's executable itself (9,096,860 bytes, SHA-1 `3929cd7c02be944f25ec6b924e5f1eab9bc5e9cb`),
+  the `SLUS_216.21` file in the root of the disc, not a disc image. Anywhere on disk works; the repository never
+  copies or commits it (`image.bin` is extracted from it into the working tree and is gitignored).
 - `mipsel-linux-gnu-as` and `mipsel-linux-gnu-objcopy`. If they are not on
-  `PATH`, the Debian WSL distribution is used; `P3_AS`, `P3_OBJCOPY` and
+  `PATH`, the Debian WSL distribution is used (the distribution must be named `Debian`, or set
+  `P3_WSL_DISTRO`, and must have the tools: `sudo apt install binutils-mipsel-linux-gnu` inside it);
+  `P3_AS`, `P3_OBJCOPY` and
   `P3_WSL_DISTRO` override that, as do `p3_as` / `p3_objcopy` keys in
-  `tools/verify_config.local.json`. A native Windows build avoids WSL's per-call start-up
+  `tools/verify_config.local.json`. Through WSL a first `ninja -j2` took about 13 minutes. A native Windows build avoids WSL's per-call start-up
   (a full from-scratch build takes about 5 minutes): build GNU binutils 2.44 under MSYS2
   MINGW64 with `configure --target=mipsel-linux-gnu --disable-nls --disable-werror
   --disable-gdb --disable-sim --disable-gprofng MAKEINFO=true` and
@@ -76,7 +87,7 @@ directory like `C:/some dir/Persona 3 Decomp`.
 | `ninja objdiff` | `python tools/gen_objdiff.py` (objdiff inputs and `objdiff.json`) |
 | `ninja progress` | `python tools/progress.py` |
 | `ninja report` | writes `build/linked_report.json`, then `python tools/progress.py --linked-report ...` |
-| `ninja plausibility` | `python tools/plausibility_audit.py --gate --unions --unions2 --puns --launder --pragmas --rwslots` |
+| `ninja plausibility` | `python tools/plausibility_audit.py --gate --callcast --unions --unions2 --puns --launder --pragmas --rwslots` |
 | `ninja names` | `python tools/name_audit.py --gate` — every first-party name has provenance in `config/name_sources.txt`, and no address is registered under two names (`tools/name_dupes.py --gate`, `config/name_dupes_allowlist.txt`) ([naming](naming.md)) |
 | `ninja reloc` | `python tools/reloc_audit.py --report build/verify.json --gate` |
 | `ninja literals` | `python tools/literal_audit.py --report build/verify.json --gate` |
@@ -122,6 +133,25 @@ comparison cannot see:
   matches in a fresh compile reports `STALE`, which fails the gate until the report is regenerated.
 - `ninja` (the checksum check): the spliced image must match retail's SHA-1.
 
+### Gates on a clone without the extra compilers
+
+The default build needs only the b210 compiler: only mwcc units link as C, and the units that name another
+compiler (the 120 CRI ADX units under `src/cri/libadxe`, `src/cri/re4` and `src/cri/p4`, built with ee-gcc 2.96,
+[toolchain.md](toolchain.md)) come from retail's bytes, so `ninja` never runs it. `tools/verify.py` and the gates
+that read its report would compile every unit, so they treat a unit whose compiler is not configured as skipped:
+
+- `python tools/verify.py` reports the functions of such a unit as `SKIPPED` ("is built with ee-gcc2.96 ... which
+  is not configured"). They stay rows of the report (the totals do not change), are never counted as matches, and
+  do not fail the run: the exit status is 0 while every other row is `MATCH`, `STUB` or `NONMATCHING`. A real
+  compile failure is still `COMPILE_ERROR`. `--skip-nondefault-units` leaves those units out of the report instead.
+- `ninja reloc` and `ninja literals` read `build/verify.json` (they do not regenerate it, so write it first:
+  `python tools/verify.py --json build/verify.json`). The literal audit leaves out the units whose compiler is
+  not configured and prints how many it left out; it audits the rest.
+- `ninja lint`, `ninja plausibility`, `ninja names`, `ninja defuse`, `ninja data`, `ninja test` and `ninja` itself
+  need no other compiler (all of them passed on a clean clone with only b210 configured).
+- `tools/progress.py` counts the skipped rows as rows and never as matches, and warns when a report has any:
+  the published figures come from a machine that has every compiler.
+
 The tool targets always run; they are not cached. `ninja -t clean` removes the
 build outputs but keeps `build.ninja`. `python tools/build.py --help` lists the
 direct stages (`--progress-report PATH`, `--setup-only`).
@@ -150,7 +180,9 @@ elf + image.bin ──splice──▶ build/SLUS_216.21 ──check──▶ bui
   candidates are reachable from the default target, so a work-in-progress file with a
   compile error does not break `ninja` until it has a marker. Header dependencies come from `mwcc -make`
   (the unit's own compiler and flags), with a scan of the `#include` lines as the
-  fallback for units that are not compiled by mwcc.
+  fallback for units that are not compiled by mwcc. Under wibo `mwcc -make` names the repository's headers on
+  drive `Z:` (`Z:\home\u\p3\include\x.h`, wibo's spelling of `/`); `parse_make_rule` maps that form, and only
+  that, back to the Linux path, so the depfile names files ninja can find and a second `ninja` has no work.
 - **eligibility.** Builds the object the linker would take (the analysis object with
   `NONMATCHING` code replaced by retail's, then `tools/elfstrip.py`), compares each function
   in it with retail, requires its code runs laid out on the retail addresses, resolvable

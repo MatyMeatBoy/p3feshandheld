@@ -1537,11 +1537,28 @@ def publish_text(path, text):
     return publish(path, text.encode("utf-8"))
 
 
-def parse_make_rule(text):
+WIBO_ROOT_DRIVE = re.compile(r"^[Zz]:[\\/]")
+
+
+def wibo_posix_path(path, posix=None):
+    r"""A path mwcc printed under wibo, as the Linux path it names.
+
+    wibo maps the Linux root directory to drive Z:, so a header at /home/u/p3/include/x.h comes back as
+    `Z:\home\u\p3\include\x.h`. Only that drive form is translated, and only on a POSIX host: on Windows Z: is
+    an ordinary drive, and any other path (relative, `C:\...`, `/...`) is returned as it is."""
+    if posix is None:
+        posix = os.name != "nt"
+    if posix and WIBO_ROOT_DRIVE.match(path):
+        return "/" + path[3:].replace("\\", "/")
+    return path
+
+
+def parse_make_rule(text, posix=None):
     """Header paths from a `mwcc -make` rule (one backslash-continued path per line).
 
     mwcc writes native paths and does not escape spaces, so the rule is read
-    line by line rather than split on whitespace."""
+    line by line rather than split on whitespace. Under wibo its absolute paths are on
+    drive Z: (wibo_posix_path), which ninja would not find, so every header would look missing."""
     deps, started = [], False
     for line in text.splitlines():
         s = line.strip()
@@ -1551,7 +1568,7 @@ def parse_make_rule(text):
             started, s = True, s.split(": ", 1)[1].strip()
         s = s.rstrip("\\").strip()
         if s:
-            deps.append(s)
+            deps.append(wibo_posix_path(s, posix))
     return deps
 
 

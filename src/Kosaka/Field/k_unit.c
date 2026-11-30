@@ -2540,14 +2540,14 @@ KwlnTask* K_FldUnit_CreateEnemyPopSchedulerTask(KwlnTask* parent)
 // FUN_001d3790
 u32 func_001d3790(KwlnTask* task)
 {
-    s32* work;
+    FldReaperWork* work;
 
-    work = (s32*)task->workData;
+    work = (FldReaperWork*)task->workData;
     if (gMtScene->fldMajorId == 0xe && gMtScene->fldMinorId == 5)
     {
         return 1;
     }
-    if (work[0] == 2)
+    if (work->state == 2)
     {
         return 1;
     }
@@ -2559,7 +2559,7 @@ void func_001d37f0(KwlnTask* task, u32 value)
 {
     if (task != NULL)
     {
-        ((s32*)task->workData)[1] = value;
+        ((FldReaperWork*)task->workData)->unk_04 = value;
     }
 }
 
@@ -2568,7 +2568,7 @@ void func_001d3810(KwlnTask* task, u32 value)
 {
     if (task != NULL)
     {
-        ((s32*)task->workData)[2] = value;
+        ((FldReaperWork*)task->workData)->unk_08 = value;
     }
 }
 
@@ -2580,7 +2580,7 @@ s32 func_001d3830(KwlnTask* task)
     s32 result;
 
     result = -1;
-    if (((s32*)task->workData)[3] == 0)
+    if (((FldReaperWork*)task->workData)->limit == 0)
     {
         result = -1;
     }
@@ -2603,12 +2603,12 @@ s32 func_001d3830(KwlnTask* task)
 // FUN_001d38a0
 s32 func_001d38a0(KwlnTask* task)
 {
-    s32* work;
+    FldReaperWork* work;
     s32 remaining;
 
-    work = (s32*)task->workData;
-    remaining = work[3];
-    remaining -= (s32)((u32)work[4] / 0x1e);
+    work = (FldReaperWork*)task->workData;
+    remaining = work->limit;
+    remaining -= (s32)(work->elapsed / 0x1e);
     return remaining < 0 ? 0 : remaining;
 }
 
@@ -2653,7 +2653,7 @@ void func_001d38d0(KwlnTask* task, s32 multiplier)
 // FUN_001d39c0
 void func_001d39c0(KwlnTask* task)
 {
-    s32* work;
+    FldReaperWork* work;
     RwV3d spawnPos;
     RwV3d* spawnPosPtr;
     RwV3d position;
@@ -2661,7 +2661,7 @@ void func_001d39c0(KwlnTask* task)
     f32 y;
     f32 z;
 
-    work = (s32*)task->workData;
+    work = (FldReaperWork*)task->workData;
     position = func_00452010();
     spawnPosPtr = &spawnPos;
     x = position.x;
@@ -2671,27 +2671,27 @@ void func_001d39c0(KwlnTask* task)
     spawnPos.y = y;
     spawnPos.z = z;
     K_FldUnit_CreateReaper(1, spawnPosPtr);
-    work[5]++;
-    work[0] = 1;
+    work->spawned++;
+    work->state = 1;
 }
 #pragma pop
 
 // FUN_001d3a30
 void* K_FldUnit_UpdateEnemyMaterialAnimTask(KwlnTask* task)
 {
-    s32* work;
+    FldEnemyMaterialAnimWork* work;
     f32 phase;
     RwRGBA color;
 
-    work = (s32*)task->workData;
-    phase = sinf(gPI2 * (f32)work[2] / 30.0f);
+    work = (FldEnemyMaterialAnimWork*)task->workData;
+    phase = sinf(gPI2 * (f32)work->frame / 30.0f);
     color.r = (u8)(phase * 100.0f + 120.0f);
     color.g = (u8)(80.0f - phase * 30.0f);
     color.b = (u8)(phase * 40.0f + 120.0f);
     color.a = 0xff;
-    work[2]++;
-    if (work[2] > 0x1e) work[2] = 0;
-    mdlSetColor((void*)work[1], &color);
+    work->frame++;
+    if (work->frame > 0x1e) work->frame = 0;
+    mdlSetColor(work->model, &color);
     return NULL;
 }
 
@@ -2704,17 +2704,17 @@ void K_FldUnit_DestroyEnemyMaterialAnimTask(KwlnTask* task)
 // FUN_001d3c40
 KwlnTask* K_FldUnit_CreateEnemyMaterialAnimTask(KwlnTask* parent, Model* model)
 {
-    s32* work;
+    FldEnemyMaterialAnimWork* work;
     KwlnTask* task;
 
-    work = (s32*)RwCalloc(1, 0x0c, 0x40000);
+    work = (FldEnemyMaterialAnimWork*)RwCalloc(1, 0x0c, 0x40000);
     if (work == NULL)
     {
         return NULL;
     }
     task = (KwlnTask*)kwlnTaskCreateWithAutoPriority(parent, 10, sEnemyMaterialAnimTaskName,
                                     K_FldUnit_UpdateEnemyMaterialAnimTask, K_FldUnit_DestroyEnemyMaterialAnimTask, work);
-    work[1] = (s32)model;
+    work->model = model;
     return task;
 }
 
@@ -2812,17 +2812,17 @@ void K_FldUnit_DestroyBadstatCtlTask(KwlnTask* task)
 // FUN_001d40e0
 KwlnTask* K_FldUnit_CreateBadstatCtlTask(KwlnTask* parent, FldUnit* unit)
 {
-    s32* work;
+    FldUnitStatusWork* work;
     KwlnTask* task;
 
-    work = (s32*)RwCalloc(1, 0x14, 0x40000);
+    work = (FldUnitStatusWork*)RwCalloc(1, 0x14, 0x40000);
     if (work == NULL)
     {
         return NULL;
     }
     task = (KwlnTask*)kwlnTaskCreateWithAutoPriority(parent, 10, sBadstatCtlTaskName,
                                     K_FldUnit_UpdateBadstatCtlTask, K_FldUnit_DestroyBadstatCtlTask, work);
-    work[1] = (s32)unit;
+    work->unit = unit;
     return task;
 }
 

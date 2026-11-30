@@ -13,6 +13,7 @@
 #include "h_cdvd.h"
 #include "Script/scrScriptProcess.h"
 #include "Script/scr.h"
+#include "Battle/btlAICommand.h"
 #include "dds3Process.h"
 #include "rw/rwcore.h"
 #include "Battle/btlBossTwinTypes.h"
@@ -40,7 +41,6 @@ s32 FUN_00301750(DatUnit* unit, u32 buffIndex);
    argument to double, emitting fptodp calls retail does not make. */
 
 /* Absolute vtable aliases preserve the retail address materialization. */
-extern ScrHeader* DAT_007ce4d0;
 /* W442: FUN_002fd2e0 indexes the battle work block through its own extern
  * declaration of the same object; that separate declaration is what reproduces
  * retail's relocation there. Measured nd 200 -> 62 at 448/448B. */
@@ -2429,7 +2429,7 @@ s32 FUN_002fd2e0(BtlAction* action, u16 kind)
         prcdIdx = gBtl->bossFile[2];
         break;
     }
-    task = scrCreateTaskFromHeader(gBtl->btlTask->priority - 1, DAT_007ce4d0, prcdIdx);
+    task = scrCreateTaskFromHeader(gBtl->btlTask->priority - 1, gBtlEcAiScript, prcdIdx);
     func_0035c1a0(task, gBtl->actionList.head);
     scr = dds3GetProcessWorkData(task);
     if (scr->mesHandleIdx >= 0)

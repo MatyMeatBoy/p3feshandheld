@@ -5,6 +5,7 @@ import hashlib
 import importlib.util
 import io
 import json
+import os
 import sys
 import tempfile
 import unittest
@@ -76,6 +77,58 @@ class DependencyTests(unittest.TestCase):
             "C:\\Program Files\\Persona 3\\include\\Battle\\btlFade.h",
             "C:\\Program Files\\Persona 3\\include\\Utils.h",
         ])
+
+    WIBO_RULE = (
+        "### mwccps2.exe Usage Warning:\n"
+        "#   Environment variable 'MWCIncludes' not found\n"
+        "btlFade.o: src\\Battle\\btlFade.c \\\n"
+        "\tZ:\\home\\runner\\work\\p3\\p3\\include\\Battle\\btlFade.h \\\n"
+        "\tZ:\\home\\runner\\work\\p3\\p3\\include\\Utils.h \n"
+    )
+
+    def test_wibo_root_drive_paths_become_linux_paths_on_a_posix_host(self) -> None:
+        self.assertEqual(build.parse_make_rule(self.WIBO_RULE, posix=True), [
+            "src\\Battle\\btlFade.c",
+            "/home/runner/work/p3/p3/include/Battle/btlFade.h",
+            "/home/runner/work/p3/p3/include/Utils.h",
+        ])
+
+    def test_only_the_root_drive_is_translated(self) -> None:
+        for path in ("C:\\Program Files\\p3\\include\\Utils.h", "D:\\p3\\a.h", "src\\Battle\\btlFade.c",
+                     "include/Utils.h", "/home/u/p3/include/Utils.h", "ZZ:\\a.h", "Z:a.h", "\\Z:\\a.h"):
+            with self.subTest(path=path):
+                self.assertEqual(build.wibo_posix_path(path, posix=True), path)
+        self.assertEqual(build.wibo_posix_path("z:/home/u/a.h", posix=True), "/home/u/a.h")
+        self.assertEqual(build.wibo_posix_path("Z:\\a b\\c.h", posix=True), "/a b/c.h")
+
+    def test_on_windows_z_is_an_ordinary_drive(self) -> None:
+        self.assertEqual(build.parse_make_rule(self.WIBO_RULE, posix=False), [
+            "src\\Battle\\btlFade.c",
+            "Z:\\home\\runner\\work\\p3\\p3\\include\\Battle\\btlFade.h",
+            "Z:\\home\\runner\\work\\p3\\p3\\include\\Utils.h",
+        ])
+
+    def test_the_default_follows_the_host(self) -> None:
+        expected = build.parse_make_rule(self.WIBO_RULE, posix=os.name != "nt")
+        self.assertEqual(build.parse_make_rule(self.WIBO_RULE), expected)
+
+    @unittest.skipIf(sys.platform == "win32", "wibo is a Linux host program; its Z: paths only reach a POSIX tree")
+    def test_wibo_headers_in_the_repository_are_repository_relative_dependencies(self) -> None:
+        """What ninja reads from the depfile: the headers named by wibo are the repository's own files."""
+        with _scratch() as temporary:
+            root = Path(temporary).resolve()
+            (root / "include").mkdir()
+            (root / "include" / "a.h").write_text("int a;\n")
+            (root / "u.c").write_text('#include "a.h"\n')
+            wibo_header = "Z:" + (root / "include" / "a.h").as_posix().replace("/", "\\")
+            output = f"u.o: u.c \\\n\t{wibo_header} \n"
+            config = {"mwcc": "/tc/mwccps2.exe", "compile_flags": []}
+            argv = lambda c, src, out: ["/tc/mwccps2.exe", "-c", str(src), "-o", str(out)]
+            with mock.patch.object(build, "REPO", root), \
+                    mock.patch.object(build, "compile_argv", argv), \
+                    mock.patch.object(build.subprocess, "run", lambda *a, **k: mock.Mock(returncode=0, stdout=output)):
+                deps = build.unit_dependencies(config, root / "u.c")
+            self.assertEqual(deps, ["u.c", "include/a.h"])
 
     def test_depfile_escapes_spaces_for_ninja(self) -> None:
         with tempfile.TemporaryDirectory() as temporary:

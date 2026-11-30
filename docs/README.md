@@ -8,7 +8,7 @@ See the [project README](../README.md) for the supported version and the quickst
   gates and the recovery workflow.
 - [Reading progress](progress.md): what the matching and linked badges count and how to
   regenerate them.
-- [Byte-match CI](ci-byte-match.md): the draft workflow that rebuilds the image with the real
+- [Byte-match CI](ci-byte-match.md): the workflow that rebuilds the image with the real
   compiler and checks the published progress figures against the build, its pinned toolchain and
   what to set up before enabling it.
 - [Glossary](glossary.md): the shorthand used by the tools and the rest of `docs/`.

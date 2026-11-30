@@ -39,6 +39,7 @@
 #include "Battle/btlBossElizabeth.h"
 #include "Battle/btlEfficacy.h"
 #include "Script/scrScriptProcess.h"
+#include "Battle/btlAICommand.h"
 typedef struct
 {
   u32 result;
@@ -152,7 +153,6 @@ extern const RwV3d sBtlVoiceCamStartAtByTarget[];
 extern const RwV3d sBtlVoiceCamEndAtByTarget[];
 extern s16 DAT_007cc9e8[3];
 extern BtlBossScript* gBtlBossScripts;
-extern u32 DAT_007ce4d0;
 extern f32 fBtlVoiceCameraTableDuration;
 extern BtlAction* FUN_0029a1d0();
 extern u32 FUN_0029a320(BtlAction* action);
@@ -167,7 +167,6 @@ extern f32 gBtlCameraFovDefault;
 extern f32 func_002d1f30(RtQuat *, RtQuat *);
 extern void btlTargetPositionToCell(s16* outX, s16* outZ, f32* position);
 extern void FUN_002d7890(BtlAction* action, u32 mode);
-extern u32 FUN_0035c090();
 /* Old-style on purpose: retail calls btlCameraSelectMode without the camera argument (the prototype in btlCamera.h rejects that call). */
 extern u32 FUN_002a7830();
 /* Old-style on purpose (measured, func_002f3190 nd 11): a u16 return (datCalcGetMaxHp) and a u16 parameter (datCalcSetHp) add the andi retail does not have here. */
@@ -222,7 +221,7 @@ extern f32 DAT_00699268[];
 extern f32 gSflPanelGlowPulse;
 extern BtlVoiceEntry* gDatFusionSpellRecipes;
 extern u32 iGpffffb810;
-extern u32 uGpffffb21c;
+extern u32 gSndBgmVoiceDuck;
 extern u32 FUN_0010a720();
 extern u32 FUN_0010a770();
 extern KwlnTask* func_001166a0();
@@ -520,7 +519,7 @@ void btlVoice002e2f30(void)
   memset(&gBtl->voicePlayback, 0, sizeof(gBtl->voicePlayback));
   gBtl->voicePlayback.bank = 3;
   gBtl->voicePlayback.idBank = 0;
-  uGpffffb21c = 1;
+  gSndBgmVoiceDuck = 1;
   return;
 }
 
@@ -541,7 +540,7 @@ void func_002e2f80(void)
     gBtl->voicePlayback.idBuffer = 0;
     gBtl->voicePlayback.idFlags &= 0xfffe;
   }
-  uGpffffb21c = 0;
+  gSndBgmVoiceDuck = 0;
 }
 
 /* Removing this loses FUN_002f1d40 (MATCH nd0 -> MISMATCH nd14) - measured W161. */
@@ -9508,13 +9507,13 @@ void btlBoss002f6e00(void)
   }
 
   sprintf(value,"AI_EVENT_%03X_BTLSTART",gBtl->startInfo.enmUnits->encountId);
-  value3 = FUN_0035c090(DAT_007ce4d0,value);
+  value3 = scrFindPrcdIdxByName(gBtlEcAiScript, value);
   gBtl->bossFile[0] = value3;
   sprintf(value,"AI_EVENT_%03X_ACTSTART",gBtl->startInfo.enmUnits->encountId);
-  value3 = FUN_0035c090(DAT_007ce4d0,value);
+  value3 = scrFindPrcdIdxByName(gBtlEcAiScript, value);
   gBtl->bossFile[1] = value3;
   sprintf(value,"AI_EVENT_%03X_ACTEND",gBtl->startInfo.enmUnits->encountId);
-  value3 = FUN_0035c090(DAT_007ce4d0,value);
+  value3 = scrFindPrcdIdxByName(gBtlEcAiScript, value);
   gBtl->bossFile[2] = value3;
   gBtl->bossPakTask = 0;
   return;

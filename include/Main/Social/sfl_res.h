@@ -33,7 +33,7 @@ void sflResDrawIndexedMesh(u32* work, const f32* vertices);
 void sflResSetSpriteScale(void* work, const f32* value);
 void sflResSetSpriteRotation(void* work, const f32* value);
 void sflRes0020d6c0(void* work);
-void sflRes0020d710(u32* work);
+void sflRes0020d710(void* work);
 void sflRes0020d770(void* work, f32 value);
 void sflResInit(SflResourceManager* work);
 void sflResUpdate(void);

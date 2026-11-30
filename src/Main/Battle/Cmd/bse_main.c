@@ -19,65 +19,65 @@ extern int printf(const char* format, ...);
 // FUN_0021b670
 void bseRequestSelection(u32 request)
 {
-    u32* work;
+    BseSelectionWork* work;
     K_ASSERT(gBseMainWork != NULL, 0x1e);
     work = gBseMainWork;
-    work[1] = request;
+    work->request = request;
     bpRoot001fe510(request);
-    *work |= 1;
-    *work &= ~2u;
+    work->flags |= 1;
+    work->flags &= ~2u;
 }
 
 // FUN_0021b6f0
 u32 bseIsSelectionPending(void)
 {
     K_ASSERT(gBseMainWork != NULL, 0x1e);
-    return *gBseMainWork & 1;
+    return gBseMainWork->flags & 1;
 }
 
 // FUN_0021b740
 u32 bseWasSelectionCancelled(void)
 {
-    u32* work;
+    BseSelectionWork* work;
 
     K_ASSERT(gBseMainWork != NULL, 0x1e);
     work = gBseMainWork;
-    K_ASSERT(~*work & 1, 0x47);
-    return *work & 2;
+    K_ASSERT(~work->flags & 1, 0x47);
+    return work->flags & 2;
 }
 
 // FUN_0021b7c0
 u32 bseGetSelectionResult(void)
 {
-    u32* work;
+    BseSelectionWork* work;
 
     K_ASSERT(gBseMainWork != NULL, 0x1e);
     work = gBseMainWork;
-    K_ASSERT(~*work & 1, 0x4f);
-    return work[2];
+    K_ASSERT(~work->flags & 1, 0x4f);
+    return work->result;
 }
 
 // FUN_0021b830
 void bseCancelSelection(void)
 {
-    u32* work;
+    BseSelectionWork* work;
 
     K_ASSERT(gBseMainWork != NULL, 0x1e);
     work = gBseMainWork;
     sdkSndStartStream(0, 0, 0, 2);
-    *work |= 2;
-    *work &= ~1u;
+    work->flags |= 2;
+    work->flags &= ~1u;
 }
 
 // FUN_0021b8b0
 void bseCompleteSelection(u32 result)
 {
-    u32* work;
+    BseSelectionWork* work;
     K_ASSERT(gBseMainWork != NULL, 0x1e);
     work = gBseMainWork;
     printf("");
-    work[2] = result;
-    *work &= ~1u;
+    work->result = result;
+    work->flags &= ~1u;
 }
 
 

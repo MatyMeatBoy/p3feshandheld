@@ -1782,7 +1782,7 @@ KwlnTask* func_001f2080(const BrCardSetupParams* params)
     sflScriptInit(&work->scriptWork);
     sflCursor0025a110(work->cursorWork);
     func_001f58f0(&work->result);
-    func_00215a50(work->pselWork);
+    func_00215a50(&work->pselWork);
     sflPsel00260970(&work->overlay);
     sflCount0025b4a0(work->countWork);
     sflPersonaInit(work->personaWork);

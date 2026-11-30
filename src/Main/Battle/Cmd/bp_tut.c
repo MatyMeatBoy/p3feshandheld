@@ -339,13 +339,13 @@ void func_002510d0(void)
 
 void func_002518b0(s32 mode)
 {
-    u32* work;
+    BpTutWork* work;
     s16 flags[4];
 
     if (gBpTutWork == NULL) {
         K_Assert(sBpTutSourceFile, 0x39);
     }
-    work = (u32*)gBpTutWork;
+    work = (BpTutWork*)gBpTutWork;
     switch (mode) {
     case 0:
         datSetFlag(0x1307, 1);
@@ -365,10 +365,10 @@ void func_002518b0(s32 mode)
     flags[1] = 4;
     flags[2] = 2;
     flags[3] = 0;
-    work[4] = func_00110f80(0, *(s64*)flags);
-    work[1] = 0;
-    work[0] |= 1;
-    work[2] = mode;
+    work->task = (KwlnTask*)func_00110f80(0, *(s64*)flags);
+    work->phase = 0;
+    work->flags |= 1;
+    work->type = mode;
 }
 
 // FUN_002519D0

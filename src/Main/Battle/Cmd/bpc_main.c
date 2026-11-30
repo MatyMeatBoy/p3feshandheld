@@ -27,10 +27,6 @@ extern const char sBpcMainSourceFile[];
 typedef unsigned int uint;
 typedef unsigned int ulong;
 
-/* BPC state rooted at DAT_007CE320 / GP-0x49D0. */
-extern u32* DAT_007ce320;
-#define sBpcWork DAT_007ce320
-
 extern u32 func_002d20a0(const RwV3d *projected, RwV2d *screen);
 extern const char* func_001775a0(s16 id);
 
@@ -49,7 +45,6 @@ extern int printf(const char* format, ...);
 
 
 /* High-gap entry points; declarations keep cross-calls typed under MWCC. */
-void FUN_00242c40(u32*);
 void bpcAddSelectedUnit(u32);
 void bpcApplySelection(void);
 void bpcUpdateAffinitySprites(void);
@@ -78,12 +73,12 @@ void FUN_00242c60(void)
 {
     BpcWork* work;
 
-    K_ASSERT(sBpcWork != NULL, 0x97);
-    work = (BpcWork*)sBpcWork;
+    K_ASSERT(gBpcWork != NULL, 0x97);
+    work = gBpcWork;
     if ((work->flags & 2) != 0) {
         FUN_003b0170(work->descriptionLine);
     }
-    sBpcWork = NULL;
+    gBpcWork = NULL;
 }
 
 
@@ -107,11 +102,11 @@ void bpcUpdate(void)
     BpcUnitEntry *entry;
     RwV3d projected;
 
-    if (sBpcWork == NULL)
+    if (gBpcWork == NULL)
     {
         K_Assert(sBpcMainSourceFile, 0x97);
     }
-    work = (BpcWork *)sBpcWork;
+    work = gBpcWork;
     func_0021c3f0(2);
     func_0021c3f0(1);
     func_0021c3f0(5);
@@ -264,8 +259,8 @@ void func_00243150(void)
     /* The mode-specific and description sprites bind their rasters through their own hook pointers, set after
        the frame lookup (retail re-forms both addresses there instead of reusing the function-level ones). */
 
-    K_ASSERT(sBpcWork != NULL, 0x97);
-    work = (BpcWork*)sBpcWork;
+    K_ASSERT(gBpcWork != NULL, 0x97);
+    work = gBpcWork;
     orderAtlas = func_0021c3f0(2);
     statusAtlas = func_0021c3f0(1);
     cursorAtlas = func_0021c3f0(5);
@@ -505,11 +500,11 @@ void bpcAddSelectedUnit(u32 unitId)
 {
     BpcWork *work;
 
-    if (sBpcWork == NULL)
+    if (gBpcWork == NULL)
     {
         K_Assert(sBpcMainSourceFile, 0x97);
     }
-    work = (BpcWork *)sBpcWork;
+    work = gBpcWork;
     if ((s32)work->selectedCount >= 10)
     {
         K_Assert(sBpcMainSourceFile, 0x251);
@@ -538,8 +533,8 @@ void func_002441b0(u32 mode)
     s32 skillIndex;
     s32 j;
 
-    K_ASSERT(sBpcWork != NULL, 0x97);
-    work = (BpcWork*)sBpcWork;
+    K_ASSERT(gBpcWork != NULL, 0x97);
+    work = gBpcWork;
     func_0021c3f0(2);
     statusAtlas = func_0021c3f0(1);
     func_0021c3f0(5);
@@ -673,11 +668,11 @@ void bpcApplySelection(void)
     s32 count;
     s32 j;
 
-    if (sBpcWork == NULL)
+    if (gBpcWork == NULL)
     {
         K_Assert(sBpcMainSourceFile, 0x97);
     }
-    work = (BpcWork *)sBpcWork;
+    work = gBpcWork;
     if ((work->flags & 2) != 0)
     {
         FUN_003b0170(work->descriptionLine);
@@ -775,11 +770,11 @@ void bpcSelectUnit(u32 unitId)
     RwV3d projected;
     RwV2d screen;
 
-    if (sBpcWork == NULL)
+    if (gBpcWork == NULL)
     {
         K_Assert(sBpcMainSourceFile, 0x97);
     }
-    work = (BpcWork *)sBpcWork;
+    work = gBpcWork;
     if ((work->flags & 2) == 0)
     {
         K_Assert(sBpcMainSourceFile, 0x371);
@@ -886,11 +881,11 @@ u32 bpcGetSelectedUnitId(void)
 {
     BpcWork *work;
 
-    if (sBpcWork == NULL)
+    if (gBpcWork == NULL)
     {
         K_Assert(sBpcMainSourceFile, 0x97);
     }
-    work = (BpcWork *)sBpcWork;
+    work = gBpcWork;
     if ((work->flags & 2) == 0)
     {
         K_Assert(sBpcMainSourceFile, 0x3e1);
@@ -908,11 +903,11 @@ void bpcUpdateAffinitySprites(void)
     void*tex3;
     s32 match;
 
-    if (sBpcWork == NULL)
+    if (gBpcWork == NULL)
     {
         K_Assert(sBpcMainSourceFile, 0x97);
     }
-    work = (BpcWork *)sBpcWork;
+    work = gBpcWork;
     tex1 = func_0021c3f0(1);
     tex3 = func_0021c3f0(3);
     unit = func_001ff430(work->selectedIds[0]);
@@ -1033,11 +1028,11 @@ void bpcUpdateAffinitySprites(void)
 // FUN_002453D0
 void bpcSetSkillId(u16 skillId)
 {
-    if (sBpcWork == NULL)
+    if (gBpcWork == NULL)
     {
         K_Assert(sBpcMainSourceFile, 0x97);
     }
-    ((BpcWork *)sBpcWork)->skillId = skillId;
+    gBpcWork->skillId = skillId;
 }
 
 /* The original assignment and argument evaluation order requires both settings:
@@ -1060,10 +1055,10 @@ void bpcInitEntry(BpcUnitEntry* entry, u32 unitId)
     s32 i;
     RwV3d position;
 
-    if (sBpcWork == NULL) {
+    if (gBpcWork == NULL) {
         K_Assert(sBpcMainSourceFile, 0x97);
     }
-    work = (BpcWork*)sBpcWork;
+    work = gBpcWork;
     texOrder = func_0021c3f0(2);
     texStatus = func_0021c3f0(1);
     texCursor = func_0021c3f0(5);
@@ -1199,11 +1194,11 @@ void bpcPopulateEntries(void)
     s32 count;
     s32 mode;
 
-    if (sBpcWork == NULL)
+    if (gBpcWork == NULL)
     {
         K_Assert(sBpcMainSourceFile, 0x97);
     }
-    work = (BpcWork *)sBpcWork;
+    work = gBpcWork;
     battle = gBtl;
     if (battle == NULL)
     {
@@ -1256,11 +1251,11 @@ BpcUnitEntry *bpcFindEntryByUnitId(u32 unitId)
     s32 count;
     s32 entryUnitId;
 
-    if (sBpcWork == NULL)
+    if (gBpcWork == NULL)
     {
         K_Assert(sBpcMainSourceFile, 0x97);
     }
-    work = (BpcWork *)sBpcWork;
+    work = gBpcWork;
     i = 0;
     count = (s32)work->entryCount;
     for (; i < count; i++)
@@ -1272,7 +1267,7 @@ BpcUnitEntry *bpcFindEntryByUnitId(u32 unitId)
             break;
         }
     }
-    if (i >= (s32)((BpcWork *)sBpcWork)->entryCount)
+    if (i >= (s32)work->entryCount)
     {
         K_Assert(sBpcMainSourceFile, 0x55f);
     }
@@ -1289,11 +1284,11 @@ void bpcClassifyEntries(void)
     s32 i;
     BpcUnitEntry *entry;
 
-    if (sBpcWork == NULL)
+    if (gBpcWork == NULL)
     {
         K_Assert(sBpcMainSourceFile, 0x97);
     }
-    work = (BpcWork *)sBpcWork;
+    work = gBpcWork;
     func_0021c3f0(2);
     func_0021c3f0(1);
     selectedUnit = func_001ff430(work->selectedIds[0]);
@@ -1324,21 +1319,21 @@ void bpcClassifyEntries(void)
 void FUN_00245e00(void)
 
 {
-  if (sBpcWork == (uint *)0x0) {
+  if (gBpcWork == NULL) {
     K_Assert(sBpcMainSourceFile, 0x97);
   }
-  *sBpcWork = *sBpcWork | 0x80;
+  gBpcWork->flags = gBpcWork->flags | 0x80;
   return;
 }
 
 // FUN_00245E50
 void bpcClearFlag80(void)
 {
-    if (sBpcWork == NULL)
+    if (gBpcWork == NULL)
     {
         K_Assert(sBpcMainSourceFile, 0x97);
     }
-    ((BpcWork *)sBpcWork)->flags &= ~0x80u;
+    gBpcWork->flags &= ~0x80u;
 }
 
 /* Lead-sprite fade of a unit entry in the order list: the icon timer scales the transition fade. */
@@ -1487,8 +1482,8 @@ void bpcDraw(void)
     RwRGBA color;
 
 
-    K_ASSERT(sBpcWork != NULL, 0x97);
-    work = (BpcWork*)sBpcWork;
+    K_ASSERT(gBpcWork != NULL, 0x97);
+    work = gBpcWork;
     orderAtlas = func_0021c3f0(2);
     statusAtlas = func_0021c3f0(1);
     cursorAtlas = func_0021c3f0(5);

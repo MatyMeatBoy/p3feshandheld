@@ -15,7 +15,6 @@
 void opRoot00265b30(void);
 void opRoot00265bb0(void);
 void opRoot00266060(void);
-static GmRootWork* sWork; // 007ce388
 void gmRootStartOpeningTask(void);
 void gmRootStartCalendarTask(void);
 void func_0017d820(u32 arg);
@@ -43,31 +42,6 @@ extern void opFadeIn();
 extern void opFadeOut(void);
 extern void H_Fade_SetDuration(s16 duration);
 
-static inline KwlnTask* createTask(KwlnTask* parent)
-{
-    GmRootWork* work;
-    KwlnTask* task;
-
-    work = RwMalloc(sizeof(GmRootWork), rwMEMHINTDUR_GLOBAL);
-    task = kwlnTaskCreateWithAutoPriority(parent,
-                                          10,
-                                          "game root",
-                                          gmRootUpdateTask,
-                                          gmRootDestroyTask,
-                                          work);
-
-    work->flags = 0;
-    work->task = task;
-
-    sWork = work;
-
-    return task;
-}
-
-
-
-
-static u32* sOpRoot; // DAT_007ce388
 
 /* Work area of the opening/ending root task (0x4530 bytes, filled by opRootCreateTask). */
 typedef struct OpRootWork
@@ -76,9 +50,9 @@ typedef struct OpRootWork
     s32 mode;              // 0x0004
     KwlnTask* task;        // 0x0008
     KwlnTask* drawTask;    // 0x000c
-    KwlnTask* unk_0010;    // 0x0010
+    KwlnTask* unk_0010;    // 0x0010. The memory-card process task (FUN_00420340)
     KwlnTask* unk_0014;    // 0x0014
-    KwlnTask* unk_0018;    // 0x0018
+    KwlnTask* unk_0018;    // 0x0018. The config menu draw task
     KwlnTask* unk_001c;    // 0x001c
     u8  resWork[0x60];     // 0x0020
     u8  logoWork[0x120];   // 0x0080
@@ -91,10 +65,11 @@ typedef struct OpRootWork
     u32 stage;             // 0x4528. 8 title, 9 and 0x11 menu
     KwlnTask* unk_452c;    // 0x452c
 } OpRootWork;              // 0x4530
+static OpRootWork* sOpRoot; // 007ce388
 static u8 sMovieToggle;     // 007ce384. Alternates the two opening movies
 
 void func_00265030(void);
-u32 FUN_00420340(u32 value, u32 mode);
+KwlnTask* FUN_00420340(KwlnTask* parentTask, u32 mode);
 int H_Snd_GetCurrentBgmId(void);
 u8 H_Snd_PlayBgm(s16 id, s32 unused);
 void func_00269f50(void);
@@ -164,7 +139,7 @@ void opRoot00265030(void)
     RwRGBA color;
 
     K_ASSERT(sOpRoot != NULL, 0x9a);
-    work = (OpRootWork*)sOpRoot;
+    work = sOpRoot;
     if ((~work->flags & 1) == 0)
     {
         if ((work->flags & 2) && kwlnTaskExists(work->unk_0010) == 0)
@@ -552,62 +527,58 @@ void opRoot00265030(void)
 // FUN_00265b30
 void opRoot00265b30(void)
 {
-    u32* work;
-    u32 v;
+    OpRootWork* work;
 
     K_ASSERT(sOpRoot != NULL, 0x9a);
     work = sOpRoot;
     gMcSaveLoaded = 0;
     gMcOtherGameSaveMode = 0;
-    v = FUN_00420340(work[2], 0);
-    work[4] = v;
-    *work |= 2;
-    work[1] = 0xb;
+    work->unk_0010 = FUN_00420340(work->task, 0);
+    work->flags |= 2;
+    work->mode = 0xb;
 }
 
 // FUN_00265bb0
 void opRoot00265bb0(void)
 {
-    u32* work;
-    u32 v;
+    OpRootWork* work;
 
     K_ASSERT(sOpRoot != NULL, 0x9a);
     work = sOpRoot;
-    v = (u32)h_campSystemCreateConfigMenuDrawTask((KwlnTask*)work[2]);
-    work[6] = v;
-    *work |= 4;
-    work[1] = 0xe;
+    work->unk_0018 = h_campSystemCreateConfigMenuDrawTask(work->task);
+    work->flags |= 4;
+    work->mode = 0xe;
 }
 
 // FUN_00265c20
 u32 opRootCreateTask(KwlnTask* parent)
 {
     KwlnTask* task;
-    u32* work;
-    u32* root;
+    OpRootWork* work;
+    OpRootWork* root;
     KwlnTask* child;
     u8 color[4];
 
-    work = (u32*)H_Malloc(0x4530);
+    work = (OpRootWork*)H_Malloc(0x4530);
     task = kwlnTaskCreateWithAutoPriority(parent, 10, "op",
                         (KwlnTaskUpdateFunc)opRoot00265dc0, opRoot00265ef0, work);
     child = kwlnTaskInitEx("op draw", 0x106f, 1, 2,
                          (KwlnTaskUpdateFunc)opRoot00265e30, 0, 0);
-    work[3] = (u32)child;
+    work->drawTask = child;
     kwlnTaskAddChild(task, child);
-    work[0] = 0;
-    work[2] = (u32)task;
-    opResInit((OpResWork*)(work + 8));
-    opLogoInit(work + 0x20);
-    opTitleInit(work + 0x68);
-    opWaitInit(work + 0x47c);
-    opMenuInit(work + 0x8dc);
-    opFadeInit(work + 0x1100);
+    work->flags = 0;
+    work->task = task;
+    opResInit((OpResWork*)work->resWork);
+    opLogoInit(work->logoWork);
+    opTitleInit(work->titleWork);
+    opWaitInit(work->waitWork);
+    opMenuInit(work->menuWork);
+    opFadeInit(work->fadeWork);
     kwlnSetClearColor(0, 0, 0, 0xff);
-    sWork = (GmRootWork*)work;
+    sOpRoot = work;
     K_ASSERT(work != NULL, 0x9a);
-    root = (u32*)sWork;
-    root[0x1148] = 0;
+    root = sOpRoot;
+    root->unk_4520 = 0;
     color[0] = 0;
     color[1] = 0;
     color[2] = 0;
@@ -618,8 +589,8 @@ u32 opRootCreateTask(KwlnTask* parent)
     H_Fade_SetType(5);
     H_Fade_SetDuration(10);
     opResRequestLogo();
-    root[1] = 0;
-    *root |= 1;
+    root->mode = 0;
+    root->flags |= 1;
     return (u32)task;
 }
 
@@ -628,7 +599,7 @@ u32 opRoot00265dc0(void)
 {
     func_00265030();
     K_ASSERT(sOpRoot != NULL, 0x9a);
-    if ((*sOpRoot & 1) != 0) {
+    if ((sOpRoot->flags & 1) != 0) {
         return 0;
     }
     return -1;
@@ -640,7 +611,7 @@ u32 opRoot00265e30(void)
     OpRootWork* work;
 
     K_ASSERT(sOpRoot != NULL, 0x9a);
-    work = (OpRootWork*)sOpRoot;
+    work = sOpRoot;
     if (work->mode != 5 && (~work->flags & 1) == 0)
     {
         func_00269f50();
@@ -681,7 +652,7 @@ void opRoot00265f80(void)
     s32 state;
 
     K_ASSERT(sOpRoot != NULL, 0x9a);
-    root = (OpRootWork*)sOpRoot;
+    root = sOpRoot;
     FUN_00108f70();
     opResDestroyTitle();
     state = (s32)root->stage;
@@ -711,7 +682,7 @@ void opRoot00266060(void)
     OpRootWork* work;
 
     K_ASSERT(sOpRoot != NULL, 0x9a);
-    work = (OpRootWork*)sOpRoot;
+    work = sOpRoot;
     if (H_Snd_GetCurrentBgmId() != 0x36) {
         H_Snd_PlayBgm(0x36, 1);
     }
@@ -740,7 +711,7 @@ void opRoot002660d0(void)
     OpRootWork* work;
 
     K_ASSERT(sOpRoot != NULL, 0x9a);
-    work = (OpRootWork*)sOpRoot;
+    work = sOpRoot;
     if (H_Snd_GetCurrentBgmId() != 0x36) {
         H_Snd_PlayBgm(0x36, 1);
     }
