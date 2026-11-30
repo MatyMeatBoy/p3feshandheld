@@ -95,6 +95,26 @@ checks the committed snapshots and every figure README.md and this page quote; C
 clean checkout. Treat the numbers as a snapshot and rerun the commands rather than trusting a
 table or a badge's cached text.
 
+## Checking the snapshots against a build
+
+`progress/` is written from a build on one machine, so a second machine with the retail
+executable and the compiler can check it. `tools/progress.py --check-dir` measures the two reports
+exactly as `--write-dir` does and compares what it measured with the committed snapshot instead of
+writing it:
+
+```sh
+python tools/progress.py --report build/verify_report.json --linked-report build/linked_report.json \
+    --check-dir progress --readme README.md
+```
+
+It compares every file of the directory (the matched and linked address lists, the byte totals, the
+status counts, both image hashes, the four badge files) and, with `--readme`, the figures this page
+and README.md quote; only the two report paths recorded in `metrics.json` are not compared. A
+difference names the addresses: `matching.addresses: 1 only in the committed snapshot (00123456)`
+is a function the snapshot claims and the build does not reproduce. Exit status 2 on any
+difference. `.github/workflows/byte-match.yml` runs it after a from-scratch build on every push to
+`main` once it is enabled ([ci-byte-match.md](ci-byte-match.md)).
+
 ## The progress site
 
 `.github/workflows/progress-pages.yml` publishes <https://megami-decomps.github.io/p3fes-decomp/>

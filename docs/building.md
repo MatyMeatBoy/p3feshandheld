@@ -54,8 +54,11 @@ On Linux the CodeWarrior tools run under [wibo](https://github.com/decompals/wib
 `mwcc` must be directly executable, so save one-line wrappers next to each other,
 for example `mwps2/mwccps2.exe` containing
 `#!/bin/sh` / `exec wibo "$(dirname "$0")/real/mwccps2.exe" "$@"`, the same for
-`mwldps2.exe`, and point `mwcc` at the wrapper. (This recipe is documented but
-not exercised on the Windows development host.)
+`mwldps2.exe`, and point `mwcc` at the wrapper. The recipe builds the whole image on Linux: the
+steps of `.github/workflows/byte-match.yml` (wibo, the b210 package that decomp.me ships, apt's
+`binutils-mipsel-linux-gnu`) were run on Debian 13 from a clean export and produced both
+checksums, the verifier report and the progress snapshot of the Windows host. See
+[ci-byte-match.md](ci-byte-match.md) for the pinned downloads and what was measured.
 
 Paths with spaces work: the repository path never appears in `build.ninja`, `$in`
 and `$out` are shell-quoted by ninja, and the tools receive argument lists rather

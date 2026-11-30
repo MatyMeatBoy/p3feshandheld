@@ -1,0 +1,172 @@
+name: Byte-match build
+
+# DRAFT, DISABLED until the owner sets it up (docs/ci-byte-match.md lists exactly what).
+#
+# Builds the tree with the real compiler (Metrowerks mwccps2 3.0.1 b210 under wibo) and the owner's retail
+# executable, then proves the numbers this repository publishes:
+#
+#   1. `ninja` links the image and fails unless the loadable image and the ELF equal retail's SHA-1;
+#   2. `tools/verify.py` compiles every function and writes the verifier report;
+#   3. the gates that need the compiler or the retail image (reloc, literals, data, defuse) are green;
+#   4. `tools/progress.py --check-dir progress` fails unless the committed progress/*.json (and the figures README.md
+#      and docs/progress.md quote) are exactly what steps 1-2 measured: the matched set, the linked-from-C set, the byte
+#      totals and both hashes. The Progress site and the README badges are built from those files, so this is what
+#      makes the public figures checkable by CI and not only by whoever ran tools/progress.py.
+#
+# Nothing retail or proprietary is in this repository: the retail executable comes from a private repository
+# through a read-only deploy key, and the compiler, linker, wibo and ee-gcc are public downloads checked against the
+# SHA-256 pinned below.
+#
+# Runs on pushes to main and by hand, never on pull requests: a job that holds the deploy key and runs repository
+# scripts must not run code from a pull request. Fork pull requests get no secrets anyway; pull requests are covered by ci.yml.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# Read-only token: the job runs repository build scripts.
+permissions:
+  contents: read
+
+# A newer push supersedes a run still going on the same ref.
+concurrency:
+  group: byte-match-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  byte-match:
+    # The switch. With no repository variable P3_BYTE_MATCH set to "true" the job is skipped and nothing runs.
+    if: ${{ vars.P3_BYTE_MATCH == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    env:
+      # The retail USA executable (SLUS_216.21): the file's SHA-1, checked before anything is built.
+      RETAIL_SHA1: 3929cd7c02be944f25ec6b924e5f1eab9bc5e9cb
+      # wibo runs the Windows-only CodeWarrior tools on Linux.
+      WIBO_URL: https://github.com/decompals/wibo/releases/download/1.2.0/wibo-x86_64
+      WIBO_SHA256: 13f86a2d618f0dbe67179d349625345eabf9b46450295cb4c904e49f6aff85af
+      # mwcps2-3.0.1b210-060308 as decomp.me's compiler packages ship it. The archive hash pins the package; the two
+      # executables' SHA-1 are the ones of the install the tools were developed against.
+      MWCC_URL: https://github.com/decompme/compilers/releases/download/compilers/mwcps2-3.0.1b210-060308.tar.gz
+      MWCC_SHA256: 456746b70862a744a0be75585a4e163a142111843661cbb7e483230dd85502c5
+      MWCCPS2_SHA1: f97b1b216135115a2a07996d3658bf21074d8fd1
+      MWLDPS2_SHA1: 8baea50e0679d3d82784ee9b70919500b379ee18
+      # ee-gcc 2.96-ee-001003-1: the compiler of the CRI units (their verify rows, and so the vendor figures).
+      EEGCC_URL: https://github.com/decompme/compilers/releases/download/compilers/ee-gcc2.96.tar.xz
+      EEGCC_SHA256: 0590d2ca9da8f5903889d66761220d14b47a8d14ba987ca53db84a1650a1fd0a
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Fail loudly, not silently green, when the variable says the build is wanted and the key is missing.
+      - name: Require the deploy key and the private repository
+        env:
+          KEY: ${{ secrets.ORIG_DEPLOY_KEY }}
+          ORIG_REPO: ${{ vars.P3_ORIG_REPO }}
+        run: |
+          [ -n "$KEY" ] || { echo "::error::secret ORIG_DEPLOY_KEY is not set (docs/ci-byte-match.md)"; exit 1; }
+          [ -n "$ORIG_REPO" ] || { echo "::error::variable P3_ORIG_REPO is not set (docs/ci-byte-match.md)"; exit 1; }
+
+      - name: Fetch the retail executable (private repository, read-only deploy key)
+        uses: actions/checkout@v7
+        with:
+          repository: ${{ vars.P3_ORIG_REPO }}
+          ssh-key: ${{ secrets.ORIG_DEPLOY_KEY }}
+          path: .orig-src
+          persist-credentials: false
+
+      - name: Place the retail executable and check its hash
+        env:
+          ORIG_PATH: ${{ vars.P3_ORIG_PATH || 'SLUS_216.21' }}
+        run: |
+          mkdir -p orig
+          cp ".orig-src/$ORIG_PATH" orig/SLUS_216.21
+          rm -rf .orig-src
+          echo "$RETAIL_SHA1  orig/SLUS_216.21" | sha1sum -c -
+          echo "P3_RETAIL_ELF=$PWD/orig/SLUS_216.21" >> "$GITHUB_ENV"
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      # libc6:i386 runs ee-gcc (a 32-bit Linux program); binutils-mipsel-linux-gnu is the R5900 assembler.
+      - name: Install system packages and Python dependencies
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update -q
+          sudo apt-get install -y -q ninja-build binutils-mipsel-linux-gnu libc6:i386
+          python -m pip install -r requirements.txt pyyaml
+
+      - name: Fetch the toolchain (pinned URLs, checked SHA-256)
+        run: |
+          tools="$RUNNER_TEMP/toolchain"
+          mkdir -p "$tools/bin" "$tools/mwcc/real" "$tools/ee-gcc"
+          fetch() { curl -fsSL --retry 3 -o "$2" "$1"; echo "$3  $2" | sha256sum -c -; }
+          fetch "$WIBO_URL" "$tools/bin/wibo" "$WIBO_SHA256"
+          chmod +x "$tools/bin/wibo"
+          fetch "$MWCC_URL" "$tools/mwcc.tar.gz" "$MWCC_SHA256"
+          tar -xzf "$tools/mwcc.tar.gz" -C "$tools/mwcc/real"
+          echo "$MWCCPS2_SHA1  $tools/mwcc/real/mwccps2.exe" | sha1sum -c -
+          echo "$MWLDPS2_SHA1  $tools/mwcc/real/mwldps2.exe" | sha1sum -c -
+          fetch "$EEGCC_URL" "$tools/ee-gcc.tar.xz" "$EEGCC_SHA256"
+          tar -xJf "$tools/ee-gcc.tar.xz" -C "$tools/ee-gcc"
+          # The build runs the compiler and the linker as executables (docs/building.md, Hosts): one-line wrappers.
+          for tool in mwccps2 mwldps2; do
+            printf '#!/bin/sh\nexec wibo "$(dirname "$0")/real/%s.exe" "$@"\n' "$tool" > "$tools/mwcc/$tool.exe"
+            chmod +x "$tools/mwcc/$tool.exe"
+          done
+          echo "$tools/bin" >> "$GITHUB_PATH"
+          {
+            echo "P3_MWCC=$tools/mwcc/mwccps2.exe"
+            echo "P3_CC_EE_GCC2_96=$tools/ee-gcc"
+          } >> "$GITHUB_ENV"
+
+      # configure.py extracts image.bin from the retail executable, splits it with splat and writes build.ninja;
+      # ninja compiles, links, checks both SHA-1 and writes build/linked_report.json.
+      - name: Configure and build (both checksums must equal retail's)
+        run: |
+          python configure.py
+          ninja
+
+      # verify.py exits 1 whenever any row is worse than NONMATCHING (one SIZE_MISMATCH row is known), so its status is
+      # not the gate; the report it writes is, through the progress check below.
+      - name: Verify every function
+        run: |
+          status=0
+          python tools/verify.py --json build/verify.json || status=$?
+          echo "verify.py exit status $status"
+          test -s build/verify.json
+
+      - name: Gates that need the compiler or the retail image
+        run: ninja reloc literals data defuse
+
+      - name: Link report
+        run: |
+          python tools/link_report.py | tee link_report.txt
+          { echo '```'; cat link_report.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: The committed progress snapshot is what this build measures
+        run: |
+          python tools/progress.py --report build/verify.json --linked-report build/linked_report.json \
+            --check-dir progress --readme README.md | tee check.txt
+          { echo '```'; cat check.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      # When the check fails the measured snapshot says what the committed one should be (tools/progress.py
+      # --write-dir is what refreshes it). It holds function addresses and counts only.
+      - name: Write the measured snapshot
+        if: failure()
+        run: |
+          python tools/progress.py --report build/verify.json --linked-report build/linked_report.json \
+            --write-dir build/measured-progress || true
+      - name: Upload the measured snapshot
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: measured-progress
+          path: build/measured-progress
+          if-no-files-found: ignore

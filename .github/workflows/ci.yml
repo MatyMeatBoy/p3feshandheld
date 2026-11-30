@@ -59,23 +59,6 @@ jobs:
           mipsel-linux-gnu-as -EL -march=r5900 -mabi=eabi -G128 -no-pad-sections -o /tmp/t.o /tmp/t.s
           echo "GNU as R5900 ok"
 
-  # Full byte-match build. Requires the CodeWarrior toolchain and a legally
-  # owned retail image, neither of which can be published, so this only runs on
-  # a self-hosted runner that provides them. Configure a runner labelled
-  # `codewarrior` with P3_MWCC and P3_RETAIL_ELF set, then this gate enforces
-  # byte-exactness on every push.
-  build:
-    runs-on: [self-hosted, codewarrior]
-    if: ${{ false }} # enable once a self-hosted CodeWarrior runner is available
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
-        with:
-          python-version: "3.12"
-      - run: python -m pip install -r requirements.txt ninja
-      # configure.py extracts image.bin, splits with splat and writes build.ninja;
-      # ninja links and ends by checking build/SLUS_216.21 against config/checksum.sha1.
-      - name: Configure and build
-        run: python configure.py && ninja
-      - name: Per-function verification
-        run: ninja verify
+  # The full byte-match build (the real compiler and the retail executable, neither of which can be published) is
+  # byte-match.yml: it builds on a GitHub-hosted runner with the executable fetched from a private repository, and is
+  # disabled until docs/ci-byte-match.md has been followed.

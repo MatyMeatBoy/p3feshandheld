@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 
+import contextlib
 import hashlib
+import io
 import json
 import os
 import re
@@ -8,6 +10,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
 import progress
@@ -258,6 +261,109 @@ class FigureTests(unittest.TestCase):
         self.doc.unlink()
         self.assertEqual(progress.write_readme(self.readme, self.metrics), [self.readme])
         progress.validate_readme(self.readme, self.metrics)
+
+
+class CheckDirTests(unittest.TestCase):
+    """--check-dir: the committed snapshot is what the build measures, so CI can reproduce the published figures."""
+
+    def setUp(self):
+        fixture = EssentialScopeTests("test_primary_scope_excludes_vendor_functions")
+        fixture.setUp()
+        self.windows, self.report = fixture.windows, fixture.report
+        self.linked = progress.validate_linked_report({
+            "schema_version": 1, "build_succeeded": True, "image_sha1": "image", "retail_sha1": "retail",
+            "function_total": 4, "linked_tu_count": 1, "linked_function_count": 1,
+            "linked_functions": [{"address": "00100000", "name": "game_entry", "file": "src/Main/main.c"}],
+        }, self.windows)
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.measure()
+        progress.write_endpoints(self.dir, *self.measured)
+
+    def measure(self, report=None, linked=None):
+        self.measured = progress.make_metrics(
+            self.report if report is None else report, self.windows,
+            self.linked if linked is None else linked, "build/verify_report.json", "build/linked_report.json")
+        return self.measured
+
+    def problems(self):
+        return progress.check_endpoints(self.dir, *self.measured)
+
+    def test_the_snapshot_written_from_a_build_is_what_that_build_measures(self):
+        self.assertEqual(self.problems(), [])
+
+    def test_the_paths_a_run_read_its_reports_from_are_not_compared(self):
+        metrics, matching, linked = self.measured
+        metrics["source"]["verifier_report"] = chr(92).join(("build", "merged516.json"))
+        metrics["source"]["linked_report"] = "/home/runner/work/x/build/linked_report.json"
+        self.assertEqual(progress.check_endpoints(self.dir, metrics, matching, linked), [])
+
+    def test_a_function_the_build_no_longer_matches_is_named(self):
+        regressed = json.loads(json.dumps(self.report))
+        regressed["results"][0]["status"] = "NONMATCHING"
+        self.measure(report=regressed, linked=dict(self.linked, linked_function_count=0, linked_tu_count=0, linked_functions=[]))
+        found = " | ".join(self.problems())
+        self.assertIn("only in the committed snapshot (00100000)", found)
+        self.assertIn("matching.json", found)
+        self.assertIn("game_code.json", found)
+
+    def test_a_function_the_snapshot_does_not_claim_is_named(self):
+        improved = json.loads(json.dumps(self.report))
+        improved["results"][3]["status"] = "MATCH"
+        self.measure(report=improved)
+        self.assertIn("only in this build (00100030)", " | ".join(self.problems()))
+
+    def test_a_function_that_stopped_linking_is_named(self):
+        unlinked = dict(self.linked, linked_function_count=0, linked_tu_count=0, linked_functions=[])
+        self.measure(linked=unlinked)
+        found = " | ".join(self.problems())
+        self.assertIn("linked.addresses: 1 only in the committed snapshot (00100000)", found)
+
+    def test_a_different_image_hash_is_a_difference(self):
+        self.measure(linked=dict(self.linked, image_sha1="other"))
+        self.assertTrue(any("hashes.image_sha1" in line for line in self.problems()))
+
+    def test_a_missing_snapshot_file_is_an_error(self):
+        (self.dir / "linked.json").unlink()
+        with self.assertRaisesRegex(progress.ProgressError, "committed linked.json is missing"):
+            self.problems()
+
+    def test_a_hand_edited_badge_is_a_difference(self):
+        path = self.dir / "game_code.json"
+        edited = json.loads(path.read_text(encoding="utf-8"))
+        edited["message"] = "100.00% (0/0 KiB)"
+        path.write_text(json.dumps(edited), encoding="utf-8")
+        self.assertTrue(any(line.startswith("game_code.json: message:") for line in self.problems()))
+
+    def test_the_command_line_checks_and_refuses_to_mix_modes(self):
+        report, linked = self.dir / "report.json", self.dir / "linked_report.json"
+        report.write_text(json.dumps(self.report), encoding="utf-8")
+        linked.write_text(json.dumps(self.linked), encoding="utf-8")
+        argv = ["progress.py", "--report", str(report), "--linked-report", str(linked), "--check-dir", str(self.dir)]
+        saved = sys.argv
+        try:
+            with mock.patch.object(progress, "load_windows", return_value=self.windows):
+                sys.argv = argv
+                with contextlib.redirect_stdout(io.StringIO()) as out:
+                    progress.main()
+                self.assertIn("is what this build measures", out.getvalue())
+                (self.dir / "linked.json").write_text("{}", encoding="utf-8")
+                with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit) as stop:
+                    progress.main()
+                self.assertEqual(stop.exception.code, 2)
+                self.assertIn("is not what this build measures", err.getvalue())
+                for extra in (["--write-dir", str(self.dir)], ["--json"]):
+                    sys.argv = argv + extra
+                    with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+                        progress.main()
+                    self.assertIn("--check-dir only reads", err.getvalue())
+                sys.argv = argv[:3] + ["--check-dir", str(self.dir)]
+                with contextlib.redirect_stderr(io.StringIO()) as err, self.assertRaises(SystemExit):
+                    progress.main()
+                self.assertIn("needs the --report and --linked-report", err.getvalue())
+        finally:
+            sys.argv = saved
 
 
 class LinkedReportFreshnessTests(unittest.TestCase):

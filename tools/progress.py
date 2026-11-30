@@ -11,9 +11,13 @@ Usage:
   python tools/progress.py --json          # machine-readable progress summary
   python tools/progress.py --report REPORT --linked-report REPORT --write-dir progress [--write-readme README.md]
   python tools/progress.py --validate-dir progress [--readme README.md]
+  python tools/progress.py --report REPORT --linked-report REPORT --check-dir progress [--readme README.md]
 
 After a green gate, `--write-dir progress --write-readme README.md` refreshes the snapshots and every figure README.md and
 docs/progress.md quote from that gate's verifier report and a linked report written by the same build (`ninja report`).
+`--check-dir` is the other direction, for CI (docs/ci-byte-match.md): it measures the same two reports and fails unless the committed
+snapshot (and, with `--readme`, the figures the README quotes) says what the build measured, so the published numbers can be
+reproduced by anyone with the retail image and the compiler, not just by the person who ran the refresh.
 
 The headline is byte-weighted: the share of the retail function bytes (tools/slus21621_functions.json) whose
 function reports MATCH, for the game code, the vendor code and the whole executable. Function counts follow.
@@ -504,12 +508,73 @@ def atomic_write_json(path: Path, payload: dict[str, Any]) -> None:
         raise
 
 
-def write_endpoints(directory: Path, metrics: dict[str, Any], matching_badge: dict[str, Any], linked_badge: dict[str, Any]) -> None:
-    atomic_write_json(directory / "metrics.json", metrics)
-    atomic_write_json(directory / "matching.json", matching_badge)
-    atomic_write_json(directory / "linked.json", linked_badge)
+def endpoint_payloads(metrics: dict[str, Any], matching_badge: dict[str, Any], linked_badge: dict[str, Any]) -> dict[str, Any]:
+    """The five files of a snapshot directory, by file name."""
+    payloads = {"metrics.json": metrics, "matching.json": matching_badge, "linked.json": linked_badge}
     for group, label in BYTE_BADGES:
-        atomic_write_json(directory / f"{group}.json", bytes_badge(label, metrics["bytes"][group]))
+        payloads[f"{group}.json"] = bytes_badge(label, metrics["bytes"][group])
+    return payloads
+
+
+def write_endpoints(directory: Path, metrics: dict[str, Any], matching_badge: dict[str, Any], linked_badge: dict[str, Any]) -> None:
+    for name, payload in endpoint_payloads(metrics, matching_badge, linked_badge).items():
+        atomic_write_json(directory / name, payload)
+
+
+# What metrics.json records about where a run read its reports from: a CI checkout and a developer's worktree name them
+# differently (and Windows spells the separators with backslashes), so --check-dir does not compare them.
+PROVENANCE_PATHS = (("source", "verifier_report"), ("source", "linked_report"))
+DIFF_LIMIT = 6
+
+
+def without_provenance(metrics: dict[str, Any]) -> dict[str, Any]:
+    copy = json.loads(json.dumps(metrics))
+    for section, key in PROVENANCE_PATHS:
+        if isinstance(copy.get(section), dict):
+            copy[section].pop(key, None)
+    return copy
+
+
+def diff_values(committed: Any, measured: Any, path: str = "") -> list[str]:
+    """Lines saying what differs between the committed JSON value and the measured one.
+
+    Lists of strings (the address lists) are compared as sets and the lines name the addresses, so a function that the
+    snapshot claims and the build does not reproduce is in the output, not only a count."""
+    here = path or "<top>"
+    if isinstance(committed, dict) and isinstance(measured, dict):
+        lines: list[str] = []
+        for key in sorted(committed.keys() | measured.keys()):
+            there = f"{path}.{key}" if path else key
+            if key not in measured:
+                lines.append(f"{there}: committed, but this build does not measure it")
+            elif key not in committed:
+                lines.append(f"{there}: measured by this build, missing from the committed snapshot")
+            else:
+                lines += diff_values(committed[key], measured[key], there)
+        return lines
+    if (isinstance(committed, list) and isinstance(measured, list)
+            and all(isinstance(x, str) for x in committed + measured)):
+        lines = []
+        for label, only in (("only in the committed snapshot", sorted(set(committed) - set(measured))),
+                            ("only in this build", sorted(set(measured) - set(committed)))):
+            if only:
+                shown = ", ".join(only[:DIFF_LIMIT]) + (", ..." if len(only) > DIFF_LIMIT else "")
+                lines.append(f"{here}: {len(only)} {label} ({shown})")
+        return lines
+    if committed != measured:
+        return [f"{here}: committed {json.dumps(committed)[:80]}, this build measured {json.dumps(measured)[:80]}"]
+    return []
+
+
+def check_endpoints(directory: Path, metrics: dict[str, Any], matching_badge: dict[str, Any], linked_badge: dict[str, Any]) -> list[str]:
+    """Everything in which the snapshot files of DIRECTORY differ from the ones just measured (empty: they are the same)."""
+    problems: list[str] = []
+    for name, measured in endpoint_payloads(metrics, matching_badge, linked_badge).items():
+        committed = load_json(directory / name, f"committed {name}")
+        if name == "metrics.json" and isinstance(committed, dict):
+            committed, measured = without_provenance(committed), without_provenance(measured)
+        problems += [f"{name}: {line}" for line in diff_values(committed, measured)]
+    return problems
 
 
 def validate_badge(payload: Any, label: str, count: int, total: int) -> None:
@@ -1000,8 +1065,12 @@ def main() -> None:
     ap.add_argument("--linked-report", type=Path)
     ap.add_argument("--write-dir", type=Path)
     ap.add_argument("--validate-dir", type=Path)
-    ap.add_argument("--readme", type=Path, help="with --validate-dir: also check the figures this README (and the "
-                                                "docs/progress.md beside it) quote")
+    ap.add_argument("--check-dir", type=Path, metavar="DIR",
+                    help="with --report and --linked-report: fail unless the committed snapshot in DIR is what these "
+                         "reports measure (the report paths it records are not compared); with --readme, the README "
+                         "and docs/progress.md figures too")
+    ap.add_argument("--readme", type=Path, help="with --validate-dir or --check-dir: also check the figures this README "
+                                                "(and the docs/progress.md beside it) quote")
     ap.add_argument("--write-readme", type=Path, metavar="README",
                     help="with --write-dir: rewrite the figures in this README and the docs/progress.md beside it")
     ap.add_argument("--json", action="store_true")
@@ -1017,6 +1086,11 @@ def main() -> None:
                 validate_readme(args.readme, load_json(args.validate_dir / "metrics.json", "metrics endpoint"))
             return
 
+        if args.check_dir is not None:
+            if args.write_dir is not None or args.write_readme is not None or args.json:
+                raise ProgressError("--check-dir only reads: it cannot be combined with --write-dir, --write-readme or --json")
+            if args.report is None or args.linked_report is None:
+                raise ProgressError("--check-dir needs the --report and --linked-report of the build it checks")
         report, verifier_source = load_report(args.report)
         linked_report = None
         linked_source = None
@@ -1033,6 +1107,21 @@ def main() -> None:
         metrics, matching_badge, linked_badge = make_metrics(
             report, windows, linked_report, verifier_source, linked_source,
         )
+        if args.check_dir is not None:
+            problems = check_endpoints(args.check_dir, metrics, matching_badge, linked_badge)
+            if args.readme is not None:
+                try:
+                    validate_readme(args.readme, metrics)
+                except ProgressError as exc:
+                    problems.append(str(exc))
+            if problems:
+                raise ProgressError(f"the committed snapshot in {args.check_dir} is not what this build measures:"
+                                    + "".join(f"\n  {line}" for line in problems))
+            game, whole = metrics["bytes"]["game_code"], metrics["bytes"]["executable"]
+            print(f"progress: {args.check_dir} is what this build measures: game code {game['percent']:.2f}% "
+                  f"({game['matching']:,} of {game['functions']:,} functions, {game['matching_bytes']:,} of {game['bytes']:,} bytes), "
+                  f"whole executable {whole['percent']:.2f}%, {metrics['linked']['count']:,} essential functions linked from C")
+            return
         if args.write_dir is not None:
             write_endpoints(args.write_dir, metrics, matching_badge, linked_badge)
             if args.write_readme is not None:
