@@ -1,0 +1,4895 @@
+#include "Main/Battle/Cmd/bp_res.h"
+#include "rw/std/stdlib.h"
+#include "Main/Battle/Panel/bp_tex.h"
+#include "include_asm.h"
+#include "Main/Battle/Panel/bp_panelWork.h"
+#include "Kosaka/k_assert.h"
+#include "tmx.h"
+#include "rw/rwplcore.h"
+#include "rw/rwcore.h"
+#include "Main/Battle/Result/bp_ifont.h"
+#include "Main/Battle/Panel/bcm_panel.h"
+#include "frFont.h"
+#include "libm.h"
+#include "Battle/btlTarget.h"
+
+static BcmPanel* sBcmPanel;
+
+
+
+
+extern void func_0021ab80(u16 value);
+extern void func_0020b250(void* value);
+extern void pscPanelSetColor(void* value, const void* color);
+extern void func_0020ac90(void* value);
+extern void func_0024dc90(void* value);
+extern void func_0024daf0(void* state);
+extern u32 func_00250b90(void* state);
+extern void func_00251030(void* state);
+extern void printf(u32 id, ...);
+extern f32 FUN_0052e878(f32 value);
+extern f32 FUN_0052e6d8(f32 value);
+extern f32 pscModelPanelScale(void* object, f32 value);
+extern void func_0020c400(void* object, const f32* position, f32 scale, void* output);
+extern void func_00257d00(void* out, u32 index, void* source, s32 count);
+extern void func_00257d90(void* out, void* source);
+extern void func_00256f20(void* node, void* values, s32* count);
+extern void func_00256fa0(void* node, void* values, s32* count);
+extern void func_002564c0(void* node);
+extern void func_0034fe30(void* resource, u32 a, u32 b, u32 c);
+extern void FUN_0034fd70(void* resource, u32 layer);
+extern u8 sSflCardSourceFile;
+
+extern void func_004cde90(void* resource);
+extern f32 func_0052ea18(f32 x, f32 y);
+extern f32 sqrtf(f32 value);
+extern void* func_004cdf30(RwRaster* raster, u32 palette);
+extern void* func_004ce200(RwRaster* raster, void* mipData, u32 level);
+extern void func_004cde40(RwRaster* raster);
+extern void func_004cde00(RwRaster* raster);
+extern void* memcpy(void* destination, const void* source, u32 size);
+
+
+// Header of the sprite file the panel textures are built from
+
+// 8 bytes. Table entry pointing at a raster or frame inside the sprite file
+
+// Frame record inside the sprite file
+
+
+
+
+/* W357 measured bpTex0021c9f0: optimization_level 3 nd121/556B -> nd0/556B. */
+
+static inline s32 bpPanelFrameWidth(void* frame)
+{
+    return ((BpTexFrameData*)frame)->width;
+}
+static inline s32 bpPanelFrameHeight(void* frame)
+{
+    return ((BpTexFrameData*)frame)->height;
+}
+static inline int bpPanelInTransition(u32 value)
+{
+    return value >= 1 && value <= 4;
+}
+static inline u8 bpPanelColor(f32 value)
+{
+    return (u8)value;
+}
+static inline void bpPanelSetRect(void* destination, f32 x, f32 y, void* frame)
+{
+    f32 rect[4];
+
+    rect[0] = x;
+    rect[1] = y;
+    rect[2] = (f32)bpPanelFrameWidth(frame);
+    rect[3] = (f32)bpPanelFrameHeight(frame);
+    func_0021d8e0(destination, rect);
+}
+static inline void bpPanelSetRectBuffered(void* destination, f32* rect,
+                                          f32 x, f32 y, void* frame)
+{
+    rect[0] = x;
+    rect[1] = y;
+    rect[2] = (f32)bpPanelFrameWidth(frame);
+    rect[3] = (f32)bpPanelFrameHeight(frame);
+    func_0021d8e0(destination, rect);
+}
+static inline void bpPanelSetColorUnsigned(void* destination, u8* color,
+                                           u8 red, u8 green, u8 blue, f32 alpha)
+{
+
+    color[0] = red;
+    color[1] = green;
+    color[2] = blue;
+    color[3] = (u8)alpha;
+    func_0021d950(destination, color);
+}
+static inline void bpPanelGetCommandPosition(u32 mode, u32 sub, f32 timer, f32* x, f32* y)
+{
+    if (mode == 3)
+    {
+        if (sub == 0)
+        {
+            *x = 82.0f - 68.0f * timer / 3.0f;
+            *y = 369.0f - 23.0f * timer / 3.0f;
+        }
+        else if (bpPanelInTransition(sub))
+        {
+            *x = 14.0f + 68.0f * timer / 3.0f;
+            *y = 346.0f + 23.0f * timer / 3.0f;
+        }
+        else
+        {
+            *x = 14.0f;
+            *y = 346.0f;
+        }
+    }
+    else if (sub == 0)
+    {
+        *x = 14.0f;
+        *y = 346.0f;
+    }
+    else
+    {
+        *x = 82.0f;
+        *y = 369.0f;
+    }
+}
+static inline void bpPanelSetRotatedQuad(void* destination,
+                                  f32 centerX,
+                                  f32 centerY,
+                                  f32 left,
+                                  f32 top,
+                                  void* frame,
+                                  f32 angle)
+{
+    f32 vertices[8];
+    f32 width;
+    f32 height;
+    f32 sine;
+    f32 cosine;
+    f32 sourceX[4];
+    f32 sourceY[4];
+    s32 i;
+
+    width = (f32)bpPanelFrameWidth(frame);
+    height = (f32)bpPanelFrameHeight(frame);
+    sourceX[0] = left;
+    sourceY[0] = top;
+    sourceX[1] = left + width;
+    sourceY[1] = top;
+    sourceX[2] = left + width;
+    sourceY[2] = top + height;
+    sourceX[3] = left;
+    sourceY[3] = top + height;
+    for (i = 0; i < 4; i += 2)
+    {
+        sine = FUN_0052e878(angle);
+        cosine = FUN_0052e6d8(angle);
+        vertices[i * 2] = centerX + (sourceX[i] - centerX) * cosine -
+                          (sourceY[i] - centerY) * sine;
+        vertices[i * 2 + 1] = centerY + (sourceX[i] - centerX) * sine +
+                              (sourceY[i] - centerY) * cosine;
+        sine = FUN_0052e878(angle);
+        cosine = FUN_0052e6d8(angle);
+        vertices[(i + 1) * 2] = centerX + (sourceX[i + 1] - centerX) * cosine -
+                                (sourceY[i + 1] - centerY) * sine;
+        vertices[(i + 1) * 2 + 1] =
+            centerY + (sourceX[i + 1] - centerX) * sine +
+            (sourceY[i + 1] - centerY) * cosine;
+    }
+    func_0021d890(destination, vertices);
+}
+static inline void bpPanelSetRotatedQuadBuffered(void* destination,
+                                                  f32* vertices,
+                                                  f32* sourceX,
+                                                  f32* sourceY,
+                                                  f32 centerX,
+                                                  f32 centerY,
+                                                  f32 left,
+                                                  f32 top,
+                                                  void* frame,
+                                                  f32 angle)
+{
+    f32 width;
+    f32 height;
+    f32 sine;
+    f32 cosine;
+    s32 i;
+
+    width = (f32)bpPanelFrameWidth(frame);
+    height = (f32)bpPanelFrameHeight(frame);
+    sourceX[0] = left;
+    sourceY[0] = top;
+    sourceX[1] = left + width;
+    sourceY[1] = top;
+    sourceX[2] = left + width;
+    sourceY[2] = top + height;
+    sourceX[3] = left;
+    sourceY[3] = top + height;
+    for (i = 0; i < 4; i += 2)
+    {
+        sine = FUN_0052e878(angle);
+        cosine = FUN_0052e6d8(angle);
+        vertices[i * 2] = centerX + (sourceX[i] - centerX) * cosine -
+                          (sourceY[i] - centerY) * sine;
+        vertices[i * 2 + 1] = centerY + (sourceX[i] - centerX) * sine +
+                              (sourceY[i] - centerY) * cosine;
+        sine = FUN_0052e878(angle);
+        cosine = FUN_0052e6d8(angle);
+        vertices[(i + 1) * 2] = centerX + (sourceX[i + 1] - centerX) * cosine -
+                                (sourceY[i + 1] - centerY) * sine;
+        vertices[(i + 1) * 2 + 1] =
+            centerY + (sourceX[i + 1] - centerX) * sine +
+            (sourceY[i + 1] - centerY) * cosine;
+    }
+    func_0021d890(destination, vertices);
+}
+#pragma optimization_level 3
+#pragma push
+/*
+ * Retail orders the raster/frame pointer arithmetic differently from MWCCPS2.
+ * The reconstructed allocation, raster loop, frame fields, and color loop are complete.
+ */
+/* Residual: retail keeps the entry jump of the four-colour loop (nd 146); a plain loop folds it because the trip count is constant, only a jump into the loop test reproduces it. */
+#pragma pop
+#pragma optimization_level 2
+#pragma opt_common_subs on
+
+
+/* Retail 0x0021ec40-0x0021f080: TMX format selection, palette upload, and
+ * format-specific row-major pixel copies. */
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_0021F0C0
+void func_0021f0c0(void* work)
+{
+    BcmPanel* panel;
+    s32 i;
+    u32* itemFlag;
+
+    K_ASSERT(sBcmPanel == NULL, 0xee);
+    panel = (BcmPanel*)work;
+    panel->flags = 0;
+    panel->flags2 = 0;
+    for (i = 0; i < 7; i++)
+    {
+        itemFlag = &panel->itemFlags[i];
+        *itemFlag = 0;
+    }
+    sBcmPanel = panel;
+}
+
+// FUN_0021F140
+void func_0021f140(void)
+{
+    sBcmPanel = NULL;
+}
+
+
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_0021F150
+void func_0021f150(u32 selection)
+{
+    BcmPanel* panel;
+    void* texture;
+    void* frame;
+    s32 i;
+    u32* itemFlag;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    panel = (BcmPanel*)sBcmPanel;
+    texture = func_0021c3f0(0);
+    K_ASSERT((~panel->flags) & 1, 0x103);
+    panel->flags &= ~0x10;
+    if (FUN_002d1a70() == 0)
+    {
+        panel->flags |= 0x10;
+    }
+    frame = func_0021cca0(texture, 0x10);
+    func_0021d3b0(&panel->slot0010, frame);
+    frame = func_0021cca0(texture, 0x1b);
+    func_0021d3b0(&panel->slot0110, frame);
+    frame = func_0021cca0(texture, 0x1c);
+    func_0021d3b0(&panel->slot0210, frame);
+    frame = func_0021cca0(texture, 0x22);
+    func_0021d3b0(&panel->slot1430, frame);
+    frame = func_0021cca0(texture, 0x0e);
+    func_0021d3b0(&panel->slot0310, frame);
+    frame = func_0021cca0(texture, (s32)selection);
+    func_0021d3b0(&panel->slotA, frame);
+    for (i = 0; i < 7; i++)
+    {
+        itemFlag = &panel->itemFlags[i];
+        if (*itemFlag & 1)
+        {
+            frame = func_0021cca0(texture, 0x11);
+        }
+        else
+        {
+            frame = func_0021cca0(texture, 0x41);
+        }
+        func_0021d3b0(&panel->slotsF[i], frame);
+    }
+    for (i = 0; i < 7; i++)
+    {
+        frame = func_0021cca0(texture, i + 0x14);
+        func_0021d3b0(&panel->slotsG[i], frame);
+    }
+    bcmPanel0022b580();
+    panel->curSel = selection;
+    panel->prevSel = 0xffffffff;
+    panel->curTab = 0;
+    panel->prevTab = 0xffffffff;
+    panel->mode = 0;
+    panel->flags |= 1;
+}
+
+// FUN_0021f3c0
+void func_0021f3c0(void)
+{
+    u32* words;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    words = (u32*)sBcmPanel;
+    words[0] &= ~1;
+}
+
+extern void func_002265d0(void);
+extern void func_00227f30(void);
+extern void func_0022c2d0(void);
+
+/* measured: opt_loop_invariants on, nd 4439 -> 0, retains the shared slot
+ * base per orbit entry. opt_lifetimes on, nd 4 -> 0, gives the rotation
+ * coordinates and the backdrop position their retail lifetimes. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_0021f410
+void func_0021f410(void)
+{
+    BcmPanel *panel;
+    void *atlas;
+    const BpTexFrameData *frame;
+    f32 quad[4][2];
+    f32 rect[4];
+    u8 color[4];
+    f32 backgroundX;
+    f32 backgroundY;
+    f32 angle;
+    f32 fade;
+    f32 opacity;
+    f32 centerX;
+    f32 centerY;
+    f32 commandX;
+    f32 arcCenterX;
+    f32 arcCenterY;
+    f32 arcRadius;
+    f32 invisible;
+    f32 left;
+    f32 top;
+    f32 right;
+    f32 bottom;
+    f32 phase;
+    f32 orbitAngle;
+    f32 arcX;
+    f32 arcY;
+    f32 motion;
+    f32 commandY;
+    f32 selectShade;
+    f32 brightness;
+    s32 i, timer, iconIndex;
+    u32 tab;
+    f32 x, y;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    panel = sBcmPanel;
+    atlas = func_0021c3f0(0);
+    K_ASSERT((panel->flags & 1) != 0, 0x151);
+    opacity = panel->weight;
+    FUN_0022B630();
+    switch (panel->mode) {
+    case 1:
+    case 2:
+    case 8:
+        timer = panel->unk_464c;
+        if ((s32) timer < 4) {
+            panel->unk_464c = timer + 1;
+        }
+        break;
+    case 3:
+        timer = panel->unk_4650;
+        if ((s32) timer < 3) {
+            panel->unk_4650 = timer + 1;
+        }
+        if (panel->unk_4650 == 3) {
+            panel->flags &= ~2;
+        }
+        break;
+    case 4:
+    case 5:
+        timer = panel->unk_4658;
+        if ((s32) timer < 6) {
+            panel->unk_4658 = timer + 1;
+        }
+        if (panel->unk_4658 == 6) {
+            panel->flags &= ~8;
+        }
+        break;
+    }
+    /* Menu entry and transitions keep curTab in 0..4; retail has no fallback position. */
+    switch (panel->mode) {
+    case 3:
+        switch (panel->curTab) {
+        case 0:
+            timer = panel->unk_4650;
+            centerX = 61.5f + ((41.5f * (f32)timer) / 3.0f);
+            centerY = 388.5f + ((-27.5f * (f32)timer) / 3.0f);
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            timer = panel->unk_4650;
+            centerX = 103.0f + ((-41.5f * (f32)timer) / 3.0f);
+            centerY = 361.0f + ((27.5f * (f32)timer) / 3.0f);
+            break;
+        default:
+            K_ASSERT(0, 0x185);
+            break;
+        }
+        break;
+    default:
+        switch (panel->curTab) {
+        case 0:
+            centerX = 103.0f;
+            centerY = 361.0f;
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            centerX = 61.5f;
+            centerY = 388.5f;
+            break;
+        }
+        break;
+    }
+    /* Place the backdrop and the two selected command quads. */
+    arcCenterX = (160.0f + centerX) - 103.0f;
+    arcCenterY = (361.0f + centerY) - 361.0f;
+    backgroundX = centerX;
+    backgroundX -= 62.5f;
+    backgroundY = centerY - 62.5f;
+    frame = func_0021cca0(atlas, 0x10);
+    rect[0] = backgroundX;
+    rect[1] = backgroundY;
+    rect[2] = (f32) frame->width;
+    rect[3] = (f32) frame->height;
+    func_0021d8e0(&panel->slot0010, rect);
+    color[0] = 0xFF;
+    color[1] = 0xFF;
+    color[2] = 0xFF;
+    backgroundY = 255.0f * opacity;
+    color[3] = (u8)backgroundY;
+    func_0021d950(&panel->slot0010, color);
+    switch (panel->mode) {
+    case 3:
+        switch (panel->curTab) {
+        case 0:
+            timer = panel->unk_4650;
+            commandX = 82.0f + ((-68.0f * (f32)timer) / 3.0f);
+            commandY = 369.0f + ((-23.0f * (f32)timer) / 3.0f);
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            timer = panel->unk_4650;
+            commandX = 14.0f + ((68.0f * (f32)timer) / 3.0f);
+            commandY = 346.0f + ((23.0f * (f32)timer) / 3.0f);
+            break;
+        }
+        break;
+    default:
+        switch (panel->curTab) {
+        case 0:
+            commandX = 14.0f;
+            commandY = 346.0f;
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            commandX = 82.0f;
+            commandY = 369.0f;
+            break;
+        }
+        break;
+    }
+    frame = func_0021cca0(atlas, panel->curSel);
+    rect[0] = commandX;
+    rect[1] = commandY;
+    rect[2] = (f32) frame->width;
+    rect[3] = (f32) frame->height;
+    func_0021d8e0(&panel->slotA, rect);
+    switch (panel->mode) {
+    case 1:
+    case 2:
+    case 8:
+        if (panel->unk_464c != 4) {
+            frame = func_0021cca0(atlas, panel->prevSel);
+            rect[0] = commandX;
+            rect[1] = commandY;
+            rect[2] = (f32) frame->width;
+            rect[3] = (f32) frame->height;
+            func_0021d8e0(&panel->slotB, rect);
+        }
+        break;
+    default:
+        frame = func_0021cca0(atlas, panel->curSel);
+        rect[0] = commandX;
+        rect[1] = commandY;
+        rect[2] = (f32) frame->width;
+        rect[3] = (f32) frame->height;
+        func_0021d8e0(&panel->slotB, rect);
+        break;
+    }
+    color[0] = 0xFF;
+    color[1] = 0xFF;
+    color[2] = 0xFF;
+    switch (panel->mode) {
+    case 1:
+    case 2:
+    case 8:
+        commandY = 4.0f;
+        if (panel->itemFlags[panel->curSel] & 1) {
+            fade = (f32)(s32)panel->unk_464c / commandY;
+        } else {
+            fade = (0.5f * (f32)(s32)panel->unk_464c) / commandY;
+        }
+        color[3] = (u8)(255.0f * fade * opacity);
+        func_0021d950(&panel->slotA, color);
+        fade = (f32)(4 - (s32)panel->unk_464c) / commandY;
+        color[3] = (u8)(255.0f * fade * opacity);
+        func_0021d950(&panel->slotB, color);
+        break;
+    case 3:
+        switch (panel->curTab) {
+        case 0:
+            color[3] = (u8)(255.0f * ((f32)(s32)panel->unk_4650 / 3.0f) * opacity);
+            func_0021d950(&panel->slotA, color);
+            fade = (f32)(3 - (s32)panel->unk_4650) / 3.0f;
+            color[3] = (u8)(255.0f * fade * opacity);
+            func_0021d950(&panel->slotB, color);
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            color[3] = (u8)(255.0f * ((f32)(3 - (s32)panel->unk_4650) / 3.0f) * opacity);
+            func_0021d950(&panel->slotA, color);
+            fade = (f32)(s32)panel->unk_4650 / 3.0f;
+            color[3] = (u8)(255.0f * fade * opacity);
+            func_0021d950(&panel->slotB, color);
+            break;
+        }
+        break;
+    default:
+        switch (panel->curTab) {
+        case 0:
+            color[3] = (u8)backgroundY;
+            func_0021d950(&panel->slotA, color);
+            fade = 0.0f;
+            color[3] = (u8)(fade * opacity);
+            func_0021d950(&panel->slotB, color);
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            invisible = 0.0f;
+            color[3] = (u8)(invisible * opacity);
+            func_0021d950(&panel->slotA, color);
+            fade = 1.0f;
+            color[3] = (u8)(255.0f * fade * opacity);
+            func_0021d950(&panel->slotB, color);
+            break;
+        }
+        break;
+    }
+    /* Update the three independently rotated overlays. */
+    frame = func_0021cca0(atlas, 0x1B);
+    switch (panel->mode) {
+    case 3:
+        switch (panel->curTab) {
+        case 0:
+            angle = (0.7853982f * (f32)(3 - (s32)panel->unk_4650)) / 3.0f;
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            angle = (0.7853982f * (f32)(s32)panel->unk_4650) / 3.0f;
+            break;
+        }
+        break;
+    default:
+        switch (panel->curTab) {
+        case 0:
+            angle = 0.0f;
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            angle = 0.7853982f;
+            break;
+        }
+        break;
+    }
+    left = (centerX - 91.0f) - 0.5f;
+    top = (centerY - 90.0f) - 0.5f;
+    quad[0][0] = left;
+    quad[0][1] = top;
+    right = left + (f32) frame->width;
+    quad[1][0] = right;
+    quad[1][1] = top;
+    quad[2][0] = right;
+    bottom = top + (f32) frame->height;
+    quad[2][1] = bottom;
+    quad[3][0] = left;
+    quad[3][1] = bottom;
+    {
+        s32 translateIn;
+        for (translateIn = 0; translateIn < 4; translateIn++) {
+            quad[translateIn][0] -= centerX;
+            quad[translateIn][1] -= centerY;
+        }
+    }
+    {
+        s32 rotateCorner;
+        for (rotateCorner = 0; rotateCorner < 4; rotateCorner++) {
+            f32 sine;
+            f32 cosine;
+            f32 rotatedX;
+            f32 rotatedY;
+
+            x = quad[rotateCorner][0];
+            y = quad[rotateCorner][1];
+            sine = sinf(angle);
+            cosine = cosf(angle);
+            rotatedX = x * cosine - y * sine;
+            sine = sinf(angle);
+            rotatedY = y * cosf(angle) + x * sine;
+            quad[rotateCorner][0] = rotatedX;
+            quad[rotateCorner][1] = rotatedY;
+        }
+    }
+    {
+        s32 translateOut;
+        for (translateOut = 0; translateOut < 4; translateOut++) {
+            quad[translateOut][0] += centerX;
+            quad[translateOut][1] += centerY;
+        }
+    }
+    func_0021d890(&panel->slot0110, &quad[0][0]);
+    color[0] = 0xFF;
+    color[1] = 0xFF;
+    color[2] = 0xFF;
+    color[3] = (u8)backgroundY;
+    func_0021d950(&panel->slot0110, color);
+    frame = func_0021cca0(atlas, 0x1C);
+    left = (centerX - 79.0f) - 0.5f;
+    top = (centerY - 85.0f) - 0.5f;
+    quad[0][0] = left;
+    quad[0][1] = top;
+    right = left + (f32) frame->width;
+    quad[1][0] = right;
+    quad[1][1] = top;
+    quad[2][0] = right;
+    bottom = top + (f32) frame->height;
+    quad[2][1] = bottom;
+    quad[3][0] = left;
+    quad[3][1] = bottom;
+    {
+        s32 translateIn;
+        for (translateIn = 0; translateIn < 4; translateIn++) {
+            quad[translateIn][0] -= centerX;
+            quad[translateIn][1] -= centerY;
+        }
+    }
+    {
+        s32 rotateCorner;
+        for (rotateCorner = 0; rotateCorner < 4; rotateCorner++) {
+            f32 sine;
+            f32 cosine;
+            f32 rotatedX;
+            f32 rotatedY;
+
+            x = quad[rotateCorner][0];
+            y = quad[rotateCorner][1];
+            sine = sinf(angle);
+            cosine = cosf(angle);
+            rotatedX = x * cosine - y * sine;
+            sine = sinf(angle);
+            rotatedY = y * cosf(angle) + x * sine;
+            quad[rotateCorner][0] = rotatedX;
+            quad[rotateCorner][1] = rotatedY;
+        }
+    }
+    {
+        s32 translateOut;
+        for (translateOut = 0; translateOut < 4; translateOut++) {
+            quad[translateOut][0] += centerX;
+            quad[translateOut][1] += centerY;
+        }
+    }
+    func_0021d890(&panel->slot0210, &quad[0][0]);
+    switch (panel->mode) {
+    case 3:
+        switch (panel->curTab) {
+        case 0:
+            fade = (f32)(s32)panel->unk_4650 / 3.0f;
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            fade = (f32)(3 - (s32)panel->unk_4650) / 3.0f;
+            break;
+        }
+        break;
+    default:
+        switch (panel->curTab) {
+        case 0:
+            fade = 1.0f;
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            fade = 0.0f;
+            break;
+        }
+        break;
+    }
+    color[0] = 0xFF;
+    color[1] = 0xFF;
+    color[2] = 0xFF;
+    color[3] = (u8)(255.0f * fade * opacity);
+    func_0021d950(&panel->slot0210, color);
+    frame = func_0021cca0(atlas, 0x22);
+    switch (panel->mode) {
+    case 3:
+        switch (panel->curTab) {
+        case 0:
+            angle = (-0.12566371f) + (((-1.5707964f) * (f32)(s32)panel->unk_4650) / 3.0f);
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            angle = (-0.12566371f) + (((-1.5707964f) * (f32)(3 - (s32)panel->unk_4650)) / 3.0f);
+            break;
+        }
+        break;
+    default:
+        angle = (-0.12566371f);
+        break;
+    }
+    left = (centerX - 50.0f) - 0.5f;
+    top = (centerY - 30.0f) - 0.5f;
+    quad[0][0] = left;
+    quad[0][1] = top;
+    right = left + (f32) frame->width;
+    quad[1][0] = right;
+    quad[1][1] = top;
+    quad[2][0] = right;
+    bottom = top + (f32) frame->height;
+    quad[2][1] = bottom;
+    quad[3][0] = left;
+    quad[3][1] = bottom;
+    {
+        s32 translateIn;
+        for (translateIn = 0; translateIn < 4; translateIn++) {
+            quad[translateIn][0] -= centerX;
+            quad[translateIn][1] -= centerY;
+        }
+    }
+    {
+        s32 rotateCorner;
+        for (rotateCorner = 0; rotateCorner < 4; rotateCorner++) {
+            f32 sine;
+            f32 cosine;
+            f32 rotatedX;
+            f32 rotatedY;
+
+            x = quad[rotateCorner][0];
+            y = quad[rotateCorner][1];
+            sine = sinf(angle);
+            cosine = cosf(angle);
+            rotatedX = x * cosine - y * sine;
+            sine = sinf(angle);
+            rotatedY = y * cosf(angle) + x * sine;
+            quad[rotateCorner][0] = rotatedX;
+            quad[rotateCorner][1] = rotatedY;
+        }
+    }
+    {
+        s32 translateOut;
+        for (translateOut = 0; translateOut < 4; translateOut++) {
+            quad[translateOut][0] += centerX;
+            quad[translateOut][1] += centerY;
+        }
+    }
+    func_0021d890(&panel->slot1430, &quad[0][0]);
+    switch (panel->mode) {
+    case 3:
+        switch (panel->curTab) {
+        case 0:
+            fade = (f32)(3 - (s32)panel->unk_4650) / 3.0f;
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            fade = (f32)(s32)panel->unk_4650 / 3.0f;
+            break;
+        }
+        break;
+    default:
+        switch (panel->curTab) {
+        case 0:
+            fade = 0.0f;
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            fade = 1.0f;
+            break;
+        }
+        break;
+    }
+    color[0] = 0xFF;
+    color[1] = 0xFF;
+    color[2] = 0xFF;
+    color[3] = (u8)(255.0f * fade * opacity);
+    func_0021d950(&panel->slot1430, color);
+    /* Position the icon and label against the same orbit center. */
+    iconIndex = 0;
+    arcRadius = 57.0f;
+    arcRadius = -arcRadius;
+    for (; iconIndex < 7; iconIndex++) {
+        f32 spriteX, spriteY;
+        BpTexFrameData *icon;
+        BpTexFrameData *label;
+        switch (panel->mode) {
+        case 1:
+            motion = (f32)(s32)panel->unk_464c / 4.0f;
+            phase = ((1.0f + ((f32) iconIndex - (f32)(s32)panel->curSel)) - motion) / 7.0f;
+            break;
+        case 2:
+            motion = (f32)(s32)panel->unk_464c / 4.0f;
+            phase = (motion + (((f32) iconIndex - (f32)(s32)panel->curSel) - 1.0f)) / 7.0f;
+            break;
+        default:
+            phase = ((f32) iconIndex - (f32)(s32)panel->curSel) / 7.0f;
+            break;
+        }
+        orbitAngle = 3.1415927f * (2.0f * phase);
+        arcX = arcRadius * cosf(orbitAngle);
+        arcY = arcRadius * sinf(orbitAngle);
+        if (panel->itemFlags[iconIndex] & 1) {
+            icon = func_0021cca0(atlas, 0x11);
+        } else {
+            icon = func_0021cca0(atlas, 0x41);
+        }
+        spriteX = arcX - (f32)(icon->width / 2);
+        spriteY = arcY - (f32)(icon->height / 2);
+        spriteX += arcCenterX;
+        spriteY += arcCenterY;
+        rect[0] = spriteX;
+        rect[1] = spriteY;
+        rect[2] = (f32) icon->width;
+        rect[3] = (f32) icon->height;
+        func_0021d8e0(&panel->slotsF[iconIndex], rect);
+        label = func_0021cca0(atlas, iconIndex + 0x14);
+        spriteX = arcX - (f32)(label->width / 2);
+        spriteY = arcY - (f32)(label->height / 2);
+        spriteX += arcCenterX;
+        spriteY += arcCenterY;
+        rect[0] = spriteX;
+        rect[1] = spriteY;
+        rect[2] = (f32) label->width;
+        rect[3] = (f32) label->height;
+        func_0021d8e0(&panel->slotsG[iconIndex], rect);
+    }
+    switch (panel->curTab) {
+    case 0:
+        tab = panel->prevTab;
+        if (tab == 2) {
+            goto leavingTab; /* shared exit: switch adds branch/delay at 00220E60 (nd 3247); OR folds to a range; separate bodies diverge. */
+        }
+        if (tab == 1) {
+            goto leavingTab; /* shared exit: switch adds branch/delay at 00220E60 (nd 3247); OR folds to a range; separate bodies diverge. */
+        }
+        if (tab == 4) {
+            goto leavingTab; /* shared exit: switch adds branch/delay at 00220E60 (nd 3247); OR folds to a range; separate bodies diverge. */
+        }
+        if (tab == 3) {
+        leavingTab:
+            {
+                timer = panel->unk_4650;
+                if (timer != 3) {
+                    fade = (f32)timer / 3.0f;
+                    break;
+                }
+            }
+        }
+        fade = 1.0f;
+        break;
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+        fade = (f32)(3 - (s32)panel->unk_4650) / 3.0f;
+        break;
+    }
+    frame = func_0021cca0(atlas, 0xE);
+    rect[0] = (126.0f + centerX) - 103.0f;
+    rect[1] = (352.0f + centerY) - 361.0f;
+    rect[2] = (f32) frame->width;
+    rect[3] = (f32) frame->height;
+    func_0021d8e0(&panel->slot0310, rect);
+    color[0] = 0xFF;
+    color[1] = 0xFF;
+    color[2] = 0xFF;
+    /* Reuse the now-dead orbit coordinates for the color pass. */
+    arcCenterY = 255.0f * fade;
+    color[3] = (u8)(arcCenterY * opacity);
+    func_0021d950(&panel->slot0310, color);
+    for (i = 0; i < 7; i++) {
+        f32 coefficient;
+        switch (panel->mode) {
+        case 1:
+            centerY = (f32)(s32)panel->unk_464c / 4.0f;
+            phase = ((1.0f + ((f32) i - (f32) panel->curSel)) - centerY) / 7.0f;
+            break;
+        case 2:
+            centerY = (f32)(s32)panel->unk_464c / 4.0f;
+            phase = (centerY + (((f32) i - (f32) panel->curSel) - 1.0f)) / 7.0f;
+            break;
+        default:
+            phase = ((f32) i - (f32) panel->curSel) / 7.0f;
+            centerY = 1.0f;
+            break;
+        }
+        orbitAngle = 3.1415927f * (2.0f * phase);
+        arcX = arcRadius * cosf(orbitAngle);
+        brightness = 57.0f;
+        brightness = (65.0f + ((25.0f * (114.0f - (arcX + brightness))) / 114.0f)) / 100.0f;
+        if (i == panel->curSel) {
+            f32 labelAlpha;
+            if (panel->itemFlags[i] & 1) {
+                selectShade = 1.0f - centerY;
+                coefficient = -204.0f;
+                color[0] = (u8)(selectShade * coefficient + 255.0f);
+                coefficient = -37.0f;
+                color[1] = (u8)(selectShade * coefficient + 120.0f);
+                coefficient = -85.0f;
+                color[2] = (u8)(selectShade * coefficient + 175.0f);
+                labelAlpha = 1.0f;
+            } else {
+                color[0] = 0x73;
+                color[1] = 0x74;
+                color[2] = 0x74;
+                labelAlpha = 1.0f;
+            }
+            arcY = 255.0f * brightness;
+            color[3] = (u8)(opacity * (arcY * labelAlpha));
+            func_0021d950(&panel->slotsG[i], color);
+            color[0] = 0xFF;
+            color[1] = 0xFF;
+            color[2] = 0xFF;
+            color[3] = (u8)(opacity * (arcY * (1.0f - centerY)));
+            func_0021d950(&panel->slotsF[i], color);
+        } else if (i == panel->prevSel) {
+            f32 labelAlpha;
+            if (panel->itemFlags[i] & 1) {
+                coefficient = -204.0f;
+                color[0] = (u8)(centerY * coefficient + 255.0f);
+                coefficient = -37.0f;
+                color[1] = (u8)(centerY * coefficient + 120.0f);
+                coefficient = -85.0f;
+                color[2] = (u8)(centerY * coefficient + 175.0f);
+                labelAlpha = 1.0f;
+            } else {
+                color[0] = 0x73;
+                color[1] = 0x74;
+                color[2] = 0x74;
+                labelAlpha = 1.0f;
+            }
+            color[3] = (u8)(opacity * (labelAlpha * (255.0f * brightness * fade)));
+            func_0021d950(&panel->slotsG[i], color);
+            color[0] = 0xFF;
+            color[1] = 0xFF;
+            color[2] = 0xFF;
+            color[3] = (u8)(opacity * (centerY * (arcCenterY * brightness)));
+            func_0021d950(&panel->slotsF[i], color);
+        } else {
+            f32 labelAlpha;
+            if (panel->itemFlags[i] & 1) {
+                color[0] = 0x3C;
+                color[1] = 0x5E;
+                color[2] = 0x64;
+                labelAlpha = 1.0f;
+            } else {
+                color[0] = 0x73;
+                color[1] = 0x74;
+                color[2] = 0x74;
+                labelAlpha = 1.0f;
+            }
+            color[3] = (u8)(opacity * (arcCenterY * labelAlpha));
+            func_0021d950(&panel->slotsG[i], color);
+            color[0] = 0xFF;
+            color[1] = 0xFF;
+            color[2] = 0xFF;
+            color[3] = (u8)(opacity * (arcCenterY * brightness));
+            func_0021d950(&panel->slotsF[i], color);
+        }
+    }
+    /* Dispatch the tab-specific panels after the common command ring. */
+    switch (panel->curTab) {
+    case 2:
+    case 1:
+    case 3:
+    case 4:
+        func_002265d0();
+        break;
+    case 0:
+        tab = panel->prevTab;
+        switch (tab) {
+        default:
+            if (tab != 3) {
+                break;
+            }
+        case 4:
+        case 1:
+        case 2:
+            if (panel->unk_4650 != 3) {
+                func_002265d0();
+            }
+            break;
+        }
+        break;
+    }
+    switch (panel->curTab) {
+    case 3:
+        switch (panel->unk_4644) {
+        case 1:
+            func_00227f30();
+            break;
+        case 0:
+            if ((panel->unk_4648 == 1) && (panel->unk_4658 != 6)) {
+                func_00227f30();
+            }
+            break;
+        }
+        break;
+    }
+    switch (panel->curTab) {
+    case 2:
+    case 1:
+        switch (panel->unk_4644) {
+        case 0:
+        case 3:
+        case 4:
+            func_0022c2d0();
+            break;
+        }
+        break;
+    }
+    tab = panel->curTab;
+    if ((tab == 2) || ((tab == 0) && (panel->prevTab == 2) && ((s32) panel->unk_4650 < 3))) {
+        func_00228e40();
+    } else if ((tab == 1) || ((tab == 0) && (panel->prevTab == 1) && ((s32) panel->unk_4650 < 3))) {
+        func_0022a2b0();
+    } else if ((tab == 4) || ((tab == 0) && (panel->prevTab == 4) && ((s32) panel->unk_4650 < 3))) {
+        func_00224940();
+    } else if ((tab == 3) || ((tab == 0) && (panel->prevTab == 3) && ((s32) panel->unk_4650 < 3))) {
+        func_00223290();
+    }
+    switch (panel->curTab) {
+    case 3:
+        switch (panel->unk_4644) {
+        case 0:
+            tab = panel->unk_4648;
+            switch (tab) {
+            default:
+                if (tab != 2) {
+                    break;
+                }
+            case 1:
+                if ((s32)panel->unk_4658 < 6) {
+                    FUN_002257F0();
+                }
+                break;
+            }
+            break;
+        case 1:
+        case 2:
+            FUN_002257F0();
+            break;
+        }
+        break;
+    }
+}
+#pragma pop
+
+// FUN_00221B60
+void func_00221b60(void)
+{
+    BcmPanel* work;
+    void* texture;
+    s32 mask;
+    void* currentFrame;
+    void* previousFrame;
+    void* frame;
+    u32 mode;
+    u32 sub;
+    u32 timer;
+    u32 i;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = (BcmPanel*)sBcmPanel;
+    texture = func_0021c3f0(0);
+    K_ASSERT((work->flags & 1) != 0, 0x47b);
+
+    mask = 0;
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (2));
+    RwRenderStateSet(rwRENDERSTATECULLMODE, (2));
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (0));
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (1));
+    RwRenderStateSet(rwRENDERSTATEFOGENABLE, (0));
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (1));
+    FUN_0022BCF0();
+
+    {
+        frame = func_0021cca0(texture, 0x10);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        RwIm2DRenderTriangle(work->slot0010.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->slot0010.vertices, 4, 0, 2, 3);
+
+        frame = func_0021cca0(texture, 0x1b);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        RwIm2DRenderTriangle(work->slot0110.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->slot0110.vertices, 4, 0, 2, 3);
+
+        frame = func_0021cca0(texture, 0x1c);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        RwIm2DRenderTriangle(work->slot0210.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->slot0210.vertices, 4, 0, 2, 3);
+
+        frame = func_0021cca0(texture, 0x22);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        RwIm2DRenderTriangle(work->slot1430.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->slot1430.vertices, 4, 0, 2, 3);
+    }
+
+    mode = work->mode;
+    switch (mode)
+    {
+    case 1:
+    case 2:
+        frame = texture;
+        currentFrame = func_0021cca0(frame, work->curSel);
+        previousFrame = func_0021cca0(texture, work->prevSel);
+        mask |= 1;
+        if (work->unk_464c != 4)
+        {
+            mask |= 2;
+        }
+        break;
+    case 3:
+        currentFrame = func_0021cca0(texture, work->curSel);
+        previousFrame = func_0021cca0(texture, work->curSel + 7);
+        sub = work->curTab;
+        switch (sub)
+        {
+        case 0:
+            mask |= 1;
+            if (work->unk_4650 != 3)
+            {
+                mask |= 2;
+            }
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            mask |= 2;
+            if (work->unk_4650 != 3)
+            {
+                mask |= 1;
+            }
+            break;
+        }
+        break;
+    default:
+        sub = work->curTab;
+        switch (sub)
+        {
+        case 0:
+            currentFrame = func_0021cca0(texture, work->curSel);
+            mask |= 1;
+            break;
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            previousFrame = func_0021cca0(texture, work->curSel + 7);
+            mask |= 2;
+            break;
+        }
+        break;
+    }
+
+    if ((mask & 1) != 0)
+    {
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(currentFrame));
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        RwIm2DRenderTriangle(work->slotA.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->slotA.vertices, 4, 0, 2, 3);
+    }
+    if ((mask & 2) != 0)
+    {
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(previousFrame));
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        RwIm2DRenderTriangle(work->slotB.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->slotB.vertices, 4, 0, 2, 3);
+    }
+    if ((~work->flags & 0x10) != 0)
+    {
+        frame = func_0021cca0(texture, 0x0e);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        RwIm2DRenderTriangle(work->slot0310.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->slot0310.vertices, 4, 0, 2, 3);
+    }
+
+    RpSkyRenderStateSet(3, (void*)0x717fb);
+    RpSkyRenderStateSet(2, (void*)0x44);
+    {
+        u32* destination;
+        u32* itemFlag;
+
+        for (mask = 0; mask < 7; mask++)
+        {
+            itemFlag = &work->itemFlags[mask];
+            if ((*itemFlag & 1) != 0)
+            {
+                frame = func_0021cca0(texture, 0x11);
+            }
+            else
+            {
+                frame = func_0021cca0(texture, 0x41);
+            }
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+            destination = (u32*)(work->slotsF + mask);
+            RwIm2DRenderTriangle((RwIm2DVertex *)(destination), 4, 0, 1, 2);
+            RwIm2DRenderTriangle((RwIm2DVertex *)(destination), 4, 0, 2, 3);
+        }
+    }
+    {
+        u32* destination;
+        s32 j;
+
+        for (j = 0; j < 7; j++)
+        {
+            frame = func_0021cca0(texture, (s32)(j + 0x14));
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+            RpSkyRenderStateSet(3, (void*)0x717fb);
+            RpSkyRenderStateSet(2, (void*)0x44);
+            destination = (u32*)(work->slotsG + j);
+            RwIm2DRenderTriangle((RwIm2DVertex *)(destination), 4, 0, 1, 2);
+            RwIm2DRenderTriangle((RwIm2DVertex *)(destination), 4, 0, 2, 3);
+        }
+    }
+
+    sub = work->curTab;
+    switch (sub)
+    {
+    case 3:
+    case 4:
+        FUN_00227800();
+        break;
+    case 0:
+        if ((work->prevTab == 4 || work->prevTab == 3) && work->unk_4650 != 3)
+        {
+            FUN_00227800();
+        }
+        break;
+    }
+    sub = work->curTab;
+    if (sub == 2 ||
+        (sub == 0 && work->prevTab == 2 &&
+         (s32)work->unk_4650 < 3))
+    {
+        switch (work->unk_4644)
+        {
+        case 0:
+            FUN_00227800();
+            break;
+        case 3:
+            FUN_0022C5A0();
+            break;
+        }
+        func_00229b40();
+    }
+    else if (sub == 1 ||
+             (sub == 0 && work->prevTab == 1 &&
+              (s32)work->unk_4650 < 3))
+    {
+        switch (work->unk_4644)
+        {
+        case 0:
+            FUN_00227800();
+            break;
+        case 4:
+            FUN_0022C5A0();
+            break;
+        }
+        func_0022ae80();
+    }
+    else if (sub == 4 ||
+             (sub == 0 && work->prevTab == 4 &&
+              (s32)work->unk_4650 < 3))
+    {
+        FUN_00225040();
+    }
+    sub = work->curTab;
+    if (sub == 3 ||
+        (sub == 0 && work->prevTab == 3 && (s32)work->unk_4650 < 3))
+    {
+        func_00224150();
+    }
+    switch (work->curTab)
+    {
+    case 3:
+        switch (work->unk_4644)
+        {
+        case 1:
+            FUN_002289B0();
+            break;
+        case 0:
+            if (work->unk_4648 == 1 &&
+                work->unk_4658 != 6)
+            {
+                FUN_002289B0();
+            }
+            break;
+        }
+        break;
+    }
+    switch (work->curTab)
+    {
+    case 3:
+        switch (work->unk_4644)
+        {
+        case 0:
+            if ((work->unk_4648 == 1 || work->unk_4648 == 2) &&
+                (s32)work->unk_4658 < 6)
+            {
+                FUN_00226040();
+            }
+            break;
+        case 1:
+        case 2:
+            FUN_00226040();
+            break;
+        }
+        break;
+    }
+}
+
+// FUN_002226F0
+void bcmPanel002226f0(u32 sel)
+{
+    BcmPanel* panel;
+    void*table;
+    void*frame;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    panel = sBcmPanel;
+    table = func_0021c3f0(0);
+    panel->mode = 1;
+    panel->prevSel = panel->curSel;
+    panel->curSel = sel;
+    panel->unk_464c = 0;
+    frame = func_0021cca0(table, panel->curSel);
+    func_0021d3b0(&panel->slotA, frame);
+    frame = func_0021cca0(table, panel->prevSel);
+    func_0021d3b0(&panel->slotB, frame);
+}
+/*
+ * The command panel stores all of its render records in one work area.  The
+ * retail code uses the records as packed byte arrays; keeping the addressing
+ * in these small helpers makes the state-machine routines below considerably
+ * easier to audit than a collection of magic pointer casts.
+ */
+
+
+
+
+
+
+
+
+
+/* Removing this loses FUN_002230e0 (MATCH nd0 -> MISMATCH nd19) - measured W302. */
+
+
+
+// FUN_002227B0
+void bcmPanel002227b0(u32 sel)
+{
+    BcmPanel* panel;
+    void*table;
+    void*frame;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    panel = sBcmPanel;
+    table = func_0021c3f0(0);
+    panel->mode = 2;
+    panel->prevSel = panel->curSel;
+    panel->curSel = sel;
+    panel->unk_464c = 0;
+    frame = func_0021cca0(table, panel->curSel);
+    func_0021d3b0(&panel->slotA, frame);
+    frame = func_0021cca0(table, panel->prevSel);
+    func_0021d3b0(&panel->slotB, frame);
+}
+
+// FUN_00222870
+void bcmPanel00222870(void)
+{
+    BcmPanel* panel;
+    void*table;
+    void*frame;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    panel = sBcmPanel;
+    table = func_0021c3f0(0);
+    panel->mode = 8;
+    panel->prevSel = panel->curSel;
+    panel->curSel = 0;
+    panel->unk_464c = 0;
+    frame = func_0021cca0(table, panel->curSel);
+    func_0021d3b0(&panel->slotA, frame);
+    frame = func_0021cca0(table, panel->prevSel);
+    func_0021d3b0(&panel->slotB, frame);
+}
+
+// FUN_00222930
+void bcmPanel00222930(void)
+{
+    BcmPanel* panel;
+    void*table;
+    void*frame;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    panel = sBcmPanel;
+    table = func_0021c3f0(0);
+    panel->flags |= 2;
+    panel->flags2 = 0;
+    panel->flags2 |= 1;
+    panel->mode = 3;
+    panel->prevTab = panel->curTab;
+    panel->curTab = 1;
+    panel->unk_4650 = 0;
+    panel->unk_4644 = 0;
+    frame = func_0021cca0(table, panel->curSel);
+    func_0021d3b0(&panel->slotA, frame);
+    frame = func_0021cca0(table, panel->curSel + 7);
+    func_0021d3b0(&panel->slotB, frame);
+    FUN_00226320();
+    frame = func_0021cca0(table, 0x23);
+    func_0021d3b0(&panel->slotC, frame);
+    frame = func_0021cca0(table, 0x23);
+    func_0021e380(&panel->slotD, frame, 1);
+    FUN_00222d60();
+}
+// FUN_00222A60
+void bcmPanel00222a60(void)
+{
+    BcmPanel* panel;
+    void*table;
+    void*frame;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    panel = sBcmPanel;
+    table = func_0021c3f0(0);
+    panel->flags |= 2;
+    panel->flags2 = 0;
+    panel->flags2 |= 2;
+    panel->mode = 3;
+    panel->prevTab = panel->curTab;
+    panel->curTab = 2;
+    panel->unk_4650 = 0;
+    panel->unk_4644 = 0;
+    frame = func_0021cca0(table, panel->curSel);
+    func_0021d3b0(&panel->slotA, frame);
+    frame = func_0021cca0(table, panel->curSel + 7);
+    func_0021d3b0(&panel->slotB, frame);
+    FUN_00226320();
+    frame = func_0021cca0(table, 0x23);
+    func_0021d3b0(&panel->slotC, frame);
+    frame = func_0021cca0(table, 0x23);
+    func_0021e380(&panel->slotD, frame, 1);
+    bcmPanel00222b90();
+}
+
+// Previous body was a wrong-helper stub unrelated to retail (1296B window).
+// Rewritten from disasm: retail dispatches per-record state via a switch
+// (case 0/2 shared, case 1 loops 4 quad slots), using the same
+// rwGlobals.device.setRenderState/fpIm2DRenderTriangle vtable style as this file's other draw
+// functions. Key finding: fpIm2DRenderTriangle must be re-cast to a fresh local
+// inside both the state==1 loop and the case 0/2 body, matching retail's
+// W389 measured first-use swap (slot0 before records): nd11/1292B -> nd16/1292B
+// (window 1296B), reverted. Residual is the 2-variable register-bank swap
+// (slot0/setQuad), unfixable per the declaration/statement-order floor.
+/* measured: after typing the cost field, stage the cost-glyph array
+ * and capacity before the unsigned formatter call (nd 11 -> 0). */
+#pragma push
+#pragma opt_dead_assignments off
+// FUN_00222B90
+void bcmPanel00222b90(void)
+{
+    void*table0;
+    void*resource;
+    s32 i;
+    void*table6;
+    u32 state;
+    BcmPanelRecordA* record;
+    BcmPanelRecordA* records;
+    BcmPanel* work;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    table0 = func_0021c3f0(0);
+    records = work->records.a;
+    table6 = func_0021c3f0(6);
+    K_ASSERT((work->flags2 & 2) != 0, 0x60d);
+    i = 0;
+    while (i < work->recordCount) {
+        record = records + i;
+        state = record->state;
+        switch (state) {
+        case 0:
+            resource = func_0021cca0(table0, 0x30);
+            break;
+        case 1:
+            resource = func_0021cca0(table0, 0x31);
+            break;
+        }
+        func_0021d3b0(&record->icon, resource);
+        {
+            BcmPanelSlot* glyphs = record->cost;
+            s32 capacity = ARRAY_SIZE(record->cost);
+            bpIFont00238980(glyphs, capacity, record->costValue, 1);
+        }
+        resource = func_0021cca0(table6, 0x2b);
+        func_0021d3b0(&record->badge, resource);
+        i++;
+    }
+    if (work->unk_68f8 != 0) {
+        resource = func_0021cca0(table6, work->unk_68f4 + 0x20);
+        func_0021d3b0(&work->slot6900, resource);
+    }
+}
+#pragma pop
+
+/* measured: after typing the item count, stage the two real cost glyphs
+ * and their capacity before the unsigned formatter call (nd 11 -> 0). */
+#pragma push
+#pragma opt_dead_assignments off
+// FUN_00222D60
+void FUN_00222d60(void)
+{
+    void*table0;
+    void*table6;
+    s32 i;
+    BcmPanel* work;
+    BcmPanelRecordB* records;
+    BcmPanelRecordB* record;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    table0 = func_0021c3f0(0);
+    table6 = func_0021c3f0(6);
+    records = work->records.b;
+    K_ASSERT((work->flags2 & 1) != 0, 0x63c);
+    i = 0;
+    while (i < work->recordCount) {
+        record = records + i;
+        func_0021d3b0(&record->icon, func_0021cca0(table0, 0x28));
+        {
+            BcmPanelSlot* digits = &record->text;
+            s32 capacity = 2;
+            bpIFont00238980(digits, capacity, record->itemCount, 1);
+        }
+        func_0021d3b0(&record->badge, func_0021cca0(table6, 0x1a));
+        i++;
+    }
+    if (work->unk_68f8 != 0) {
+        func_0021d3b0(&work->slot6900,
+                     func_0021cca0(table6, work->unk_68f4 + 0x20));
+    }
+}
+#pragma pop
+
+// FUN_00222ED0
+void bcmPanel00222ed0(void)
+{
+    BcmPanel* panel;
+    void*table;
+    void*frame;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    panel = sBcmPanel;
+    table = func_0021c3f0(0);
+    panel->flags |= 2;
+    panel->mode = 3;
+    panel->prevTab = panel->curTab;
+    panel->curTab = 0;
+    panel->unk_4650 = 0;
+    frame = func_0021cca0(table, panel->curSel);
+    func_0021d3b0(&panel->slotA, frame);
+    frame = func_0021cca0(table, panel->curSel + 7);
+    func_0021d3b0(&panel->slotB, frame);
+}
+
+/* W389 measured opt_dead_assignments off: nd1212/1760B -> nd1211/1748B (window 1792B). */
+// FUN_00222FA0
+void bcmPanel00222fa0(void)
+{
+    BcmPanel* panel;
+    void*table;
+    void*frame;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    panel = sBcmPanel;
+    table = func_0021c3f0(0);
+    panel->flags |= 2;
+    panel->flags2 = 0;
+    panel->flags2 |= 4;
+    panel->mode = 3;
+    panel->prevTab = panel->curTab;
+    panel->curTab = 3;
+    panel->unk_4644 = 0;
+    panel->unk_4648 = 0xffffffff;
+    panel->unk_4650 = 0;
+    panel->unk_4658 = 0;
+    frame = func_0021cca0(table, panel->curSel);
+    func_0021d3b0(&panel->slotA, frame);
+    frame = func_0021cca0(table, panel->curSel + 7);
+    func_0021d3b0(&panel->slotB, frame);
+    FUN_00226320();
+    frame = func_0021cca0(table, 0x24);
+    func_0021d3b0(&panel->slotC, frame);
+    frame = func_0021cca0(table, 0x24);
+    func_0021e380(&panel->slotD, frame, 1);
+    FUN_002230e0();
+}
+
+// Previous body was a wrong-helper stub unrelated to retail (1120B window).
+// Rewritten from disasm: retail draws each record's icon then 2 status
+// quads (state==1 draws 4), then a table3 and table1 resource pair,
+// using the same rwGlobals.device.setRenderState/fpIm2DRenderTriangle vtable style as this
+// file's other draw functions; table3 is stack-spilled (not register-
+// resident) since it's needed after many intervening calls.
+// nd 153->705 raw obj-growth artifact (obj 1104B/1120B, was 248B wrong
+// stub); content-diff (register-agnostic) confirms 100% correct call
+// sequence/offsets/constants. Residual is that MWCC does not allocate a
+// persistent register to the rwGlobals.device.setRenderState/fpIm2DRenderTriangle casts at any
+// of the 4 sites here (recomputes transiently in $v0 instead), unlike
+// the otherwise-identical pattern in FUN_00224150 above - 6 declaration/
+// statement-reorder attempts confirmed this is unfixable from C source.
+/* measured: FUN_002230e0 nd 19 -> 0 */
+// FUN_002230E0
+#pragma optimization_level 1
+void FUN_002230e0(void)
+{
+    s32 j;
+    BcmPanel* work;
+    BcmPanelRecordC* records;
+    BcmPanelRecordC* record;
+    void*table0;
+    s32 i;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    table0 = func_0021c3f0(0);
+    records = work->records.c;
+    K_ASSERT((work->flags2 & 4) != 0, 0x699);
+    i = 0;
+    while (i < work->recordCount) {
+        record = records + i;
+        switch (record->type) {
+        case 0:
+        case 2:
+            func_0021d3b0(record->slots,
+                         func_0021cca0(table0, 0x2f));
+            break;
+        case 1:
+            j = 0;
+            while (j < 2) {
+                func_0021d3b0(&record->slots[j],
+                             func_0021cca0(table0, 0x29));
+                j++;
+            }
+            j = 2;
+            while (j < 4) {
+                func_0021d3b0(&record->slots[j],
+                             func_0021cca0(table0, 0x2a));
+                j++;
+            }
+            break;
+        }
+        i++;
+    }
+}
+
+/* measured: 00223290 nd 3033 without level 2, nd 2481 with constant
+ * pullout, nd 1232 with propagation, and nd 1220 when rowY is initialized
+ * with rowIndex * 26 instead of scaling the row index in a separate step; all
+ * three settings with the staged displacement give nd 0. */
+#pragma push
+#pragma optimization_level 2
+#pragma opt_pulloutconstants off
+#pragma opt_propagation off
+// FUN_00223290
+void func_00223290(void)
+{
+    BcmPanel* work;
+    BcmPanelRecords* records;
+    void* atlas;
+    BpTexFrameData* frame;
+    RwV2d* origin;
+    f32 rect[4];
+    u8 color[4];
+    f32 fade;
+    f32 weight;
+    u8 alpha;
+    u32 white;
+    u32 highlighted;
+    u32 unselected;
+    u32 dimmed;
+    s32 reducedAlpha;
+    s32 rowIndex;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    atlas = func_0021c3f0(0);
+    records = &work->records;
+    weight = work->weight;
+    switch (work->curTab) {
+    case 3:
+        switch (work->unk_4644) {
+        case 0:
+            if ((work->unk_4648 == 1 || work->unk_4648 == 2) && (s32)work->unk_4658 < 6) {
+                fade = (f32)(s32)work->unk_4658 / 6.0f;
+            } else {
+                fade = (f32)(s32)work->unk_4650 / 3.0f;
+            }
+            break;
+        case 1:
+        case 2:
+            fade = (f32)((6 - (s32)work->unk_4658) / 6);
+            break;
+        }
+        break;
+    case 0:
+        fade = (f32)((3 - (s32)work->unk_4650) / 3);
+        break;
+    default:
+        K_ASSERT(0, 0x6e5);
+        break;
+    }
+    /* Invalid tab or phase paths leave the fade register unset in retail
+     * (00223344 and 0022342C lead to the multiply at 0022343C). */
+    alpha = (u8)(s32)(255.0f * fade * weight);
+    origin = &work->detailOrigin;
+
+    frame = func_0021cca0(atlas, 0x24);
+    rect[0] = 47.0f + origin->x;
+    rect[1] = 19.0f + origin->y + (f32)((work->unk_6068 - work->unk_606c) * 26);
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->slotC, rect);
+
+    frame = func_0021cca0(atlas, 0x24);
+    rect[0] = 47.0f + origin->x + (f32)frame->width;
+    rect[1] = 19.0f + origin->y + (f32)((work->unk_6068 - work->unk_606c) * 26);
+    rect[2] = 312.0f;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->slotD, rect);
+
+    color[0] = 255;
+    color[1] = 255;
+    color[2] = 255;
+    color[3] = alpha;
+    func_0021d950(&work->slotC, color);
+    func_0021d950(&work->slotD, color);
+
+    work->flags &= ~4u;
+    switch (work->curTab) {
+    case 3:
+        switch (work->unk_4644) {
+        case 0:
+            if ((work->unk_4648 == 1 || work->unk_4648 == 2) && (s32)work->unk_4658 < 6) {
+                K_ASSERT((work->flags2 & 4) != 0, 0x711);
+                {
+                    BcmPanelRecordC* selected;
+                    records->tail.labelColor = 0xffffff00u | alpha;
+                    records->tail.descriptionColor = 0xff9d9d00u | (255 - alpha);
+                    records->tail.iconColor = 0xffffff00u | (255 - alpha);
+                    selected = &records->c[records->tail.current];
+                    switch (selected->type) {
+                    case 0:
+                    case 2:
+                        records->tail.labelOrigin.x = 51.0f + origin->x;
+                        {
+                            f32 labelY = 19.0f + origin->y;
+                            records->tail.labelOrigin.y = labelY + (f32)((s32)records->tail.current * 26);
+                        }
+                        break;
+                    case 1:
+                        records->tail.labelOrigin.x = (70.5f + (112.0f + origin->x)) - (f32)(frFontNodeWidth(selected->label) / 2);
+                        {
+                            f32 labelY = 19.0f + origin->y;
+                            records->tail.labelOrigin.y = labelY + (f32)((s32)records->tail.current * 26);
+                        }
+                        break;
+                    }
+                    records->tail.descriptionOrigin.x = 171.0f + origin->x;
+                    records->tail.descriptionOrigin.y = 19.0f + origin->y;
+                    work->flags |= 4;
+                }
+            }
+            break;
+        case 1:
+        case 2:
+            {
+                BcmPanelRecordC* selected;
+                records->tail.labelColor = 0xffffff00u | alpha;
+                records->tail.descriptionColor = 0xff9d9d00u | (255 - alpha);
+                records->tail.iconColor = 0xffffff00u | (255 - alpha);
+                selected = &records->c[records->tail.current];
+                switch (selected->type) {
+                case 0:
+                case 2:
+                    records->tail.labelOrigin.x = 51.0f + origin->x;
+                    {
+                        f32 labelY = 19.0f + origin->y;
+                        records->tail.labelOrigin.y = labelY + (f32)((s32)records->tail.current * 26);
+                    }
+                    break;
+                case 1:
+                    records->tail.labelOrigin.x = (70.5f + (112.0f + origin->x)) - (f32)(frFontNodeWidth(selected->label) / 2);
+                    {
+                        f32 labelY = 19.0f + origin->y;
+                        records->tail.labelOrigin.y = labelY + (f32)((s32)records->tail.current * 26);
+                    }
+                    break;
+                }
+                records->tail.descriptionOrigin.x = 171.0f + origin->x;
+                records->tail.descriptionOrigin.y = 19.0f + origin->y;
+                work->flags |= 4;
+            }
+            break;
+        }
+        break;
+    }
+    if (work->flags & 4) {
+        frame = func_0021cca0(atlas, 0x2f);
+        func_0021d3b0(&records->tail.slot, frame);
+        rect[0] = 178.0f + origin->x;
+        rect[1] = 55.0f + origin->y;
+        rect[2] = (f32)frame->width;
+        rect[3] = (f32)frame->height;
+        func_0021d8e0(&records->tail.slot, rect);
+        color[0] = 255;
+        color[1] = 255;
+        color[2] = 255;
+        color[3] = 255 - alpha;
+        func_0021d950(&records->tail.slot, color);
+    }
+
+    rowIndex = 0;
+    white = 0xffffff00u | alpha;
+    highlighted = 0xbeffd200u | alpha;
+    reducedAlpha = (alpha * 128) / 255;
+    unselected = 0xcccccc00u | alpha;
+    dimmed = 0x64cc6400u | alpha;
+    for (; rowIndex < work->recordCount; rowIndex++) {
+        BcmPanelRecordC* row = &records->c[rowIndex];
+        FrFontLineLayout* label;
+        FrFontLineLayout* description;
+        u32 textColor;
+        s32 rowY;
+        s32 textY;
+        switch (row->type) {
+        case 0:
+        case 2:
+            label = row->label;
+            rect[0] = 51.0f + origin->x;
+            textY = rowIndex * 26;
+            rect[1] = 19.0f + origin->y + (f32)textY;
+            if (rowIndex == work->unk_6068 - work->unk_606c) {
+                if (!row->selected) {
+                    switch (row->type) {
+                    case 0:
+                        textColor = white;
+                        break;
+                    case 2:
+                        textColor = highlighted;
+                        break;
+                    }
+                } else {
+                    color[0] = 255;
+                    color[1] = 255;
+                    color[2] = 255;
+                    color[3] = reducedAlpha;
+                    textColor = ((u32)color[0] << 24) | ((u32)color[1] << 16) | ((u32)color[2] << 8) | color[3];
+                }
+            } else if (!row->selected) {
+                switch (row->type) {
+                case 0:
+                    textColor = unselected;
+                    break;
+                case 2:
+                    textColor = dimmed;
+                    break;
+                }
+            } else {
+                color[0] = 255;
+                color[1] = 255;
+                color[2] = 255;
+                color[3] = reducedAlpha;
+                textColor = ((u32)color[0] << 24) | ((u32)color[1] << 16) | ((u32)color[2] << 8) | color[3];
+            }
+            FUN_003b0d70(label, (s32)rect[0] * 16, (s32)rect[1] * 8);
+            thunk_FUN_003b0e54(label, textColor);
+
+            description = row->description;
+            rect[0] = 182.0f + origin->x;
+            rowY = rowIndex;
+            rowY *= 26;
+            rect[1] = 19.0f + origin->y + (f32)rowY;
+            FUN_003b0d70(description, (s32)rect[0] * 16, (s32)rect[1] * 8);
+            thunk_FUN_003b0e54(description, textColor);
+            frame = func_0021cca0(atlas, 0x2f);
+            rect[0] = 171.0f + origin->x;
+            rect[1] = 28.0f + origin->y + (f32)rowY;
+            rect[2] = (f32)frame->width;
+            rect[3] = (f32)frame->height;
+            func_0021d8e0(&row->slots[0], rect);
+            color[0] = 255;
+            color[1] = 255;
+            color[2] = 255;
+            color[3] = alpha;
+            func_0021d950(&row->slots[0], color);
+            break;
+        case 1:
+            label = row->label;
+            rect[0] = (70.5f + (112.0f + origin->x)) - (f32)(frFontNodeWidth(label) / 2);
+            textY = rowIndex * 26;
+            rect[1] = 19.0f + origin->y + (f32)textY;
+            if (rowIndex == work->unk_6068 - work->unk_606c) {
+                textColor = white;
+            } else {
+                textColor = unselected;
+            }
+            FUN_003b0d70(label, (s32)rect[0] * 16, (s32)rect[1] * 8);
+            thunk_FUN_003b0e54(label, textColor);
+            frame = func_0021cca0(atlas, 0x29);
+            rect[0] = 79.0f + origin->x;
+            rowY = rowIndex;
+            rowY *= 26;
+            rect[1] = 29.0f + origin->y + (f32)rowY;
+            rect[2] = (f32)frame->width;
+            rect[3] = (f32)frame->height;
+            func_0021d8e0(&row->slots[0], rect);
+            rect[0] = 99.0f + origin->x;
+            rect[1] = 29.0f + origin->y + (f32)rowY;
+            rect[2] = (f32)frame->width;
+            rect[3] = (f32)frame->height;
+            func_0021d8e0(&row->slots[1], rect);
+            frame = func_0021cca0(atlas, 0x2a);
+            rect[0] = 253.0f + origin->x;
+            rect[1] = 29.0f + origin->y + (f32)rowY;
+            rect[2] = (f32)frame->width;
+            rect[3] = (f32)frame->height;
+            func_0021d8e0(&row->slots[2], rect);
+            rect[0] = (f32)273 + origin->x;
+            rect[1] = 29.0f + origin->y + (f32)rowY;
+            rect[2] = (f32)frame->width;
+            rect[3] = (f32)frame->height;
+            func_0021d8e0(&row->slots[3], rect);
+            {
+                s32 part;
+                for (part = 0; part < 4; part++) {
+                    color[0] = 255;
+                    color[1] = 255;
+                    color[2] = 255;
+                    color[3] = alpha;
+                    func_0021d950(&row->slots[part], color);
+                }
+            }
+            break;
+        }
+    }
+}
+#pragma pop
+
+/* Draw the command backdrop, selected record detail, and visible command rows. */
+#pragma optimization_level 2
+// FUN_00224150
+void func_00224150(void)
+{
+    BcmPanel *work;
+    BcmPanelRecords *records;
+    BcmPanelOverlay *overlay;
+    BcmPanelRecordC *record;
+    RwIm2DVertex *quadTarget;
+    void *commandTextures;
+    void *frame;
+    RwRaster *texture;
+    u32 selected;
+    u32 state;
+    s32 current;
+    s32 i;
+    s32 j;
+    RwRenderStateSetFunc *setState;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    commandTextures = func_0021c3f0(0);
+    records = &work->records;
+    overlay = &work->overlay;
+
+    frame = func_0021cca0(commandTextures, 0x23);
+    setState = &rwGlobals.device.setRenderState;
+    texture = func_0021cce0(frame);
+    (*setState)(rwRENDERSTATETEXTURERASTER, texture);
+
+    RwIm2DRenderTriangle(work->slotC.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->slotC.vertices, 4, 0, 2, 3);
+    RwIm2DRenderTriangle(work->slotD.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->slotD.vertices, 4, 0, 2, 3);
+
+    /* RenderWare passes the packed GS TEST and ALPHA bitfields as state values. */
+    if ((work->flags & 4) != 0) {
+        selected = records->tail.current;
+        record = &records->c[selected];
+        state = record->type;
+        switch (state) {
+        case 0:
+            frame = func_0021cca0(commandTextures, 0x2f);
+            texture = func_0021cce0(frame);
+            (*setState)(rwRENDERSTATETEXTURERASTER, texture);
+            RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+            RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+            RwIm2DRenderTriangle(records->tail.slot.vertices, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(records->tail.slot.vertices, 4, 0, 2, 3);
+            break;
+        case 1:
+            break;
+        }
+        FUN_003b1360(overlay->detailLabel, 1, 0);
+        if (overlay->detailDescription != NULL) {
+            FUN_003b1360(overlay->detailDescription, 1, 0);
+        }
+    }
+
+    for (i = 0; i < work->recordCount; ++i) {
+        record = &records->c[i];
+        state = record->type;
+        switch (state) {
+        case 0:
+        case 2:
+            current = work->unk_6068 - work->unk_606c;
+            if (i == current) {
+                RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+                RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+            } else {
+                RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x71801);
+                RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x42);
+            }
+            FUN_003b1360(record->label, 1, 0);
+            RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+            RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+            FUN_003b1360(record->description, 1, 0);
+
+            frame = func_0021cca0(commandTextures, 0x2f);
+            texture = func_0021cce0(frame);
+            (*setState)(rwRENDERSTATETEXTURERASTER, texture);
+            RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+            RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+            RwIm2DRenderTriangle(record->slots[0].vertices, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(record->slots[0].vertices, 4, 0, 2, 3);
+            break;
+        case 1:
+            FUN_003b1360(record->label, 1, 0);
+            for (j = 0; j < 4; ++j) {
+                if (j < 2) {
+                    frame = func_0021cca0(commandTextures, 0x29);
+                } else {
+                    frame = func_0021cca0(commandTextures, 0x2a);
+                }
+                texture = func_0021cce0(frame);
+                (*setState)(rwRENDERSTATETEXTURERASTER, texture);
+                RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+                RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+                quadTarget = record->slots[j].vertices;
+                RwIm2DRenderTriangle(quadTarget, 4, 0, 1, 2);
+                RwIm2DRenderTriangle(quadTarget, 4, 0, 2, 3);
+            }
+            break;
+        }
+    }
+}
+
+// Previous body used bcm_panel_read/write's wrong work-relative base for
+// the 0x55c/0x550 count/progress fields (should be overlay0-relative,
+// same bug class as FUN_00224150/FUN_00225040) and fabricated the
+// interpolated y-offset via raw integer bit-pattern arithmetic instead
+// of retail's genuine float divide. The enlarged local rectangle preserves
+// retail's 0x70-byte frame, while explicit temporaries preserve mul ordering.
+// FUN_00224660
+void bcmPanel00224660(void)
+{
+    BcmPanel* work;
+    BcmPanelRecordD* records;
+    void*table0;
+    void*table1;
+    void*table3;
+    s32 i;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    table0 = func_0021c3f0(0);
+    table1 = func_0021c3f0(1);
+    table3 = func_0021c3f0(3);
+    records = work->records.d;
+    work->flags |= 2;
+    work->flags2 = 0;
+    work->flags2 |= 8;
+    work->mode = 3;
+    work->prevTab = work->curTab;
+    work->curTab = 4;
+    work->unk_4650 = 0;
+    FUN_00226320();
+    func_0021d3b0(&work->slotA,
+                 func_0021cca0(table0, work->curSel));
+    func_0021d3b0(&work->slotB,
+                 func_0021cca0(table0, work->curSel + 7));
+    func_0021d3b0(&work->slotC, func_0021cca0(table0, 0x24));
+    func_0021e380(&work->slotD, func_0021cca0(table0, 0x24), 1);
+    func_0021d3b0(&records[5].icon, func_0021cca0(table3, 0x13));
+    func_0021d3b0(&records[5].text, func_0021cca0(table1, 0x4b));
+    i = 0;
+    while (i < work->recordCount) {
+        func_0021d3b0(&records[i].icon,
+                     func_0021cca0(table0, 0x44));
+        i++;
+    }
+    FUN_00224860();
+}
+
+// Previous body was a wrong-helper stub unrelated to retail (2128B window).
+// Rewritten from disasm: retail computes a safe float-to-byte alpha via
+// a magic-2^31 overflow-guarded cast, draws two frame quads, an N-slot
+// overlay strip with a per-record colour switch, then (mode==3 only) a
+// pair of icon draws whose x/y scale differs between the mode-0 (shift)
+// and mode-1/2 (float multiply) paths despite sharing constants. obj
+// 356B->2096B/2128B (98.5%); register-agnostic content-diff confirms
+// correct call sequence/offsets/constants throughout. Residual is a
+// handful of register-bank/scheduling floors, the largest being that
+// the alpha byte does not keep a persistent register as far into the
+// function as retail's build does at the two mode==3 tail call sites.
+// FUN_00224860
+void FUN_00224860(void)
+{
+    BcmPanel* base;
+    BcmPanelRecordD* records;
+    s32 i;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    base = sBcmPanel;
+    func_0021c3f0(0);
+    records = base->records.d;
+    K_ASSERT((base->flags2 & 8) != 0, 0x88e);
+    for (i = 0; i < base->recordCount; ++i) {
+        BcmPanelRecordD* record = records + i;
+        bpIFont00238980(&record->text, 2, record->level, 1);
+    }
+}
+
+// FUN_00224940
+void func_00224940(void)
+{
+    BcmPanel* work;
+    BcmPanelRecordD* records;
+    void* atlas;
+    void* numberAtlas;
+    void* badgeAtlas;
+    BpTexFrameData* frame;
+    RwV2d* origin;
+    f32 weight;
+    f32 fade;
+    u8 alpha;
+    u32 textAlpha;
+    u32 white;
+    f32 rect[4];
+    u8 color[4];
+    BcmPanelRecordD* row;
+    s32 rowIndex;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    atlas = func_0021c3f0(0);
+    numberAtlas = func_0021c3f0(1);
+    badgeAtlas = func_0021c3f0(3);
+    records = work->records.d;
+    weight = work->weight;
+    switch (work->curTab) {
+    case 4:
+        fade = (f32)(s32)work->unk_4650 / 3.0f;
+        break;
+    case 0:
+        fade = (f32)(3 - (s32)work->unk_4650) / 3.0f;
+        break;
+    default:
+        K_ASSERT(0, 0x8b3);
+        break;
+    }
+    /* If the invalid-tab assertion returns, the product at 00224A78
+     * uses the incoming fade register. */
+    alpha = (u8)(255.0f * fade * weight);
+
+    origin = &work->detailOrigin;
+    frame = func_0021cca0(atlas, 0x24);
+    rect[0] = 47.0f + origin->x;
+    rect[1] = 19.0f + origin->y + (f32)((work->unk_6068 - work->unk_606c) * 26);
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->slotC, rect);
+
+    frame = func_0021cca0(atlas, 0x24);
+    rect[0] = 47.0f + origin->x + (f32)frame->width;
+    rect[1] = 19.0f + origin->y + (f32)((work->unk_6068 - work->unk_606c) * 26);
+    rect[2] = 312.0f;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->slotD, rect);
+
+    color[0] = 255;
+    color[1] = 255;
+    color[2] = 255;
+    color[3] = alpha;
+    func_0021d950(&work->slotC, color);
+    func_0021d950(&work->slotD, color);
+
+    rowIndex = 0;
+    textAlpha = alpha;
+    white = 0xffffff00u | textAlpha;
+    for (; rowIndex < work->recordCount; rowIndex++) {
+        FrFontLineLayout* label;
+        FrFontGlyphData* glyph;
+        s32 rowY;
+        u32 textColor;
+        s32 digit;
+
+        row = &records[rowIndex];
+        label = row->label;
+        rect[0] = 143.0f + origin->x;
+        rowY = rowIndex * 26;
+        rect[1] = 19.0f + origin->y + (f32)rowY;
+        glyph = label->glyphs;
+        if (glyph != NULL) {
+            textColor = (glyph->color & 0xffffff00u) | textAlpha;
+        } else {
+            textColor = white;
+        }
+        FUN_003b0d70(label, (s32)rect[0] * 16, (s32)rect[1] * 8);
+        thunk_FUN_003b0e54(label, textColor);
+
+        frame = func_0021cca0(atlas, 0x44);
+        rect[0] = 59.0f + origin->x;
+        rect[1] = 30.0f + origin->y + (f32)rowY;
+        rect[2] = (f32)frame->width;
+        rect[3] = (f32)frame->height;
+        func_0021d8e0(&row->icon, rect);
+        if (rowIndex == work->unk_6068 - work->unk_606c) {
+            color[0] = 245;
+            color[1] = 245;
+            color[2] = 255;
+        } else {
+            color[0] = 90;
+            color[1] = 90;
+            color[2] = 90;
+        }
+        color[3] = alpha;
+        func_0021d950(&row->icon, color);
+
+        rect[0] = 95.0f + origin->x;
+        rect[1] = 30.0f + origin->y + (f32)rowY;
+        bpIFont00238dc0(&row->text, 2, row->level, 1, rect);
+        if (rowIndex == work->unk_6068 - work->unk_606c) {
+            color[0] = 255;
+            color[1] = 255;
+            color[2] = 255;
+        } else {
+            color[0] = 90;
+            color[1] = 90;
+            color[2] = 90;
+        }
+        color[3] = alpha;
+        for (digit = 0; digit < 2; digit++) {
+            func_0021d950(&row->slots[1] + digit, color);
+        }
+    }
+
+    origin = &work->detailOrigin;
+    frame = func_0021cca0(badgeAtlas, 0x13);
+    rect[0] = 264.0f + origin->x;
+    rect[1] = 126.0f + origin->y;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&records[5].icon, rect);
+    color[0] = 255;
+    color[1] = 255;
+    color[2] = 255;
+    color[3] = alpha;
+    func_0021d950(&records[5].icon, color);
+
+    frame = func_0021cca0(numberAtlas, 0x4b);
+    rect[0] = (f32)287 + origin->x;
+    rect[1] = 126.0f + origin->y;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&records[5].text, rect);
+    color[0] = 255;
+    color[1] = 255;
+    color[2] = 255;
+    color[3] = alpha;
+    func_0021d950(&records[5].text, color);
+}
+
+/* measured: retail takes `&rwGlobals.device.setRenderState` / `.fpIm2DRenderTriangle` into a saved register for each draw group
+ * (lui/addiu per group, `lw 0($s)` per call). The plain RwRenderStateSet / RwIm2DRenderTriangle macro form reloads through
+ * rwGlobals with a displacement at every call (FUN_00225040 nd 578), so the slot addresses are held in locals: one pair for the
+ * top and tail groups (both in the function block), one pair per record in the loop body, one per slot in the inner loop. */
+// FUN_00225040
+void FUN_00225040(void)
+{
+    BcmPanel* work;
+    BcmPanelRecordD* records;
+    BcmPanelRecordD* record;
+    void*table0;
+    void*table1;
+    void*table3;
+    void*resource;
+    RwRaster* texture;
+    s32 i;
+    s32 j;
+    RwRenderStateSetFunc *setState;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    table0 = func_0021c3f0(0);
+    table1 = func_0021c3f0(1);
+    table3 = func_0021c3f0(3);
+    records = work->records.d;
+
+    RpSkyRenderStateSet(3, (void*)0x717fb);
+    RpSkyRenderStateSet(2, (void*)0x44);
+
+    resource = func_0021cca0(table0, 0x23);
+    setState = &rwGlobals.device.setRenderState;
+    texture = func_0021cce0(resource);
+    (*setState)(rwRENDERSTATETEXTURERASTER, texture);
+
+    RwIm2DRenderTriangle(work->slotC.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->slotC.vertices, 4, 0, 2, 3);
+    RwIm2DRenderTriangle(work->slotD.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->slotD.vertices, 4, 0, 2, 3);
+
+    for (i = 0; i < work->recordCount; ++i) {
+        RwRenderStateSetFunc *setRecordState;
+
+        record = records + i;
+        FUN_003b1360(record->label, 1, 0);
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+
+        resource = func_0021cca0(table0, 0x44);
+        setRecordState = &rwGlobals.device.setRenderState;
+        texture = func_0021cce0(resource);
+        (*setRecordState)(rwRENDERSTATETEXTURERASTER, texture);
+
+        RwIm2DRenderTriangle(record->icon.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(record->icon.vertices, 4, 0, 2, 3);
+
+        texture = func_00239140(1);
+        (*setRecordState)(rwRENDERSTATETEXTURERASTER, texture);
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+
+        for (j = 0; j < 2; ++j) {
+            BcmPanelSlot *slot = &record->text + j;
+
+            RwIm2DRenderTriangle(slot->vertices, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(slot->vertices, 4, 0, 2, 3);
+        }
+    }
+
+    RpSkyRenderStateSet(3, (void*)0x717fb);
+    RpSkyRenderStateSet(2, (void*)0x44);
+
+    resource = func_0021cca0(table3, 0x13);
+    setState = &rwGlobals.device.setRenderState;
+    texture = func_0021cce0(resource);
+    (*setState)(rwRENDERSTATETEXTURERASTER, texture);
+
+    RwIm2DRenderTriangle(records[5].icon.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(records[5].icon.vertices, 4, 0, 2, 3);
+
+    resource = func_0021cca0(table1, 0x4b);
+    texture = func_0021cce0(resource);
+    (*setState)(rwRENDERSTATETEXTURERASTER, texture);
+
+    RwIm2DRenderTriangle(records[5].text.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(records[5].text.vertices, 4, 0, 2, 3);
+}
+
+// FUN_002254A0
+void FUN_002254A0(void)
+{
+    BcmPanel* work;
+    BcmPanelRecords* records;
+    void*table0;
+    u32 current;
+    void*resource;
+    BcmPanelRecordC* row;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    records = &work->records;
+    table0 = func_0021c3f0(0);
+    K_ASSERT((work->flags2 & 4) != 0, 0x973);
+    current = work->unk_6068 - work->unk_606c;
+    records->tail.current = current;
+    row = records->c + current;
+    records->tail.description = row->description;
+    work->mode = 4;
+    work->unk_4658 = 0;
+    work->flags |= 8;
+    work->unk_4644 = 1;
+    FUN_00227D10();
+    resource = func_0021cca0(table0, 0x25);
+    func_0021d3b0(&work->slot4430, resource);
+    resource = func_0021cca0(table0, 0x25);
+    func_0021e380(&work->slot4530, resource, 1);
+    resource = func_0021cca0(table0, 0x2f);
+    func_0021d3b0(&records->tail.slot, resource);
+    FUN_00225670();
+}
+
+// Previous body was a wrong-helper stub (232B) unrelated to retail (1296B
+// window). Rewritten from disasm: retail does a 9-entry jump-table
+// resource dispatch + per-slot rwGlobals.device.setRenderState/fpIm2DRenderTriangle indirect-vtable
+// quad-draw calls (matching FUN_00229B40's style), not the guessed
+// bcm_panel_* helpers. obj now 1292B/1296B; residual is a single
+// register-bank choice (retail s3/mine s4 for `work`) cascading through
+// the whole body - 2 declaration-order attempts had no effect (floor).
+/* W389 measured opt_lifetimes on: nd562/1296B -> nd217/1280B (window 1296B). */
+// FUN_002255F0
+void FUN_002255F0(void)
+{
+    BcmPanel* panel;
+    void*table;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    panel = sBcmPanel;
+    table = func_0021c3f0(0);
+    panel->mode = 5;
+    panel->unk_4658 = 0;
+    panel->flags |= 8;
+    panel->unk_4644 = 0;
+    panel->unk_4648 = 1;
+}
+
+// FUN_00225670 MATCHING
+void FUN_00225670(void)
+{
+    BcmPanel* work;
+    BcmPanelOverlay* overlay0;
+    BcmPanelOverlayEntry* overlayI;
+    void*table0;
+    void*resource;
+    void* frame;
+    BpTexGeometry rect;
+    f32 scale;
+    f32 value;
+    f32 offsetY;
+    s32 i;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    table0 = func_0021c3f0(0);
+    overlay0 = &work->overlay;
+    for (i = 0; i < overlay0->count; ++i) {
+        resource = func_0021cca0(table0, 0x29);
+        overlayI = overlay0->entries + i;
+        func_0021d3b0(&overlayI->slot, resource);
+    }
+    frame = (void*)func_0021cca0(table0, 0x1d);
+    {
+        s32 count = overlay0->count;
+        s32 progress = overlay0->progress;
+        if (count < progress) {
+            value = (f32)overlay0->offset;
+            scale = 55.0f;
+            offsetY = 36.0f + (value * scale) / (f32)(progress - count);
+        } else {
+            offsetY = 36.0f;
+        }
+    }
+    rect[0] = 60.0f;
+    rect[1] = 237.0f + offsetY;
+    rect[2] = (f32)((BpTexFrameData*)frame)->width;
+    rect[3] = (f32)((BpTexFrameData*)frame)->height;
+    func_0021d8e0(&work->slot3730, rect);
+}
+
+/* measured: FUN_002257F0 opt_loop_invariants on, nd 1036 -> 0.
+ * Row colour packing is invariant; detail labels pack their own colours. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_002257F0
+void FUN_002257F0(void)
+{
+    BcmPanel* work;
+    BcmPanelOverlay* overlay;
+    BcmPanelOverlayEntry* entry;
+    const RwV2d* rowOrigin;
+    const RwV2d* detailOrigin;
+    f32 weight;
+    void* atlas;
+    u32 mode;
+    f32 fade;
+    f32 scaledAlpha;
+    u8 panelAlpha;
+    u32 rowAlpha;
+    u8 color[4];
+    const BpTexFrameData* frame;
+    f32 rect[4];
+    f32 rightX;
+    FrFontLineLayout* rowLabel;
+    FrFontLineLayout* detailLabel;
+    FrFontLineLayout* description;
+    s32 i;
+    u32 kind;
+    u32 textColor;
+    s32 rowOffset;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    atlas = func_0021c3f0(0);
+    overlay = &work->overlay;
+    weight = work->weight;
+    rowOrigin = &work->rowOrigin;
+    detailOrigin = &work->detailOrigin;
+
+    mode = work->unk_4644;
+    switch (mode) {
+    case 1:
+    case 2:
+        fade = (f32)(s32)work->unk_4658 / 6.0f;
+        break;
+    case 0:
+        fade = (f32)(6 - (s32)work->unk_4658) / 6.0f;
+        break;
+    default:
+        K_ASSERT(0, 0x9e0);
+        /* If the assertion returns, retail uses the incoming $f20 for the product at 00225924. */
+        break;
+    }
+
+    scaledAlpha = 255.0f * fade * weight;
+    panelAlpha = (u8)scaledAlpha;
+
+    frame = func_0021cca0(atlas, 0x24);
+    rect[0] = 47.0f + rowOrigin->x;
+    rect[1] = 19.0f + rowOrigin->y +
+              (f32)((overlay->selected - overlay->offset) * 26);
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->slot4430, rect);
+
+    frame = func_0021cca0(atlas, 0x24);
+    rightX = 47.0f + rowOrigin->x;
+    rightX += (f32)frame->width;
+    rect[0] = rightX;
+    rect[1] = 19.0f + rowOrigin->y +
+              (f32)((overlay->selected - overlay->offset) * 26);
+    rect[2] = 276.0f;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->slot4530, rect);
+
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    color[3] = panelAlpha;
+    func_0021d950(&work->slot4430, color);
+    func_0021d950(&work->slot4530, color);
+
+    i = 0;
+    rowAlpha = panelAlpha;
+    for (; i < overlay->count; ++i) {
+        entry = &overlay->entries[i];
+        rowLabel = entry->label;
+
+        rect[0] = 103.0f + rowOrigin->x;
+        rowOffset = i * 26;
+        rect[1] = 19.0f + rowOrigin->y + (f32)rowOffset;
+        FUN_003b0d70(rowLabel, (s32)rect[0] * 16, (s32)rect[1] * 8);
+
+        kind = entry->kind;
+        switch (kind) {
+        case 0:
+            if (i == overlay->selected - overlay->offset) {
+                textColor = rowAlpha | 0xffffff00u;
+            } else {
+                textColor = rowAlpha | 0xcccccc00u;
+            }
+            break;
+        case 2:
+            if (i == overlay->selected - overlay->offset) {
+                textColor = rowAlpha | 0xbeffd200u;
+            } else {
+                textColor = rowAlpha | 0x64cc6400u;
+            }
+            break;
+        case 1:
+            textColor = ((s32)(rowAlpha * 50) / 100) | 0xffffff00u;
+            break;
+        }
+        /* The producers supply only kinds 0, 1 and 2. The retail default
+         * retains the current $s6 at 00225C80 for an invalid kind. */
+        thunk_FUN_003b0e54(rowLabel, textColor);
+
+        frame = func_0021cca0(atlas, 0x29);
+        rect[0] = 86.0f + rowOrigin->x;
+        rect[1] = 29.0f + rowOrigin->y + (f32)rowOffset;
+        rect[2] = (f32)frame->width;
+        rect[3] = (f32)frame->height;
+        func_0021d8e0(&entry->slot, rect);
+
+        color[0] = 0xff;
+        color[1] = 0xff;
+        color[2] = 0xff;
+        color[3] = panelAlpha;
+        func_0021d950(&entry->slot, color);
+    }
+
+    switch (work->curTab) {
+    case 3:
+        mode = work->unk_4644;
+        switch (mode) {
+        case 0:
+            if (work->unk_4648 == 1 || work->unk_4648 == 2) {
+                if ((s32)work->unk_4658 < 6) {
+                    K_ASSERT((work->flags2 & 4) != 0, 0xa38);
+
+                    detailLabel = overlay->detailLabel;
+                    textColor = (u32)panelAlpha | 0xff9d9d00u;
+                    thunk_FUN_003b0e54(detailLabel, textColor);
+
+                    rect[0] = 171.0f + detailOrigin->x;
+                    rect[1] = 19.0f + detailOrigin->y;
+                    FUN_003b0d70(detailLabel, (s32)rect[0] * 16, (s32)rect[1] * 8);
+
+                    description = overlay->detailDescription;
+                    if (description != NULL) {
+                        textColor = (u32)panelAlpha | 0xffffff00u;
+                        thunk_FUN_003b0e54(description, textColor);
+
+                        rect[0] = 171.0f + detailOrigin->x + 27.0f;
+                        rect[1] = 19.0f + detailOrigin->y + 26.0f;
+                        FUN_003b0d70(description, (s32)rect[0] * 16, (s32)rect[1] * 8);
+                    }
+                }
+            }
+            break;
+        case 1:
+        case 2:
+            detailLabel = overlay->detailLabel;
+            textColor = (u32)panelAlpha | 0xff9d9d00u;
+            thunk_FUN_003b0e54(detailLabel, textColor);
+
+            rect[0] = 171.0f + detailOrigin->x;
+            rect[1] = 19.0f + detailOrigin->y;
+            FUN_003b0d70(detailLabel, (s32)(rect[0] * 16.0f), (s32)(rect[1] * 8.0f));
+
+            description = overlay->detailDescription;
+            if (description != NULL) {
+                textColor = (u32)panelAlpha | 0xffffff00u;
+                thunk_FUN_003b0e54(description, textColor);
+
+                rect[0] = 171.0f + detailOrigin->x + 27.0f;
+                rect[1] = 19.0f + detailOrigin->y + 26.0f;
+                FUN_003b0d70(description, (s32)rect[0] * 16, (s32)rect[1] * 8);
+            }
+            break;
+        }
+        break;
+    }
+}
+#pragma pop
+
+/* measured: retail takes `&rwGlobals.device.setRenderState` / `.fpIm2DRenderTriangle` into a saved register per draw group; the plain
+ * RwRenderStateSet / RwIm2DRenderTriangle macro form reloads through rwGlobals with a displacement at every call (nd 366 here)
+ * and does not match, so the slot addresses are held in locals: `setState` and `setQuad` for the function block (strip, quads, final pair),
+ * one `setRecordQuad` per overlay entry in the loop body. */
+// FUN_00226040
+void FUN_00226040(void)
+{
+    BcmPanel* work;
+    BcmPanelOverlay* overlay0;
+    BcmPanelOverlayEntry* overlayI;
+    void*table0;
+    void*resource;
+    RwRaster* texture;
+    s32 i;
+    RwRenderStateSetFunc *setState;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    table0 = func_0021c3f0(0);
+    overlay0 = &work->overlay;
+
+    resource = func_0021cca0(table0, 0x23);
+    setState = &rwGlobals.device.setRenderState;
+    texture = func_0021cce0(resource);
+    (*setState)(rwRENDERSTATETEXTURERASTER, texture);
+
+    RwIm2DRenderTriangle(work->slot4430.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->slot4430.vertices, 4, 0, 2, 3);
+    RwIm2DRenderTriangle(work->slot4530.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->slot4530.vertices, 4, 0, 2, 3);
+
+    for (i = 0; i < overlay0->count; ++i) {
+        overlayI = overlay0->entries + i;
+        FUN_003b1360(overlayI->label, 1, 0);
+
+        resource = func_0021cca0(table0, 0x29);
+        texture = func_0021cce0(resource);
+        (*setState)(rwRENDERSTATETEXTURERASTER, texture);
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+
+        RwIm2DRenderTriangle(overlayI->slot.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(overlayI->slot.vertices, 4, 0, 2, 3);
+    }
+
+    if (overlay0->count < overlay0->progress) {
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+
+        resource = func_0021cca0(table0, 0x1d);
+        texture = func_0021cce0(resource);
+        (*setState)(rwRENDERSTATETEXTURERASTER, texture);
+
+        RwIm2DRenderTriangle(work->slot3730.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->slot3730.vertices, 4, 0, 2, 3);
+    }
+}
+
+// FUN_00226320
+void FUN_00226320(void)
+{
+    void*table;
+    BcmPanel* base;
+    u32 state;
+    s32 i;
+    void*resource;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    base = sBcmPanel;
+    table = func_0021c3f0(0);
+    state = base->unk_7210;
+    switch (state) {
+    case 0:
+    case 1:
+    case 2:
+        func_0021d3b0(&base->slots1530[0], func_0021cca0(table, 0x1e));
+        func_0021d3b0(&base->slots1530[1], func_0021cca0(table, 0x1f));
+        func_0021d3b0(&base->slots1530[2], func_0021cca0(table, 0x20));
+        func_0021d3b0(&base->slots1530[3], func_0021cca0(table, 0x21));
+        func_0021e380(&base->slots1530[4], func_0021cca0(table, 0x1e), 1);
+        func_0021e380(&base->slots1530[5], func_0021cca0(table, 0x1f), 1);
+        func_0021e380(&base->slots1530[6], func_0021cca0(table, 0x1f), 0);
+        func_0021e380(&base->slots1530[7], func_0021cca0(table, 0x21), 0);
+        func_0021e380(&base->slots1530[8], func_0021cca0(table, 0x1f), 4);
+        break;
+    }
+    func_0021d3b0(&base->slot2130, func_0021cca0(table, 0x1d));
+    func_0021d3b0(&base->slots1e30[0], func_0021cca0(table, 0x26));
+    func_0021d3b0(&base->slots1e30[1], func_0021cca0(table, 0x27));
+    func_0021e380(&base->slots1e30[2], func_0021cca0(table, 0x26), 2);
+    resource = func_0021cca0(table, 0x2c);
+    for (i = 0; i < 6; ++i) {
+        func_0021d3b0(&base->pairs[i].a, resource);
+        func_0021e380(&base->pairs[i].b, resource, 1);
+    }
+}
+
+
+/* measured: func_002265d0 fnalign edit instructions 300 -> 0: the frame block's y is the row loop's y (a second web numbered after the reloaded origin.y), opt_lifetimes + opt_foldconstants off (retail keeps `75.0f + shiftDown` and the
+ * `237.0f`-style sums as runtime adds) + opt_loop_invariants on (retail's `i = 0` / `j = 0` come before the hoisted `75.0f + shiftDown`, `47.0f + origin.x` and
+ * `43.0f + baseY`; these stay inside the loops, with `y += rowOffset` so the `baseY +` add is not hoisted with them), the declaration order of the float locals
+ * (slide, fade, shiftUp, shiftDown, weight: found by permutation search), `y = baseY; y += 4.0f` (a constant-first `baseY + 4.0f` flips the add.s operands), one
+ * function-level `bright` (a block-local one is propagated into its use and the 0xff stores move above the conversion). */
+/* Lays out the tab bar: the nine corner slots, the frame, the scroll thumb and the six two-part rows, with the tab's slide and fade. */
+#pragma push
+#pragma opt_lifetimes on
+#pragma opt_foldconstants off
+#pragma opt_loop_invariants on
+// FUN_002265D0
+void func_002265d0(void)
+{
+    BcmPanel* panel;
+    void* atlas;
+    BpTexFrameData* frame;
+    BpTexFrameData* rowFrame;
+    RwV2d origin;
+    f32 rect[4];
+    u8 color[4];
+    f32 slide;
+    f32 fade;
+    f32 shiftUp;
+    f32 shiftDown;
+    f32 weight;
+    f32 baseY;
+    f32 rowOffset;
+    f32 frameX;
+    f32 thumbTop;
+    f32 thumbBottom;
+    f32 rowX;
+    f32 rowY;
+    f32 x;
+    f32 y;
+    u8 bright;
+    s32 i;
+    s32 j;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    panel = sBcmPanel;
+    atlas = func_0021c3f0(0);
+    weight = panel->weight;
+    shiftUp = -26.0f * (f32)(s32)panel->unk_7210;
+    shiftDown = 26.0f * (f32)(s32)panel->unk_7210;
+    switch (panel->curTab) {
+    case 2:
+    case 1:
+    case 4:
+        origin.x = (38.0f * (f32)(s32)panel->unk_4650) / 3.0f;
+        origin.y = (f32)277 + ((-40.0f * (f32)(s32)panel->unk_4650) / 3.0f);
+        break;
+    case 0:
+        origin.x = 38.0f + ((-38.0f * (f32)(s32)panel->unk_4650) / 3.0f);
+        origin.y = 237.0f + ((40.0f * (f32)(s32)panel->unk_4650) / 3.0f);
+        break;
+    case 3:
+        switch (panel->unk_4644) {
+        case 1:
+        case 2:
+            slide = (f32)(s32)panel->unk_4658 / 6.0f;
+            origin.x = 38.0f + (-191.0f * slide);
+            origin.y = 237.0f + (-66.0f * slide);
+            break;
+        case 0:
+            if (((panel->unk_4648 == 1) || (panel->unk_4648 == 2)) && ((s32)panel->unk_4658 < 6)) {
+                slide = (f32)(s32)panel->unk_4658 / 6.0f;
+                origin.x = -153.0f + (191.0f * slide);
+                origin.y = 171.0f + (66.0f * slide);
+            } else {
+                origin.x = (38.0f * (f32)(s32)panel->unk_4650) / 3.0f;
+                origin.y = (f32)277 + ((-40.0f * (f32)(s32)panel->unk_4650) / 3.0f);
+            }
+            break;
+        }
+        break;
+    }
+    switch (panel->curTab) {
+    case 2:
+    case 1:
+    case 4:
+        fade = (f32)(s32)panel->unk_4650 / 3.0f;
+        break;
+    case 0:
+        fade = (f32)((3 - (s32)panel->unk_4650) / 3);
+        break;
+    case 3:
+        fade = (f32)(s32)panel->unk_4650 / 3.0f;
+        /* Retail keeps this state test at 002269A4 (`beqz; beq 2; addiu 1` falling into the next statement). b210 deletes the store
+         * because fade already holds the value, and the compares stay. */
+        if (panel->unk_4644 == 0 || panel->unk_4644 == 2 || panel->unk_4644 == 1) {
+            fade = (f32)(s32)panel->unk_4650 / 3.0f;
+        }
+        break;
+    }
+    switch (panel->curTab) {
+    case 3:
+        switch (panel->unk_4644) {
+        case 1:
+        case 2:
+            slide = (f32)(6 - (s32)panel->unk_4658) / 6.0f;
+            break;
+        case 0:
+            if (((panel->unk_4648 == 1) || (panel->unk_4648 == 2)) && ((s32)panel->unk_4658 < 6)) {
+                slide = (f32)(s32)panel->unk_4658 / 6.0f;
+            } else {
+                slide = 1.0f;
+            }
+            break;
+        }
+        break;
+    default:
+        slide = 1.0f;
+        break;
+    }
+    origin.y += (1.0f - slide) * -shiftUp;
+    origin.y += shiftUp;
+    baseY = origin.y;
+    panel->detailOrigin = origin;
+    for (i = 0; i < 9; i++) {
+        rowOffset = 75.0f + shiftDown;
+        switch (i) {
+        case 0:
+        case 1:
+        case 2:
+        case 3:
+            frame = func_0021cca0(atlas, i + 0x1e);
+            break;
+        case 4:
+        case 5:
+            frame = func_0021cca0(atlas, i + 0x1a);
+            break;
+        }
+        x = origin.x;
+        y = baseY;
+        switch (i) {
+        case 0:
+            x += 11.0f;
+            y += 4.0f;
+            break;
+        case 1:
+            x += 11.0f;
+            y += rowOffset;
+            break;
+        case 2:
+            x += 241.0f;
+            y += 4.0f;
+            break;
+        case 3:
+            x += 241.0f;
+            y += rowOffset;
+            break;
+        case 4:
+            x += 159.0f;
+            y += 4.0f;
+            break;
+        case 5:
+            x += 159.0f;
+            y += rowOffset;
+            break;
+        case 6:
+            x += 11.0f;
+            y += 75.0f;
+            break;
+        case 7:
+            x += 241.0f;
+            y += 75.0f;
+            break;
+        case 8:
+            x += 159.0f;
+            y += 75.0f;
+            break;
+        }
+        switch (i) {
+        case 0:
+        case 1:
+        case 2:
+        case 3:
+            rect[0] = x;
+            rect[1] = y;
+            rect[2] = (f32)frame->width;
+            rect[3] = (f32)frame->height;
+            break;
+        case 4:
+        case 5:
+            rect[0] = x;
+            rect[1] = y;
+            rect[2] = 82.0f;
+            rect[3] = (f32)frame->height;
+            break;
+        case 6:
+        case 7:
+            rect[0] = x;
+            rect[1] = y;
+            rect[2] = (f32)frame->width;
+            rect[3] = shiftDown;
+            break;
+        case 8:
+            rect[0] = x;
+            rect[1] = y;
+            rect[2] = 82.0f;
+            rect[3] = shiftDown;
+            break;
+        }
+        func_0021d8e0(&panel->slots1530[i], rect);
+    }
+    switch (panel->curTab) {
+    case 3:
+        switch (panel->unk_4644) {
+        case 1:
+        case 2:
+            slide = (f32)(6 - (s32)panel->unk_4658) / 6.0f;
+            break;
+        case 0:
+            if (((panel->unk_4648 == 1) || (panel->unk_4648 == 2)) && ((s32)panel->unk_4658 < 6)) {
+                slide = (f32)(s32)panel->unk_4658 / 6.0f;
+            } else {
+                slide = 1.0f;
+            }
+            break;
+        }
+        break;
+    default:
+        slide = 1.0f;
+        break;
+    }
+    color[0] = (u8)(40.0f + 215.0f * slide);
+    color[1] = (u8)(40.0f + 215.0f * slide);
+    color[2] = (u8)(30.0f + 225.0f * slide);
+    color[3] = (u8)(weight * (255.0f * (80.0f + 20.0f * slide) / 100.0f * fade));
+    for (i = 0; i < 9; i++) {
+        func_0021d950(&panel->slots1530[i], color);
+    }
+    frame = func_0021cca0(atlas, 0x26);
+    frameX = 20.0f + origin.x;
+    rect[0] = frameX;
+    y = 32.0f + origin.y;
+    rect[1] = y - 3.0f;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&panel->slots1e30[0], rect);
+    frame = func_0021cca0(atlas, 0x27);
+    rect[0] = frameX;
+    rect[1] = 102.0f + origin.y + shiftDown;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&panel->slots1e30[1], rect);
+    frame = func_0021cca0(atlas, 0x26);
+    rect[0] = frameX;
+    rect[1] = (16.0f + y) - 3.0f;
+    rect[2] = (f32)frame->width;
+    rect[3] = 57.0f + shiftDown;
+    func_0021d8e0(&panel->slots1e30[2], rect);
+    frame = func_0021cca0(atlas, 0x1d);
+    thumbTop = (36.0f + origin.y + shiftUp) - 3.0f;
+    thumbBottom = 91.0f + origin.y + shiftUp;
+    rect[0] = 22.0f + origin.x;
+    if (panel->unk_6074 > 4) {
+        rect[1] = thumbTop + ((f32)panel->unk_606c * (thumbBottom - thumbTop)) / (f32)(panel->unk_6074 - 4);
+    } else {
+        rect[1] = thumbTop;
+    }
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&panel->slot2130, rect);
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    color[3] = (u8)(255.0f * fade * weight);
+    for (i = 0; i < 3; i++) {
+        func_0021d950(&panel->slots1e30[i], color);
+    }
+    func_0021d950(&panel->slot2130, color);
+    rowFrame = func_0021cca0(atlas, 0x2c);
+    for (j = 0; j < 6; j++) {
+        rowX = 47.0f + origin.x;
+        rowY = 43.0f + baseY;
+        rect[0] = rowX;
+        y = rowY + (f32)(j * 0x1a);
+        rect[1] = y;
+        rect[2] = (f32)rowFrame->width;
+        rect[3] = (f32)rowFrame->height;
+        func_0021d8e0(&panel->pairs[j].a, rect);
+        rect[0] = rowX + (f32)rowFrame->width;
+        rect[1] = y;
+        rect[2] = (f32)311;
+        rect[3] = (f32)rowFrame->height;
+        func_0021d8e0(&panel->pairs[j].b, rect);
+    }
+    switch (panel->curTab) {
+    case 2:
+    case 1:
+    case 0:
+        break;
+    case 3:
+        switch (panel->unk_4644) {
+        case 1:
+        case 2:
+            slide = (f32)(6 - (s32)panel->unk_4658) / 6.0f;
+            break;
+        case 0:
+            if (((panel->unk_4648 == 1) || (panel->unk_4648 == 2)) && ((s32)panel->unk_4658 < 6)) {
+                slide = (f32)(s32)panel->unk_4658 / 6.0f;
+            } else {
+                slide = 1.0f;
+            }
+            break;
+        }
+        break;
+    }
+    bright = (u8)(30.0f + 225.0f * slide);
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    color[3] = (u8)(weight * (fade * (f32)(u32)bright));
+    for (j = 0; j < 2; j++) {
+        func_0021d950(&panel->pairs[j].a, color);
+        func_0021d950(&panel->pairs[j].b, color);
+    }
+    bright = (u8)(255.0f * slide);
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    color[3] = (u8)(weight * (fade * (f32)(u32)bright));
+    for (j = 2; j < 6; j++) {
+        func_0021d950(&panel->pairs[j].a, color);
+        func_0021d950(&panel->pairs[j].b, color);
+    }
+}
+#pragma pop
+
+/* W389 measured opt_loop_invariants on: nd1997/2852B -> nd1941/2732B (window 3024B). */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_00227800
+void FUN_00227800(void)
+{
+    void*table0;
+    BcmPanel* work;
+    RwRaster* texture;
+    void*resource;
+    RwIm2DVertex* quad;
+    s32 i;
+    s32 j;
+    s32 loopCount;
+    BcmPanelSlot* record;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    table0 = func_0021c3f0(0);
+    RpSkyRenderStateSet(3, (void*)0x717fb);
+    RpSkyRenderStateSet(2, (void*)0x44);
+
+    for (i = 0; i < 9; i++) {
+        switch (i) {
+        case 0: case 1: case 2: case 3:
+            resource = func_0021cca0(table0, i + 0x1e);
+            break;
+        case 4: case 5:
+            resource = func_0021cca0(table0, i + 0x1a);
+            break;
+        case 6:
+            resource = func_0021cca0(table0, 0x1f);
+            break;
+        case 7:
+            resource = func_0021cca0(table0, 0x21);
+            break;
+        case 8:
+            resource = func_0021cca0(table0, 0x1f);
+            break;
+        }
+        texture = func_0021cce0(resource);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, texture);
+        record = work->slots1530 + i;
+        RwIm2DRenderTriangle((RwIm2DVertex *)record, 4, 0, 1, 2);
+        RwIm2DRenderTriangle((RwIm2DVertex *)record, 4, 0, 2, 3);
+    }
+
+    resource = func_0021cca0(table0, 0x26);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(resource));
+    RwIm2DRenderTriangle(work->slots1e30[0].vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->slots1e30[0].vertices, 4, 0, 2, 3);
+
+    resource = func_0021cca0(table0, 0x27);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(resource));
+    RwIm2DRenderTriangle(work->slots1e30[1].vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->slots1e30[1].vertices, 4, 0, 2, 3);
+
+    resource = func_0021cca0(table0, 0x26);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(resource));
+    RwIm2DRenderTriangle(work->slots1e30[2].vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->slots1e30[2].vertices, 4, 0, 2, 3);
+
+    if (work->curTab != 3 && work->unk_6074 > 4) {
+        resource = func_0021cca0(table0, 0x1d);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(resource));
+        RwIm2DRenderTriangle(work->slot2130.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->slot2130.vertices, 4, 0, 2, 3);
+    }
+
+    resource = func_0021cca0(table0, 0x2c);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(resource));
+
+    switch (work->unk_7210) {
+    case 0:
+        loopCount = 4;
+        break;
+    case 1:
+        loopCount = 5;
+        break;
+    case 2:
+        loopCount = 6;
+        break;
+    }
+
+    for (j = 0; j < loopCount; j++) {
+        quad = (RwIm2DVertex*)&work->pairs[j].a;
+        RwIm2DRenderTriangle(quad, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(quad, 4, 0, 2, 3);
+        quad = (RwIm2DVertex*)&work->pairs[j].b;
+        RwIm2DRenderTriangle(quad, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(quad, 4, 0, 2, 3);
+    }
+}
+#pragma pop
+#pragma opt_lifetimes reset
+
+
+// FUN_00227D10
+void FUN_00227D10(void)
+{
+    s32 i;
+    u8* base;
+    void*table;
+    void*resource;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    base = (u8*)sBcmPanel;
+    table = func_0021c3f0(0);
+    func_0021d3b0(base + 0x2e30, func_0021cca0(table, 0x1e));
+    func_0021d3b0(base + 0x2f30, func_0021cca0(table, 0x1f));
+    func_0021d3b0(base + 0x3030, func_0021cca0(table, 0x20));
+    func_0021d3b0(base + 0x3130, func_0021cca0(table, 0x21));
+    func_0021e380(base + 0x3230, func_0021cca0(table, 0x1e), 1);
+    func_0021e380(base + 0x3330, func_0021cca0(table, 0x1f), 1);
+    func_0021d3b0(base + 0x3730, func_0021cca0(table, 0x1d));
+    func_0021d3b0(base + 0x3430, func_0021cca0(table, 0x26));
+    func_0021d3b0(base + 0x3530, func_0021cca0(table, 0x27));
+    func_0021e380(base + 0x3630, func_0021cca0(table, 0x26), 2);
+    resource = func_0021cca0(table, 0x2c);
+    for (i = 0; i < 5; ++i) {
+        u8* record = base + (i << 9);
+        func_0021d3b0(record + 0x3830, resource);
+        func_0021e380(record + 0x3930, resource, 1);
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* measured: func_00227f30 fnalign edit instructions 163 -> 66 -> 0: opt_lifetimes keeps the loop counters and the fade in their own registers, opt_foldconstants off
+ * keeps `237.0f + 4.0f` as the runtime add retail has, opt_loop_invariants on hoists the list rows' `47.0f + origin.x` and `43.0f + rowY` after `j = 0`.
+ * rowY is read back from the origin it was stored into (`origin.y = 237.0f; rowY = origin.y`): b210 forwards the stored word as `mtc1`, so the value is
+ * not a rematerialisable constant and lives in $f23 across the calls. */
+#pragma push
+#pragma opt_lifetimes on
+#pragma opt_foldconstants off
+#pragma opt_loop_invariants on
+/* Lays out the list panel: the six corner slots, the frame, the scroll bar and the four two-part rows, with the state's fade. */
+// FUN_00227F30
+void func_00227f30(void)
+{
+    BcmPanel* panel;
+    void* atlas;
+    BpTexFrameData* frame;
+    BpTexFrameData* rowFrame;
+    RwV2d origin;
+    f32 rect[4];
+    u8 color[4];
+    u8 alpha;
+    f32 weight;
+    f32 y;
+    f32 fade;
+    f32 rowY;
+    f32 rowX;
+    f32 frameX;
+    f32 thumbTop;
+    f32 thumbBottom;
+    f32 x;
+    f32 listY;
+    s32 i;
+    s32 j;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    panel = sBcmPanel;
+    atlas = func_0021c3f0(0);
+    weight = panel->weight;
+    origin.x = 38.0f;
+    origin.y = 237.0f;
+    rowY = origin.y;
+    panel->rowOrigin = origin;
+    for (i = 0; i < 6; i++) {
+        switch (i) {
+        case 0:
+        case 1:
+        case 2:
+        case 3:
+            frame = func_0021cca0(atlas, i + 0x1e);
+            break;
+        case 4:
+        case 5:
+            frame = func_0021cca0(atlas, i + 0x1a);
+            break;
+        }
+        x = origin.x;
+        y = rowY;
+        switch (i) {
+        case 0:
+            x += 11.0f;
+            y += 4.0f;
+            break;
+        case 1:
+            x += 11.0f;
+            y += 75.0f;
+            break;
+        case 2:
+            x += 201.0f;
+            y += 4.0f;
+            break;
+        case 3:
+            x += 201.0f;
+            y += 75.0f;
+            break;
+        case 4:
+            x += 11.0f + (f32)frame->width;
+            y += 4.0f;
+            break;
+        case 5:
+            x += 11.0f + (f32)frame->width;
+            y += 75.0f;
+            break;
+        }
+        switch (i) {
+        case 0:
+        case 1:
+        case 2:
+        case 3:
+            rect[0] = x;
+            rect[1] = y;
+            rect[2] = (f32)frame->width;
+            rect[3] = (f32)frame->height;
+            break;
+        case 4:
+        case 5:
+            rect[0] = x;
+            rect[1] = y;
+            rect[2] = 42.0f;
+            rect[3] = (f32)frame->height;
+            break;
+        }
+        func_0021d8e0(&panel->slots2e30[i], rect);
+    }
+    switch (panel->curTab) {
+    case 2:
+    case 1:
+        fade = (f32)(s32)panel->unk_4650 / 3.0f;
+        break;
+    case 0:
+        fade = (f32)(3 - (s32)panel->unk_4650) / 3.0f;
+        break;
+    case 3:
+        switch (panel->unk_4644) {
+        case 1:
+        case 2:
+            fade = (f32)(s32)panel->unk_4658 / 6.0f;
+            break;
+        case 0:
+            if (panel->unk_4658 == 6) {
+                fade = 1.0f;
+            } else {
+                fade = (f32)(6 - (s32)panel->unk_4658) / 6.0f;
+            }
+            break;
+        }
+        break;
+    }
+    alpha = (u8)(255.0f * fade * weight);
+    switch (panel->unk_4644) {
+    case 1:
+    case 2:
+        color[0] = (6 - (s32)panel->unk_4658) * 255 / 6;
+        color[1] = (6 - (s32)panel->unk_4658) * 255 / 6;
+        color[2] = (6 - (s32)panel->unk_4658) * 255 / 6;
+        break;
+    case 0:
+        color[0] = (s32)panel->unk_4658 * 255 / 6;
+        color[1] = (s32)panel->unk_4658 * 255 / 6;
+        color[2] = (s32)panel->unk_4658 * 255 / 6;
+        break;
+    }
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    color[3] = alpha;
+    for (i = 0; i < 6; i++) {
+        func_0021d950(&panel->slots2e30[i], color);
+    }
+    frame = func_0021cca0(atlas, 0x26);
+    frameX = 20.0f + origin.x;
+    rect[0] = frameX;
+    y = 32.0f + origin.y;
+    rect[1] = y;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&panel->slots3430[0], rect);
+    frame = func_0021cca0(atlas, 0x27);
+    rect[0] = frameX;
+    rect[1] = 102.0f + origin.y;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&panel->slots3430[1], rect);
+    frame = func_0021cca0(atlas, 0x26);
+    rect[0] = frameX;
+    rect[1] = 16.0f + y;
+    rect[2] = (f32)frame->width;
+    rect[3] = 54.0f;
+    func_0021d8e0(&panel->slots3430[2], rect);
+    frame = func_0021cca0(atlas, 0x1d);
+    thumbTop = (36.0f + origin.y) - 3.0f;
+    thumbBottom = (91.0f + origin.y) - 3.0f;
+    rect[0] = 22.0f + origin.x;
+    if (panel->unk_6074 > 4) {
+        rect[1] = thumbTop + ((f32)panel->unk_606c * (thumbBottom - thumbTop)) / (f32)(panel->unk_6074 - 4);
+    } else {
+        rect[1] = thumbTop;
+    }
+    rect[2] = (f32)(frame->width * 5);
+    rect[3] = (f32)frame->height;
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    switch (panel->curTab) {
+    case 2:
+    case 1:
+    case 3:
+        fade = (f32)(s32)panel->unk_4650 / 3.0f;
+        break;
+    case 0:
+        fade = (f32)(3 - (s32)panel->unk_4650) / 3.0f;
+        break;
+    }
+    color[3] = (u8)(255.0f * fade * weight);
+    for (i = 0; i < 3; i++) {
+        func_0021d950(&panel->slots3430[i], color);
+    }
+    func_0021d950(&panel->slot3730, color);
+    rowFrame = func_0021cca0(atlas, 0x2c);
+    for (j = 0; j < 4; j++) {
+        rowX = 47.0f + origin.x;
+        listY = 43.0f + rowY;
+        rect[0] = rowX;
+        y = listY + (f32)(j * 0x1a);
+        rect[1] = y;
+        rect[2] = (f32)rowFrame->width;
+        rect[3] = (f32)rowFrame->height;
+        func_0021d8e0(&panel->pairs3830[j].a, rect);
+        rect[0] = rowX + (f32)rowFrame->width;
+        rect[1] = y;
+        rect[2] = 276.0f;
+        rect[3] = (f32)rowFrame->height;
+        func_0021d8e0(&panel->pairs3830[j].b, rect);
+    }
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    for (j = 0; j < 4; j++) {
+        switch (panel->curTab) {
+        case 2:
+        case 1:
+        case 3:
+            fade = (f32)(s32)panel->unk_4650 / 3.0f;
+            break;
+        case 0:
+            fade = (f32)(3 - (s32)panel->unk_4650) / 3.0f;
+            break;
+        }
+        color[3] = (u8)(255.0f * fade * weight);
+        func_0021d950(&panel->pairs3830[j].a, color);
+        func_0021d950(&panel->pairs3830[j].b, color);
+    }
+}
+#pragma pop
+
+// FUN_002289B0
+void FUN_002289B0(void)
+{
+    u8* work;
+    u8* base;
+    void*table0;
+    s32 i;
+    u8* target;
+    u8* target2;
+    void*resource;
+    RwRaster* texture;
+    s32 j;
+    RwRenderStateSetFunc *setState2;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = (u8*)sBcmPanel;
+    table0 = func_0021c3f0(0);
+
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (2));
+    RpSkyRenderStateSet(3, (void*)0x717fb);
+    RpSkyRenderStateSet(2, (void*)0x44);
+
+    for (i = 0; i < 6; ++i) {
+        if (i < 4) {
+            resource = func_0021cca0(table0, i + 0x1e);
+        } else {
+            resource = func_0021cca0(table0, i + 0x1a);
+        }
+        texture = func_0021cce0(resource);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, texture);
+
+        target = work + i * 0x100 + 0x2e30;
+        RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)target), 4, 0, 1, 2);
+        RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)target), 4, 0, 2, 3);
+    }
+
+    resource = func_0021cca0(table0, 0x26);
+    setState2 = &rwGlobals.device.setRenderState;
+    texture = func_0021cce0(resource);
+    (*setState2)(rwRENDERSTATETEXTURERASTER, texture);
+
+    RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)(work + 0x3430)), 4, 0, 1, 2);
+    RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)(work + 0x3430)), 4, 0, 2, 3);
+
+    resource = func_0021cca0(table0, 0x27);
+    texture = func_0021cce0(resource);
+    (*setState2)(rwRENDERSTATETEXTURERASTER, texture);
+
+    RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)(work + 0x3530)), 4, 0, 1, 2);
+    RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)(work + 0x3530)), 4, 0, 2, 3);
+
+    resource = func_0021cca0(table0, 0x26);
+    texture = func_0021cce0(resource);
+    (*setState2)(rwRENDERSTATETEXTURERASTER, texture);
+
+    RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)(work + 0x3630)), 4, 0, 1, 2);
+    RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)(work + 0x3630)), 4, 0, 2, 3);
+
+    resource = func_0021cca0(table0, 0x2c);
+    texture = func_0021cce0(resource);
+    (*setState2)(rwRENDERSTATETEXTURERASTER, texture);
+
+    for (j = 0; j < 4; ++j) {
+        base = work + j * 0x200;
+        target2 = base + 0x3830;
+        RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)target2), 4, 0, 1, 2);
+        RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)target2), 4, 0, 2, 3);
+
+        target2 = base + 0x3930;
+        RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)target2), 4, 0, 1, 2);
+        RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)target2), 4, 0, 2, 3);
+    }
+
+    resource = func_0021cca0(table0, 0x23);
+    texture = func_0021cce0(resource);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, texture);
+
+    RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)(work + 0x4230)), 4, 0, 1, 2);
+    RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)(work + 0x4230)), 4, 0, 2, 3);
+    RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)(work + 0x4330)), 4, 0, 1, 2);
+    RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)(work + 0x4330)), 4, 0, 2, 3);
+}
+
+/* measured: 00228E40 nd 1336 without loop invariants and nd 39
+ * without lifetime splitting; both preserve the retail placement of
+ * the row colors, frame pointers and detail-lifetime calculations. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_00228E40
+void func_00228e40(void)
+{
+    BcmPanel* work;
+    BcmPanelRecordA* records;
+    BcmPanelRecordA* record;
+    BcmPanelRecordA* detail;
+    void* panelAtlas;
+    void* badgeAtlas;
+    BpTexFrameData* frame;
+    RwV2d* origin;
+    f32 tabFade;
+    f32 rowVisibility;
+    f32 detailFade;
+    f32 weight;
+    f32 rowFade;
+    f32 scaledAlpha;
+    f32 detailAlpha;
+    s32 iconY;
+    s32 labelY;
+    u32 dimmedColor;
+    u32 selectedColor;
+    u32 unselectedColor;
+    FrFontLineLayout* label;
+    u32 textColor;
+    f32 rect[4];
+    u8 color[4];
+    s32 rowIndex;
+    s32 current;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    panelAtlas = func_0021c3f0(0);
+    badgeAtlas = func_0021c3f0(6);
+    records = work->records.a;
+    origin = &work->detailOrigin;
+    weight = work->weight;
+
+    switch (work->curTab) {
+    case 2:
+        tabFade = (f32)(s32)work->unk_4650 / 3.0f;
+        break;
+    case 0:
+        tabFade = (f32)(3 - (s32)work->unk_4650) / 3.0f;
+        break;
+    default:
+        K_ASSERT(0, 0xe59);
+        break;
+    }
+
+    switch (work->unk_4644) {
+    case 0:
+        rowVisibility = 1.0f;
+        break;
+    case 3:
+        rowVisibility = 0.0f;
+        break;
+    default:
+        break;
+    }
+    /* Invalid tab/phase paths leave the inputs to 00228F9C unchanged
+     * in retail (the assertion at 00228F60 and the branch at 00228F80). */
+    rowFade = tabFade * rowVisibility;
+    detailFade = 1.0f - rowFade;
+
+    frame = func_0021cca0(panelAtlas, 0x23);
+    rect[0] = 47.0f + origin->x;
+    rect[1] = 19.0f + origin->y +
+              (f32)((work->unk_6068 - work->unk_606c) * 26);
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->slotC, rect);
+
+    frame = func_0021cca0(panelAtlas, 0x23);
+    rect[0] = 47.0f + origin->x + (f32)frame->width;
+    rect[1] = 19.0f + origin->y +
+              (f32)((work->unk_6068 - work->unk_606c) * 26);
+    rect[2] = 312.0f;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->slotD, rect);
+
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    scaledAlpha = 255.0f * rowFade * weight;
+    color[3] = (u8)scaledAlpha;
+    func_0021d950(&work->slotC, color);
+    func_0021d950(&work->slotD, color);
+
+    rowIndex = 0;
+    dimmedColor = ((u8)scaledAlpha * 50 / 100) | 0xffffff00u;
+    selectedColor = (u32)scaledAlpha | 0xffffff00u;
+    unselectedColor = (u32)scaledAlpha | 0xcccccc00u;
+    for (; rowIndex < work->recordCount; ++rowIndex) {
+        record = &records[rowIndex];
+
+        frame = func_0021cca0(badgeAtlas, 0x2b);
+        label = record->label;
+        rect[0] = 65.0f + origin->x + (f32)frame->width;
+        labelY = rowIndex * 26;
+        rect[1] = 19.0f + origin->y + (f32)labelY;
+        FUN_003b0d70(label, (s32)rect[0] * 16, (s32)rect[1] * 8);
+
+        if (record->unk_00 & 1) {
+            textColor = dimmedColor;
+        } else if (rowIndex == work->unk_6068 - work->unk_606c) {
+            textColor = selectedColor;
+        } else {
+            textColor = unselectedColor;
+        }
+        thunk_FUN_003b0e54(label, textColor);
+
+        switch (record->state) {
+        case 0:
+            frame = func_0021cca0(panelAtlas, 0x30);
+            break;
+        case 1:
+            frame = func_0021cca0(panelAtlas, 0x31);
+            break;
+        }
+        rect[0] = (f32)327 + origin->x;
+        iconY = rowIndex;
+        iconY *= 26;
+        rect[1] = 32.0f + origin->y + (f32)iconY;
+        rect[2] = (f32)frame->width;
+        rect[3] = (f32)frame->height;
+        func_0021d8e0(&record->icon, rect);
+
+        color[0] = 0xff;
+        color[1] = 0xff;
+        color[2] = 0xff;
+        color[3] = (u8)scaledAlpha;
+        func_0021d950(&record->icon, color);
+
+        rect[0] = (f32)281 + origin->x;
+        rect[1] = 30.0f + origin->y + (f32)iconY;
+        bpIFont00238bf0(&record->cost[0], 3, record->costValue, 1, rect);
+
+        current = work->unk_6068 - work->unk_606c;
+        if (rowIndex == current) {
+            color[0] = 0xff;
+            color[1] = 0xff;
+            color[2] = 0xff;
+        } else {
+            color[0] = 0x5a;
+            color[1] = 0x5a;
+            color[2] = 0x5a;
+        }
+        color[3] = (u8)scaledAlpha;
+        func_0021d950(&record->cost[0], color);
+        func_0021d950(&record->cost[1], color);
+        func_0021d950(&record->cost[2], color);
+
+        frame = func_0021cca0(badgeAtlas, 0x2b);
+        rect[0] = 56.0f + origin->x;
+        rect[1] = 16.0f + origin->y + (f32)labelY;
+        rect[2] = (f32)frame->width;
+        rect[3] = (f32)frame->height;
+        func_0021d8e0(&record->badge, rect);
+
+        current = work->unk_6068 - work->unk_606c;
+        if (rowIndex == current) {
+            color[0] = 0xc7;
+            color[1] = 0xd3;
+            color[2] = 0xe3;
+        } else {
+            color[0] = 0x44;
+            color[1] = 0x4e;
+            color[2] = 0x50;
+        }
+        color[3] = (u8)scaledAlpha;
+        func_0021d950(&record->badge, color);
+    }
+
+    switch (work->unk_4644) {
+    case 3: {
+        f32 baseY;
+
+        detail = &work->single.a;
+
+        frame = func_0021cca0(badgeAtlas, 0x2b);
+        label = detail->label;
+        rect[0] = 65.0f + origin->x + (f32)frame->width;
+        baseY = 19.0f + origin->y;
+        baseY += 77.0f;
+        rect[1] = baseY;
+        FUN_003b0d70(label, (s32)rect[0] * 16, (s32)rect[1] * 8);
+
+        detailAlpha = 255.0f * detailFade * weight;
+        textColor = (u32)detailAlpha | 0xffffff00u;
+        thunk_FUN_003b0e54(label, textColor);
+
+        switch (detail->state) {
+        case 0:
+            frame = func_0021cca0(panelAtlas, 0x30);
+            break;
+        case 1:
+            frame = func_0021cca0(panelAtlas, 0x31);
+            break;
+        }
+        rect[0] = (f32)327 + origin->x;
+        baseY = 33.0f + origin->y;
+        baseY += 77.0f;
+        rect[1] = baseY;
+        rect[2] = (f32)frame->width;
+        rect[3] = (f32)frame->height;
+        func_0021d8e0(&detail->icon, rect);
+
+        color[0] = 0xff;
+        color[1] = 0xff;
+        color[2] = 0xff;
+        detailAlpha = 255.0f;
+        detailAlpha *= detailFade;
+        detailAlpha *= weight;
+        color[3] = (u8)detailAlpha;
+        func_0021d950(&detail->icon, color);
+
+        rect[0] = (f32)281 + origin->x;
+        baseY = 31.0f + origin->y;
+        baseY += 77.0f;
+        rect[1] = baseY;
+        bpIFont00238bf0(&detail->cost[0], 3, detail->costValue, 1, rect);
+
+        color[0] = 0xff;
+        color[1] = 0xff;
+        color[2] = 0xff;
+        color[3] = (u8)detailAlpha;
+        func_0021d950(&detail->cost[0], color);
+        func_0021d950(&detail->cost[1], color);
+        func_0021d950(&detail->cost[2], color);
+
+        frame = func_0021cca0(badgeAtlas, 0x2b);
+        rect[0] = 56.0f + origin->x;
+        baseY = 16.0f + origin->y;
+        baseY += 77.0f;
+        rect[1] = baseY;
+        rect[2] = (f32)frame->width;
+        rect[3] = (f32)frame->height;
+        func_0021d8e0(&detail->badge, rect);
+
+        color[0] = frame->corners[0].red;
+        color[1] = frame->corners[0].green;
+        color[2] = frame->corners[0].blue;
+        color[3] = (u8)detailAlpha;
+        func_0021d950(&detail->badge, color);
+        break;
+    }
+    }
+}
+#pragma pop
+
+// FUN_00229B40
+void func_00229b40(void)
+{
+    BcmPanel* work;
+    BcmPanelRecordA* records;
+    void* commandAtlas;
+    void* skillAtlas;
+    BcmPanelRecordA* record;
+    void* frame;
+    RwRaster* raster;
+    s32 rowIndex;
+    u32 costKind;
+    RwRenderStateSetFunc* setBackdrop;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    commandAtlas = func_0021c3f0(0);
+    skillAtlas = func_0021c3f0(6);
+    records = work->records.a;
+    frame = func_0021cca0(commandAtlas, 0x23);
+    setBackdrop = &rwGlobals.device.setRenderState;
+    raster = func_0021cce0(frame);
+    (*setBackdrop)(rwRENDERSTATETEXTURERASTER, raster);
+    RwIm2DRenderTriangle(work->slotC.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->slotC.vertices, 4, 0, 2, 3);
+    RwIm2DRenderTriangle(work->slotD.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->slotD.vertices, 4, 0, 2, 3);
+    for (rowIndex = 0; rowIndex < work->recordCount; rowIndex++) {
+        record = &records[rowIndex];
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+        FUN_003b1360(record->label, 1, 0);
+        costKind = record->state;
+        switch (costKind) {
+        case 0:
+            frame = func_0021cca0(commandAtlas, 0x30);
+            break;
+        case 1:
+            frame = func_0021cca0(commandAtlas, 0x31);
+            break;
+        }
+        (*setBackdrop)(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        if (rowIndex == work->unk_6068 - work->unk_606c) {
+            RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x71801);
+            RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x48);
+        } else {
+            RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+            RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+        }
+        RwIm2DRenderTriangle(record->icon.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(record->icon.vertices, 4, 0, 2, 3);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_00239140(1));
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+        RwIm2DRenderTriangle(record->cost[0].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(record->cost[0].vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(record->cost[1].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(record->cost[1].vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(record->cost[2].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(record->cost[2].vertices, 4, 0, 2, 3);
+        frame = func_0021cca0(skillAtlas, 0x2b);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+        RwIm2DRenderTriangle(record->badge.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(record->badge.vertices, 4, 0, 2, 3);
+    }
+
+    /* The separate selected entry is only visible in detail mode. */
+    switch (work->unk_4644) {
+    case 3:
+        record = &work->single.a;
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+        FUN_003b1360(record->label, 1, 0);
+        costKind = record->state;
+        switch (costKind) {
+        case 0:
+            frame = func_0021cca0(commandAtlas, 0x30);
+            break;
+        case 1:
+            frame = func_0021cca0(commandAtlas, 0x31);
+            break;
+        }
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x71801);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x48);
+        RwIm2DRenderTriangle(record->icon.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(record->icon.vertices, 4, 0, 2, 3);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_00239140(1));
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+        RwIm2DRenderTriangle(record->cost[0].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(record->cost[0].vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(record->cost[1].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(record->cost[1].vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(record->cost[2].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(record->cost[2].vertices, 4, 0, 2, 3);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(func_0021cca0(skillAtlas, 0x2b)));
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+        RwIm2DRenderTriangle(record->badge.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(record->badge.vertices, 4, 0, 2, 3);
+        break;
+    }
+}
+ 
+
+// Previous body was a wrong-helper stub unrelated to retail (624B window).
+// Rewritten from disasm: retail loops 3 quad-setter calls, then computes a
+// flag from state fields 0x463c/0x4644, gating func_003b1360 + a resource
+// draw, matching FUN_0022C5A0's rwGlobals.device.setRenderState/fpIm2DRenderTriangle style.
+// nd 89->7 (obj 612B/624B); residual is the state-1 loop's register-bank
+// Fixed: swapping i and record declaration order resolved the s3/s4 register coloring.
+/* measured: 0022A2B0 nd 1232 without loop invariants, nd 14 without
+ * lifetimes; together the prepacked row colors and separate detail
+ * values retain retail's 36 call sites and match at nd 0. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_0022A2B0
+void func_0022a2b0(void)
+{
+    BcmPanel* work;
+    BcmPanelRecordB* records;
+    BcmPanelRecordB* record;
+    void* panelAtlas;
+    void* badgeAtlas;
+    BpTexFrameData* frame;
+    RwV2d* origin;
+    f32 tabFade;
+    f32 rowVisibility;
+    f32 detailFade;
+    f32 weight;
+    f32 rowFade;
+    f32 scaledAlpha;
+    f32 detailAlpha;
+    s32 iconY;
+    s32 labelY;
+    u32 selectedColor;
+    u32 unselectedColor;
+    FrFontLineLayout* label;
+    u32 textColor;
+    f32 rect[4];
+    u8 color[4];
+    s32 rowIndex;
+    s32 current;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    panelAtlas = func_0021c3f0(0);
+    badgeAtlas = func_0021c3f0(6);
+    records = work->records.b;
+    origin = &work->detailOrigin;
+    weight = work->weight;
+
+    switch (work->curTab) {
+    case 1:
+        tabFade = (f32)(s32)work->unk_4650 / 3.0f;
+        break;
+    case 0:
+        tabFade = (f32)(3 - (s32)work->unk_4650) / 3.0f;
+        break;
+    default:
+        K_ASSERT(0, 0xfb4);
+        break;
+    }
+
+    switch (work->unk_4644) {
+    case 0:
+        rowVisibility = 1.0f;
+        break;
+    case 4:
+        rowVisibility = 0.0f;
+        break;
+    default:
+        break;
+    }
+    /* Invalid tab/phase paths leave the inputs to the retail product
+     * unchanged (0022A3D0 and 0022A3F0). */
+    rowFade = tabFade * rowVisibility;
+    detailFade = 1.0f - rowFade;
+
+    frame = func_0021cca0(panelAtlas, 0x23);
+    rect[0] = 47.0f + origin->x;
+    rect[1] = 19.0f + origin->y +
+              (f32)((work->unk_6068 - work->unk_606c) * 26);
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->slotC, rect);
+
+    frame = func_0021cca0(panelAtlas, 0x23);
+    rect[0] = 47.0f + origin->x + (f32)frame->width;
+    rect[1] = 19.0f + origin->y +
+              (f32)((work->unk_6068 - work->unk_606c) * 26);
+    rect[2] = 312.0f;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->slotD, rect);
+
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    scaledAlpha = 255.0f * rowFade * weight;
+    color[3] = (u8)scaledAlpha;
+    func_0021d950(&work->slotC, color);
+    func_0021d950(&work->slotD, color);
+
+    rowIndex = 0;
+    selectedColor = (u32)scaledAlpha | 0xffffff00u;
+    unselectedColor = (u32)scaledAlpha | 0xcccccc00u;
+    for (; rowIndex < work->recordCount; ++rowIndex) {
+        record = &records[rowIndex];
+        frame = func_0021cca0(badgeAtlas, 0x1a);
+        label = record->label;
+        rect[0] = 65.0f + origin->x + (f32)frame->width;
+        labelY = rowIndex * 26;
+        rect[1] = 19.0f + origin->y + (f32)labelY;
+        if (rowIndex == work->unk_6068 - work->unk_606c) {
+            textColor = selectedColor;
+        } else {
+            textColor = unselectedColor;
+        }
+        FUN_003b0d70(label, (s32)rect[0] * 16, (s32)rect[1] * 8);
+        thunk_FUN_003b0e54(label, textColor);
+
+        frame = func_0021cca0(panelAtlas, 0x28);
+        rect[0] = 294.0f + origin->x;
+        iconY = rowIndex;
+        iconY *= 26;
+        rect[1] = 31.0f + origin->y + (f32)iconY;
+        rect[2] = (f32)frame->width;
+        rect[3] = (f32)frame->height;
+        func_0021d8e0(&record->icon, rect);
+
+        color[0] = 0xff;
+        color[1] = 0xff;
+        color[2] = 0xff;
+        color[3] = (u8)scaledAlpha;
+        func_0021d950(&record->icon, color);
+
+        rect[0] = (f32)315 + origin->x;
+        rect[1] = 29.0f + origin->y + (f32)iconY;
+        bpIFont00238bf0(&record->text, 2, record->itemCount, 1, rect);
+
+        current = work->unk_6068 - work->unk_606c;
+        if (rowIndex == current) {
+            color[0] = 0xff;
+            color[1] = 0xff;
+            color[2] = 0xff;
+        } else {
+            color[0] = 0x5a;
+            color[1] = 0x5a;
+            color[2] = 0x5a;
+        }
+        color[3] = (u8)scaledAlpha;
+        func_0021d950(&record->text, color);
+        func_0021d950(&record->value, color);
+        func_0021d950(&record->badge, color);
+
+        frame = func_0021cca0(badgeAtlas, 0x1a);
+        rect[0] = 56.0f + origin->x;
+        rect[1] = 16.0f + origin->y + (f32)labelY;
+        rect[2] = (f32)frame->width;
+        rect[3] = (f32)frame->height;
+        func_0021d8e0(&record->badge, rect);
+
+        current = work->unk_6068 - work->unk_606c;
+        if (rowIndex == current) {
+            color[0] = 0xc7;
+            color[1] = 0xd3;
+            color[2] = 0xe3;
+        } else {
+            color[0] = 0x44;
+            color[1] = 0x4e;
+            color[2] = 0x50;
+        }
+        color[3] = (u8)scaledAlpha;
+        func_0021d950(&record->badge, color);
+    }
+
+    switch (work->unk_4644) {
+    case 4: {
+        BcmPanelRecordB* detail;
+        f32 baseY;
+
+        detail = &work->single.b;
+
+        frame = func_0021cca0(badgeAtlas, 0x1a);
+        label = detail->label;
+        rect[0] = 65.0f + origin->x + (f32)frame->width;
+        baseY = 19.0f + origin->y;
+        baseY += 77.0f;
+        rect[1] = baseY;
+        detailAlpha = 255.0f * detailFade * weight;
+        textColor = (u32)detailAlpha | 0xffffff00u;
+        FUN_003b0d70(label, (s32)rect[0] * 16, (s32)rect[1] * 8);
+        thunk_FUN_003b0e54(label, textColor);
+
+        frame = func_0021cca0(panelAtlas, 0x28);
+        rect[0] = 294.0f + origin->x;
+        baseY = 33.0f + origin->y;
+        baseY += 77.0f;
+        rect[1] = baseY;
+        rect[2] = (f32)frame->width;
+        rect[3] = (f32)frame->height;
+        func_0021d8e0(&detail->icon, rect);
+
+        color[0] = 0xff;
+        color[1] = 0xff;
+        color[2] = 0xff;
+        color[3] = (u8)detailAlpha;
+        func_0021d950(&detail->icon, color);
+
+        rect[0] = (f32)315 + origin->x;
+        baseY = 31.0f + origin->y;
+        baseY += 77.0f;
+        rect[1] = baseY;
+        bpIFont00238bf0(&detail->text, 2, detail->itemCount, 1, rect);
+
+        color[0] = 0xff;
+        color[1] = 0xff;
+        color[2] = 0xff;
+        color[3] = (u8)detailAlpha;
+        func_0021d950(&detail->text, color);
+        func_0021d950(&detail->value, color);
+        func_0021d950(&detail->badge, color);
+
+        frame = func_0021cca0(badgeAtlas, 0x1a);
+        rect[0] = 56.0f + origin->x;
+        baseY = 16.0f + origin->y;
+        baseY += 77.0f;
+        rect[1] = baseY;
+        rect[2] = (f32)frame->width;
+        rect[3] = (f32)frame->height;
+        func_0021d8e0(&detail->badge, rect);
+
+        color[0] = frame->corners[0].red;
+        color[1] = frame->corners[0].green;
+        color[2] = frame->corners[0].blue;
+        color[3] = (u8)detailAlpha;
+        func_0021d950(&detail->badge, color);
+        break;
+    }
+    }
+}
+#pragma pop
+
+/* measured: opt_propagation off takes nd 8 -> 0. Retain the real numeric- and
+ * backdrop-pass slot lifetimes; the row and backdrop setters then take the
+ * retail colours ($s6 and $s7 at 0022AFF4 and 0022AF04). */
+#pragma push
+#pragma opt_propagation off
+// FUN_0022AE80
+void func_0022ae80(void)
+{
+    BcmPanel *work;
+    BcmPanelRecordB *records;
+    BcmPanelRecordB *record;
+    BcmPanelRecordB *detail;
+    void *commandTextures;
+    void *badgeTextures;
+    RwRaster *texture;
+    RwRenderStateSetFunc *setRowTexture;
+    RwRenderStateSetFunc *setNumberTexture;
+    RwRenderStateSetFunc *setBackdropTexture;
+    RwRenderStateSetFunc *setDetailTexture;
+    void *frame;
+    s32 i;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    commandTextures = func_0021c3f0(0);
+    badgeTextures = func_0021c3f0(6);
+    records = work->records.b;
+    frame = func_0021cca0(commandTextures, 0x23);
+    setBackdropTexture = &rwGlobals.device.setRenderState;
+    texture = func_0021cce0(frame);
+    (*setBackdropTexture)(rwRENDERSTATETEXTURERASTER, texture);
+    RwIm2DRenderTriangle(work->slotC.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->slotC.vertices, 4, 0, 2, 3);
+    RwIm2DRenderTriangle(work->slotD.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->slotD.vertices, 4, 0, 2, 3);
+
+    for (i = 0; i < work->recordCount; ++i) {
+        record = &records[i];
+        FUN_003b1360(record->label, 1, 0);
+
+        frame = func_0021cca0(commandTextures, 0x28);
+        setRowTexture = &rwGlobals.device.setRenderState;
+        texture = func_0021cce0(frame);
+        (*setRowTexture)(rwRENDERSTATETEXTURERASTER, texture);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+        RwIm2DRenderTriangle(record->icon.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(record->icon.vertices, 4, 0, 2, 3);
+
+        /* The numeric atlas reuses the slot acquired for this row's icon. */
+        setNumberTexture = setRowTexture;
+        texture = func_00239140(1);
+        (*setNumberTexture)(rwRENDERSTATETEXTURERASTER, texture);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+        RwIm2DRenderTriangle(record->text.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(record->text.vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(record->value.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(record->value.vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(record->badge.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(record->badge.vertices, 4, 0, 2, 3);
+
+        /* Use the backdrop binding for the row's badge texture. */
+        frame = func_0021cca0(badgeTextures, 0x1a);
+        texture = func_0021cce0(frame);
+        (*setBackdropTexture)(rwRENDERSTATETEXTURERASTER, texture);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+        RwIm2DRenderTriangle(record->badge.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(record->badge.vertices, 4, 0, 2, 3);
+    }
+
+    switch (work->unk_4644) {
+    case 4:
+        detail = &work->single.b;
+        FUN_003b1360(work->single.b.label, 1, 0);
+
+        frame = func_0021cca0(commandTextures, 0x28);
+        setDetailTexture = &rwGlobals.device.setRenderState;
+        texture = func_0021cce0(frame);
+        (*setDetailTexture)(rwRENDERSTATETEXTURERASTER, texture);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+        RwIm2DRenderTriangle(detail->icon.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(detail->icon.vertices, 4, 0, 2, 3);
+
+        texture = func_00239140(1);
+        (*setDetailTexture)(rwRENDERSTATETEXTURERASTER, texture);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+        RwIm2DRenderTriangle(detail->text.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(detail->text.vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(detail->value.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(detail->value.vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(detail->badge.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(detail->badge.vertices, 4, 0, 2, 3);
+
+        frame = func_0021cca0(badgeTextures, 0x1a);
+        texture = func_0021cce0(frame);
+        (*setDetailTexture)(rwRENDERSTATETEXTURERASTER, texture);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+        RwIm2DRenderTriangle(detail->badge.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(detail->badge.vertices, 4, 0, 2, 3);
+        break;
+    }
+}
+#pragma pop
+
+// FUN_0022b4e0
+u32 bcmPanel0022b4e0(void)
+{
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    return sBcmPanel->flags & 2;
+}
+
+// FUN_0022b530
+u32 bcmPanel0022b530(void)
+{
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    return sBcmPanel->flags & 8;
+}
+
+// FUN_0022B580
+void bcmPanel0022b580(void)
+{
+    BcmPanel* panel;
+    void*table;
+    void*frame;
+    int i;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    panel = sBcmPanel;
+    table = func_0021c3f0(0);
+    for (i = 0; i < 3; i++) {
+        frame = func_0021cca0(table, i + 0x3e);
+        func_0021d3b0(&panel->slotsE[i], frame);
+    }
+}
+
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0022B630
+void FUN_0022B630(void)
+{
+    BcmPanel* work;
+    void* commandAtlas;
+    void* skillAtlas;
+    f32 weight;
+    s32 iconIndex;
+    const BpTexFrameData* icon;
+    BcmPanelSlot* iconSlot;
+    f32 rect[4];
+    BpTexColor corners[4];
+    s32 cornerIndex;
+    u32 frameAlpha;
+    u8 labelColor[4];
+    u32 packedColor;
+    u32 tab;
+    u32 overlayMode;
+    FrFontLineLayout* label;
+    FrFontLineLayout* previousLine;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    commandAtlas = func_0021c3f0(0);
+    skillAtlas = func_0021c3f0(6);
+    weight = work->weight;
+    for (iconIndex = 0; iconIndex < 3; iconIndex++) {
+        icon = func_0021cca0(commandAtlas, iconIndex + 0x3e);
+        tab = work->curTab;
+        switch (tab) {
+        case 0:
+            switch (iconIndex) {
+            case 0:
+                rect[0] = 233.0f;
+                rect[1] = (f32)379;
+                break;
+            case 1:
+                rect[0] = 98.0f;
+                rect[1] = (f32)379;
+                break;
+            case 2:
+                rect[0] = (f32)485;
+                rect[1] = (f32)379;
+                break;
+            }
+            break;
+        case 2:
+        case 1:
+        case 3:
+        case 4:
+            switch (iconIndex) {
+            case 0:
+                rect[0] = 193.0f;
+                rect[1] = (f32)379;
+                break;
+            case 1:
+                rect[0] = 58.0f;
+                rect[1] = (f32)379;
+                break;
+            case 2:
+                rect[0] = (f32)445;
+                rect[1] = (f32)379;
+                break;
+            }
+            break;
+        }
+        /* The five panel tab states each supply an origin. */
+        rect[2] = (f32)icon->width;
+        rect[3] = (f32)icon->height;
+        iconSlot = &work->slotsE[iconIndex];
+        func_0021d8e0(iconSlot, rect);
+        for (cornerIndex = 0; cornerIndex < 4; cornerIndex++) {
+            BpTexColor* dest;
+            const BpTexColor* source;
+
+            source = &icon->corners[cornerIndex];
+            dest = &corners[cornerIndex];
+            *dest = *source;
+            /* Retail reloads atlas alpha after copying the corner (0022B8AC). */
+            frameAlpha = source->alpha;
+            dest->alpha = (u8)((f32)frameAlpha * weight);
+        }
+        func_0021dd60(iconSlot, corners);
+    }
+    labelColor[0] = 0xc6;
+    labelColor[1] = 0xca;
+    labelColor[2] = 0xdb;
+    labelColor[3] = (u8)(229.5f * weight);
+    packedColor = ((u32)labelColor[0] << 24) | ((u32)labelColor[1] << 16);
+    packedColor = ((u32)labelColor[2] << 8) | packedColor | labelColor[3];
+    tab = work->curTab;
+    switch (tab) {
+    case 0:
+        label = work->ownedLayout;
+        previousLine = label->prev;
+        if (previousLine != NULL) {
+            FUN_003b0d70(previousLine, 0x1020, 0xbe8);
+            FUN_003b0d70(work->ownedLayout, 0x1020, 0xc98);
+            label = work->ownedLayout;
+            thunk_FUN_003b0e54(label->prev, packedColor);
+            thunk_FUN_003b0e54(work->ownedLayout, packedColor);
+        } else {
+            FUN_003b0d70(label, 0x1020, 0xbe8);
+            thunk_FUN_003b0e54(work->ownedLayout, packedColor);
+        }
+        break;
+    case 2:
+    case 1:
+        label = work->ownedLayout;
+        previousLine = label->prev;
+        if (previousLine != NULL) {
+            FUN_003b0d70(previousLine, 0xc60, 0xbe8);
+            FUN_003b0d70(work->ownedLayout, 0xc60, 0xc98);
+            label = work->ownedLayout;
+            thunk_FUN_003b0e54(label->prev, packedColor);
+            thunk_FUN_003b0e54(work->ownedLayout, packedColor);
+        } else {
+            FUN_003b0d70(label, 0xc60, 0xbe8);
+            thunk_FUN_003b0e54(work->ownedLayout, packedColor);
+        }
+        if (work->unk_68f8 != 0) {
+            u32 frameId;
+            const BpTexFrameData* frame;
+            frameId = work->unk_68f4 + 0x20;
+            frame = func_0021cca0(skillAtlas, frameId);
+            rect[0] = 161.0f;
+            rect[1] = 380.0f;
+            rect[2] = (f32)frame->width;
+            rect[3] = (f32)frame->height;
+            func_0021d8e0(&work->slot6900, rect);
+            labelColor[0] = 0x8c;
+            labelColor[1] = 0x96;
+            labelColor[2] = 0xb4;
+            labelColor[3] = (u8)(255.0f * weight);
+            func_0021d950(&work->slot6900, labelColor);
+        }
+        break;
+    case 3:
+        overlayMode = work->unk_4644;
+        switch (overlayMode) {
+        case 1:
+        case 2:
+            label = work->ownedLayout;
+            previousLine = label->prev;
+            if (previousLine != NULL) {
+                FUN_003b0d70(previousLine, 0xc60, 0xbe8);
+                FUN_003b0d70(work->ownedLayout, 0xc60, 0xc98);
+                label = work->ownedLayout;
+                thunk_FUN_003b0e54(label->prev, packedColor);
+                thunk_FUN_003b0e54(work->ownedLayout, packedColor);
+            } else {
+                FUN_003b0d70(label, 0xc60, 0xbe8);
+                thunk_FUN_003b0e54(work->ownedLayout, packedColor);
+            }
+            break;
+        }
+        break;
+    }
+}
+#pragma pop
+#pragma opt_loop_invariants reset
+
+// Previous body was a wrong-helper stub unrelated to retail (720B window).
+// Rewritten from disasm: retail draws 3 rects (2 sharing a resource fetch)
+// with a shared alpha255=255*weight computed once and reused, matching
+// FUN_0022BCF0
+void FUN_0022BCF0(void)
+{
+    BcmPanel* work;
+    void*table6;
+    void*resource;
+    RwRaster* texture;
+    s32 i;
+    u32 state1;
+    u32 state2;
+    u32 flag;
+    BcmPanelSlot* record;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    func_0021c3f0(0);
+    table6 = func_0021c3f0(6);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, (0));
+    RpSkyRenderStateSet(3, (void*)0x717fb);
+    RpSkyRenderStateSet(2, (void*)0x44);
+
+    for (i = 0; i < 3; i++) {
+        record = work->slotsE + i;
+        RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)record), 4, 0, 1, 2);
+        RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)record), 4, 0, 2, 3);
+    }
+
+    state1 = work->curTab;
+    flag = 0;
+    switch (state1) {
+    case 0:
+    case 2:
+    case 1:
+        flag = 1;
+        break;
+    case 3:
+        state2 = work->unk_4644;
+        switch (state2) {
+        case 1:
+            flag = 1;
+            break;
+        }
+        break;
+    }
+
+    if (flag != 0) {
+        FUN_003b1360(work->ownedLayout, 1, 0);
+        if (work->unk_68f8 != 0) {
+            resource = func_0021cca0(table6, work->unk_68f4 + 0x20);
+            texture = func_0021cce0(resource);
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, texture);
+            RpSkyRenderStateSet(3, (void*)0x717fb);
+            RpSkyRenderStateSet(2, (void*)0x44);
+            RwIm2DRenderTriangle(work->slot6900.vertices, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(work->slot6900.vertices, 4, 0, 2, 3);
+        }
+    }
+}
+
+/* measured: after typing the cost field, stage the cost-glyph array
+ * and capacity before the unsigned formatter call (nd 11 -> 0). */
+#pragma push
+#pragma opt_dead_assignments off
+// FUN_0022BF60
+void FUN_0022BF60(void)
+{
+    BcmPanel* base;
+    BcmPanelRecordA* slot;
+    void*table0;
+    void*table6;
+    void*resource;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    base = sBcmPanel;
+    table0 = func_0021c3f0(0);
+    table6 = func_0021c3f0(6);
+    FUN_0022C210();
+    slot = &base->single.a;
+    switch (slot->state) {
+    case 0:
+        resource = func_0021cca0(table0, 0x30);
+        break;
+    case 1:
+        resource = func_0021cca0(table0, 0x31);
+        break;
+    }
+    func_0021d3b0(&slot->icon, resource);
+    {
+        BcmPanelSlot* glyphs = slot->cost;
+        s32 capacity = ARRAY_SIZE(slot->cost);
+        bpIFont00238980(glyphs, capacity, slot->costValue, 1);
+    }
+    resource = func_0021cca0(table6, 0x2b);
+    func_0021d3b0(&slot->badge, resource);
+    base->unk_4644 = 3;
+}
+#pragma pop
+
+// FUN_0022C0A0
+void FUN_0022C0A0(void)
+{
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    (sBcmPanel)->unk_4644 = 0;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* W389 measured opt_lifetimes on: nd442/636B -> nd441/636B (window 640B). */
+
+
+
+/* W310/W357 measured bpTexBeginRender: optimization_level 1 nd85/288B -> nd0/320B. */
+
+
+
+
+/* W357 measured bpTexFindFreeNode: optimization_level 3 nd18/168B -> nd0/168B. */
+
+
+/* Retail queueing performs its root census and action-record writes inline. */
+/* W310 measured: opt_common_subs off nd434->407, object 668/672; reset nd434. */
+
+
+
+
+
+
+
+/* W357 debt: bpTexUpdateNode at honest -O2 is 2860B vs 2656B window
+ * (nd2145), 204B over. optimization_level 3 measures 2516B/2656
+ * (nd1915) and preserves link layout; real repair needs retail frame
+ * comparison, ordered helper call census, and the ABS_f32 stub sweep. */
+
+
+/*
+ * Retail offsets 0x9ec-0xbc4 count unowned roots, locate each by index, and redraw leaves.
+ */
+/* W310 measured: opt_loop_invariants on nd2267->2266, object 2908/3024; reset nd2267. */
+
+
+
+
+
+/*
+ * The command-panel work area lives in the same GP slot used by bcm_panel.c.
+ */
+
+
+
+
+
+
+
+
+
+/* measured: after typing the item count, stage the two real cost glyphs
+ * and their capacity before the unsigned formatter call (nd 11 -> 0). */
+#pragma push
+#pragma opt_dead_assignments off
+// FUN_0022C0E0
+void FUN_0022C0E0(void)
+{
+    BcmPanel* base;
+    BcmPanelRecordB* slot;
+    void*table0;
+    void*table6;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    base = sBcmPanel;
+    table0 = func_0021c3f0(0);
+    table6 = func_0021c3f0(6);
+    FUN_0022C210();
+    slot = &base->single.b;
+    func_0021d3b0(&slot->icon,
+                 func_0021cca0(table0, 0x28));
+    {
+        BcmPanelSlot* digits = &slot->text;
+        s32 capacity = 2;
+        bpIFont00238980(digits, capacity, slot->itemCount, 1);
+    }
+    func_0021d3b0(&slot->badge,
+                 func_0021cca0(table6, 0x1a));
+    base->unk_4644 = 4;
+}
+#pragma pop
+
+// FUN_0022C1D0
+void FUN_0022C1D0(void)
+{
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    (sBcmPanel)->unk_4644 = 0;
+}
+
+// FUN_0022C210
+void FUN_0022C210(void)
+{
+    u8* base;
+    void*table;
+    void*resource;
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    base = (u8*)sBcmPanel;
+    table = func_0021c3f0(0);
+    resource = func_0021cca0(table, 0x42);
+    func_0021d3b0(base + 0x6a00, resource);
+    func_0021e380(base + 0x6b00, resource, 1);
+    func_0021d3b0(base + 0x6c00,
+                 func_0021cca0(table, 0x43));
+}
+
+// FUN_0022C2D0
+void func_0022c2d0(void)
+{
+    BcmPanel* work;
+    void*table0;
+    BpTexFrameData* frame;
+    f32 weight;
+    f32 rect[4];
+    u8 color[4];
+
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    work = sBcmPanel;
+    table0 = func_0021c3f0(0);
+    weight = work->weight;
+
+    frame = (BpTexFrameData*)func_0021cca0(table0, 0x42);
+    rect[0] = 57.0f;
+    rect[1] = (f32)0x13d;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->slot6a00, rect);
+
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    color[3] = (u8)(255.0f * weight);
+    func_0021d950(&work->slot6a00, color);
+
+    rect[0] = 57.0f + (f32)frame->width;
+    rect[1] = (f32)0x13d;
+    rect[2] = 133.0f;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->slot6b00, rect);
+
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    color[3] = (u8)(255.0f * weight);
+    func_0021d950(&work->slot6b00, color);
+
+    frame = (BpTexFrameData*)func_0021cca0(table0, 0x43);
+    rect[0] = 400.0f;
+    rect[1] = (f32)0x13d;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->slot6c00, rect);
+
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    color[3] = (u8)(255.0f * weight);
+    func_0021d950(&work->slot6c00, color);
+}
+
+
+
+
+
+
+
+// FUN_0022C5A0
+void FUN_0022C5A0(void)
+{
+    u8* base;
+    void*resource;
+    K_ASSERT(sBcmPanel != NULL, 0xe6);
+    base = (u8*)sBcmPanel;
+    resource = func_0021cca0(func_0021c3f0(0), 0x42);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(resource));
+    RpSkyRenderStateSet(3, (void*)0x717fb);
+    RpSkyRenderStateSet(2, (void*)0x44);
+    RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)(base + 0x6a00)), 4, 0, 1, 2);
+    RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)(base + 0x6a00)), 4, 0, 2, 3);
+    RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)(base + 0x6b00)), 4, 0, 1, 2);
+    RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)(base + 0x6b00)), 4, 0, 2, 3);
+    RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)(base + 0x6c00)), 4, 0, 1, 2);
+    RwIm2DRenderTriangle((RwIm2DVertex *)((u32*)(base + 0x6c00)), 4, 0, 2, 3);
+}
+
+
+
+// FUN_0022c720
+void func_0022c720(BcmPanelObject* object, u32 style)
+{
+    void*table;
+    void*resource;
+
+    object->flags = 0;
+    table = func_0021c3f0(3);
+    object->x = 100.0f;
+    object->y = 100.0f;
+    object->style = (u16)style;
+    resource = func_0021c450(style);
+    func_0021d3b0(&object->slots[0],
+                 func_0021cca0(resource, 0));
+    resource = func_0021cca0(resource, 1);
+    func_0021d3b0(&object->slots[1], resource);
+    func_0021d3b0(&object->slots[2], resource);
+    func_0021d3b0(&object->slots[3], resource);
+    func_0021d3b0(&object->slots[4], resource);
+    resource = func_0021cca0(table, 0xa);
+    func_0021d3b0(&object->slot630, resource);
+    func_0021d3b0(&object->slot730, resource);
+    object->unk_850 = 0;
+    object->unk_854 = 0;
+    object->flags |= 1;
+}
+
+#pragma opt_common_subs reset

@@ -1,0 +1,178 @@
+#include "rw/rwcore.h"
+#include "Utils.h"
+#include "Kosaka/k_assert.h"
+#include "Main/OpEd/op_fade_mid.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Main/g_data.h"
+#include "frFont.h"
+#include "Main/OpEd/ed_res.h"
+
+/* GP-owned work records are shared with the adjacent opening/ending TU. */
+
+/* Work area of the ending scroll tail (gEdSrWork). */
+
+/* The resource record at gEdResWork: state flags, the oped/ed_sr archive request and the stream built from its first entry. */
+typedef struct EdResWork {
+    u32 flags;       /* 0x00. Bit 0: the archive is requested */
+    u32 state;       /* 0x04. Bit 0: the archive is loaded */
+    void* cdvd;      /* 0x08 */
+    const u32* stream; /* 0x0c */
+} EdResWork;
+
+extern void func_003b0e54(u32 resource, u32 color);
+extern s32 func_003b19d0(u32 resource);
+extern void memcpy(void* dst, const void* src, u32 size);
+extern s32 func_00524388(const char* text);
+extern void strncpy(char* dst, const char* src, s32 size);
+extern void printf(const void* text, ...);
+extern void* FUN_00102100(void* resource, s32 index, s32* size);
+#include "h_cdvd.h"
+#include "Main/Battle/Result/brp_param.h"
+extern void func_003af770(s32 slot, void* data);
+extern void* func_0010bce0(void* task, u32 id);
+extern void FUN_003c9850(s32 a, s32 b, s32 c, s32 d);
+extern void fclMisc003c9b00(u32 resource, const void* data, s32 mode);
+extern void fclMesWindowSetUserData(u32 resource, s32 value);
+extern void FUN_003c9d00(u32 resource, s32 value);
+extern void FUN_003c9e00(u32 resource, s32 value);
+extern s32 fclMisc003c9ab0(u32 resource);
+extern void memset(void* dst, s32 value, u32 size);
+
+void func_0027b6c0(void);
+void func_0027b5b0(u32* work);
+void func_0027b6c0(void);
+void func_0027bae0(const OpTailPosition* value);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// FUN_0027ac80
+void func_0027ac80(void)
+{
+    K_ASSERT(gEdResWork != NULL, 0x31);
+    if ((((EdResWork*)gEdResWork)->state & 1) != 0) {
+        func_0027afd0();
+    }
+    gEdResWork = NULL;
+}
+
+// FUN_0027ace0
+void func_0027ace0(void)
+{
+    EdResWork* work;
+    s32 size;
+    s32 i;
+    void* data;
+    void* copy;
+
+    if (gEdResWork == NULL) {
+        K_Assert("ed_res.c", 0x31);
+    }
+    work = (EdResWork*)gEdResWork;
+    if ((work->flags & 1) != 0 && H_Cdvd_IsFileLoaded(work->cdvd) != 0) {
+        for (i = 0; i < 3; i++) {
+            data = FUN_00102100(work->cdvd, i, &size);
+            switch (i) {
+            case 0:
+                work->stream = (const u32*)func_00279940((const EdCreditsHeader*)data);
+                break;
+            case 1:
+                copy = RwMalloc(size, rwMEMHINTDUR_GLOBAL);
+                memcpy(copy, data, size);
+                func_003af770(6, copy);
+                break;
+            case 2:
+                copy = RwMalloc(size, rwMEMHINTDUR_GLOBAL);
+                memcpy(copy, data, size);
+                func_003af770(7, copy);
+                break;
+            }
+        }
+        work->state |= 1;
+        H_Cdvd_Destroy(work->cdvd);
+        work->flags &= ~1u;
+    }
+}
+
+// FUN_0027ae90
+void func_0027ae90(void)
+{
+    EdResWork* work;
+
+    if (gEdResWork == NULL) {
+        K_Assert("ed_res.c", 0x31);
+    }
+    work = (EdResWork*)gEdResWork;
+    if ((~work->flags & 1) == 0) {
+        K_Assert("ed_res.c", 0x76);
+    }
+    if ((~work->state & 1) == 0) {
+        K_Assert("ed_res.c", 0x77);
+    }
+    if (datGetScenarioMode() == 0) {
+        work->cdvd = H_Cdvd_Request("oped/ed_sr.bin", 1);
+    } else {
+        work->cdvd = H_Cdvd_Request("oped/ed_sr_f.bin", 1);
+    }
+    work->flags |= 1;
+}
+
+// FUN_0027af80
+u32 func_0027af80(void)
+{
+    K_ASSERT(gEdResWork != NULL, 0x31);
+    return ((EdResWork*)gEdResWork)->flags & 1;
+}
+
+// FUN_0027afd0
+void func_0027afd0(void)
+{
+    EdResWork* work;
+
+    K_ASSERT(gEdResWork != NULL, 0x31);
+    work = (EdResWork*)gEdResWork;
+    K_ASSERT((work->state & 1) != 0, 0x8e);
+    func_00279ac0((void*)work->stream);
+    frFontSlotFree(6);
+    frFontSlotFree(7);
+    work->state &= ~1u;
+}
+
+// FUN_0027b070
+const u32* func_0027b070(void)
+{
+    K_ASSERT(gEdResWork != NULL, 0x31);
+    return ((EdResWork*)gEdResWork)->stream;
+}

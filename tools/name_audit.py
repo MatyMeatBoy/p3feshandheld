@@ -1,0 +1,477 @@
+#!/usr/bin/env python3
+"""Name provenance for first-party functions and globals.
+
+Every non-placeholder name in `src/` and in `config/symbols_recovered.txt` gets one
+line in `config/name_sources.txt`:
+
+    name addr source evidence
+
+`source` is one of the classes in docs/naming.md, strongest first:
+
+    debug-string   the binary names the entity in text the function itself references
+    file-literal   the translation unit's own `__FILE__` literal fixes the module prefix
+    retail-symbol  the name is in the retail-analysis symbol map (config/symbol_addrs.txt)
+    sdk            a RenderWare / CRI / Sony / libc symbol
+    p4-twin        the Persona 4 twin carries the name (build/grandfathered_twins.json)
+    inferred       our own description; `evidence` must say why (docs/naming.md)
+
+Usage:
+    python tools/name_audit.py                  # report; lists unsourced names
+    python tools/name_audit.py --write          # seed/refresh config/name_sources.txt
+    python tools/name_audit.py --gate           # exit 1 on a name with no line
+    python tools/name_audit.py --report build/names.json
+
+`--write` is additive: existing lines are kept verbatim (so a reviewer's reason
+survives), only missing names are added, and entries whose name no longer exists
+are reported, never silently dropped.
+"""
+from __future__ import annotations
+
+import argparse
+import io
+import json
+import os
+import re
+import sys
+from collections import Counter, defaultdict
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import verify  # noqa: E402
+
+REPO = Path(__file__).resolve().parents[1]
+SOURCES = REPO / "config" / "name_sources.txt"
+RETAIL_MAP = REPO / "config" / "symbol_addrs.txt"
+RECOVERED = REPO / "config" / "symbols_recovered.txt"
+TWINS = REPO / "build" / "grandfathered_twins.json"
+# Sibling checkouts, read only; a missing one simply contributes no names.
+P3_ROOT = Path(os.environ.get("P3_UPSTREAM_ROOT") or REPO.parent / "Persona3-FES-Decompilation")
+P4_ROOT = Path(os.environ.get("P3_P4_ROOT") or REPO.parent / "Persona4-Decompilation")
+
+#: Strongest first; the first class that matches is the one recorded.
+CLASSES = ("debug-string", "file-literal", "retail-symbol", "sdk", "p4-twin", "inferred")
+
+MARKER_RE = re.compile(r"^\s*//\s*FUN_([0-9A-Fa-f]{8})\b")
+IDENT_RE = re.compile(r"\b([A-Za-z_]\w*)\s*\(")
+STRLIT = re.compile(r'"((?:[^"\\]|\\.)*)"')
+FILE_LITERAL = re.compile(r"^[\w./\\-]+\.(?:c|cpp)$")
+
+#: Placeholder shapes: Ghidra/decompiler spellings and their derived aliases.
+PLACEHOLDER = [
+    re.compile(r"^(?:FUN|func)_[0-9A-Fa-f]{8}(?:_\w+)?$"),
+    re.compile(r"^(?:DAT|D|d)_[0-9A-Fa-f]{8}(?:_\w+)?$"),
+    re.compile(r"^PTR_(?:\w+_)?[0-9A-Fa-f]{8}(?:_\w+)?$"),
+    re.compile(r"^(?:gp0x|iGp|uGp|fGp|sGp)[0-9A-Fa-f]+(?:_\w+)?$"),
+    re.compile(r"^(?:sub|loc|unk|byte|word|dword|qword|flt|off|instr|j)_[0-9A-Fa-f]{4,8}(?:_\w+)?$"),
+    re.compile(r"^[a-z]_[\w]*[0-9A-Fa-f]{6,8}(?:_\w+)?$"),   # s_evtMenu_0069ea10
+    re.compile(r"^_(?:gp|sp|ra|s\d|f\d+|a\d|v\d|t\d)$"),
+    re.compile(r"^(?:uVar|iVar|fVar|sVar|lVar|pVar|cVar|bVar|uStack|iStack|sStack|fStack|"
+               r"auStack|asStack|aiStack|afStack|aGp|uGp|iGp)\w*$"),
+]
+
+#: SDK families: RenderWare, CRI, Sony and the C runtime linked beside them. Prefix
+#: rules match the start of the name (vendor APIs keep their CamelCase spelling);
+#: EXACT holds the flat C-runtime names, which must match whole.
+SDK_PREFIX = re.compile(
+    r"^(?:Rw|Rp|Rt|RwEngine|RwStream|RwImage|RwFrame|RwMatrix|RwV3d|RwRGBA|"
+    r"sce|Sif|SifDma|sceSif|sceCdvd|sceDma|sceGif|sceVif|sceVu|"
+    r"ADXT|ADX|MWSF|SFD|sfadxt|sjd_|Cri|CRI|"
+    r"ACSSND_|adxb_|adxf_|adxpd|AIXP_|cvFs|SJMEM_|SJRBF_|SJRMT_|SJ_|SVM_|"
+    r"MPV_|SFHDS_|SFMPS_|SFNM_|SFTIM_|SFTST_|sfply_|ps2rna|DTR_|"
+    r"UVAnim|SF[A-Z]+_|ACSS|adxs|SJUNI_|SJX_|MPVLIB_|"
+    r"LSC_|lsc_|MWSST_|mwsst_|sf[a-z]+_|dvCi|dtx_|DTX_|adxt_|htCi|"
+    r"MPS_|MPSLIB_|mpvhdec_|UTY_|MWSTM_|mwsfd_|mwPly|pl2enc_|svm_|SUD_|"
+    r"sif_|RFU|iop_|IOP|"
+    r"__|_[a-z])")
+SDK_EXACT = re.compile(
+    r"^(?:strcat|strchr|strcmp|strcpy|strlen|strncat|strncmp|strncpy|strrchr|strstr|"
+    r"memchr|memcmp|memcpy|memmove|memset|printf|fprintf|sprintf|snprintf|vsnprintf|"
+    r"sscanf|qsort|bsearch|malloc|calloc|realloc|free|abort|exit|atoi|atof|strtol|strtoul|"
+    r"isalnum|isalpha|isdigit|isspace|isupper|islower|tolower|toupper|"
+    r"sqrt|sinf|sin|cos|tan|atan|atan2|asin|acos|pow|exp|log|fabs|floor|ceil|fmod|"
+    r"acosf|asinf|atanf|atan2f|sinhf|coshf|tanhf|expf|logf|log10f|powf|sqrtf|fmodf|"
+    r"SignalSema|iSignalSema|WaitSema|PollSema|CreateSema|DeleteSema|FlushCache|"
+    r"RemoveIntcHandler|AddIntcHandler|EnableIntc|DisableIntc|EnableDmac|DisableDmac|"
+    r"_InitTLB|GetMemorySize|ResetEntryInt|CpuSuspendIntr|CpuResumeIntr)$")
+
+
+def is_placeholder(name: str) -> bool:
+    if not name:
+        return True
+    if name in ("_gp", "_sp", "_ra"):
+        return True
+    return any(rx.match(name) for rx in PLACEHOLDER)
+
+
+def read_sources():
+    """config/name_sources.txt -> ({name: (addr, source, evidence)}, [stale names])."""
+    entries, order = {}, []
+    if not SOURCES.is_file():
+        return entries, order
+    for line in SOURCES.read_text(encoding="utf-8").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#"):
+            continue
+        parts = line.split(None, 3)
+        if len(parts) < 4:
+            parts += [""] * (4 - len(parts))
+        name, addr, source, evidence = parts
+        entries[name] = (addr, source, evidence)
+        order.append(name)
+    return entries, order
+
+
+def src_functions():
+    """{addr: (name, path, body)} for every marker-backed definition in src/."""
+    out = {}
+    for path in sorted((REPO / "src").rglob("*.c")):
+        if path.name.endswith(".match.c") or path.name.startswith(".permute_"):
+            continue
+        text = path.read_text(encoding="utf-8", errors="replace")
+        lines = text.splitlines()
+        for m in verify.scan_markers(path, follow_parts=False):
+            i = m["line"]
+            if m.get("asm_only"):
+                out.setdefault(m["addr"], (m["name"], path, "", i))
+                continue
+            # skip blank lines, directives and comments between the marker and the definition
+            # (a residual or evidence note there must not be read as the function's name)
+            in_block = False
+            while i < len(lines):
+                s = lines[i].strip()
+                if in_block:
+                    in_block = "*/" not in s
+                elif not s or s.startswith(("#", "//")):
+                    pass
+                elif s.startswith("/*"):
+                    in_block = "*/" not in s[2:]
+                else:
+                    break
+                i += 1
+            if i >= len(lines):
+                continue
+            ident = IDENT_RE.search(lines[i])
+            if not ident:
+                continue
+            body = "\n".join(lines[i:i + 400])
+            out.setdefault(m["addr"], (ident.group(1), path, body, i))
+    return out
+
+
+def upstream_names():
+    """The Persona 3 decomp checkout's symbol map ({addr: name}), the source of ours."""
+    path = P3_ROOT / "config" / "symbol_addrs.txt"
+    out = {}
+    if not path.is_file():
+        return out
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        m = re.match(r"\s*([A-Za-z_]\w*)\s*=\s*0x([0-9A-Fa-f]+);", line)
+        if m:
+            out.setdefault(int(m.group(2), 16), m.group(1))
+    return out
+
+
+def recovered_symbols():
+    """config/symbols_recovered.txt -> {addr: (name, kind)}."""
+    out = {}
+    if not RECOVERED.is_file():
+        return out
+    for line in RECOVERED.read_text(encoding="utf-8", errors="replace").splitlines():
+        m = re.match(r"\s*([A-Za-z_]\w*)\s*=\s*0x([0-9A-Fa-f]+);\s*//\s*type:(\w+)", line)
+        if m:
+            out.setdefault(int(m.group(2), 16), (m.group(1), m.group(3)))
+    return out
+
+
+def alias_symbols():
+    """config/symbol_aliases.txt -> {alias: (addr, kind)}: a second first-party name for an address
+    that already has one (a source needs it: docs/linking.md), which needs a provenance line too."""
+    import symnames
+    out = {}
+    for alias, target in symnames.alias_file().items():
+        addr = symnames.name_address(target)
+        if addr is not None:
+            out[alias] = (addr, "func" if addr < 0x600000 else "data")
+    return out
+
+
+def retail_names():
+    """config/symbol_addrs.txt -> {addr: name} for the retail-analysis map."""
+    out = {}
+    if not RETAIL_MAP.is_file():
+        return out
+    for line in RETAIL_MAP.read_text(encoding="utf-8", errors="replace").splitlines():
+        m = re.match(r"\s*([A-Za-z_]\w*)\s*=\s*0x([0-9A-Fa-f]+);", line)
+        if m:
+            out.setdefault(int(m.group(2), 16), m.group(1))
+    return out
+
+
+def p4_names():
+    """{p4 addr: name} from the Persona 4 checkout's curated symbol map."""
+    path = P4_ROOT / "config" / "symbol_addrs.txt"
+    out = {}
+    if not path.is_file():
+        return out
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        m = re.match(r"\s*([A-Za-z_]\w*)\s*=\s*0x([0-9A-Fa-f]+);", line)
+        if m and not is_placeholder(m.group(1)):
+            out[int(m.group(2), 16)] = m.group(1)
+    return out
+
+
+def twin_map():
+    """{p3 addr: [p4 addr, ...]} from build/grandfathered_twins.json."""
+    out = {}
+    if not TWINS.is_file():
+        return out
+    for addr, pairs in json.loads(TWINS.read_text()).items():
+        out[int(addr, 16)] = [int(p[0], 16) for p in pairs]
+    return out
+
+
+def sdk_names():
+    """Known SDK/vendor symbol names from the P4 checkout's curated vendor files."""
+    names = set()
+    for suffix in ("vendor", "libc", "cri", "tge", "sky2"):
+        path = P4_ROOT / "config" / f"symbol_names.{suffix}.txt"
+        if not path.is_file():
+            continue
+        for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+            m = re.match(r"\s*([A-Za-z_]\w*)\s*=\s*0x", line)
+            if m:
+                names.add(m.group(1))
+    return names
+
+
+def alnum(text):
+    return re.sub(r"[^a-z0-9]", "", text.lower())
+
+
+COMMON_WORDS = {
+    "get", "set", "new", "add", "del", "is", "has", "can", "not", "all", "any", "num",
+    "create", "destroy", "open", "close", "init", "size", "count", "index", "ptr",
+    "data", "func", "call", "raw", "main", "root", "task", "work", "list", "table",
+    "state", "value", "values", "flag", "flags", "type", "max", "min", "the", "and",
+}
+
+
+def share_token(a, b):
+    """True when two names share a word: a twin whose names are unrelated is a mapping to check."""
+    def tokens(name):
+        name = re.sub(r"^(?:sce|Rw|Rp|Rt|K_|k_|Fcl|fcl|sfl|Sfl|btl|Btl|mdl|Mdl|evt|Evt|"
+                      r"h_|H_|dat|Dat|scr|Scr|op|Op|br|Br|bp|Bp|bcm|Bcm|bpp|Bpp)", "", name)
+        return {t.lower() for t in re.findall(r"[A-Z]?[a-z]+|[A-Z]+(?![a-z])", name)
+                if len(t) > 2 and t.lower() not in COMMON_WORDS}
+    return bool(tokens(a) & tokens(b))
+
+
+VENDOR_TREE = re.compile(r"[\/]src[\/](?:rw|sce|cri|lib)[\/]")
+
+
+def classify(name, body, addr, ctx):
+    """-> (source, evidence) for one name. First class that matches wins."""
+    for lit in STRLIT.finditer(body or ""):
+        text = lit.group(1)
+        if FILE_LITERAL.match(text):
+            stem = alnum(Path(text).stem)
+            if len(stem) >= 4 and stem in alnum(name):
+                return "file-literal", "file:%s" % text
+    for lit in STRLIT.finditer(body or ""):
+        text = lit.group(1)
+        if FILE_LITERAL.match(text):
+            continue
+        if len(text) >= 5 and alnum(name) and alnum(name) in alnum(text):
+            return "debug-string", 'string:"%s"' % text[:60]
+    retail = ctx["retail"].get(addr)
+    if retail and retail == name:
+        if ctx["upstream"].get(addr) == name:
+            return "retail-symbol", "upstream:config/symbol_addrs.txt:0x%08X" % addr
+        return "retail-symbol", "config/symbol_addrs.txt:0x%08X" % addr
+    path = ctx.get("path") or ""
+    if path and VENDOR_TREE.search(path):
+        return "sdk", "vendor source tree (%s)" % path.replace("\\", "/").split("/src/")[-1]
+    if name in ctx["sdk"] or SDK_PREFIX.match(name) or SDK_EXACT.match(name):
+        return "sdk", "vendor symbol (%s)" % ("P4 vendor tables" if name in ctx["sdk"] else "family prefix")
+    for p4addr in ctx["twins"].get(addr, ()):
+        p4name = ctx["p4"].get(p4addr)
+        if p4name and share_token(name, p4name):
+            return "p4-twin", "P4 0x%08X %s" % (p4addr, p4name)
+    return "inferred", ""
+
+
+def collect(verbose=False):
+    """-> {name: (addr, source, evidence, kind)} for every non-placeholder name."""
+    ctx = {"retail": retail_names(), "p4": p4_names(), "twins": twin_map(),
+           "sdk": sdk_names(), "upstream": upstream_names()}
+    found = {}
+    for addr, (name, path, body, _line) in sorted(src_functions().items()):
+        if is_placeholder(name):
+            continue
+        ctx["path"] = str(path)
+        source, evidence = classify(name, body, addr, ctx)
+        found.setdefault(name, (addr, source, evidence, "func"))
+    ctx["path"] = ""
+    for addr, (name, kind) in sorted(recovered_symbols().items()):
+        if is_placeholder(name) or name in found:
+            continue
+        source, evidence = classify(name, "", addr, ctx)
+        found[name] = (addr, source, evidence, kind)
+    for name, (addr, kind) in sorted(alias_symbols().items()):
+        if is_placeholder(name) or name in found:
+            continue
+        source, evidence = classify(name, "", addr, ctx)
+        found[name] = (addr, source, evidence, kind)
+    if verbose:
+        for name, (addr, source, evidence, kind) in sorted(found.items()):
+            print(f"{addr:08x} {source:<13} {name} {evidence}")
+    return found
+
+
+def render(found, existing, order):
+    """The file text: keep existing lines (and their order), append/refresh the rest."""
+    lines = [
+        "# Name provenance: name addr source evidence",
+        "# One line per non-placeholder first-party function or global.",
+        "# source is one of: " + ", ".join(CLASSES) + ".",
+        "# Strongest first; docs/naming.md defines each class and the rule that an",
+        "# `inferred` name must say why in `evidence`. tools/name_audit.py maintains",
+        "# this file (--write adds missing names, never rewrites a reviewer's reason).",
+        "",
+    ]
+    seen = set()
+    for name in order:
+        addr, source, evidence = existing[name]
+        if name not in found:
+            lines.append(f"{name} {addr} {source} {evidence}".rstrip())
+            seen.add(name)
+            continue
+        cur_addr, cur_source, cur_evidence, _kind = found[name]
+        if source == "inferred" and cur_source != "inferred" and not evidence:
+            # an unsourced placeholder entry: upgrade it, the seeded class is stronger
+            lines.append(f"{name} {cur_addr:08x} {cur_source} {cur_evidence}".rstrip())
+        else:
+            lines.append(f"{name} {addr} {source} {evidence}".rstrip())
+        seen.add(name)
+    for name in sorted(found, key=lambda n: (found[n][0], n)):
+        if name in seen:
+            continue
+        addr, source, evidence, _kind = found[name]
+        lines.append(f"{name} {addr:08x} {source} {evidence}".rstrip())
+    return "\n".join(lines) + "\n"
+
+
+def refresh_classes(found, existing):
+    """Rewrite `inferred` lines whose name classifies higher now. -> [(name, old, new)]."""
+    text = io.open(SOURCES, encoding="utf-8", newline="").read() if SOURCES.is_file() else ""
+    lines = text.split("\n")
+    upgraded = []
+    for i, line in enumerate(lines):
+        parts = line.split(None, 3)
+        if len(parts) < 3:
+            continue
+        if parts[2] == "p4-twin" and parts[0] in found and found[parts[0]][1] == "inferred":
+            # The twin map pairs addresses, not names; a P4 name sharing no word with
+            # ours is a mapping to check, not provenance for this name.
+            lines[i] = f"{parts[0]} {parts[1]} inferred"
+            existing[parts[0]] = (parts[1], "inferred", "")
+            upgraded.append((parts[0], "p4-twin", "inferred"))
+            continue
+        if parts[2] != "inferred":
+            continue
+        name = parts[0]
+        if name not in found:
+            continue
+        addr, new_class, evidence, _kind = found[name]
+        if new_class == "inferred" or not evidence:
+            continue
+        lines[i] = f"{name} {parts[1]} {new_class} {evidence}".rstrip()
+        existing[name] = (parts[1], new_class, evidence)
+        upgraded.append((name, "inferred", new_class))
+    if upgraded:
+        io.open(SOURCES, "w", encoding="utf-8", newline="").write("\n".join(lines))
+    return upgraded
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0],
+                                 formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--write", action="store_true", help="seed/refresh config/name_sources.txt")
+    ap.add_argument("--gate", action="store_true", help="exit 1 when a name has no line")
+    ap.add_argument("--report", help="write the per-name table as JSON")
+    ap.add_argument("--list", help="print names of one class (or `unsourced`)")
+    ap.add_argument("--refresh-class", action="store_true",
+                    help="upgrade `inferred` lines whose name now has a stronger class")
+    args = ap.parse_args(argv)
+
+    found = collect()
+    existing, order = read_sources()
+    missing = sorted((n for n in found if n not in existing), key=lambda n: found[n][0])
+    stale = sorted(n for n in existing if n not in found)
+
+    counts = Counter(found[n][1] for n in found)
+    sourced = sum(counts[c] for c in CLASSES if c != "inferred")
+
+    if args.refresh_class:
+        upgraded = refresh_classes(found, existing)
+        print(f"upgraded {len(upgraded)} line(s) to a stronger class")
+        for name, old_class, new_class in upgraded[:20]:
+            print(f"  {name}: {old_class} -> {new_class}")
+
+    if args.write:
+        SOURCES.write_text(render(found, existing, order), encoding="utf-8", newline="")
+        print(f"wrote {SOURCES.relative_to(REPO)}: {len(found)} names "
+              f"({len(missing)} added, {len(existing)} existing)")
+
+    if args.report:
+        payload = {name: {"addr": "%08x" % addr, "source": source,
+                          "evidence": evidence, "kind": kind,
+                          "in_file": name in existing}
+                   for name, (addr, source, evidence, kind) in found.items()}
+        Path(args.report).write_text(json.dumps(payload, indent=1) + "\n")
+        print(f"wrote {args.report}")
+
+    if args.list:
+        if args.list == "unsourced":
+            for name in missing:
+                print("%08x %s" % (found[name][0], name))
+        else:
+            for name in sorted(found, key=lambda n: found[n][0]):
+                if found[name][1] == args.list:
+                    print("%08x %s %s" % (found[name][0], name, found[name][2]))
+        return 0
+
+    print(f"first-party names: {len(found)}   instructions-listed: {len(existing)}")
+    for cls in CLASSES:
+        print(f"  {cls:<14} {counts.get(cls, 0):>5}")
+    blank = [n for n in found
+             if found[n][1] == "inferred"
+             and not (existing.get(n, ("", "", ""))[2] or found[n][2])]
+    print(f"  inferred with no reason yet: {len(blank)}")
+    print(f"unsourced (no line in {SOURCES.name}): {len(missing)}")
+    for name in missing[:20]:
+        print(f"  {found[name][0]:08x} {name}")
+    if len(missing) > 20:
+        print(f"  ... {len(missing) - 20} more")
+    if stale:
+        print(f"stale entries (name no longer exists): {len(stale)}")
+        for name in stale[:10]:
+            print(f"  {name}")
+
+    if args.gate:
+        new = [n for n in missing if existing]  # once the file exists, any addition is new
+        status = 0
+        if new:
+            print(f"\nname gate: {len(new)} name(s) with no provenance line")
+            status = 1
+        else:
+            print("\nname gate: every first-party name has a provenance line")
+        # one name per address: the registry and the legacy spellings (tools/name_dupes.py)
+        import name_dupes
+        print()
+        return name_dupes.gate() or status
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -1,0 +1,8044 @@
+#include "nmMesWindow.h"
+#include "temporary.h"
+#include "include_asm.h"
+#include "comuSasoi.h"
+#include "Main/Battle/Data/datCalc.h"
+#include "Kosaka/Field/k_event.h"
+/*
+ * _h_camp_comu.c: part of the h_camp.c translation unit, included by it (docs/tu_split.md).
+ * One compile unit with one pooled-literal set: retail's pool holds one `__FILE__` literal per part,
+ * and this part starts at or before the first user of its own. Cut at the function at
+ * 0x134a10, the first function of the part; moving the cut moves text between two files.
+ */
+
+
+
+/* ---- Camp slice continuation ---- */
+
+
+extern void* FUN_00133c40(KwlnTask* task);
+extern void FUN_00133d00(KwlnTask* task);
+static const CampPair sCampMenuOrigin = {0.0f, 0.0f};
+
+// Three portrait slots per link; retail table at 005dbb00.
+static const u16 sCampLinkBustupIds[30][3] = {
+    { 0,  0,  0},
+    {68,  0,  0},
+    { 0,  0,  0},
+    { 0,  0,  0},
+    {64,  0,  0},
+    {71, 73,  0},
+    { 2,  0,  0},
+    { 6,  0,  0},
+    { 4,  0,  0},
+    { 3,  0,  0},
+    {27,  0,  0},
+    {65,  0,  0},
+    {26,  0,  0},
+    {26,  0,  0},
+    {26,  0,  0},
+    { 0,  0,  0},
+    {74,  0,  0},
+    {44,  0,  0},
+    {44,  0,  0},
+    {44,  0,  0},
+    { 0,  0,  0},
+    {72,  0,  0},
+    {12,  0,  0},
+    {69,  0,  0},
+    {76,  0,  0},
+    {81,  0,  0},
+    {70,  0,  0},
+    {77,  0,  0},
+    {84,  0,  0},
+    { 0,  0,  0},
+};
+extern s16 sCampSpecialBustupIds[9];
+
+
+extern void FUN_00136820(f32 alpha, CampPair position, const s32* entries,
+                         s32 count, s32 offset, s32 selected, s32 mode,
+                         s32 frame, s32 extra);
+extern void FUN_00138E80(f32 alpha, CampPair position, const s32* entries,
+                         s32 count, s32 offset, s32 selected, s32 menuFlags,
+                         s32 mode, s32 frame, s32 extra0, s32 extra1);
+
+extern void FUN_00139FC0(CampPair position, f32 alpha, const s32* entries,
+                         s32 count, s32 offset, s32 selected, s32 menuFlags,
+                         s32 frame, s32 extra);
+extern void FUN_0013AFD0(CampPair position, f32 alpha, const s32* entries, s32 count,
+                         s32 offset, s32 selected, s32 menuFlags, s32 tickerFade);
+
+extern const char* gCampSmallCardPaths[];
+extern const char* gCampBigCardPaths[];
+
+extern void* gCampCardTextures[0x17];
+extern void* gCampComuSprites[0x0b];
+extern void* sCampCardTextureA;
+extern struct RwTexture* sCampCardTextureB;
+extern s32 sCampCardGlowFrame;
+extern s32 sCampDetailScrollFrame;
+#include "Main/g_data.h"
+
+typedef struct CampCommuPortraitWork
+{
+    s32 state;                           // 0x00
+    s32 currentRequest;                  // 0x04
+    struct HSfdAsyncEntry* requests[23];  // 0x08
+    void* textures[23];                   // 0x64
+    HCdvd* archive;                       // 0xc0
+    u8 unk_c4[0xc];
+    // Retail allocates 0xf8 bytes at 00135858, four short of the 11 pointers used at 00134dfc..00134e30.
+    void* sprites[11];                    // 0xd0
+} CampCommuPortraitWork;
+typedef char CampCommuPortraitWorkSize[(sizeof(CampCommuPortraitWork) == 0xfc) ? 1 : -1];
+
+static inline void h_campQueueResourceTaskForCurrent(struct HSfdAsyncEntry* entry, HCdvd* archive)
+{
+    CampTextureParserWork* record = RwCalloc(1, sizeof(*record), rwMEMHINTDUR_GLOBAL);
+    if (record != NULL) {
+        if (kwlnTaskCreate(NULL, "CampPersonaDispCtlFree", 0x18bf,
+                           FUN_00133c40, FUN_00133d00, record) != NULL) {
+            if (archive != NULL) {
+                printf("*** REQ KEY RELEASE = %s \n", archive->path);
+            }
+            record->stream = entry;
+            record->cdvd = archive;
+        }
+    }
+}
+
+#pragma opt_loop_invariants on
+//
+// FUN_00134a10
+void* FUN_00134a10(KwlnTask* task)
+{
+    u32* work;
+    u32 archiveSize;
+    s32 i;
+    void* resource;
+    u32 resourceSize;
+    void* source;
+
+    work = (u32*)task->workData;
+    switch (work[0]) {
+    case 0:
+        work[0x30] = (u32)H_Cdvd_Request("camp/camp_comu.pak", 1);
+        work[0] = 1;
+        break;
+    case 1:
+        if (H_Cdvd_IsFileLoaded((HCdvd*)work[0x30])) {
+            {
+                s32 index;
+                for (index = 0; index < 0x0b; index++) {
+                    source = H_Cdvd_ArchiveGetFile((HCdvd*)work[0x30],
+                                                    index, &archiveSize);
+                    work[0x34 + index] = (u32)func_00112420(source);
+                }
+            }
+            work[0] = 2;
+        }
+        break;
+    case 2:
+        {
+            u32 ready;
+            s32 index;
+            ready = 1;
+            for (index = 0; index < 0x0b; index++) {
+                if (!H_Maestro_00111f30((s16*)work[0x34 + index])) {
+                    ready = 0;
+                }
+            }
+            if (ready != 0) {
+                {
+                    s32 copyIndex;
+                    for (copyIndex = 0; copyIndex < 0x0b; copyIndex++) {
+                        gCampComuSprites[copyIndex] =
+                            (void*)work[0x34 + copyIndex];
+                    }
+                }
+                H_Cdvd_Destroy((HCdvd*)work[0x30]);
+                work[0x30] = 0;
+                work[0] = 3;
+            }
+        }
+        break;
+    case 3:
+        work[0x30] = (u32)H_Cdvd_Request("camp/camp_card.pak", 1);
+        work[0] = 4;
+        break;
+    case 4:
+        if (H_Cdvd_IsFileLoaded((HCdvd*)work[0x30])) {
+            {
+                s32 index;
+                for (index = 0; index < 0x17; index++) {
+                    work[2 + index] = (u32)func_0010c1a0(
+                        0, gCampSmallCardPaths[index], 0, 0, 0, 0, 0, 0,
+                        0, 0, "_h_camp_comu.c", 0xcb);
+                }
+            }
+            work[0] = 5;
+        }
+        break;
+    case 5:
+        {
+            u32 ready;
+            s32 index;
+            ready = 1;
+            for (index = 0; index < 0x17; index++) {
+                if (work[0x19 + index] == 0) {
+                    resource = func_0010c3a0((void*)work[2 + index],
+                                            &resourceSize, 0);
+                    work[0x19 + index] = (u32)resource;
+                    if (resourceSize == 0) {
+                        ready = 0;
+                        work[0x19 + index] = 0;
+                        gCampCardTextures[index] = NULL;
+                    } else {
+                        work[2 + index] = 0;
+                        gCampCardTextures[index] =
+                            (void*)work[0x19 + index];
+                        printf("#!#!#!#! comu card tex end %d\n", index);
+                    }
+                }
+            }
+            if (ready != 0) {
+                work[1] = 0x17;
+                printf("camp comu free\n");
+                H_Cdvd_Destroy((HCdvd*)work[0x30]);
+                work[0x30] = 0;
+                printf("camp comu free end \n");
+                work[0] = 9;
+            }
+        }
+        break;
+    case 6:
+    case 7:
+    case 8:
+    case 9:
+        break;
+    }
+    return KWLNTASK_CONTINUE;
+}
+#pragma opt_loop_invariants reset
+
+// FUN_00134d80
+void FUN_00134d80(KwlnTask* task)
+{
+    CampCommuPortraitWork* work = task->workData;
+    s32 i;
+    s32 state;
+
+    for (i = 0; i < 23; i++) {
+        void** texture = &work->textures[i];
+        if (*texture != NULL) {
+            RwTextureDestroy(*texture);
+            *texture = NULL;
+        }
+        gCampCardTextures[i] = NULL;
+    }
+    for (i = 0; i < 11; i++) {
+        void** sprite = &work->sprites[i];
+        if (*sprite != NULL) {
+            func_001124b0(*sprite);
+        }
+        gCampComuSprites[i] = NULL;
+    }
+    state = work->state;
+    if (state == 5) {
+        for (i = 0; i < 23; i++) {
+            struct HSfdAsyncEntry** entry = &work->requests[i];
+            if (*entry != NULL) {
+                printf("#!#!#!#! tex is active = [%d]\n", i);
+                // Retail retains the archive-transfer branch at 00134e80 even though the bound is 23.
+                if (i == 44) {
+                    HCdvd* archive = work->archive;
+                    h_campQueueResourceTaskForCurrent(*entry, archive);
+                    work->archive = NULL;
+                } else {
+                    h_campQueueResourceTaskForCurrent(*entry, NULL);
+                }
+            }
+        }
+        printf(" comu file free \n");
+        if (work->archive != NULL) {
+            H_Cdvd_Destroy(work->archive);
+            work->archive = NULL;
+        }
+    } else if (state == 9) {
+        if (work->archive != NULL) {
+            H_Cdvd_Destroy(work->archive);
+            work->archive = NULL;
+        }
+    } else if (state < 6) {
+        if (work->archive != NULL) {
+            H_Cdvd_Destroy(work->archive);
+            work->archive = NULL;
+        }
+    } else {
+        struct HSfdAsyncEntry* entry = work->requests[work->currentRequest];
+        if (entry != NULL) {
+            h_campQueueResourceTaskForCurrent(entry, work->archive);
+            work->archive = NULL;
+        } else if (work->archive != NULL) {
+            H_Cdvd_Destroy(work->archive);
+            work->archive = NULL;
+        }
+    }
+    RwFree(work);
+}
+
+// FUN_00135120
+void FUN_00135120(KwlnTask* task)
+{
+    CampCommuRootWork* work = task->workData;
+    struct HSfdAsyncEntry* entry;
+    s32 selected;
+    char path[256];
+
+    sCampCardTextureA = NULL;
+    entry = work->streamRequests[0];
+    if (entry != NULL) {
+        HCdvd* request = work->cardArchives[0];
+        CampTextureParserWork* record = RwCalloc(1, sizeof(*record), rwMEMHINTDUR_GLOBAL);
+        if (record != NULL) {
+            if (kwlnTaskCreate(NULL, "CampPersonaDispCtlFree", 0x18bf,
+                               FUN_00133c40, FUN_00133d00, record) != NULL) {
+                if (request != NULL) {
+                    printf("*** REQ KEY RELEASE = %s \n", request->path);
+                }
+                record->stream = entry;
+                record->cdvd = request;
+            }
+        }
+        work->streamRequests[0] = NULL;
+        work->cardArchives[0] = NULL;
+    } else {
+        HCdvd* request = work->cardArchives[0];
+        if (request != NULL) {
+            H_Cdvd_Destroy(request);
+            work->cardArchives[0] = NULL;
+        }
+        if (work->cardTextures[0] != NULL) {
+            RwTextureDestroy(work->cardTextures[0]);
+            work->cardTextures[0] = NULL;
+        }
+    }
+
+    selected = work->linkIds[work->selected + work->firstVisible];
+    if (selected != 0 && selected != 0x1d) {
+        const u16* portraits = sCampLinkBustupIds[selected];
+        if (portraits[work->portrait] != 0) {
+            if (FUN_00172160(selected) != 0 || FUN_001717c0(selected) != 0) {
+                const u16* currentPortraits = sCampLinkBustupIds[work->linkIds[work->selected + work->firstVisible]];
+                sprintf(path, "camp/commu/tim2_bustup/i_bust%02X_b.tmx", currentPortraits[work->portrait]);
+            } else {
+                const u16* currentPortraits = sCampLinkBustupIds[work->linkIds[work->selected + work->firstVisible]];
+                sprintf(path, "camp/commu/tim2_bustup/i_bust%02X_a.tmx", currentPortraits[work->portrait]);
+            }
+            work->cardArchives[0] = H_Cdvd_Request(path, 0);
+        } else {
+            work->cardArchives[0] = NULL;
+        }
+    } else {
+        if (sCampSpecialBustupIds[work->portrait] != 0) {
+            if (FUN_00172160(selected) != 0 || FUN_001717c0(selected) != 0) {
+                sprintf(path, "camp/commu/tim2_bustup/i_bust%02X_b.tmx", sCampSpecialBustupIds[work->portrait]);
+            } else {
+                sprintf(path, "camp/commu/tim2_bustup/i_bust%02X_a.tmx", sCampSpecialBustupIds[work->portrait]);
+            }
+            work->cardArchives[0] = H_Cdvd_Request(path, 0);
+        } else {
+            work->cardArchives[0] = NULL;
+        }
+    }
+}
+
+// FUN_00135460
+void FUN_00135460(KwlnTask* task)
+{
+    u32* work;
+    void* resource;
+    void* oldRequest;
+    void* record;
+    KwlnTask* queued;
+    s8 cardType;
+    s16 selected;
+
+    work = (u32*)task->workData;
+    sCampCardTextureB = NULL;
+    resource = (void*)work[0x5a];
+    if (resource != NULL) {
+        oldRequest = (void*)work[0x57];
+        record = RwCalloc(1, 8, 0x40000);
+        if (record != NULL) {
+            queued = kwlnTaskCreate(NULL, "CampPersonaDispCtlFree", 0x18bf,
+                                    FUN_00133c40, FUN_00133d00, record);
+            if (queued != NULL) {
+                if (oldRequest != NULL) {
+                    printf("*** REQ KEY RELEASE = %s \n", ((HCdvd*)oldRequest)->path);
+                }
+                ((u32*)record)[0] = (u32)resource;
+                ((u32*)record)[1] = (u32)oldRequest;
+            }
+        }
+        work[0x5a] = 0;
+        work[0x57] = 0;
+    } else {
+        oldRequest = (void*)work[0x57];
+        if (oldRequest != NULL) {
+            H_Cdvd_Destroy((HCdvd*)oldRequest);
+            work[0x57] = 0;
+        }
+        resource = (void*)work[0x5c];
+        if (resource != NULL) {
+            RwTextureDestroy(resource);
+            work[0x5c] = 0;
+        }
+    }
+    selected = (s16)work[work[1] + work[2] + 8];
+    cardType = (s8)func_0016df30(selected);
+    work[0x57] = (u32)H_Cdvd_Request(gCampBigCardPaths[(s32)cardType], 0);
+}
+
+void* h_campComuUpdateDrawTask(KwlnTask* task);
+/* A direction is held or repeating on the digital pad or on the stick-mapped set. */
+#define CAMP_PAD_REPEAT(buttons)     ((gPads[HPAD_PORT_1].btn[0].justReleased & (buttons)) != 0 || (gPads[HPAD_PORT_1].btn[1].justReleased & (buttons)) != 0)
+
+/* Creates the portrait loader child (expanded in h_campComuUpdateDrawTask at 00135854; the early returns are retail's two
+ * `move v0,zero` arms). The record is four bytes short of CampCommuPortraitWork, as allocated by retail. */
+static inline KwlnTask* campCommuCreateFileSetupTask(KwlnTask* parent)
+{
+    CampCommuPortraitWork* record;
+    KwlnTask* task;
+
+    record = RwCalloc(1, 0xf8, rwMEMHINTDUR_GLOBAL);
+    if (record == NULL) {
+        return NULL;
+    }
+    task = kwlnTaskCreateWithAutoPriority(parent, 0x106f, "H_CampComuFileSetup", FUN_00134a10, FUN_00134d80, record);
+    if (task == NULL) {
+        return NULL;
+    }
+    return task;
+}
+
+/* Update callback of the social-link screen ("H_CampComuDraw"): waits for the help messages, builds the list of ranked
+ * links (sorted by arcana), runs the carousel (states 4-7) and the detail card with its portrait and card streams
+ * (states 8-11). */
+/* measured: h_campComuUpdateDrawTask draft nd 2893 -> 113 with opt_loop_invariants on (table bases hoisted) and opt_lifetimes on (the
+ * counters shared by the cases take a register per case). The current link id is written out at each use in case 11:
+ * retail forms its own temporaries from that (index-first row sum at 00136114, cursor loads 0x8 then 0x4). */
+// FUN_001355c0 NONMATCHING
+#ifdef NON_MATCHING
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+void* h_campComuUpdateDrawTask(KwlnTask* task)
+{
+    // Residual: nd 113, 1020 of 1020 instructions, 8 edits in the L1 handler of case 11. Retail's `== 1` test is the one read of `selected` that the global common-subexpression temp (the load at 00136110 for `current`) does not serve: a fresh lw at 00136184, which the final decrement then reuses through local load forwarding, while the `== 0` test still uses the temp. A read leaves that temp only when its base pointer carries a cast node (a same-type cast on `work` measures 0 edits and is a steering cast, as are a void* copy, an inline taking void* and another struct's member at +4); no plain spelling (field, snapshot local, *&, [0], a typed second pointer, a typed inline getter), statement order, switch or non-compound decrement reproduces it, and no store or call lies between the two loads (matching-levers E.3a). Floor by project ruling.
+    /* The ready flag of func_0010c3a0; the L1 handler also stores 1 to it (sw v1,0x17C(sp) at 001361f0), a write nothing reads. */
+    u32 flag;
+    CampPair origin;
+    char path[256];
+    CampCommuRootWork* work = task->workData;
+    s32 i;
+    s32 count;
+    s32 j;
+    s32 current;
+    s32 link;
+    s8 cardType;
+
+    origin.y = 0.0f;
+    origin.x = 0.0f;
+    switch (work->state) {
+    case 0:
+        if (H_Cdvd_IsFileLoaded(work->cdvd)) {
+            nmMesWindowInstallHandle(11, work->cdvd->fileMemory);
+            count = 0;
+            for (i = 0; i < 9; i++) {
+                if (i == 5) {
+                    if (datGetFlag(0x1a) != 0) {
+                        sCampSpecialBustupIds[count] = 7;
+                        count++;
+                    }
+                } else if (i != 7) {
+                    if (datGetFlag(i + 0x150) != 0) {
+                        switch (i) {
+                        case 0:
+                            sCampSpecialBustupIds[count] = 2;
+                            break;
+                        case 1:
+                            sCampSpecialBustupIds[count] = 3;
+                            break;
+                        case 2:
+                            sCampSpecialBustupIds[count] = 4;
+                            break;
+                        case 3:
+                            sCampSpecialBustupIds[count] = 5;
+                            break;
+                        case 4:
+                            sCampSpecialBustupIds[count] = 6;
+                            break;
+                        case 6:
+                            sCampSpecialBustupIds[count] = 8;
+                            break;
+                        case 8:
+                            sCampSpecialBustupIds[count] = 10;
+                            break;
+                        }
+                        count++;
+                    }
+                }
+            }
+            if (datGetFlag(0x157) != 0) {
+                sCampSpecialBustupIds[count] = 9;
+                count++;
+            }
+            if (count != 9) {
+                sCampSpecialBustupIds[count] = 0;
+            }
+            work->state = 2;
+        }
+        break;
+    case 2:
+        if (!h_campRequestRootMenuTransition(sCampMenuTask, 7)) {
+            return NULL;
+        }
+        if (work->portraitTask == NULL) {
+            work->portraitTask = campCommuCreateFileSetupTask(task);
+            count = 0;
+            for (i = 0; i < 30; i++) {
+                work->linkIds[i] = -1;
+                if (datSocialLinkLevelIsNotZero(i)) {
+                    work->linkIds[count] = i;
+                    count++;
+                }
+            }
+            work->linkCount = count;
+            for (i = 0; i < work->linkCount; i++) {
+                for (j = i + 1; j < work->linkCount; j++) {
+                    s32 later = work->linkIds[j];
+                    s32 earlier = work->linkIds[i];
+
+                    if (gDatSocialLinkArcana[earlier] > gDatSocialLinkArcana[later]) {
+                        work->linkIds[i] = later;
+                        work->linkIds[j] = earlier;
+                    }
+                }
+            }
+        }
+        work->state = 3;
+        break;
+    case 3:
+        if (((CampMenuWork*)sCampMenuTask->workData)->transitionComplete != 0) {
+            work->state = 4;
+        }
+        break;
+    case 4: {
+        CampPair listOrigin;
+
+        if (((CampCommuPortraitWork*)work->portraitTask->workData)->state < 3) {
+            return NULL;
+        }
+        listOrigin.y = 0.0f;
+        listOrigin.x = 0.0f;
+        work->frame++;
+        if (work->frame > 30) {
+            work->state = 5;
+        }
+        FUN_00136820(100.0f, listOrigin, work->linkIds, work->linkCount, work->firstVisible, work->selected, 0, work->frame,
+                     0);
+        break;
+    }
+    case 5: {
+        CampPair listOrigin;
+
+        if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) != 0) {
+            sdkSndStartStream(0, 0, 0, 2);
+            return (void*)-1;
+        }
+        if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_CROSS) != 0) {
+            if (work->linkIds[work->firstVisible + work->selected] != -1) {
+                sdkSndStartStream(0, 0, 0, 1);
+                sCampDetailScrollFrame = -200;
+                sdkSndStartStream(0, 0, 0, 1);
+                work->state = 6;
+            }
+        } else {
+            h_campUpdatePagedCursor(work->linkCount, 5, &work->firstVisible, &work->selected);
+        }
+        listOrigin.y = 0.0f;
+        listOrigin.x = 0.0f;
+        FUN_00136820(100.0f, listOrigin, work->linkIds, work->linkCount, work->firstVisible, work->selected, 1, 0, 0);
+        break;
+    }
+    case 6:
+        if (gCampCardTextures[22] != NULL) {
+            if (work->cardTextures[0] != NULL) {
+                RwTextureDestroy(work->cardTextures[0]);
+                work->cardTextures[0] = NULL;
+                sCampCardTextureA = NULL;
+            }
+            if (work->cardTextures[1] != NULL) {
+                RwTextureDestroy(work->cardTextures[1]);
+                work->cardTextures[1] = NULL;
+                sCampCardTextureB = NULL;
+            }
+            work->state = 7;
+        }
+        origin.y = 0.0f;
+        origin.x = 0.0f;
+        FUN_00136820(100.0f, origin, work->linkIds, work->linkCount, work->firstVisible, work->selected, 2, 0, 0);
+        break;
+    case 7:
+        work->portrait = 0;
+        origin.y = 0.0f;
+        origin.x = 0.0f;
+        FUN_00136820(100.0f, origin, work->linkIds, work->linkCount, work->firstVisible, work->selected, 2, 0, 0);
+        work->state = 8;
+        break;
+    case 8:
+        origin.y = 0.0f;
+        origin.x = 0.0f;
+        FUN_00136820(100.0f, origin, work->linkIds, work->linkCount, work->firstVisible, work->selected, 2, 0, 0);
+        if (!h_campRequestRootMenuTransition(sCampMenuTask, 8)) {
+            return NULL;
+        }
+        FUN_00135460(task);
+        FUN_00135120(task);
+        work->frame = 0;
+        work->state = 9;
+        break;
+    case 9:
+        if (((CampCommuPortraitWork*)work->portraitTask->workData)->state < 9) {
+            return NULL;
+        }
+        if (((CampMenuWork*)sCampMenuTask->workData)->transitionComplete != 0) {
+            work->state = 11;
+        }
+        FUN_00136820(100.0f, origin, work->linkIds, work->linkCount, work->firstVisible, work->selected, 2, 0, 0);
+        break;
+    case 11:
+        if (work->frame < 20) {
+            work->frame++;
+        }
+        if (work->cardArchives[1] != NULL) {
+            if (work->streamRequests[1] == NULL) {
+                if (H_Cdvd_IsFileLoaded(work->cardArchives[1])) {
+                    cardType = func_0016df30(work->linkIds[work->selected + work->firstVisible]);
+                    work->streamRequests[1] =
+                        func_0010c1a0(0, gCampBigCardPaths[cardType], 0, 0, 0, 0, 0, 0, 0, 0, "_h_camp_comu.c", 0x2ea);
+                }
+            } else {
+                work->cardTextures[1] = func_0010c3a0(work->streamRequests[1], &flag, 0);
+                if (flag != 0) {
+                    work->portraitFrames[1] = 0;
+                    work->streamRequests[1] = NULL;
+                    sCampCardTextureB = work->cardTextures[1];
+                    H_Cdvd_Destroy(work->cardArchives[1]);
+                    work->cardArchives[1] = NULL;
+                } else {
+                    sCampCardTextureB = NULL;
+                }
+            }
+        }
+        if (work->cardArchives[0] != NULL) {
+            if (work->streamRequests[0] == NULL) {
+                if (H_Cdvd_IsFileLoaded(work->cardArchives[0])) {
+                    link = work->linkIds[work->selected + work->firstVisible];
+                    if (work->linkIds[work->selected + work->firstVisible] != 0 && work->linkIds[work->selected + work->firstVisible] != 0x1d) {
+                        if (FUN_00172160(link) != 0 || FUN_001717c0(link) != 0) {
+                            sprintf(path, "camp/commu/tim2_bustup/i_bust%02X_b.tmx",
+                                    sCampLinkBustupIds[work->linkIds[work->selected + work->firstVisible]][work->portrait]);
+                        } else {
+                            sprintf(path, "camp/commu/tim2_bustup/i_bust%02X_a.tmx",
+                                    sCampLinkBustupIds[work->linkIds[work->selected + work->firstVisible]][work->portrait]);
+                        }
+                    } else {
+                        if (FUN_00172160(link) != 0 || FUN_001717c0(link) != 0) {
+                            sprintf(path, "camp/commu/tim2_bustup/i_bust%02X_b.tmx", sCampSpecialBustupIds[work->portrait]);
+                        } else {
+                            sprintf(path, "camp/commu/tim2_bustup/i_bust%02X_a.tmx", sCampSpecialBustupIds[work->portrait]);
+                        }
+                    }
+                    work->streamRequests[0] = func_0010c1a0(0, path, 0, 0, 0, 0, 0, 0, 0, 0, "_h_camp_comu.c", 0x313);
+                }
+            } else {
+                work->cardTextures[0] = func_0010c3a0(work->streamRequests[0], &flag, 0);
+                if (flag != 0) {
+                    work->portraitFrames[0] = 0;
+                    work->streamRequests[0] = NULL;
+                    sCampCardTextureA = work->cardTextures[0];
+                    H_Cdvd_Destroy(work->cardArchives[0]);
+                    work->cardArchives[0] = NULL;
+                } else {
+                    sCampCardTextureA = NULL;
+                }
+            }
+        }
+        current = work->selected + work->firstVisible;
+        if (work->linkIds[work->selected + work->firstVisible] != 0 && work->linkIds[work->selected + work->firstVisible] != 0x1d) {
+            count = 0;
+            for (i = 0; i < 3; i++) {
+                if (sCampLinkBustupIds[work->linkIds[work->selected + work->firstVisible]][i] == 0) {
+                    break;
+                }
+                count++;
+            }
+        } else {
+            count = 0;
+            if (work->linkIds[work->selected + work->firstVisible] == 0) {
+                for (i = 0; i < 9; i++) {
+                    if (sCampSpecialBustupIds[i] == 0) {
+                        break;
+                    }
+                    count++;
+                }
+            } else {
+                for (i = 0; i < 8; i++) {
+                    if (sCampSpecialBustupIds[i] == 0) {
+                        break;
+                    }
+                    count++;
+                }
+            }
+        }
+        if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_L1) != 0) {
+            if (work->selected == 1) {
+                flag = 1;
+                if (work->firstVisible != 0) {
+                    work->firstVisible--;
+                } else {
+                    work->selected--;
+                }
+            } else if (work->selected == 0) {
+                if (work->linkCount < 5) {
+                    work->firstVisible = 0;
+                    work->selected = work->linkCount - 1;
+                } else {
+                    work->selected = 4;
+                    work->firstVisible = work->linkCount - 5;
+                }
+            } else {
+                work->selected--;
+            }
+            if (current != work->selected + work->firstVisible) {
+                sdkSndStartStream(0, 0, 0, 0);
+                work->portrait = 0;
+                FUN_00135460(task);
+                FUN_00135120(task);
+                work->frame = 0;
+            }
+        } else if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_R1) != 0) {
+            if (work->linkCount < 6) {
+                work->selected++;
+                if (work->selected == work->linkCount) {
+                    work->firstVisible = 0;
+                    work->selected = 0;
+                    if (work->linkCount != 1) {
+                        sdkSndStartStream(0, 0, 0, 0);
+                    }
+                }
+            } else {
+                sdkSndStartStream(0, 0, 0, 0);
+                if (work->selected == 3) {
+                    if (work->linkCount > work->firstVisible + 5) {
+                        work->firstVisible++;
+                    } else {
+                        work->selected++;
+                    }
+                } else if (work->selected == 4) {
+                    work->firstVisible = 0;
+                    work->selected = 0;
+                } else {
+                    work->selected++;
+                }
+            }
+            if (current != work->selected + work->firstVisible) {
+                sdkSndStartStream(0, 0, 0, 0);
+                work->portrait = 0;
+                FUN_00135460(task);
+                FUN_00135120(task);
+                work->frame = 0;
+            }
+        } else if (CAMP_PAD_REPEAT(HPAD_BTN_UP) != 0) {
+            if (work->portrait != 0) {
+                sdkSndStartStream(0, 0, 0, 0);
+                work->portrait--;
+                FUN_00135120(task);
+            }
+        } else if (CAMP_PAD_REPEAT(HPAD_BTN_DOWN) != 0) {
+            if (work->portrait < count - 1) {
+                sdkSndStartStream(0, 0, 0, 0);
+                work->portrait++;
+                FUN_00135120(task);
+            }
+        } else if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) != 0) {
+            sdkSndStartStream(0, 0, 0, 2);
+            work->state = 2;
+        }
+        origin.y = 0.0f;
+        origin.x = 0.0f;
+        FUN_00138E80(100.0f, origin, work->linkIds, work->linkCount, work->firstVisible, work->selected, work->portrait, 0,
+                     work->frame, work->portraitFrames[0], 0);
+        if (work->frame >= 10) {
+            if (work->portraitFrames[0] < 10) {
+                work->portraitFrames[0]++;
+            }
+        }
+        break;
+    }
+    return NULL;
+}
+#pragma pop
+#else
+INCLUDE_ASM("Camp/_h_camp_comu", h_campComuUpdateDrawTask);
+#endif
+
+
+/* ---- Camp slice continuation ---- */
+
+#include "Utils.h"
+
+/* Camp social-card carousel helpers.  The retail code uses packed f32 pairs
+ * and a shared sprite queue; these layouts expose only the fields touched by
+ * this module while keeping the asynchronous resource ownership explicit. */
+typedef struct CampCardWork
+{
+    u8 opaque[0x150];
+    void* iconResource;
+    void* cardResources[2];
+    void* archive;
+    u8 reserved[0x1a0 - 0x15c];
+} CampCardWork;
+
+extern s32 gCampBackdropScrollY __attribute__((section(".sdata")));
+extern s32 iGpffffb2a0;
+extern const char* gCampLinkLevelNames[][10];
+extern void* DAT_00833BA4[4];
+
+extern void hCampMainDrawSprite7(void* parent, void* resource, s32 frame,
+                                 u32 alpha, f32 x, f32 y, f32 scale);
+extern void hCampMainDrawSprite3(f32 x, f32 y, f32 scale);
+extern void hCampMainDrawSpriteAlt3(f32 x, f32 y, f32 scale);
+extern void* FUN_0016e100(s16 id);
+extern void sdkSndStartStream();
+extern s32 FUN_0016df30(s16 id);
+extern void FUN_00134d80(KwlnTask* task);
+extern void FUN_00133d00(KwlnTask* task);
+
+extern void FUN_00136a10(CampPair position, f32 alpha, s32 id, s32 selected, s32 textAlpha);
+extern void FUN_00137300(CampPair position, f32 depth, s32 socialLink, s32 selected, s32 frame, s32 fade);
+extern void FUN_001368a0(CampPair position, f32 alpha, u8 drawAlpha);
+extern void FUN_00137580(CampPair position, f32 alpha, const s32* entries, s32 count, s32 offset, s32 selected, s32 frame);
+extern void FUN_001380e0(CampPair position, f32 alpha, const s32* entries, s32 count, s32 offset, s32 selected, s32 frame);
+extern void FUN_001387b0(CampPair position, f32 alpha, const s32* entries, s32 count, s32 offset, s32 selected, s32 frame);
+
+static void campDrawCardSprite(void* resource, s32 frame, f32 scale,
+                               f32 x, f32 y, s32 alpha)
+{
+    hCampMainDrawSprite7(NULL, resource, frame, (u32)alpha, x, y, scale);
+}
+
+/* measured: FUN_001365b0 nd 130 -> 0; keep the indexed work base through cleanup. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001365B0
+void FUN_001365b0(KwlnTask* task)
+{
+    s32 i;
+    CampCommuRootWork* work = task->workData;
+
+    sCampCardTextureA = NULL;
+    sCampCardTextureB = NULL;
+    for (i = 0; i < 2; i++) {
+        struct HSfdAsyncEntry* entry = work->streamRequests[i];
+        if (entry != NULL) {
+            HCdvd* request = work->cardArchives[i];
+            CampTextureParserWork* record = RwCalloc(1, sizeof(*record), rwMEMHINTDUR_GLOBAL);
+            if (record != NULL) {
+                if (kwlnTaskCreate(NULL, "CampPersonaDispCtlFree", 0x18bf,
+                                   FUN_00133c40, FUN_00133d00, record) != NULL) {
+                    if (request != NULL) {
+                        printf("*** REQ KEY RELEASE = %s \n", request->path);
+                    }
+                    record->stream = entry;
+                    record->cdvd = request;
+                }
+            }
+            work->streamRequests[i] = NULL;
+            work->cardArchives[i] = NULL;
+        } else {
+            HCdvd* request = work->cardArchives[i];
+            if (request != NULL) {
+                H_Cdvd_Destroy(request);
+                work->cardArchives[i] = NULL;
+            }
+            if (work->cardTextures[i] != NULL) {
+                RwTextureDestroy(work->cardTextures[i]);
+                work->cardTextures[i] = NULL;
+            }
+        }
+    }
+    if (work->cdvd != NULL) {
+        H_Cdvd_Destroy(work->cdvd);
+        work->cdvd = NULL;
+    }
+    nmMesWindowReleaseHandle(11);
+    RwFree(work);
+}
+#pragma pop
+// FUN_00136750
+KwlnTask* h_campComuCreateDrawTask(KwlnTask* parent, u32 priority, CampVec2 unusedOrigin)
+{
+    KwlnTask* task;
+    CampCommuRootWork* work;
+
+    work = RwCalloc(1, sizeof(*work), rwMEMHINTDUR_GLOBAL);
+    if (work == NULL) {
+        return NULL;
+    }
+    task = kwlnTaskCreate(parent, "H_CampComuDraw", priority,
+                          h_campComuUpdateDrawTask, FUN_001365b0, work);
+    if (task == NULL) {
+        return NULL;
+    }
+    work->cdvd = H_Cdvd_Request("camp/comu/datComuHelp.bmd", 0);
+    return task;
+}
+
+// FUN_00136820
+void FUN_00136820(f32 alpha, CampPair position, const s32* entries, s32 count,
+                  s32 offset, s32 selected, s32 mode, s32 frame, s32 extra)
+{
+    switch (mode) {
+    case 0:
+        FUN_00137580(position, alpha, entries, count, offset, selected, frame);
+        break;
+    case 1:
+        FUN_001380e0(position, alpha, entries, count, offset, selected, extra);
+        break;
+    case 2:
+        FUN_001387b0(position, alpha, entries, count, offset, selected, extra);
+        break;
+    }
+}
+
+
+/* W373 pragma sweep: default nd22/object364/368; lifetimes on nd14/object364/368. Retained lifetimes on. */
+#pragma opt_lifetimes on
+static inline f32 campAddOffsetFirst(f32 offset, f32 base)
+{
+    return offset + base;
+}
+
+// FUN_001368A0
+void FUN_001368a0(CampPair position, f32 alpha, u8 drawAlpha)
+{
+    MaestroRenderNode* sprite;
+    f32 x;
+    f32 y;
+    f32 startY;
+
+    startY = position.y;
+    sprite = campD8MakeSprite(NULL, gCampComuSprites[0], 1);
+    sprite->depth = alpha;
+    x = (position.x + 318.0f) - 100.0f;
+    sprite->x = x;
+    y = 20.0f + startY;
+    sprite->y = y + (f32)gCampBackdropScrollY;
+    sprite->alphaCutoff = drawAlpha;
+    campD8SetSprite(sprite, 1);
+    campD8SubmitSprite(sprite);
+
+    sprite = campD8MakeSprite(NULL, gCampComuSprites[0], 1);
+    sprite->depth = alpha;
+    sprite->x = x;
+    y = 100.0f + (y + ((f32)0x3ee + (f32)gCampBackdropScrollY));
+    sprite->y = y;
+    sprite->alphaCutoff = drawAlpha;
+    campD8SetSprite(sprite, 1);
+    campD8SubmitSprite(sprite);
+
+    gCampBackdropScrollY--;
+    if (gCampBackdropScrollY < -0x452) {
+        gCampBackdropScrollY += 0x452;
+    }
+}
+#pragma opt_lifetimes reset
+
+/* One carousel row: rank badge or MAX mark, the arcana name plate, the link name, then the state icon (reversed, broken)
+ * or the rank pips. `selected` picks the highlighted artwork and font. */
+/* measured: FUN_00136a10 nd 201 -> 0 with opt_loop_invariants on (the pip row sums are hoisted in front of the loop).
+ * position.x / position.y are written at each use: retail forms its own temporaries and re-reads y from the home
+ * slot where it does (00136a88, 00136b38, 00136b7c, 00136d08, 00136db8, 001371f4). */
+// FUN_00136A10
+#pragma push
+#pragma opt_loop_invariants on
+void FUN_00136a10(CampPair position, f32 depth, s32 id, s32 selected, s32 fade)
+{
+    char text[0x100];
+    u32 inverseFade;
+    /* Never assigned: func_001159f0 ignores its first argument; retail forwards inherited s5 (00136ab0). */
+    MaestroRenderNode* sprite;
+    s32 tile;
+    s32 pip;
+    s32 i;
+
+    inverseFade = 255 - fade;
+    if (selected != 0) {
+        if (datGetSocialLinkLevel(id) != 10) {
+            func_001159f0(sprite, gCampComuSprites[1], 0x2c, 84.0f + position.x, 34.0f + position.y, fade, depth);
+            func_001159f0(sprite, H_Maestro_001120a0(1), datGetSocialLinkLevel(id) + 11, 146.0f + position.x,
+                          35.0f + position.y, fade, depth);
+        } else {
+            func_001159f0(sprite, gCampComuSprites[1], 0x2e, 87.0f + position.x, 29.0f + position.y, fade, depth);
+        }
+        func_001159f0(sprite, gCampComuSprites[1], 0x2f, 83.0f + position.x, 47.0f + position.y, fade, depth);
+        func_001159f0(sprite, gCampComuSprites[1], (gDatSocialLinkArcana[id] - 1) * 2 + 1, 84.0f + position.x,
+                      (47.0f + position.y) - 1.0f, fade, depth);
+        sprintf(text, "%s", gCampLinkLevelNames[id][datGetSocialLinkLevel(id)]);
+        FUN_003b2f90((s32)position.x + 173, 2.0f + (f32)((s32)position.y + 53), 100.0f, inverseFade | 0xffffff00U, 6, 1,
+                     (u8*)text, 0x10, -1);
+    } else {
+        if (datGetSocialLinkLevel(id) != 10) {
+            func_001159f0(sprite, gCampComuSprites[1], 0x2d, 84.0f + position.x, 34.0f + position.y, fade, depth);
+            func_001159f0(sprite, H_Maestro_001120a0(2), datGetSocialLinkLevel(id) + 11, 146.0f + position.x,
+                          35.0f + position.y, fade, depth);
+        } else {
+            func_001159f0(sprite, gCampComuSprites[1], 0x2e, 87.0f + position.x, 29.0f + position.y, fade, depth);
+        }
+        if (datGetSocialLinkLevel(id) != 10) {
+            func_00115bc0(sprite, gCampComuSprites[1], 0x30, 83.0f + position.x, 47.0f + position.y, fade, 0x4f, 0xa4, 0xff,
+                          depth);
+        } else {
+            func_001159f0(sprite, gCampComuSprites[1], 0x2f, 83.0f + position.x, 47.0f + position.y, fade, depth);
+        }
+        if (datGetSocialLinkLevel(id) != 10) {
+            func_001159f0(sprite, gCampComuSprites[1], (gDatSocialLinkArcana[id] - 1) * 2, 84.0f + position.x,
+                          (47.0f + position.y) - 1.0f, fade, depth);
+        } else {
+            func_001159f0(sprite, gCampComuSprites[1], (gDatSocialLinkArcana[id] - 1) * 2 + 1, 84.0f + position.x,
+                          (47.0f + position.y) - 1.0f, fade, depth);
+        }
+        sprintf(text, "%s", gCampLinkLevelNames[id][datGetSocialLinkLevel(id)]);
+        FUN_003b2f90((s32)position.x + 173, 2.0f + (f32)((s32)position.y + 53), 100.0f, inverseFade | 0xffffff00U, 10, 1,
+                     (u8*)text, 0x10, -1);
+    }
+    if (FUN_00172160(id) != 0) {
+        if (selected != 0) {
+            func_001159f0(sprite, gCampComuSprites[2], 0x10, 165.0f + position.x, 34.0f + position.y, fade, depth);
+        } else {
+            func_001159f0(sprite, gCampComuSprites[2], 6, 165.0f + position.x, 34.0f + position.y, fade, depth);
+        }
+    } else if (FUN_001717c0(id) != 0) {
+        if (selected != 0) {
+            func_001159f0(sprite, gCampComuSprites[2], 0xf, 165.0f + position.x, 34.0f + position.y, fade, depth);
+        } else {
+            func_001159f0(sprite, gCampComuSprites[2], 5, 165.0f + position.x, 34.0f + position.y, fade, depth);
+        }
+    } else {
+        if (selected != 0) {
+            tile = 0x12;
+            pip = 0x14;
+        } else {
+            tile = 0x11;
+            pip = 0x13;
+            if (datGetSocialLinkLevel(id) == 10) {
+                pip = 0x14;
+            }
+        }
+        func_001159f0(sprite, gCampComuSprites[2], tile, 165.0f + position.x, 34.0f + position.y, fade, depth);
+        for (i = 0; i < datGetSocialLinkLevel(id); i++) {
+            func_001159f0(sprite, gCampComuSprites[2], pip, 174.0f + position.x + (f32)(i * 17), 37.0f + position.y, fade,
+                          depth);
+        }
+    }
+}
+#pragma pop
+
+/* Draw the common five-card carousel frame used by all three modes. */
+static void campDrawCarousel(f32 alpha, CampPair position, const s32* entries,
+                             s32 count, s32 offset, s32 selected,
+                             s32 frame, u8 finalAlpha)
+{
+    CampPair slot;
+    s32 i;
+    s32 visible;
+    s32 index;
+    s32 id;
+    s32 fade;
+
+    campDrawCardSprite(gCampComuSprites[2], 0, alpha, position.x, position.y, finalAlpha);
+    for (i = 0; i < 5; i++) {
+        index = offset + i;
+        if (index >= count) {
+            break;
+        }
+        id = entries[index];
+        visible = frame - i * 3;
+        if (visible < 0) {
+            continue;
+        }
+        fade = visible < 8 ? ((8 - visible) * 0xff) / 8 : 0;
+        if (visible < 8) {
+            fade = 0xff - fade;
+        } else {
+            fade = 0xff;
+        }
+        campDrawCardSprite(gCampComuSprites[2], 0xd, alpha,
+                           position.x + 73.0f + i * 64.0f,
+                           position.y + 49.0f + i * 64.0f, fade);
+        slot.x = position.x + i * 64.0f;
+        slot.y = position.y + i * 64.0f;
+        FUN_00136a10(slot, alpha, id, i == selected, fade);
+        FUN_00137300(slot, alpha, id, i == selected, 0, fade);
+    }
+    if (count < 10) {
+        FUN_001368a0(position, alpha, (u8)((10 - count) * 0xff / 10));
+    }
+}
+
+// FUN_00137300
+void FUN_00137300(CampPair position, f32 depth, s32 socialLink, s32 selected, s32 frame, s32 fade)
+{
+    void** portrait;
+    s32 opacity;
+    MaestroRenderNode* inheritedParent;
+
+    // Retail checks this flag before looking up the arcana portrait, even when the portrait is missing.
+    FUN_00172160(socialLink);
+    portrait = &gCampCardTextures[gDatSocialLinkArcana[socialLink] - 1];
+    if (*portrait != NULL) {
+        s32 portraitSize = 64;
+        opacity = 255 - fade;
+        if (FUN_001717c0(socialLink) != 0) {
+            f32 textureScale = 1.0f;
+            func_00114e70(2, depth, opacity | 0xffffff00U, 24.0f + position.x,
+                           23.0f + position.y, textureScale, textureScale, portraitSize, portraitSize, *portrait);
+        } else {
+            func_001140d0(depth, opacity | 0xffffff00U, 24.0f + position.x,
+                          23.0f + position.y, portraitSize, portraitSize, *portrait);
+        }
+        // Retail uses inherited s2 at 00137464, 001374c0 and 0013752c. The sprite API ignores it.
+        if (FUN_00172160(socialLink) != 0) {
+            func_001159f0(inheritedParent, gCampComuSprites[5], 0, 10.0f + position.x,
+                         5.0f + position.y, (u8)fade, depth);
+        } else if (FUN_001717c0(socialLink) != 0) {
+            func_001159f0(inheritedParent, gCampComuSprites[4], 0, 17.0f + position.x,
+                         10.0f + position.y, (u8)fade, depth);
+        } else if (datGetSocialLinkLevel((s16)socialLink) == 10) {
+            func_001159f0(inheritedParent, gCampComuSprites[3], 0, 17.0f + position.x,
+                         10.0f + position.y, (u8)fade, depth);
+        }
+    }
+}
+
+/* Social-link carousel. Mode 0 (FUN_00137580) is the entrance animation, modes 1 and 2 (FUN_001380e0, FUN_001387b0) the
+ * steady list; the dispatcher is FUN_00136820. All three draw the five card backs, the centred visible cards through
+ * FUN_00136a10/FUN_00137300 with the selected one highlighted, the scroll bar and the banner; modes 1 and 2 add the footer
+ * icons. The fixed groups are static inline helpers that take their position pair by value (retail keeps one stack copy
+ * per expansion). */
+/* The header sprite's first argument is never assigned and never crosses a call: retail leaves a0 as it arrived. */
+static inline void campListHeader(CampPair position, f32 depth)
+{
+    MaestroRenderNode* sprite;
+
+    func_001159f0(sprite, gCampComuSprites[2], 0, 55.0f + position.x, 36.0f + position.y, 0, depth);
+}
+
+/* One card back. A zero scale draws the plain sprite through the same local, unassigned on that path: retail forwards
+ * s3, the register of the created sprite, at 001377a8 (mode 0). */
+static inline void campListCardBack(CampPair position, f32 depth, s32 yScale, s32 alpha)
+{
+    MaestroRenderNode* sprite;
+
+    if (yScale != 0) {
+        sprite = campD8MakeSprite(NULL, gCampComuSprites[2], 0xd);
+        sprite->depth = depth;
+        sprite->x = position.x;
+        sprite->y = (73.0f + position.y) - 49.0f;
+        sprite->yScale = yScale;
+        sprite->alphaCutoff = alpha;
+        campD8SetSprite(sprite, 1);
+        campD8SubmitSprite(sprite);
+    } else {
+        func_001159f0(sprite, gCampComuSprites[2], 0xd, position.x, (73.0f + position.y) - 49.0f, alpha, depth);
+    }
+}
+
+static inline void campListHighlight(MaestroRenderNode* sprite, CampPair position, f32 depth, s32 alpha)
+{
+    func_001159f0(sprite, gCampComuSprites[2], 0xe, position.x, (73.0f + position.y) - 49.0f, alpha, depth);
+}
+
+/* The stretched strip that slides in during the entrance (mode 0 only; retail copies the pair to 0x100 for it). */
+static inline void campListStripIntro(CampPair position, f32 depth, s32 alpha)
+{
+    MaestroRenderNode* sprite;
+
+    sprite = campD8MakeSprite(NULL, gCampComuSprites[0], 1);
+    sprite->depth = depth;
+    sprite->x = (318.0f + position.x) - 100.0f;
+    sprite->y = 20.0f + position.y;
+    sprite->alphaCutoff = alpha;
+    sprite->xScale = 0x1f40;
+    sprite->yScale = 0x1f40;
+    campD8SetSprite(sprite, 1);
+    campD8SubmitSprite(sprite);
+}
+
+static inline void campListBanner(CampPair position, f32 depth, s32 alpha)
+{
+    MaestroRenderNode* sprite;
+
+    sprite = campD8MakeSprite(NULL, gCampComuSprites[0], 0);
+    sprite->depth = depth;
+    sprite->x = (389.0f + position.x) - 100.0f;
+    sprite->y = position.y - 33.0f;
+    sprite->alphaCutoff = alpha;
+    campD8SetSprite(sprite, 1);
+    campD8SubmitSprite(sprite);
+}
+
+static inline void campListFooter(MaestroRenderNode* sprite, CampPair position, f32 depth)
+{
+    func_001159f0(sprite, gCampComuSprites[10], 0, 36.0f + position.x, 415.0f + position.y, 0, depth);
+    func_001159f0(sprite, gCampComuSprites[10], 6, 52.0f + position.x, 415.0f + position.y, 0, depth);
+    func_001159f0(sprite, gCampResources[13], 1, 465.0f + position.x, 415.0f + position.y, 0, depth);
+    func_001159f0(sprite, gCampResources[13], 3, 561.0f + position.x, 415.0f + position.y, 0, depth);
+}
+
+/* measured: FUN_00137580 nd 2084 -> 0 (2,912 bytes) with opt_loop_invariants on: the position loads, the 49.0f / 73.0f
+ * row constants and the entries + offset base are hoisted in front of the loops. The pair is the first parameter (retail
+ * stores a0 before it copies f12, 001375c0). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00137580
+void FUN_00137580(CampPair position, f32 depth, const s32* entries, s32 count, s32 offset, s32 selected, s32 frame)
+{
+    CampPair slot;
+    s32 cardIndex;
+    s32 shown;
+    s32 firstSlot;
+    s32 thumb;
+    f32 barX;
+    f32 thumbY;
+    f32 thumbX;
+    MaestroRenderNode* sprite;
+    s32 i;
+    s32 step;
+    s32 scale;
+    s32 fade;
+
+    slot.y = 0.0f;
+    slot.x = 0.0f;
+    campListHeader(slot, depth);
+    if (frame < 23) {
+        for (cardIndex = 0; cardIndex < 5; cardIndex++) {
+            step = frame - cardIndex * 3;
+            if (step >= 0) {
+                if (step < 8) {
+                    slot.x = 0.0f;
+                    slot.y = 49.0f + (position.y + (f32)(cardIndex << 6) + (f32)(((8 - step) * 200) / 8));
+                    scale = (step * 0x1000) / 8;
+                    campListCardBack(slot, depth, scale, 0);
+                } else {
+                    slot.x = position.x;
+                    slot.y = 49.0f + (position.y + (f32)(cardIndex << 6));
+                    campListCardBack(slot, depth, 0x1000, 0);
+                }
+            }
+        }
+    } else {
+        for (cardIndex = 0; cardIndex < 5; cardIndex++) {
+            slot.x = position.x;
+            slot.y = 49.0f + (position.y + (f32)(cardIndex << 6));
+            campListCardBack(slot, depth, 0x1000, 0);
+        }
+    }
+    if (frame < 10) {
+        fade = ((10 - frame) * 0xff) / 10;
+        slot.x = (f32)(((10 - frame) * -640) / 10);
+        slot.y = 0.0f;
+        campListStripIntro(slot, depth, fade);
+        gCampBackdropScrollY = 0;
+    } else {
+        slot.y = 0.0f;
+        slot.x = 0.0f;
+        FUN_001368a0(slot, depth, 0);
+    }
+    shown = count;
+    if (count != 0) {
+        switch (count) {
+        case 1:
+            firstSlot = 2;
+            break;
+        case 2:
+            firstSlot = 2;
+            break;
+        case 3:
+            firstSlot = 1;
+            break;
+        case 4:
+            firstSlot = 0;
+            break;
+        default:
+            firstSlot = 0;
+            shown = 5;
+            break;
+        }
+        for (i = 0; i < shown; i++) {
+            step = frame - ((i + firstSlot) * 3 + 8);
+            if (step > 0 && step < 8) {
+                fade = ((8 - step) * 0xff) / 8;
+                slot.x = position.x;
+                slot.y = 49.0f + (position.y + (f32)((i + firstSlot) << 6));
+                if (selected == i) {
+                    campListHighlight(sprite, slot, depth, fade);
+                    FUN_00136a10(slot, depth, entries[offset + i], 1, fade);
+                    FUN_00137300(slot, depth, entries[offset + i], 1, 0, fade);
+                } else {
+                    FUN_00136a10(slot, depth, entries[offset + i], 0, fade);
+                    FUN_00137300(slot, depth, entries[offset + i], 0, 0, fade);
+                }
+            } else if (step >= 8) {
+                slot.x = position.x;
+                slot.y = 49.0f + (position.y + (f32)((i + firstSlot) << 6));
+                if (selected == i) {
+                    campListHighlight(sprite, slot, depth, 0);
+                    FUN_00136a10(slot, depth, entries[offset + i], 1, 0);
+                    FUN_00137300(slot, depth, entries[offset + i], 1, 0, 0);
+                } else {
+                    FUN_00136a10(slot, depth, entries[offset + i], 0, 0);
+                    FUN_00137300(slot, depth, entries[offset + i], 0, 0, 0);
+                }
+            }
+        }
+        if (frame < 10) {
+            fade = ((10 - frame) * 0xff) / 10;
+        } else {
+            fade = 0;
+        }
+        barX = 600.0f + position.x;
+        func_001159f0(sprite, gCampComuSprites[2], 0xb, barX, 308.0f + position.y, fade, depth - 1.0f);
+        func_001159f0(sprite, gCampComuSprites[2], 0xc, barX, 402.0f + position.y, fade, depth - 1.0f);
+        if (count - 5 > 0) {
+            thumb = offset * 59 / (count - 5);
+        } else {
+            thumb = 0;
+        }
+        thumbY = 311.0f + position.y;
+        thumbY += (f32)thumb;
+        thumbX = 597.0f + position.x;
+        func_001159f0(sprite, gCampComuSprites[2], 0xa, thumbX, thumbY, fade, depth - 1.0f);
+        func_001159f0(sprite, gCampComuSprites[2], 8, 1.0f + thumbX, 7.0f + thumbY, fade, depth - 1.0f);
+        func_001159f0(sprite, gCampComuSprites[2], 9, 1.0f + thumbX, 20.0f + thumbY, fade, depth - 1.0f);
+        func_001159f0(sprite, gCampComuSprites[2], 8, 1.0f + thumbX, 7.0f + thumbY, fade, depth - 1.0f);
+        func_001159f0(sprite, gCampComuSprites[2], 9, 1.0f + thumbX, 20.0f + thumbY, fade, depth - 1.0f);
+    }
+    if (frame < 10) {
+        fade = ((10 - frame) * 0xff) / 10;
+        slot.x = (f32)(((10 - frame) * -640) / 10);
+        slot.y = 0.0f;
+    } else {
+        fade = 0;
+        slot.y = 0.0f;
+        slot.x = 0.0f;
+    }
+    campListBanner(slot, depth, fade);
+}
+#pragma pop
+
+/* measured: FUN_001380e0 nd 123 -> 0 (1,740 bytes) with opt_loop_invariants on: the row fade (alpha = 0) and the
+ * entries + offset base are hoisted in front of the list loop. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001380E0
+void FUN_001380e0(CampPair position, f32 depth, const s32* entries, s32 count, s32 offset, s32 selected, s32 alpha)
+{
+    CampPair slot;
+    s32 cardIndex;
+    s32 shown;
+    s32 firstSlot;
+    s32 thumb;
+    f32 barX;
+    f32 thumbY;
+    f32 thumbX;
+    /* Never assigned: func_001159f0 ignores its first argument. Retail forwards one inherited register (s6) for the
+     * highlight and the scroll bar. The footer's is a second local declared ahead of the list counter: with one shared
+     * local the card loop's index and sprite simplify early and the saved registers rotate (measured 77 edits). */
+    MaestroRenderNode* sprite;
+    MaestroRenderNode* footerSprite;
+    s32 i;
+
+    slot.y = 0.0f;
+    slot.x = 0.0f;
+    campListHeader(slot, depth);
+    for (cardIndex = 0; cardIndex < 5; cardIndex++) {
+        slot.x = position.x;
+        slot.y = 49.0f + (position.y + (f32)(cardIndex << 6));
+        campListCardBack(slot, depth, 0x1000, alpha);
+    }
+    alpha = 0;
+    slot.y = 0.0f;
+    slot.x = 0.0f;
+    FUN_001368a0(slot, depth, 0);
+    shown = count;
+    if (count != 0) {
+        switch (count) {
+        case 1:
+            firstSlot = 2;
+            break;
+        case 2:
+            firstSlot = 2;
+            break;
+        case 3:
+            firstSlot = 1;
+            break;
+        case 4:
+            firstSlot = 0;
+            break;
+        default:
+            firstSlot = 0;
+            shown = 5;
+            break;
+        }
+        for (i = 0; i < shown; i++) {
+            alpha = 0;
+            slot.x = position.x;
+            slot.y = 49.0f + (position.y + (f32)((i + firstSlot) << 6));
+            if (selected == i) {
+                campListHighlight(sprite, slot, depth, 0);
+                FUN_00136a10(slot, depth, entries[offset + i], 1, alpha);
+                FUN_00137300(slot, depth, entries[offset + i], 1, 0, alpha);
+            } else {
+                FUN_00136a10(slot, depth, entries[offset + i], 0, alpha);
+                FUN_00137300(slot, depth, entries[offset + i], 0, 0, alpha);
+            }
+        }
+        barX = 600.0f + position.x;
+        func_001159f0(sprite, gCampComuSprites[2], 0xb, barX, 308.0f + position.y, alpha, depth - 1.0f);
+        func_001159f0(sprite, gCampComuSprites[2], 0xc, barX, 402.0f + position.y, alpha, depth - 1.0f);
+        if (count - 5 > 0) {
+            thumb = offset * 59 / (count - 5);
+        } else {
+            thumb = 0;
+        }
+        thumbY = 311.0f + position.y;
+        thumbY += (f32)thumb;
+        thumbX = 597.0f + position.x;
+        func_001159f0(sprite, gCampComuSprites[2], 0xa, thumbX, thumbY, alpha, depth - 1.0f);
+        func_001159f0(sprite, gCampComuSprites[2], 8, 1.0f + thumbX, 7.0f + thumbY, alpha, depth - 1.0f);
+        func_001159f0(sprite, gCampComuSprites[2], 9, 1.0f + thumbX, 20.0f + thumbY, alpha, depth - 1.0f);
+    }
+    slot.y = 0.0f;
+    slot.x = 0.0f;
+    campListBanner(slot, depth, 0);
+    slot.y = 0.0f;
+    slot.x = 0.0f;
+    campListFooter(footerSprite, slot, depth);
+}
+#pragma pop
+
+/* measured: FUN_001387b0 nd 122 -> 0 (1,736 bytes) with opt_loop_invariants on, as FUN_001380e0. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001387B0
+void FUN_001387b0(CampPair position, f32 depth, const s32* entries, s32 count, s32 offset, s32 selected, s32 alpha)
+{
+    CampPair slot;
+    s32 cardIndex;
+    s32 shown;
+    s32 firstSlot;
+    s32 thumb;
+    f32 barX;
+    f32 thumbY;
+    f32 thumbX;
+    /* Never assigned: func_001159f0 ignores its first argument. Retail forwards one inherited register (s6) for the
+     * highlight and the scroll bar. The footer's is a second local declared ahead of the list counter: with one shared
+     * local the card loop's index and sprite simplify early and the saved registers rotate (measured 77 edits). */
+    MaestroRenderNode* sprite;
+    MaestroRenderNode* footerSprite;
+    s32 i;
+
+    slot.y = 0.0f;
+    slot.x = 0.0f;
+    campListHeader(slot, depth);
+    for (cardIndex = 0; cardIndex < 5; cardIndex++) {
+        slot.x = position.x;
+        slot.y = 49.0f + (position.y + (f32)(cardIndex << 6));
+        campListCardBack(slot, depth, 0x1000, alpha);
+    }
+    slot.y = 0.0f;
+    slot.x = 0.0f;
+    FUN_001368a0(slot, depth, 0);
+    shown = count;
+    if (count != 0) {
+        switch (count) {
+        case 1:
+            firstSlot = 2;
+            break;
+        case 2:
+            firstSlot = 2;
+            break;
+        case 3:
+            firstSlot = 1;
+            break;
+        case 4:
+            firstSlot = 0;
+            break;
+        default:
+            firstSlot = 0;
+            shown = 5;
+            break;
+        }
+        for (i = 0; i < shown; i++) {
+            alpha = 0;
+            slot.x = position.x;
+            slot.y = 49.0f + (position.y + (f32)((i + firstSlot) << 6));
+            if (selected == i) {
+                campListHighlight(sprite, slot, depth, 0);
+                FUN_00136a10(slot, depth, entries[offset + i], 1, alpha);
+                FUN_00137300(slot, depth, entries[offset + i], 1, 0, alpha);
+            } else {
+                FUN_00136a10(slot, depth, entries[offset + i], 0, alpha);
+                FUN_00137300(slot, depth, entries[offset + i], 0, 0, alpha);
+            }
+        }
+        barX = 600.0f + position.x;
+        func_001159f0(sprite, gCampComuSprites[2], 0xb, barX, 308.0f + position.y, alpha, depth - 1.0f);
+        func_001159f0(sprite, gCampComuSprites[2], 0xc, barX, 402.0f + position.y, alpha, depth - 1.0f);
+        if (count - 5 > 0) {
+            thumb = offset * 59 / (count - 5);
+        } else {
+            thumb = 0;
+        }
+        thumbY = 311.0f + position.y;
+        thumbY += (f32)thumb;
+        thumbX = 597.0f + position.x;
+        func_001159f0(sprite, gCampComuSprites[2], 0xa, thumbX, thumbY, alpha, depth - 1.0f);
+        func_001159f0(sprite, gCampComuSprites[2], 8, 1.0f + thumbX, 7.0f + thumbY, alpha, depth - 1.0f);
+        func_001159f0(sprite, gCampComuSprites[2], 9, 1.0f + thumbX, 20.0f + thumbY, alpha, depth - 1.0f);
+    }
+    slot.y = 0.0f;
+    slot.x = 0.0f;
+    campListBanner(slot, depth, 0);
+    slot.y = 0.0f;
+    slot.x = 0.0f;
+    campListFooter(footerSprite, slot, depth);
+}
+#pragma pop
+
+// FUN_00138E80
+void FUN_00138E80(f32 alpha, CampPair position, const s32* entries,
+                  s32 count, s32 offset, s32 selected, s32 menuFlags,
+                  s32 mode, s32 frame, s32 extra0, s32 extra1)
+{
+    switch (mode) {
+    case 0:
+        FUN_00139FC0(position, alpha, entries, count, offset, selected,
+                     menuFlags, frame, extra0);
+        break;
+    case 1:
+        FUN_0013AFD0(position, alpha, entries, count, offset, selected,
+                     menuFlags, extra1);
+        break;
+    }
+}
+
+// FUN_00138EE0
+void FUN_00138EE0(CampPair position, f32 depth, s32 socialLink, s32 fade)
+{
+    // The sprite APIs ignore a0; retail passes inherited $s0 at 00138f68 and 001391d8.
+    MaestroRenderNode* inheritedParent;
+    s8 rank;
+
+    if (FUN_00172160(socialLink) != 0 || FUN_001717c0(socialLink) != 0) {
+        func_00115bc0(inheritedParent, gCampComuSprites[6], 0x16, 24.0f + position.x, 37.0f + position.y,
+                      (u8)fade, 0x55, 3, 0, depth);
+        func_00115bc0(inheritedParent, gCampComuSprites[6], 0x17, 24.0f + position.x, 169.0f + position.y,
+                      (u8)fade, 0x55, 3, 0, depth);
+        func_00115bc0(inheritedParent, gCampComuSprites[6], 0x16, 34.0f + position.x, 18.0f + position.y,
+                      (u8)fade, 0x55, 3, 0, depth);
+        func_00115bc0(inheritedParent, gCampComuSprites[6], 0x17, 34.0f + position.x, 150.0f + position.y,
+                      (u8)fade, 255, 255, 0, depth);
+    } else {
+        func_00115bc0(inheritedParent, gCampComuSprites[6], 0x16, 24.0f + position.x, 37.0f + position.y,
+                      (u8)fade, 1, 0x2f, 0x49, depth);
+        func_00115bc0(inheritedParent, gCampComuSprites[6], 0x17, 24.0f + position.x, 169.0f + position.y,
+                      (u8)fade, 1, 0x2f, 0x49, depth);
+        func_00115bc0(inheritedParent, gCampComuSprites[6], 0x16, 34.0f + position.x, 18.0f + position.y,
+                      (u8)fade, 1, 0x2f, 0x49, depth);
+        func_00115bc0(inheritedParent, gCampComuSprites[6], 0x17, 34.0f + position.x, 150.0f + position.y,
+                      (u8)fade, 1, 0x2f, 0x49, depth);
+    }
+    rank = datGetSocialLinkLevel((s16)socialLink);
+    if (rank == 10) {
+        func_001159f0(inheritedParent, gCampComuSprites[1], 0x2e, 51.0f + position.x,
+                     23.0f + position.y, (u8)fade, depth);
+    } else {
+        func_001159f0(inheritedParent, gCampComuSprites[1], 0x2c, 42.0f + position.x,
+                     23.0f + position.y, (u8)fade, depth);
+        func_001159f0(inheritedParent, H_Maestro_001120a0(1), datGetSocialLinkLevel((s16)socialLink) + 11,
+                      105.0f + position.x, 24.0f + position.y, (u8)fade, depth);
+    }
+}
+
+// FUN_001392D0
+void FUN_001392D0(CampPair position, f32 depth, s32 unusedArcana, s32 fade, s32 socialLink)
+{
+    s32 opacity;
+    s32 glowAlpha;
+    // The sprite functions ignore this argument; retail forwards inherited $s2 at 001393ec and 001394e4.
+    MaestroRenderNode* inheritedParent;
+
+    sCampCardGlowFrame++;
+    if (sCampCardGlowFrame >= 20) {
+        sCampCardGlowFrame = 0;
+    }
+    glowAlpha = sCampCardGlowFrame;
+    if (glowAlpha > 10) {
+        glowAlpha = 20 - glowAlpha;
+    }
+    glowAlpha = glowAlpha * 128 / 10;
+    if (sCampCardTextureB != NULL) {
+        opacity = 255 - fade;
+        if (FUN_00172160(socialLink) != 0) {
+            func_00114e70(0, depth, opacity | 0xffffff00U, 28.0f + position.x,
+                          43.0f + position.y, 1.0f, 1.0f, 98, 126, sCampCardTextureB);
+            func_001159f0(inheritedParent, gCampComuSprites[9], 0, 15.0f + position.x,
+                         33.0f + position.y, (u8)fade, depth);
+            func_001159f0(inheritedParent, gCampComuSprites[6], 40, 26.0f + position.x,
+                         148.0f + position.y, (u8)fade, depth);
+        } else if (FUN_001717c0(socialLink) != 0) {
+            func_00114e70(2, depth, opacity | 0xffffff00U, 28.0f + position.x,
+                          43.0f + position.y, 1.0f, 1.0f, 98, 126, sCampCardTextureB);
+            func_00115ad0(inheritedParent, gCampComuSprites[6], 41, 24.0f + position.x,
+                         37.0f + position.y, (u8)fade, (u8)(glowAlpha + 127), depth);
+            func_00115ad0(inheritedParent, gCampComuSprites[6], 42, 24.0f + position.x,
+                         169.0f + position.y, (u8)fade, (u8)(glowAlpha + 127), depth);
+            func_00115ad0(inheritedParent, gCampComuSprites[7], 0, position.x - 12.0f,
+                         position.y - 9.0f, (u8)fade, (u8)(glowAlpha + 127), depth);
+            func_001159f0(inheritedParent, gCampComuSprites[6], 39, 26.0f + position.x,
+                         148.0f + position.y, (u8)fade, depth);
+        } else {
+            func_00114e70(0, depth, opacity | 0xffffff00U, 28.0f + position.x,
+                          43.0f + position.y, 1.0f, 1.0f, 98, 126, sCampCardTextureB);
+        }
+    }
+}
+
+/* The persona names of a social link's detail card: nine entries for the first special link, eight for the second (both
+ * from sCampSpecialBustupIds), otherwise the link's three bust-up ids; a zero id ends the list. The selected row gets
+ * the highlight bar and font.
+ * measured: FUN_00139660 nd 1556 -> 50 with opt_loop_invariants on (the row origin sums, the colour word and the text
+ * origin are hoisted in front of each loop) and 50 -> 0 with opt_lifetimes on (the counter shared by the three loops
+ * is split per loop: s1, s0, s0 in retail). */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_00139660
+void FUN_00139660(CampPair position, f32 depth, s32 socialLink, s32 selected, s32 fade)
+{
+    char text[0x100];
+    /* Never assigned: func_001159f0 ignores its first argument; retail forwards inherited s5 (00139798). */
+    MaestroRenderNode* sprite;
+    u32 color;
+    s32 rowY;
+    s32 i;
+
+    color = 255 - fade;
+    if (socialLink == 0) {
+        for (i = 0; i < 9; i++) {
+            if (sCampSpecialBustupIds[i] == 0) {
+                break;
+            }
+            sprintf(text, "%s", func_001775a0(sCampSpecialBustupIds[i]));
+            if (selected == i) {
+                rowY = i * 24;
+                func_001159f0(sprite, gCampComuSprites[6], 0x1b, 262.0f + position.x, 189.0f + position.y + (f32)rowY, fade,
+                              depth);
+                func_001159f0(sprite, gCampComuSprites[6], 0x1d, 35.0f + position.x, 196.0f + position.y + (f32)rowY, fade,
+                              depth);
+                FUN_003b2cb0((s32)position.x + 56, 2.0f + (f32)((s32)position.y + 194 + rowY), 100.0f,
+                             color | 0xffffff00U, 6, 1, text, 0x10, 0);
+            } else {
+                rowY = i * 24;
+                func_001159f0(sprite, gCampComuSprites[6], 0x19, 35.0f + position.x, 196.0f + position.y + (f32)rowY, fade,
+                              depth);
+                FUN_003b2cb0((s32)position.x + 56, 2.0f + (f32)((s32)position.y + 194 + rowY), 100.0f,
+                             color | 0xffffff00U, 10, 1, text, 0x10, 0);
+            }
+        }
+    } else if (socialLink == 0x1d) {
+        for (i = 0; i < 8; i++) {
+            if (sCampSpecialBustupIds[i] == 0) {
+                break;
+            }
+            sprintf(text, "%s", func_001775a0(sCampSpecialBustupIds[i]));
+            if (selected == i) {
+                rowY = i * 24;
+                func_001159f0(sprite, gCampComuSprites[6], 0x1b, 262.0f + position.x, 189.0f + position.y + (f32)rowY, fade,
+                              depth);
+                func_001159f0(sprite, gCampComuSprites[6], 0x1d, 35.0f + position.x, 196.0f + position.y + (f32)rowY, fade,
+                              depth);
+                FUN_003b2cb0((s32)position.x + 56, 2.0f + (f32)((s32)position.y + 194 + rowY), 100.0f,
+                             color | 0xffffff00U, 6, 1, text, 0x10, 0);
+            } else {
+                rowY = i * 24;
+                func_001159f0(sprite, gCampComuSprites[6], 0x19, 35.0f + position.x, 196.0f + position.y + (f32)rowY, fade,
+                              depth);
+                FUN_003b2cb0((s32)position.x + 56, 2.0f + (f32)((s32)position.y + 194 + rowY), 100.0f,
+                             color | 0xffffff00U, 10, 1, text, 0x10, 0);
+            }
+        }
+    } else {
+        for (i = 0; i < 3; i++) {
+            if (sCampLinkBustupIds[socialLink][i] == 0) {
+                break;
+            }
+            sprintf(text, "%s", func_001775a0(sCampLinkBustupIds[socialLink][i]));
+            if (selected == i) {
+                rowY = i * 24;
+                func_001159f0(sprite, gCampComuSprites[6], 0x1b, 262.0f + position.x, 189.0f + position.y + (f32)rowY, fade,
+                              depth);
+                func_001159f0(sprite, gCampComuSprites[6], 0x1d, 35.0f + position.x, 196.0f + position.y + (f32)rowY, fade,
+                              depth);
+                FUN_003b2cb0((s32)position.x + 56, 2.0f + (f32)((s32)position.y + 194 + rowY), 100.0f,
+                             color | 0xffffff00U, 6, 1, text, 0x10, 0);
+            } else {
+                rowY = i * 24;
+                func_001159f0(sprite, gCampComuSprites[6], 0x19, 35.0f + position.x, 196.0f + position.y + (f32)rowY, fade,
+                              depth);
+                FUN_003b2cb0((s32)position.x + 56, 2.0f + (f32)((s32)position.y + 194 + rowY), 100.0f,
+                             color | 0xffffff00U, 10, 1, text, 0x10, 0);
+            }
+        }
+    }
+}
+#pragma pop
+
+
+/* ---- Camp slice continuation ---- */
+
+#include "Utils.h"
+#include "rw/rwcore.h"
+
+
+
+
+
+
+
+/* The six routines below are the Camp carousel renderer and its input/state
+ * helpers.  Their retail call graph is intentionally kept explicit: the
+ * renderer is shared by the normal and alternate carousel paths, while the
+ * late routines own the cursor texture and party-selection transitions. */
+
+
+extern void FUN_00139DC0(CampPair origin, f32 alpha, s32 mode);
+static inline void campDrawSprite(void* resource, s32 frame, u32 alpha, f32 x, f32 y, f32 scale)
+{
+    hCampMainDrawSprite7(NULL, resource, frame, alpha, x, y, scale);
+}
+static inline void campDrawSpriteWithParent(void* parent, void* resource, s32 frame, u32 alpha,
+                                            f32 x, f32 y, f32 scale)
+{
+    hCampMainDrawSprite7(parent, resource, frame, alpha, x, y, scale);
+}
+extern s32 sprintf(char* buffer, const char* format, ...);
+
+extern s32 iGpffffb2a0;
+
+// FUN_00139DC0
+void FUN_00139DC0(CampPair origin, f32 alpha, s32 mode)
+{
+    struct {
+        f32 positions[6];
+        RwIm2DVertex vertices[3];
+    } work;
+    f32 recipZ;
+    f32 z;
+    f32* vertex;
+    f32* position;
+    RwCamera* camera;
+    s32 i;
+
+    camera = kwlnGetMainCamera();
+    recipZ = 1.0f / camera->nearPlane;
+
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, 1);
+    RwRenderStateSet(rwRENDERSTATESHADEMODE, 2);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, 1);
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, 1);
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, 1);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, 6);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, 5);
+    RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, 4);
+    RpSkyRenderStateSet((RpSkyRenderState)2, (void*)0x44);
+    RpSkyRenderStateSet((RpSkyRenderState)3, (void*)0x717FB);
+
+    work.positions[0] = 319.0f;
+    work.positions[1] = 448.0f;
+    work.positions[2] = 640.0f;
+    work.positions[3] = 328.0f;
+    work.positions[4] = 640.0f;
+    work.positions[5] = 448.0f;
+    i = 0;
+    z = RwIm2DGetNearScreenZ() - (alpha - 1.0f);
+    for (; i < 3; i++)
+    {
+        vertex = (f32*)&work.vertices[i];
+        vertex[2] = z;
+        vertex[6] = recipZ;
+        vertex[8] = 0.0f;
+        vertex[9] = 0.0f;
+        vertex[10] = 0.0f;
+        vertex[11] = 0.0f;
+        position = &work.positions[i * 2];
+        vertex[0] = position[0];
+        vertex[1] = position[1];
+    }
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, 0);
+    RwIm2DRenderPrimitive(rwPRIMTYPETRISTRIP, work.vertices, 3);
+}
+
+/* The social-link detail card. FUN_00139FC0 draws it with its entrance animation (frame and extra are the two stage
+ * counters that fade the groups in one after another), FUN_0013AFD0 draws the finished state. Each group is a static
+ * inline helper that takes the position pair by value (retail keeps one stack copy per expansion) and owns
+ * its sprite local. That local is never assigned: func_001159f0 ignores its first argument and retail forwards whatever
+ * the register held (inherited s5 at 0013a3c8 and s7 at 0013a9a4 in FUN_00139FC0, s5 at 0013b1c4 and s6 at 0013b4b0 in
+ * FUN_0013AFD0). */
+/* Help-message ids per social link: one per rank (1..10), then the two special states. */
+extern const s16 D_005D6FF0[][12];
+/* Help-message ids per bust-up id, one per rank (1..10). */
+extern const s16 D_005D72AC[][10];
+
+static inline void campDetailShade(f32 alpha, CampPair position, s32 fade)
+{
+    u32 opacity;
+
+    if (sCampCardTextureA != NULL) {
+        opacity = 255 - fade;
+        if (opacity > 0xb2) {
+            opacity = 0xb2;
+        }
+        func_001140d0(alpha, opacity, 374.0f + position.x, 109.0f + position.y, 300, 300, sCampCardTextureA);
+    }
+}
+
+static inline void campDetailBadge(f32 alpha, CampPair position, s32 id, s32 fade)
+{
+    MaestroRenderNode* sprite;
+
+    if (sCampCardTextureA != NULL) {
+        u32 color;
+
+        color = 255 - fade;
+        color |= 0xffffff00U;
+        func_001140d0(alpha, color, 6.0f + (354.0f + position.x), 114.0f + position.y, 300, 300,
+                      sCampCardTextureA);
+        if (FUN_00172160(id) != 0) {
+            func_001159f0(sprite, gCampComuSprites[9], 2, 519.0f + position.x, 135.0f + position.y, fade, alpha);
+        } else if (FUN_001717c0(id) != 0) {
+            func_001159f0(sprite, gCampComuSprites[9], 3, 519.0f + position.x, 135.0f + position.y, fade, alpha);
+        }
+    }
+}
+
+static inline void campDetailTitle(f32 alpha, CampPair position, s32 arcana, s32 fade)
+{
+    MaestroRenderNode* sprite;
+    f32 rowY;
+
+    func_001159f0(sprite, gCampComuSprites[6], arcana - 1, 140.0f + position.x, 18.0f + position.y, fade, alpha);
+    rowY = 40.0f + position.y;
+    func_001159f0(sprite, gCampComuSprites[6], 0x2b, 142.0f + position.x, rowY, fade, alpha);
+    func_001159f0(sprite, gCampComuSprites[6], 0x2c, 548.0f + position.x, rowY, fade, alpha);
+    func_001159f0(sprite, gCampComuSprites[1], arcana + 0x31, 147.0f + position.x, (41.0f + position.y) - 1.0f, fade, alpha);
+    func_001159f0(sprite, gCampComuSprites[6], 0x2d, 231.0f + position.x, 48.0f + position.y, fade, alpha);
+}
+
+static inline void campDetailName(CampPair position, s32 id, s32 fade)
+{
+    char text[0x100];
+    u32 color;
+
+    color = 255 - fade;
+    sprintf(text, "%s", gCampLinkLevelNames[id][datGetSocialLinkLevel(id)]);
+    color |= 0xffffff00U;
+    FUN_003b2f90((s32)position.x + 253, (s32)position.y + 48, 100.0f, color, 6, 1, (u8*)text, 0x10, -1);
+}
+
+static inline void campDetailLevel(f32 alpha, CampPair position, s32 id, s32 level, s32 fade)
+{
+    u32 opacity = 255 - fade;
+
+    if (level != 0) {
+        if (FUN_001717c0(id) != 0) {
+            FUN_003c7e20((143.0f + position.x) - 14.0f, (73.0f + position.y) - 8.0f, alpha - 2.0f,
+                         opacity | 0xffffff00U, 1, 10, 7, D_005D6FF0[id][10]);
+        } else if (FUN_00172160(id) != 0) {
+            FUN_003c7e20((143.0f + position.x) - 14.0f, (73.0f + position.y) - 8.0f, alpha - 2.0f,
+                         opacity | 0xffffff00U, 1, 10, 7, D_005D6FF0[id][11]);
+        } else {
+            FUN_003c7e20((143.0f + position.x) - 14.0f, (73.0f + position.y) - 8.0f, alpha - 2.0f,
+                         opacity | 0xffffff00U, 1, 10, 7, D_005D6FF0[id][level - 1]);
+        }
+    }
+}
+
+static inline void campDetailFooter(f32 alpha, CampPair position, s32 fade)
+{
+    MaestroRenderNode* sprite;
+
+    func_001159f0(sprite, gCampComuSprites[10], 0, 36.0f + position.x, 415.0f + position.y, fade, alpha - 4.0f);
+    func_001159f0(sprite, gCampComuSprites[10], 7, 52.0f + position.x, 415.0f + position.y, fade, alpha - 4.0f);
+    func_001159f0(sprite, DAT_00833BA4[0], 3, 561.0f + position.x, 415.0f + position.y, fade, alpha - 4.0f);
+    func_001159f0(sprite, DAT_00833BA4[0], 8, 427.0f + position.x, 415.0f + position.y, fade, alpha - 4.0f);
+}
+
+static inline void campDetailPortrait(f32 alpha, CampPair position, s32 level, s32 portrait, s32 fade)
+{
+    MaestroRenderNode* sprite;
+    u32 opacity = 255 - fade;
+    f32 rowY;
+
+    rowY = 334.0f + position.y;
+    func_001159f0(sprite, gCampComuSprites[6], 0x1f, 272.0f + position.x, rowY, fade, alpha - 2.0f);
+    func_001159f0(sprite, gCampComuSprites[6], 0x20, 607.0f + position.x, rowY, fade, alpha - 2.0f);
+    if (level != 0) {
+        FUN_003c7e50((289.0f + position.x) - 4.0f, 2.0f + ((341.0f + position.y) - 10.0f), alpha - 2.0f,
+                     opacity | 0xffffff00U, 1, 10, 0, 7, D_005D72AC[portrait][level - 1]);
+    }
+}
+
+static inline void campDetailTicker(f32 alpha, CampPair position, s32 fade)
+{
+    MaestroRenderNode* sprite;
+    f32 y;
+    f32 x;
+    f32 rowY;
+
+    sCampDetailScrollFrame++;
+    if (sCampDetailScrollFrame > 448) {
+        sCampDetailScrollFrame = 0;
+    }
+    y = position.y;
+    rowY = 199.0f + y;
+    x = 576.0f + position.x;
+    func_001159f0(sprite, gCampComuSprites[8], 0, x, rowY + (f32)sCampDetailScrollFrame, fade, alpha - 3.0f);
+    func_001159f0(sprite, gCampComuSprites[8], 1, x, y + (f32)sCampDetailScrollFrame, fade, alpha - 3.0f);
+    func_001159f0(sprite, gCampComuSprites[8], 0, x, (rowY + (f32)sCampDetailScrollFrame) - 448.0f, fade,
+                  alpha - 3.0f);
+    func_001159f0(sprite, gCampComuSprites[8], 1, x, (y + (f32)sCampDetailScrollFrame) - 448.0f, fade,
+                  alpha - 3.0f);
+}
+
+/* The position pair is the first parameter: retail stores a0 before it copies f12 (00139ffc). */
+// FUN_00139FC0
+void FUN_00139FC0(CampPair position, f32 alpha, const s32* entries, s32 count, s32 offset, s32 selected, s32 menuFlags,
+                  s32 frame, s32 extra)
+{
+    CampPair slot;
+    s32 progressFade;
+    s32 shadeFade;
+    s32 badgeFade;
+    s32 titleFade;
+    s32 nameFade;
+    s32 footerFade;
+    s32 tickerFade;
+    s32 level;
+    s32 portrait;
+    s8 arcana;
+    s32 step;
+
+    FUN_00139DC0(position, alpha, 0);
+    slot.y = 0.0f;
+    slot.x = 0.0f;
+    FUN_001368a0(slot, alpha, 0);
+    if (frame >= 8) {
+        step = frame - 8;
+        if (step >= 5) {
+            FUN_00138EE0(position, alpha, entries[offset + selected], 0);
+            FUN_001392D0(position, alpha, gDatSocialLinkArcana[entries[offset + selected]], 0, entries[offset + selected]);
+        } else {
+            step = 5 - step;
+            slot.x = (f32)((step * 0xdc) / 5);
+            slot.x = position.x - slot.x;
+            slot.y = (f32)((step * 0x32) / 5);
+            slot.y = slot.y + position.y;
+            slot.x -= 5.0f;
+            slot.y += 10.0f;
+            FUN_00138EE0(slot, alpha, entries[offset + selected], 0);
+            slot.x += 5.0f;
+            slot.y -= 10.0f;
+            FUN_001392D0(slot, alpha, gDatSocialLinkArcana[entries[offset + selected]], 0, entries[offset + selected]);
+        }
+    }
+    if (frame >= 5) {
+        step = frame - 5;
+        if (step < 5) {
+            progressFade = ((5 - step) * 0xff) / 5;
+        } else {
+            progressFade = 0;
+        }
+        FUN_00139660(position, alpha, entries[offset + selected], menuFlags, progressFade);
+    }
+    if (extra < 2) {
+        shadeFade = 0xff;
+    } else if (extra >= 7) {
+        shadeFade = 0;
+    } else {
+        shadeFade = ((7 - extra) * 0xff) / 5;
+    }
+    campDetailShade(alpha, position, shadeFade);
+    if (extra >= 5) {
+        badgeFade = 0;
+    } else {
+        badgeFade = ((5 - extra) * 0xff) / 5;
+    }
+    campDetailBadge(alpha, position, entries[offset + selected], badgeFade);
+    if (frame >= 2) {
+        step = frame - 2;
+        if (step < 5) {
+            titleFade = ((5 - step) * 0xff) / 5;
+        } else {
+            titleFade = 0;
+        }
+        arcana = gDatSocialLinkArcana[entries[offset + selected]];
+        campDetailTitle(alpha, position, arcana, titleFade);
+    }
+    if (frame >= 3) {
+        step = frame - 3;
+        if (step < 5) {
+            nameFade = ((5 - step) * 0xff) / 5;
+        } else {
+            nameFade = 0;
+        }
+        campDetailName(position, entries[offset + selected], nameFade);
+        level = datGetSocialLinkLevel(entries[offset + selected]);
+        campDetailLevel(alpha, position, entries[offset + selected], level, nameFade);
+    }
+    if (frame >= 5) {
+        step = frame - 5;
+        if (step < 5) {
+            footerFade = ((5 - step) * 0xff) / 5;
+        } else {
+            footerFade = 0;
+        }
+        campDetailFooter(alpha, position, footerFade);
+        if (entries[offset + selected] == 0 || entries[offset + selected] == 0x1d) {
+            level = datGetSocialLinkLevel(entries[offset + selected]);
+            portrait = sCampSpecialBustupIds[menuFlags];
+            campDetailPortrait(alpha, position, level, portrait, footerFade);
+        } else {
+            level = datGetSocialLinkLevel(entries[offset + selected]);
+            portrait = sCampLinkBustupIds[entries[offset + selected]][menuFlags];
+            campDetailPortrait(alpha, position, level, portrait, footerFade);
+        }
+    }
+    if (frame < 5) {
+        tickerFade = ((5 - frame) * 0xff) / 5;
+    } else {
+        tickerFade = 0;
+    }
+    campDetailTicker(alpha, position, tickerFade);
+}
+
+/* Mode 1 hands the arcana, not the link id, to FUN_00138EE0 (retail loads gDatSocialLinkArcana[id] into a1 at 0013b06c). */
+// FUN_0013AFD0
+void FUN_0013AFD0(CampPair position, f32 alpha, const s32* entries, s32 count, s32 offset, s32 selected,
+                  s32 menuFlags, s32 tickerFade)
+{
+    CampPair origin;
+    s8 arcana;
+    s32 level;
+    s32 portrait;
+
+    FUN_00139DC0(position, alpha, 0);
+    origin.y = 0.0f;
+    origin.x = 0.0f;
+    FUN_001368a0(origin, alpha, 0);
+    FUN_00138EE0(position, alpha, gDatSocialLinkArcana[entries[offset + selected]], 0);
+    FUN_001392D0(position, alpha, gDatSocialLinkArcana[entries[offset + selected]], 0, entries[offset + selected]);
+    FUN_00139660(position, alpha, entries[offset + selected], menuFlags, 0);
+    FUN_00139DC0(position, alpha, 0);
+    campDetailShade(alpha, position, 0);
+    campDetailBadge(alpha, position, entries[offset + selected], 0);
+    arcana = gDatSocialLinkArcana[entries[offset + selected]];
+    campDetailTitle(alpha, position, arcana, 0);
+    campDetailName(position, entries[offset + selected], 0);
+    campDetailFooter(alpha, position, 0);
+    level = datGetSocialLinkLevel(entries[offset + selected]);
+    campDetailLevel(alpha, position, entries[offset + selected], level, 0);
+    if (entries[offset + selected] == 0 || entries[offset + selected] == 0x1d) {
+        level = datGetSocialLinkLevel(entries[offset + selected]);
+        portrait = sCampSpecialBustupIds[menuFlags];
+        campDetailPortrait(alpha, position, level, portrait, 0);
+    } else {
+        level = datGetSocialLinkLevel(entries[offset + selected]);
+        portrait = sCampLinkBustupIds[entries[offset + selected]][menuFlags];
+        campDetailPortrait(alpha, position, level, portrait, 0);
+    }
+    campDetailTicker(alpha, position, tickerFade);
+}
+
+// FUN_0013BCB0
+const char* func_0013bcb0(s32 row, s32 column)
+{
+    return gCampLinkLevelNames[row][column];
+}
+
+// FUN_0013BCE0
+void FUN_0013BCE0(u32 alpha)
+{
+    MaestroRenderNode* firstSprite;
+    MaestroRenderNode* secondSprite;
+    s32 shifted;
+    f32 shiftedPosition;
+    f32 position;
+
+    if (iGpffffb2a0 < -100) {
+        shifted = iGpffffb2a0 + 0x2D0;
+        shiftedPosition = (f32)shifted;
+        firstSprite = campD8MakeSprite(0, gCampScreenSprites[0], 0x3A);
+        firstSprite->depth = 104.0f;
+        firstSprite->x = shiftedPosition;
+        firstSprite->y = 309.0f;
+        firstSprite->alphaCutoff = alpha;
+        campD8SetSprite(firstSprite, 1);
+        campD8SubmitSprite(firstSprite);
+    }
+
+    position = (f32)iGpffffb2a0;
+    secondSprite = campD8MakeSprite(0, gCampScreenSprites[0], 0x3A);
+    secondSprite->depth = 104.0f;
+    secondSprite->x = position;
+    secondSprite->y = 309.0f;
+    secondSprite->alphaCutoff = alpha;
+    campD8SetSprite(secondSprite, 1);
+    campD8SubmitSprite(secondSprite);
+
+    iGpffffb2a0--;
+    if ((f32)iGpffffb2a0 < -720.0f) {
+        position = (f32)iGpffffb2a0;
+        position += 720.0f;
+        iGpffffb2a0 = (s32)position;
+    }
+}
+
+/* The menu-list owner: 300 entries at 0x0C, then the three cursors at 0x96C. */
+typedef struct CampEquipmentDetailWork CampEquipmentDetailWork;
+
+typedef struct CampEquipmentDetailEntry
+{
+    u32 itemId;                 /* +0x00 */
+    s32 value;                  /* +0x04 */
+} CampEquipmentDetailEntry;
+
+struct CampEquipmentDetailWork
+{
+    u8 reserved00[0x0c];
+    CampEquipmentDetailEntry entries[0x12c];
+    s32 entryCount;             /* +0x96c */
+    s32 selectedEntry;          /* +0x970 */
+    s32 firstVisibleEntry;      /* +0x974 */
+};
+
+/* Spend one use of the selected consumable on targetMode (-2: the whole party, 0: the hero, 1..3: that party
+ * member). Returns whether the item had an effect; a used-up stack is removed from the list and the cursor
+ * and scroll position are clamped to the shorter list. */
+// FUN_0013BE50
+u32 FUN_0013BE50(CampEquipmentDetailWork* work, s32 targetMode)
+{
+    s32 selectedIndex;
+    s32 itemIndex;
+    const DatCalcSkillCard* card;
+    u32 applied;
+    s32 slot;
+    s32 targetSlot;
+    s32 member;
+
+    selectedIndex = work->selectedEntry + work->firstVisibleEntry;
+    itemIndex = work->entries[selectedIndex].itemId;
+    card = func_00170e90(itemIndex);
+    if (targetMode == -2) {
+        applied = 0;
+        if (FUN_0017bc20(1, 1, card->skillId, 1) == 0) {
+            applied = 1;
+            FUN_0017b860(1, 1, card->skillId, 1);
+        }
+        for (slot = 0; slot < 3; slot++) {
+            if (datGetPartyId(slot) != 0 &&
+                K_FldEvent_IsCharNearHeroBeforeBtl(datGetPartyId(slot)) != 0 &&
+                FUN_0017bc20(1, datGetPartyId(slot), card->skillId, 1) == 0) {
+                applied = 1;
+                FUN_0017b860(1, datGetPartyId(slot), card->skillId, 1);
+            }
+        }
+    } else {
+        applied = 0;
+        if (targetMode == 0) {
+            if (FUN_0017bc20(1, 1, card->skillId, 1) == 0) {
+                applied = 1;
+                FUN_0017b860(1, 1, card->skillId, 1);
+            }
+        } else {
+            member = 0;
+            for (targetSlot = 0; targetSlot < 3; targetSlot++) {
+                if (datGetPartyId(targetSlot) != 0) {
+                    member++;
+                    if (targetMode == member) {
+                        if (K_FldEvent_IsCharNearHeroBeforeBtl(datGetPartyId(targetSlot)) != 0 &&
+                            FUN_0017bc20(1, datGetPartyId(targetSlot), card->skillId, 1) == 0) {
+                            applied = 1;
+                            FUN_0017b860(1, datGetPartyId(targetSlot), card->skillId, 1);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    if (applied != 0) {
+        if (work->entries[selectedIndex].value == 1) {
+            s32 count;
+            func_00170860(1, itemIndex, 0);
+            for (; selectedIndex < work->entryCount - 1; selectedIndex++) {
+                CampEquipmentDetailEntry* entry = &work->entries[selectedIndex];
+                *entry = entry[1];
+            }
+            work->entries[work->entryCount].itemId = -1;
+            work->entries[work->entryCount].value = 0;
+            count = work->entryCount - 1;
+            work->entryCount = count;
+            if (count == 0) {
+                work->firstVisibleEntry = 0;
+                work->selectedEntry = 0;
+            } else if (work->selectedEntry >= count) {
+                work->selectedEntry = count - 1;
+                work->firstVisibleEntry = 0;
+            } else if (count < 5) {
+                work->firstVisibleEntry = 0;
+            } else if (count - 5 < work->firstVisibleEntry) {
+                work->firstVisibleEntry = count - 5;
+            }
+        } else {
+            work->entries[selectedIndex].value--;
+            func_00170860(1, itemIndex, work->entries[selectedIndex].value);
+        }
+    }
+    return applied;
+}
+
+
+
+/*
+ * Camp equipment records are 0x24 bytes.  The work object keeps 0x15 category
+ * counters at +0x0c, records at +0x64, and its list cursor at the tail.
+ * Keeping these offsets in one layout makes the rendering code auditable.
+ */
+typedef struct CampEquipmentRecord24
+{
+    u8 reserved00[0x68];
+    s32 sourceIndex;
+} CampEquipmentRecord24;
+
+typedef struct CampEquipmentWork24View
+{
+    u8 reserved00[0x2d64];
+    s32 entryCount;
+    s32 selectedEntry;
+    s32 firstVisibleEntry;
+} CampEquipmentWork24View;
+
+/* Shared work for the item, equipment, persona and Social Link pages. */
+typedef struct CampEquipmentPanelWork
+{
+    u32 state;                          /* +0x00 */
+    s32 openFrame;                     /* +0x04 */
+    HCdvd* cdvd;                        /* +0x08 */
+    s32 partyIds[4];                   /* +0x0c */
+    s32 visibleCount;                  /* +0x1c */
+    s32 personaIndices[12];                 /* +0x20 */
+    s32 listCount;                     /* +0x50 */
+    s32 selectedSlot;                  /* +0x54 */
+    s32 highlightedSlot;               /* +0x58 */
+    u16 effectKind;
+    u16 reserved5e;
+    GsTransition title;                /* +0x60 */
+    CampEquipmentDetailWork* itemList; /* +0xa4 */
+    CampEquipmentWork* equipmentListAlt; /* +0xa8 */
+    CampEquipmentDetailWork* socialList; /* +0xac */
+    MaestroBlobNode* resources[3];      /* +0xb0 */
+    u8* drawBuffer;                    /* +0xbc */
+    CampMenuDrawItem* statusBuffer;    /* +0xc0 */
+    CampMenuDrawItem* items;           /* +0xc4: Social Link draw records */
+} CampEquipmentPanelWork;
+typedef char CampEquipmentPanelWorkSizeCheck[(sizeof(CampEquipmentPanelWork) == 0xc8) ? 1 : -1];
+
+/* 00141660 walks the generic draw buffer at byte stride 0x44. The hover
+ * routines (00143a00, 00145350) read the same records' position pairs at +0x38. */
+#define campEquipmentDrawItems(work) ((CampMenuDrawItem*)(work)->drawBuffer)
+
+static inline CampEquipmentDetailEntry* campDetailEntry(CampEquipmentDetailWork* work, s32 index)
+{
+    return &work->entries[index];
+}
+
+static inline CampEquipmentEntry* campEquipmentEntry(CampEquipmentWork* work, s32 index)
+{
+    return &work->entries[index];
+}
+
+
+
+static f32 campPackedX_subb(u64 position)
+{
+    return (f32)(u32)position;
+}
+
+
+
+/* Canonical APIs recovered in Main/g_data.c and datPersona.c. */
+extern void* func_00170ed0(s16 id, s32* category);
+extern const char* func_00171110(s16 id, s16 field);
+
+extern void campDrawText(f32 scale, s32 x, s32 y, s32 color, u32 font,
+                         u32 alignment, const char* text, u32 maxWidth,
+                         u32 shadow);
+extern s32 FUN_0012df50(u32 mask);
+extern void FUN_001406d0(CampPair position, f32 texture,
+                                        CampEquipmentDetailWork* detail,
+                                        s32 alpha);
+/* Reordered ABI alias; W310 measured FUN_00141660 nd274 -> nd0 and FUN_00145350 nd339 -> nd335 (canonical prototype nd274). */
+extern void qsort(void* base, u32 count, u32 width,
+                  int (*compare)(const void*, const void*));
+/* measured: FUN_0013c240 nd 0 with opt_loop_invariants on (the work + outCount * 0x24 base is formed once); nd 278 without it. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0013C240
+void FUN_0013c240(CampEquipmentWork* work, s16 pcId, s16 equipmentType)
+{
+    u16 indices[300];
+    s32 outCount;
+    s32 count = 0;
+    s32 scan = 0;
+    s32 index;
+    s32 selected;
+    u32 categoryBit;
+    s32 expectedType;
+    s32 category;
+
+    while (scan < 300) {
+        if (datGetEquipmentId(1, scan) != 0) {
+            indices[count] = (u16)scan;
+            count++;
+        }
+        scan++;
+    }
+    if (count > 1) {
+        qsort(indices, count, 2, FUN_00131000);
+    }
+
+    outCount = 0;
+    categoryBit = 0x20u << (pcId - 1);
+    selected = datGetEquipmentIdx(pcId, equipmentType);
+    work->entries[0].itemId = datGetEquipmentId(pcId, selected);
+    work->entries[0].categoryMask = func_0016f720(pcId, selected);
+    work->entries[0].equipmentClass =
+        (u8)func_00171250((s16)work->entries[0].itemId);
+    work->entries[0].effect = datGetEquipmentEffect(pcId, selected);
+    work->entries[0].slotType = func_0016f810(pcId, selected);
+    work->entries[0].sourceIndex = selected;
+    switch (work->entries[0].equipmentClass) {
+    case 0:
+        work->entries[0].valueA = func_0016f9f0(pcId, selected);
+        work->entries[0].valueB = func_0016fae0(pcId, selected);
+        break;
+    case 1:
+        work->entries[0].valueC = func_0016fbd0(pcId, selected);
+        break;
+    case 2:
+        work->entries[0].valueD = func_0016fcc0(pcId, selected);
+        break;
+    case 3:
+        break;
+    }
+    outCount++;
+
+    index = 0;
+    expectedType = equipmentType;
+    while (index < count) {
+        u32 categoryMask;
+
+        if (datGetEquipmentId(1, indices[index]) != 0) {
+            categoryMask = func_001712d0((s16)datGetEquipmentId(1, indices[index]));
+            if ((categoryBit & categoryMask) != 0 &&
+                func_00171250((s16)datGetEquipmentId(1, indices[index])) == expectedType &&
+                indices[index] != datGetEquipmentIdx(1, equipmentType)) {
+                work->entries[outCount].itemId = datGetEquipmentId(1, indices[index]);
+                work->entries[outCount].categoryMask = func_0016f720(1, indices[index]);
+                work->entries[outCount].equipmentClass = (u8)func_00171250((s16)work->entries[outCount].itemId);
+                work->entries[outCount].effect = datGetEquipmentEffect(1, indices[index]);
+                work->entries[outCount].slotType = func_0016f810(1, indices[index]);
+                work->entries[outCount].sourceIndex = indices[index];
+                switch (work->entries[outCount].equipmentClass) {
+                case 0:
+                    work->entries[outCount].valueA = func_0016f9f0(1, indices[index]);
+                    work->entries[outCount].valueB = func_0016fae0(1, indices[index]);
+                    break;
+                case 1:
+                    work->entries[outCount].valueC = func_0016fbd0(1, indices[index]);
+                    break;
+                case 2:
+                    work->entries[outCount].valueD = func_0016fcc0(1, indices[index]);
+                    break;
+                case 3:
+                    break;
+                }
+                outCount++;
+            }
+        }
+        index++;
+    }
+    category = 0;
+    while (category < 0x15) {
+        work->categoryCounts[category] = 0;
+        category++;
+    }
+    work->entryCount = outCount;
+}
+#pragma pop
+
+#pragma push
+/* opt_loop_invariants on: baseline nd15/object212/224 -> nd0/object212/224; retained W389. */
+#pragma opt_loop_invariants on
+// FUN_0013c6a0
+u32 FUN_0013c6a0(s16 equipmentId)
+{
+    s32 category;
+    void* resource;
+    u32 mask;
+    s32 bit;
+
+    resource = func_00170ed0(equipmentId, &category);
+    switch (category) {
+    case 0:
+        mask = ((DatResource0*)resource)->type;
+        break;
+    case 1:
+        mask = ((DatResource1*)resource)->type;
+        break;
+    case 2:
+        mask = ((DatResource2*)resource)->type;
+        break;
+    case 3:
+        mask = ((DatResource3*)resource)->type;
+        break;
+    default:
+        return 0;
+    }
+    for (bit = 0; bit < 32; bit++) {
+        if ((mask & (1 << bit)) != 0) {
+            return bit;
+        }
+    }
+    return 0;
+}
+#pragma opt_loop_invariants reset
+#pragma pop
+/* Keep the current output entry invariant during the slot/category scans. */
+#pragma push
+#pragma opt_lifetimes on
+#pragma opt_loop_invariants on
+// FUN_0013c780
+void FUN_0013c780(CampEquipmentWork* work)
+{
+    enum { STORAGE_OWNER = -1, STORAGE_SLOT_COUNT = 20, STORAGE_INDEX_FLAG = 0x1000 };
+    u16 ownedIndices[300];
+    s32 equipmentIndex;
+    s32 recordCount;
+    s32 ownedCount = 0;
+    s32 sortedIndex;
+    s32 category;
+
+    for (equipmentIndex = 0; equipmentIndex < 300; equipmentIndex++) {
+        if (datGetEquipmentId(PC_HERO, equipmentIndex) != 0) {
+            ownedIndices[ownedCount++] = equipmentIndex;
+        }
+    }
+    if (ownedCount > 1) {
+        qsort(ownedIndices, ownedCount, sizeof(ownedIndices[0]), FUN_00131000);
+    }
+    recordCount = 0;
+    for (equipmentIndex = 0; equipmentIndex < STORAGE_SLOT_COUNT; equipmentIndex++) {
+        if (datGetEquipmentId(STORAGE_OWNER, equipmentIndex) != 0) {
+            work->entries[recordCount].itemId = datGetEquipmentId(STORAGE_OWNER, equipmentIndex);
+            work->entries[recordCount].categoryMask = FUN_0013c6a0((s16)work->entries[recordCount].itemId);
+            work->entries[recordCount].equipmentClass = func_00171250((s16)work->entries[recordCount].itemId);
+            work->entries[recordCount].effect = datGetEquipmentEffect(STORAGE_OWNER, equipmentIndex);
+            work->entries[recordCount].slotType = func_0016f810(STORAGE_OWNER, equipmentIndex);
+            work->entries[recordCount].sourceIndex = equipmentIndex + STORAGE_INDEX_FLAG;
+            work->entries[recordCount].ownedFlag = 1;
+            work->entries[recordCount].availableFlag = 1;
+            switch (work->entries[recordCount].equipmentClass) {
+            case 0:
+                work->entries[recordCount].valueA = func_0016f9f0(STORAGE_OWNER, equipmentIndex);
+                work->entries[recordCount].valueB = func_0016fae0(STORAGE_OWNER, equipmentIndex);
+                break;
+            case 1:
+                work->entries[recordCount].valueC = func_0016fbd0(STORAGE_OWNER, equipmentIndex);
+                break;
+            case 2:
+                work->entries[recordCount].valueD = func_0016fcc0(STORAGE_OWNER, equipmentIndex);
+                break;
+            case 3:
+                break;
+            }
+            recordCount++;
+        }
+    }
+    work->categoryCounts[0] = recordCount;
+    for (sortedIndex = 0; sortedIndex < ownedCount; sortedIndex++) {
+        if (datGetEquipmentId(PC_HERO, ownedIndices[sortedIndex]) != 0) {
+            work->entries[recordCount].itemId = datGetEquipmentId(PC_HERO, ownedIndices[sortedIndex]);
+            for (category = 0; category < 21; category++) {
+                if ((func_0016f720(PC_HERO, ownedIndices[sortedIndex]) & (1u << category)) != 0) {
+                    work->entries[recordCount].categoryMask = category;
+                    break;
+                }
+            }
+            work->entries[recordCount].equipmentClass = func_00171250((s16)work->entries[recordCount].itemId);
+            work->entries[recordCount].effect = datGetEquipmentEffect(PC_HERO, ownedIndices[sortedIndex]);
+            work->entries[recordCount].slotType = func_0016f810(PC_HERO, ownedIndices[sortedIndex]);
+            work->entries[recordCount].sourceIndex = ownedIndices[sortedIndex];
+            work->entries[recordCount].ownedFlag = 0;
+            if (ownedIndices[sortedIndex] == datGetEquipmentIdx(PC_HERO, 0) ||
+                ownedIndices[sortedIndex] == datGetEquipmentIdx(PC_HERO, 1) ||
+                ownedIndices[sortedIndex] == datGetEquipmentIdx(PC_HERO, 2) ||
+                ownedIndices[sortedIndex] == datGetEquipmentIdx(PC_HERO, 3)) {
+                work->entries[recordCount].availableFlag = 0;
+            } else {
+                work->entries[recordCount].availableFlag = 1;
+            }
+            switch (work->entries[recordCount].equipmentClass) {
+            case 0:
+                work->entries[recordCount].valueA = func_0016f9f0(PC_HERO, ownedIndices[sortedIndex]);
+                work->entries[recordCount].valueB = func_0016fae0(PC_HERO, ownedIndices[sortedIndex]);
+                break;
+            case 1:
+                work->entries[recordCount].valueC = func_0016fbd0(PC_HERO, ownedIndices[sortedIndex]);
+                break;
+            case 2:
+                work->entries[recordCount].valueD = func_0016fcc0(PC_HERO, ownedIndices[sortedIndex]);
+                break;
+            case 3:
+                break;
+            }
+            recordCount++;
+        }
+    }
+    for (category = 0; category < 21; category++) {
+        work->categoryCounts[category] = 0;
+    }
+    work->entryCount = recordCount;
+}
+#pragma pop
+
+#pragma push
+/* The output-record base is loop-invariant during the category scan.
+ * Scope loop invariants (nd 293 -> 0) and lifetimes (nd 6 -> 0). */
+#pragma opt_lifetimes on
+#pragma opt_loop_invariants on
+// FUN_0013cc90
+void FUN_0013cc90(CampEquipmentWork* work)
+{
+    u16 ownedIndices[300];
+    s32 equipmentIndex;
+    s32 recordCount;
+    s32 ownedCount = 0;
+    s32 sortedIndex;
+    s32 category;
+
+    for (equipmentIndex = 0; equipmentIndex < 300; equipmentIndex++) {
+        if (datGetEquipmentId(PC_HERO, equipmentIndex) != 0) {
+            ownedIndices[ownedCount++] = equipmentIndex;
+        }
+    }
+    if (ownedCount > 1) {
+        qsort(ownedIndices, ownedCount, sizeof(ownedIndices[0]), FUN_00131000);
+    }
+    recordCount = 0;
+    for (sortedIndex = 0; sortedIndex < ownedCount; sortedIndex++) {
+        if (datGetEquipmentId(PC_HERO, ownedIndices[sortedIndex]) != 0) {
+            work->entries[recordCount].itemId = datGetEquipmentId(PC_HERO, ownedIndices[sortedIndex]);
+            for (category = 0; category < 21; category++) {
+                if ((func_0016f720(PC_HERO, ownedIndices[sortedIndex]) & (1u << category)) != 0) {
+                    work->entries[recordCount].categoryMask = category;
+                    break;
+                }
+            }
+            work->entries[recordCount].equipmentClass = func_00171250((s16)work->entries[recordCount].itemId);
+            work->entries[recordCount].effect = datGetEquipmentEffect(PC_HERO, ownedIndices[sortedIndex]);
+            work->entries[recordCount].slotType = func_0016f810(PC_HERO, ownedIndices[sortedIndex]);
+            work->entries[recordCount].sourceIndex = ownedIndices[sortedIndex];
+            switch (work->entries[recordCount].equipmentClass) {
+            case 0:
+                work->entries[recordCount].valueA = func_0016f9f0(PC_HERO, ownedIndices[sortedIndex]);
+                work->entries[recordCount].valueB = func_0016fae0(PC_HERO, ownedIndices[sortedIndex]);
+                break;
+            case 1:
+                work->entries[recordCount].valueC = func_0016fbd0(PC_HERO, ownedIndices[sortedIndex]);
+                break;
+            case 2:
+                work->entries[recordCount].valueD = func_0016fcc0(PC_HERO, ownedIndices[sortedIndex]);
+                break;
+            case 3:
+                break;
+            }
+            recordCount++;
+        }
+    }
+    for (category = 0; category < 21; category++) {
+        work->categoryCounts[category] = 0;
+    }
+    work->entryCount = recordCount;
+}
+#pragma pop
+
+/* measured: FUN_0013cf80 nd 284 -> 0 with opt_loop_invariants on (the work + recordCount * 0x24 base is formed once). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0013cf80
+void FUN_0013cf80(u32 pcId, CampEquipmentWork* work)
+{
+    s32 equipmentType;
+    s32 recordCount = 0;
+    s32 category;
+    u32 categoryBit;
+
+    for (category = 0; category < 0x15; category++) {
+        work->categoryCounts[category] = recordCount;
+        categoryBit = 1u << category;
+        for (equipmentType = 0; equipmentType < 4; equipmentType++) {
+            if ((func_0016f720(pcId, equipmentType) & categoryBit) != 0) {
+                work->entries[recordCount].itemId = datGetEquipmentId(pcId, equipmentType);
+                work->entries[recordCount].categoryMask = category;
+                work->entries[recordCount].equipmentClass =
+                    (u8)func_00171250((s16)work->entries[recordCount].itemId);
+                work->entries[recordCount].effect = datGetEquipmentEffect(pcId, equipmentType);
+                work->entries[recordCount].slotType = func_0016f810(pcId, equipmentType);
+                work->entries[recordCount].sourceIndex = equipmentType;
+                switch (work->entries[recordCount].equipmentClass) {
+                case 0:
+                    work->entries[recordCount].valueA = func_0016f9f0(pcId, equipmentType);
+                    work->entries[recordCount].valueB = func_0016fae0(pcId, equipmentType);
+                    break;
+                case 1:
+                    work->entries[recordCount].valueC = func_0016fbd0(pcId, equipmentType);
+                    break;
+                case 2:
+                    work->entries[recordCount].valueD = func_0016fcc0(pcId, equipmentType);
+                    break;
+                case 3:
+                    break;
+                default:
+                    break;
+                }
+                recordCount++;
+            }
+        }
+    }
+    work->entryCount = recordCount;
+}
+#pragma pop
+
+/* Equipment list page for the primary party member: the same five-row layout as the alternate list below, with
+ * the plain text font and the help line at the unscaled origin. */
+// FUN_0013D1A0
+void FUN_0013d1a0(CampPair position, f32 depth, CampEquipmentWork* work, s32 alpha)
+{
+    /* The row pitch is written out at each use. Retail forms its own temporaries from that: it keeps row * 26 for
+     * the row, and recomputes it where it saves the digit line of the second value (0013d900 and 0013e1d0). */
+    char text[256];
+    s32 row;
+    s32 scrollRange;
+    s32 thumb;
+    s32 frame;
+    s32 textX;
+    s32 helpY;
+    s32 helpX;
+    u32 inverseAlpha;
+    u32 color;
+    f32 originY;
+    f32 frameY;
+    f32 frameX;
+    f32 textY;
+    f32 iconY;
+    f32 iconX;
+    f32 digitsY;
+    f32 hundredsX;
+    f32 tensX;
+    f32 onesX;
+    f32 secondIconX;
+    f32 secondHundredsX;
+    f32 secondTensX;
+    f32 secondOnesX;
+    /* The sprite emitters ignore their first argument; retail forwards inherited s5 at 0013e7e0. */
+    MaestroRenderNode* inheritedParent;
+
+    inverseAlpha = 0xff - alpha;
+    if (work->entryCount != 0) {
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x19, 2.0f + position.x,
+                      position.y + 6.0f + (f32)(work->selectedEntry * 26), alpha, depth);
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x18, 496.0f + position.x,
+                      position.y + 6.0f + (f32)(work->selectedEntry * 26), alpha, depth);
+    }
+    func_001159f0(inheritedParent, gCampScreenSprites[0], 0x1a, 511.0f + position.x, 6.0f + position.y, alpha, depth);
+    scrollRange = work->entryCount - 5;
+    if (scrollRange > 0) {
+        thumb = (work->firstVisibleEntry * 89) / scrollRange;
+    } else {
+        thumb = 0;
+    }
+    originY = position.y;
+    func_001159f0(inheritedParent, gCampScreenSprites[0], 0x20, 511.0f + position.x, 4.0f + ((6.0f + position.y) + (f32)thumb), alpha, depth);
+    row = 0;
+    frameY = 2.0f + originY;
+    frameX = 15.0f + position.x;
+    color = inverseAlpha | 0xffffff00u;
+    textY = 11.0f + (f32)(s32)originY;
+    textX = 55.0f + (f32)(s32)position.x;
+    iconY = 9.0f + originY;
+    iconX = 288.0f + position.x;
+    digitsY = 16.0f + originY;
+    hundredsX = 325.0f + position.x;
+    tensX = 341.0f + position.x;
+    onesX = 357.0f + position.x;
+    secondIconX = 404.0f + position.x;
+    secondHundredsX = 441.0f + position.x;
+    secondTensX = 457.0f + position.x;
+    secondOnesX = 473.0f + position.x;
+    helpY = 200.0f + originY;
+    helpX = 10.0f + position.x;
+
+    for (; row < 5; row++) {
+        s32 entry = row + work->firstVisibleEntry;
+        if (entry >= work->entryCount) {
+            break;
+        }
+        if (row == work->selectedEntry) {
+            CampEquipmentEntry* item;
+            s32 slotType;
+            u16 itemId;
+            frame = 9;
+            switch (campEquipmentEntry(work, entry)->categoryMask) {
+            case 0:
+                frame = 0;
+                break;
+            case 1:
+                frame = 2;
+                break;
+            case 2:
+                frame = 4;
+                break;
+            case 3:
+                frame = 6;
+                break;
+            case 4:
+                frame = 8;
+                break;
+            case 5:
+                frame = 10;
+                break;
+            case 6:
+                frame = 12;
+                break;
+            case 7:
+                frame = 14;
+                break;
+            case 8:
+                frame = 0;
+                break;
+            case 9:
+                frame = 2;
+                break;
+            case 10:
+                frame = 4;
+                break;
+            case 11:
+                frame = 6;
+                break;
+            case 12:
+                frame = 8;
+                break;
+            case 13:
+                frame = 10;
+                break;
+            case 14:
+                frame = 12;
+                break;
+            case 15:
+                frame = 14;
+                break;
+            case 16:
+                frame = 18;
+                break;
+            case 17:
+                frame = 20;
+                break;
+            case 18:
+                frame = 22;
+                break;
+            case 19:
+                frame = 26;
+                break;
+            case 20:
+                frame = 28;
+                break;
+            }
+            func_001159f0(inheritedParent, gCampResources[0], frame + 1, frameX,
+                          (frameY + (f32)(row * 26)) - 1.0f, alpha, depth);
+            item = campEquipmentEntry(work, work->firstVisibleEntry + row);
+            itemId = item->itemId;
+            slotType = item->slotType;
+            sprintf(text, "%s", func_00171110(itemId, slotType));
+            FUN_003b2cb0(textX, 1.0f + (1.0f + (textY + (f32)(row * 26))), depth,
+                                 color, 6, 1, text, 0x10, 0);
+            switch (campEquipmentEntry(work, work->firstVisibleEntry + row)->equipmentClass) {
+            case 0: {
+                s32 value;
+                s32 hundreds;
+                s32 secondValue;
+                s32 secondHundreds;
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x2f, iconX,
+                              iconY + (f32)(row * 26), alpha, depth);
+                value = campEquipmentEntry(work, work->firstVisibleEntry + row)->valueA;
+                hundreds = 0;
+                if (value >= 100) {
+                    hundreds = 1;
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), value / 100 + 0xb,
+                                  hundredsX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                    value %= 100;
+                }
+                if (hundreds || value >= 10) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), value / 10 + 0xb,
+                                  tensX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(1), value % 10 + 0xb,
+                              onesX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x35, secondIconX,
+                              iconY + (f32)(row * 26), alpha, depth);
+                secondValue = campEquipmentEntry(work, work->firstVisibleEntry + row)->valueB;
+                secondHundreds = 0;
+                if (secondValue >= 100) {
+                    secondHundreds = 1;
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), secondValue / 100 + 0xb,
+                                  secondHundredsX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                    secondValue %= 100;
+                }
+                if (secondHundreds || secondValue >= 10) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), secondValue / 10 + 0xb,
+                                  secondTensX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(1), secondValue % 10 + 0xb,
+                              secondOnesX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                break;
+            }
+            case 1: {
+                s32 value;
+                s32 hundreds;
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x31, iconX,
+                              iconY + (f32)(row * 26), alpha, depth);
+                value = campEquipmentEntry(work, work->firstVisibleEntry + row)->valueC;
+                hundreds = 0;
+                if (value >= 100) {
+                    hundreds = 1;
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), value / 100 + 0xb,
+                                  hundredsX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                    value %= 100;
+                }
+                if (hundreds || value >= 10) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), value / 10 + 0xb,
+                                  tensX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(1), value % 10 + 0xb,
+                              onesX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                break;
+            }
+            case 2: {
+                s32 value;
+                s32 hundreds;
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x33, iconX,
+                              iconY + (f32)(row * 26), alpha, depth);
+                value = campEquipmentEntry(work, work->firstVisibleEntry + row)->valueD;
+                hundreds = 0;
+                if (value >= 100) {
+                    hundreds = 1;
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), value / 100 + 0xb,
+                                  hundredsX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                    value %= 100;
+                }
+                if (hundreds || value >= 10) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), value / 10 + 0xb,
+                                  tensX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(1), value % 10 + 0xb,
+                              onesX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                break;
+            }
+            case 3:
+                break;
+            }
+            {
+                s32 effect;
+                u16 itemId;
+                item = campEquipmentEntry(work, work->firstVisibleEntry + row);
+                effect = item->effect;
+                itemId = item->itemId;
+                FUN_003c7e20(helpX, helpY, depth, color, 1, 10, 1,
+                             itemId | ((effect << 16) & 0xffff0000u));
+            }
+        } else {
+            CampEquipmentEntry* item;
+            s32 slotType;
+            u16 itemId;
+            frame = 9;
+            switch (campEquipmentEntry(work, entry)->categoryMask) {
+            case 0:
+                frame = 1;
+                break;
+            case 1:
+                frame = 3;
+                break;
+            case 2:
+                frame = 5;
+                break;
+            case 3:
+                frame = 7;
+                break;
+            case 4:
+                frame = 9;
+                break;
+            case 5:
+                frame = 11;
+                break;
+            case 6:
+                frame = 13;
+                break;
+            case 7:
+                frame = 15;
+                break;
+            case 8:
+                frame = 1;
+                break;
+            case 9:
+                frame = 3;
+                break;
+            case 10:
+                frame = 5;
+                break;
+            case 11:
+                frame = 7;
+                break;
+            case 12:
+                frame = 9;
+                break;
+            case 13:
+                frame = 11;
+                break;
+            case 14:
+                frame = 13;
+                break;
+            case 15:
+                frame = 15;
+                break;
+            case 16:
+                frame = 19;
+                break;
+            case 17:
+                frame = 21;
+                break;
+            case 18:
+                frame = 23;
+                break;
+            case 19:
+                frame = 27;
+                break;
+            case 20:
+                frame = 27;
+                break;
+            }
+            func_00115bc0(inheritedParent, gCampResources[0], frame - 1, frameX,
+                          (frameY + (f32)(row * 26)) - 1.0f, alpha, 0x20, 0x43, 0x78, depth);
+            item = campEquipmentEntry(work, work->firstVisibleEntry + row);
+            itemId = item->itemId;
+            slotType = item->slotType;
+            sprintf(text, "%s", func_00171110(itemId, slotType));
+            FUN_003b2cb0(textX, 1.0f + (textY + (f32)(row * 26)), depth,
+                                 color, 10, 1, text, 0x10, 0);
+            switch (campEquipmentEntry(work, work->firstVisibleEntry + row)->equipmentClass) {
+            case 0: {
+                s32 value;
+                s32 hundreds;
+                s32 secondValue;
+                s32 secondHundreds;
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x2e, iconX,
+                              iconY + (f32)(row * 26), alpha, depth);
+                value = campEquipmentEntry(work, work->firstVisibleEntry + row)->valueA;
+                hundreds = 0;
+                if (value >= 100) {
+                    hundreds = 1;
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 100 + 0xb,
+                                  hundredsX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                    value %= 100;
+                }
+                if (hundreds || value >= 10) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 10 + 0xb,
+                                  tensX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(2), value % 10 + 0xb,
+                              onesX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x34, secondIconX,
+                              iconY + (f32)(row * 26), alpha, depth);
+                secondValue = campEquipmentEntry(work, work->firstVisibleEntry + row)->valueB;
+                secondHundreds = 0;
+                if (secondValue >= 100) {
+                    secondHundreds = 1;
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), secondValue / 100 + 0xb,
+                                  secondHundredsX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                    secondValue %= 100;
+                }
+                if (secondHundreds || secondValue >= 10) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), secondValue / 10 + 0xb,
+                                  secondTensX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(2), secondValue % 10 + 0xb,
+                              secondOnesX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                break;
+            }
+            case 1: {
+                s32 value;
+                s32 hundreds;
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x30, iconX,
+                              iconY + (f32)(row * 26), alpha, depth);
+                value = campEquipmentEntry(work, work->firstVisibleEntry + row)->valueC;
+                hundreds = 0;
+                if (value >= 100) {
+                    hundreds = 1;
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 100 + 0xb,
+                                  hundredsX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                    value %= 100;
+                }
+                if (hundreds || value >= 10) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 10 + 0xb,
+                                  tensX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(2), value % 10 + 0xb,
+                              onesX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                break;
+            }
+            case 2: {
+                s32 value;
+                s32 hundreds;
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x32, iconX,
+                              iconY + (f32)(row * 26), alpha, depth);
+                value = campEquipmentEntry(work, work->firstVisibleEntry + row)->valueD;
+                hundreds = 0;
+                if (value >= 100) {
+                    hundreds = 1;
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 100 + 0xb,
+                                  hundredsX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                    value %= 100;
+                }
+                if (hundreds || value >= 10) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 10 + 0xb,
+                                  tensX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(2), value % 10 + 0xb,
+                              onesX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                break;
+            }
+            case 3:
+                break;
+            }
+        }
+    }
+}
+
+/* Equipment list page: the five visible rows with their category icons, names and stat digits. */
+// FUN_0013E710
+void FUN_0013e710(CampPair position, f32 depth, CampEquipmentWork* work, s32 alpha)
+{
+    /* The row pitch is written out at each use. Retail forms its own temporaries from that: it keeps row * 26 for
+     * the row, and recomputes it where it saves the digit line of the second value (0013ee8c and 0013f75c). */
+    char text[256];
+    s32 row;
+    s32 scrollRange;
+    s32 thumb;
+    s32 frame;
+    s32 textX;
+    s32 helpY;
+    s32 helpX;
+    u32 inverseAlpha;
+    u32 color;
+    f32 originY;
+    f32 frameY;
+    f32 frameX;
+    f32 textY;
+    f32 iconY;
+    f32 iconX;
+    f32 digitsY;
+    f32 hundredsX;
+    f32 tensX;
+    f32 onesX;
+    f32 secondIconX;
+    f32 secondHundredsX;
+    f32 secondTensX;
+    f32 secondOnesX;
+    /* The sprite emitters ignore their first argument; retail forwards inherited s5 at 0013e7e0. */
+    MaestroRenderNode* inheritedParent;
+
+    inverseAlpha = 0xff - alpha;
+    if (work->entryCount != 0) {
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x19, 2.0f + position.x,
+                      position.y + 6.0f + (f32)(work->selectedEntry * 26), alpha, depth);
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x18, 496.0f + position.x,
+                      position.y + 6.0f + (f32)(work->selectedEntry * 26), alpha, depth);
+    }
+    func_001159f0(inheritedParent, gCampScreenSprites[0], 0x1a, 511.0f + position.x, 6.0f + position.y, alpha, depth);
+    scrollRange = work->entryCount - 5;
+    if (scrollRange > 0) {
+        thumb = (work->firstVisibleEntry * 89) / scrollRange;
+    } else {
+        thumb = 0;
+    }
+    originY = position.y;
+    func_001159f0(inheritedParent, gCampScreenSprites[0], 0x20, 511.0f + position.x, 4.0f + ((6.0f + position.y) + (f32)thumb), alpha, depth);
+    row = 0;
+    frameY = 2.0f + originY;
+    frameX = 15.0f + position.x;
+    color = inverseAlpha | 0xffffff00u;
+    textY = 11.0f + (f32)(s32)originY;
+    textX = 55.0f + (f32)(s32)position.x;
+    iconY = 9.0f + originY;
+    iconX = 288.0f + position.x;
+    digitsY = 16.0f + originY;
+    hundredsX = 325.0f + position.x;
+    tensX = 341.0f + position.x;
+    onesX = 357.0f + position.x;
+    secondIconX = 404.0f + position.x;
+    secondHundredsX = 441.0f + position.x;
+    secondTensX = 457.0f + position.x;
+    secondOnesX = 473.0f + position.x;
+    helpY = (200.0f + originY) - 40.0f;
+    helpX = 14.0f + (10.0f + position.x);
+
+    for (; row < 5; row++) {
+        s32 entry = row + work->firstVisibleEntry;
+        if (entry >= work->entryCount) {
+            break;
+        }
+        if (row == work->selectedEntry) {
+            CampEquipmentEntry* item;
+            s32 slotType;
+            u16 itemId;
+            frame = 9;
+            switch (campEquipmentEntry(work, entry)->categoryMask) {
+            case 0:
+                frame = 0;
+                break;
+            case 1:
+                frame = 2;
+                break;
+            case 2:
+                frame = 4;
+                break;
+            case 3:
+                frame = 6;
+                break;
+            case 4:
+                frame = 8;
+                break;
+            case 5:
+                frame = 10;
+                break;
+            case 6:
+                frame = 12;
+                break;
+            case 7:
+                frame = 14;
+                break;
+            case 8:
+                frame = 0;
+                break;
+            case 9:
+                frame = 2;
+                break;
+            case 10:
+                frame = 4;
+                break;
+            case 11:
+                frame = 6;
+                break;
+            case 12:
+                frame = 8;
+                break;
+            case 13:
+                frame = 10;
+                break;
+            case 14:
+                frame = 12;
+                break;
+            case 15:
+                frame = 14;
+                break;
+            case 16:
+                frame = 18;
+                break;
+            case 17:
+                frame = 20;
+                break;
+            case 18:
+                frame = 22;
+                break;
+            case 19:
+                frame = 26;
+                break;
+            case 20:
+                frame = 28;
+                break;
+            }
+            func_001159f0(inheritedParent, gCampResources[0], frame + 1, frameX,
+                          (frameY + (f32)(row * 26)) - 1.0f, alpha, depth);
+            item = campEquipmentEntry(work, work->firstVisibleEntry + row);
+            itemId = item->itemId;
+            slotType = item->slotType;
+            sprintf(text, "%s", func_00171110(itemId, slotType));
+            frFontDrawTextEffect(textX, 1.0f + (1.0f + (textY + (f32)(row * 26))), depth,
+                                 color, 6, 1, text, 0x10, 0x78);
+            switch (campEquipmentEntry(work, work->firstVisibleEntry + row)->equipmentClass) {
+            case 0: {
+                s32 value;
+                s32 hundreds;
+                s32 secondValue;
+                s32 secondHundreds;
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x2f, iconX,
+                              iconY + (f32)(row * 26), alpha, depth);
+                value = campEquipmentEntry(work, work->firstVisibleEntry + row)->valueA;
+                hundreds = 0;
+                if (value >= 100) {
+                    hundreds = 1;
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), value / 100 + 0xb,
+                                  hundredsX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                    value %= 100;
+                }
+                if (hundreds || value >= 10) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), value / 10 + 0xb,
+                                  tensX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(1), value % 10 + 0xb,
+                              onesX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x35, secondIconX,
+                              iconY + (f32)(row * 26), alpha, depth);
+                secondValue = campEquipmentEntry(work, work->firstVisibleEntry + row)->valueB;
+                secondHundreds = 0;
+                if (secondValue >= 100) {
+                    secondHundreds = 1;
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), secondValue / 100 + 0xb,
+                                  secondHundredsX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                    secondValue %= 100;
+                }
+                if (secondHundreds || secondValue >= 10) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), secondValue / 10 + 0xb,
+                                  secondTensX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(1), secondValue % 10 + 0xb,
+                              secondOnesX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                break;
+            }
+            case 1: {
+                s32 value;
+                s32 hundreds;
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x31, iconX,
+                              iconY + (f32)(row * 26), alpha, depth);
+                value = campEquipmentEntry(work, work->firstVisibleEntry + row)->valueC;
+                hundreds = 0;
+                if (value >= 100) {
+                    hundreds = 1;
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), value / 100 + 0xb,
+                                  hundredsX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                    value %= 100;
+                }
+                if (hundreds || value >= 10) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), value / 10 + 0xb,
+                                  tensX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(1), value % 10 + 0xb,
+                              onesX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                break;
+            }
+            case 2: {
+                s32 value;
+                s32 hundreds;
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x33, iconX,
+                              iconY + (f32)(row * 26), alpha, depth);
+                value = campEquipmentEntry(work, work->firstVisibleEntry + row)->valueD;
+                hundreds = 0;
+                if (value >= 100) {
+                    hundreds = 1;
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), value / 100 + 0xb,
+                                  hundredsX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                    value %= 100;
+                }
+                if (hundreds || value >= 10) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), value / 10 + 0xb,
+                                  tensX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(1), value % 10 + 0xb,
+                              onesX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                break;
+            }
+            case 3:
+                break;
+            }
+            {
+                s32 effect;
+                u16 itemId;
+                item = campEquipmentEntry(work, work->firstVisibleEntry + row);
+                effect = item->effect;
+                itemId = item->itemId;
+                FUN_003c7e20(helpX, helpY, depth, color, 1, 10, 1,
+                             itemId | ((effect << 16) & 0xffff0000u));
+            }
+        } else {
+            CampEquipmentEntry* item;
+            s32 slotType;
+            u16 itemId;
+            frame = 9;
+            switch (campEquipmentEntry(work, entry)->categoryMask) {
+            case 0:
+                frame = 1;
+                break;
+            case 1:
+                frame = 3;
+                break;
+            case 2:
+                frame = 5;
+                break;
+            case 3:
+                frame = 7;
+                break;
+            case 4:
+                frame = 9;
+                break;
+            case 5:
+                frame = 11;
+                break;
+            case 6:
+                frame = 13;
+                break;
+            case 7:
+                frame = 15;
+                break;
+            case 8:
+                frame = 1;
+                break;
+            case 9:
+                frame = 3;
+                break;
+            case 10:
+                frame = 5;
+                break;
+            case 11:
+                frame = 7;
+                break;
+            case 12:
+                frame = 9;
+                break;
+            case 13:
+                frame = 11;
+                break;
+            case 14:
+                frame = 13;
+                break;
+            case 15:
+                frame = 15;
+                break;
+            case 16:
+                frame = 19;
+                break;
+            case 17:
+                frame = 21;
+                break;
+            case 18:
+                frame = 23;
+                break;
+            case 19:
+                frame = 27;
+                break;
+            case 20:
+                frame = 27;
+                break;
+            }
+            func_00115bc0(inheritedParent, gCampResources[0], frame - 1, frameX,
+                          (frameY + (f32)(row * 26)) - 1.0f, alpha, 0x20, 0x43, 0x78, depth);
+            item = campEquipmentEntry(work, work->firstVisibleEntry + row);
+            itemId = item->itemId;
+            slotType = item->slotType;
+            sprintf(text, "%s", func_00171110(itemId, slotType));
+            frFontDrawTextEffect(textX, 1.0f + (textY + (f32)(row * 26)), depth,
+                                 color, 10, 1, text, 0x10, 0x78);
+            switch (campEquipmentEntry(work, work->firstVisibleEntry + row)->equipmentClass) {
+            case 0: {
+                s32 value;
+                s32 hundreds;
+                s32 secondValue;
+                s32 secondHundreds;
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x2e, iconX,
+                              iconY + (f32)(row * 26), alpha, depth);
+                value = campEquipmentEntry(work, work->firstVisibleEntry + row)->valueA;
+                hundreds = 0;
+                if (value >= 100) {
+                    hundreds = 1;
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 100 + 0xb,
+                                  hundredsX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                    value %= 100;
+                }
+                if (hundreds || value >= 10) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 10 + 0xb,
+                                  tensX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(2), value % 10 + 0xb,
+                              onesX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x34, secondIconX,
+                              iconY + (f32)(row * 26), alpha, depth);
+                secondValue = campEquipmentEntry(work, work->firstVisibleEntry + row)->valueB;
+                secondHundreds = 0;
+                if (secondValue >= 100) {
+                    secondHundreds = 1;
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), secondValue / 100 + 0xb,
+                                  secondHundredsX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                    secondValue %= 100;
+                }
+                if (secondHundreds || secondValue >= 10) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), secondValue / 10 + 0xb,
+                                  secondTensX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(2), secondValue % 10 + 0xb,
+                              secondOnesX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                break;
+            }
+            case 1: {
+                s32 value;
+                s32 hundreds;
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x30, iconX,
+                              iconY + (f32)(row * 26), alpha, depth);
+                value = campEquipmentEntry(work, work->firstVisibleEntry + row)->valueC;
+                hundreds = 0;
+                if (value >= 100) {
+                    hundreds = 1;
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 100 + 0xb,
+                                  hundredsX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                    value %= 100;
+                }
+                if (hundreds || value >= 10) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 10 + 0xb,
+                                  tensX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(2), value % 10 + 0xb,
+                              onesX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                break;
+            }
+            case 2: {
+                s32 value;
+                s32 hundreds;
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x32, iconX,
+                              iconY + (f32)(row * 26), alpha, depth);
+                value = campEquipmentEntry(work, work->firstVisibleEntry + row)->valueD;
+                hundreds = 0;
+                if (value >= 100) {
+                    hundreds = 1;
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 100 + 0xb,
+                                  hundredsX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                    value %= 100;
+                }
+                if (hundreds || value >= 10) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 10 + 0xb,
+                                  tensX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(2), value % 10 + 0xb,
+                              onesX, (digitsY + (f32)(row * 26)) - 3.0f, alpha, depth);
+                break;
+            }
+            case 3:
+                break;
+            }
+        }
+    }
+}
+
+
+
+/* Equipment detail preview: the selected entry's frame, name and stat digits. */
+// FUN_0013FCA0
+void FUN_0013fca0(CampPair position, f32 depth, CampEquipmentWork* work, s32 alpha)
+{
+    /* position.y is written out at each use: retail keeps the icon and digit lines of the two-value class in
+     * saved registers and reloads position.y where it forms the digit line (001400f8). */
+    char text[256];
+    s32 cursor;
+    s32 frame;
+    s32 slotType;
+    u16 itemId;
+    u32 inverseAlpha;
+    const CampEquipmentEntry* entry;
+    /* Retail forwards inherited s0 at 0013fe60; the emitter ignores this argument. */
+    MaestroRenderNode* inheritedParent;
+
+    inverseAlpha = 0xff - alpha;
+    cursor = work->selectedEntry;
+    frame = 9;
+    switch (work->entries[work->firstVisibleEntry + cursor].categoryMask) {
+    case 0:
+        frame = 0;
+        break;
+    case 1:
+        frame = 2;
+        break;
+    case 2:
+        frame = 4;
+        break;
+    case 3:
+        frame = 6;
+        break;
+    case 4:
+        frame = 8;
+        break;
+    case 5:
+        frame = 10;
+        break;
+    case 6:
+        frame = 12;
+        break;
+    case 7:
+        frame = 14;
+        break;
+    case 8:
+        frame = 0;
+        break;
+    case 9:
+        frame = 2;
+        break;
+    case 10:
+        frame = 4;
+        break;
+    case 11:
+        frame = 6;
+        break;
+    case 12:
+        frame = 8;
+        break;
+    case 13:
+        frame = 10;
+        break;
+    case 14:
+        frame = 12;
+        break;
+    case 15:
+        frame = 14;
+        break;
+    case 16:
+        frame = 18;
+        break;
+    case 17:
+        frame = 20;
+        break;
+    case 18:
+        frame = 22;
+        break;
+    case 19:
+        frame = 26;
+        break;
+    case 20:
+        frame = 26;
+        break;
+    }
+    func_001159f0(inheritedParent, gCampResources[0], frame + 1, 15.0f + position.x,
+                  (2.0f + position.y) - 1.0f, alpha, depth);
+    itemId = work->entries[work->firstVisibleEntry + cursor].itemId;
+    slotType = work->entries[work->firstVisibleEntry + cursor].slotType;
+    sprintf(text, "%s", func_00171110(itemId, slotType));
+    FUN_003b2cb0(55.0f + (f32)(s32)position.x, 1.0f + (11.0f + (f32)(s32)position.y), depth,
+                 inverseAlpha | 0xffffff00u, 10, 1, text, 0x10, 0);
+    switch (work->entries[work->firstVisibleEntry + cursor].equipmentClass) {
+    case 0: {
+        s32 value;
+        s32 hundreds;
+        s32 secondValue;
+        s32 secondHundreds;
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x2e, 288.0f + position.x,
+                      9.0f + position.y, alpha, depth);
+        value = work->entries[work->firstVisibleEntry + cursor].valueA;
+        hundreds = 0;
+        if (value >= 100) {
+            hundreds = 1;
+            func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 100 + 0xb,
+                          325.0f + position.x, (16.0f + position.y) - 3.0f, alpha, depth);
+            value %= 100;
+        }
+        if (hundreds || value >= 10) {
+            func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 10 + 0xb,
+                          341.0f + position.x, (16.0f + position.y) - 3.0f, alpha, depth);
+        }
+        func_001159f0(inheritedParent, H_Maestro_001120a0(2), value % 10 + 0xb,
+                      357.0f + position.x, (16.0f + position.y) - 3.0f, alpha, depth);
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x34, 404.0f + position.x,
+                      9.0f + position.y, alpha, depth);
+        secondValue = work->entries[work->firstVisibleEntry + cursor].valueB;
+        secondHundreds = 0;
+        if (secondValue >= 100) {
+            secondHundreds = 1;
+            func_001159f0(inheritedParent, H_Maestro_001120a0(2), secondValue / 100 + 0xb,
+                          441.0f + position.x, (16.0f + position.y) - 3.0f, alpha, depth);
+            secondValue %= 100;
+        }
+        if (secondHundreds || secondValue >= 10) {
+            func_001159f0(inheritedParent, H_Maestro_001120a0(2), secondValue / 10 + 0xb,
+                          457.0f + position.x, (16.0f + position.y) - 3.0f, alpha, depth);
+        }
+        func_001159f0(inheritedParent, H_Maestro_001120a0(2), secondValue % 10 + 0xb,
+                      473.0f + position.x, (16.0f + position.y) - 3.0f, alpha, depth);
+        return;
+    }
+    case 1: {
+        s32 value;
+        s32 hundreds;
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x30, 288.0f + position.x,
+                      9.0f + position.y, alpha, depth);
+        value = work->entries[work->firstVisibleEntry + cursor].valueC;
+        hundreds = 0;
+        if (value >= 100) {
+            hundreds = 1;
+            func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 100 + 0xb,
+                          325.0f + position.x, (16.0f + position.y) - 3.0f, alpha, depth);
+            value %= 100;
+        }
+        if (hundreds || value >= 10) {
+            func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 10 + 0xb,
+                          341.0f + position.x, (16.0f + position.y) - 3.0f, alpha, depth);
+        }
+        func_001159f0(inheritedParent, H_Maestro_001120a0(2), value % 10 + 0xb,
+                      357.0f + position.x, (16.0f + position.y) - 3.0f, alpha, depth);
+        return;
+    }
+    case 2: {
+        s32 value;
+        s32 hundreds;
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x32, 288.0f + position.x,
+                      9.0f + position.y, alpha, depth);
+        value = work->entries[work->firstVisibleEntry + cursor].valueD;
+        hundreds = 0;
+        if (value >= 100) {
+            hundreds = 1;
+            func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 100 + 0xb,
+                          325.0f + position.x, (16.0f + position.y) - 3.0f, alpha, depth);
+            value %= 100;
+        }
+        if (hundreds || value >= 10) {
+            func_001159f0(inheritedParent, H_Maestro_001120a0(2), value / 10 + 0xb,
+                          341.0f + position.x, (16.0f + position.y) - 3.0f, alpha, depth);
+        }
+        func_001159f0(inheritedParent, H_Maestro_001120a0(2), value % 10 + 0xb,
+                      357.0f + position.x, (16.0f + position.y) - 3.0f, alpha, depth);
+        break;
+    }
+    case 3:
+        return;
+    }
+}
+
+
+
+// FUN_001406d0
+
+void FUN_001406d0(CampPair position, f32 texture,
+                  CampEquipmentDetailWork* detail, s32 alpha)
+{
+  void* parent;
+  u32 packedValue;
+  u32 inverseAlpha;
+  const char* textValue;
+  void* digitResource;
+  s32 value;
+  int entryIndex;
+  int variant;
+  int textX;
+  int valueY;
+  int valueX;
+  float rowBaseY;
+  float panelBase;
+  float textBaseY;
+  float panelY;
+  float tensX;
+  float panelX;
+  float originY;
+  float digitY;
+  char textBuffer[256];
+
+  inverseAlpha = 0xffU - alpha;
+  if (detail->entryCount != 0) {
+    func_001159f0(parent, gCampScreenSprites[0], 0x17,
+                    position.x + 2.0f, position.y + 6.0f +
+                        (float)(detail->selectedEntry * 0x1a),
+                    (u8)alpha,
+                    texture);
+    func_001159f0(parent, gCampScreenSprites[0], 0x16,
+                    position.x + 317.0f, position.y + 6.0f +
+                        (float)(detail->selectedEntry * 0x1a),
+                    (u8)alpha,
+                    texture);
+  }
+  func_001159f0(parent, gCampScreenSprites[0], 0x1a,
+                   position.x + 331.0f, position.y + 6.0f,
+                   (u8)alpha, texture);
+  entryIndex = detail->entryCount + -5;
+  if (entryIndex > 0) {
+    entryIndex = (detail->firstVisibleEntry * 0x59) / entryIndex;
+  }
+  else {
+    entryIndex = 0;
+  }
+  func_001159f0(parent, gCampScreenSprites[0], 0x20, position.x + 331.0f,
+                 position.y + 10.0f + (float)entryIndex,
+                 (u32)alpha, texture);
+  entryIndex = 0;
+  originY = position.y;
+  rowBaseY = originY + 2.0f;
+  panelBase = position.x + 15.0f;
+  packedValue = inverseAlpha | 0xffffff00;
+  textBaseY = (float)(int)originY + 11.0f;
+  textX = (int)((float)(int)position.x + 55.0f);
+  panelY = originY + 16.0f;
+  tensX = position.x + 277.0f;
+  panelX = position.x + 293.0f;
+  valueY = (int)((originY + 200.0f) - 40.0f);
+  valueX = (int)(position.x + 10.0f + 14.0f);
+  for (; entryIndex < 5; entryIndex = entryIndex + 1) {
+    if (detail->entryCount <= entryIndex + detail->firstVisibleEntry) {
+      break;
+    }
+    if (entryIndex == detail->selectedEntry) {
+      variant = entryIndex * 0x1a;
+      func_001159f0(parent, gCampResources[0], 0x1b, panelBase,
+                     (rowBaseY + (float)variant) - 1.0f, (u8)alpha,
+                     texture);
+      textValue = FUN_0017b100(
+          (u16)campDetailEntry(detail,
+                               detail->firstVisibleEntry + entryIndex)->itemId);
+      sprintf(textBuffer, "%s", textValue);
+      frFontDrawTextEffect(
+          textX,
+          (int)(textBaseY + (float)variant + 1.0f + 1.0f), texture,
+          packedValue, 6, 1, textBuffer, 0x10, 0x78);
+      value = campDetailEntry(
+          detail, detail->firstVisibleEntry + entryIndex)->value;
+      if (value >= 10) {
+        digitResource = H_Maestro_001120a0(1);
+        func_001159f0(parent, digitResource, value / 10 + 0xb,
+                       tensX, (panelY + (float)variant) - 3.0f,
+                       (u32)alpha, texture);
+      }
+      digitResource = H_Maestro_001120a0(1);
+      digitY = (panelY + (float)variant) - 3.0f;
+      func_001159f0(
+          parent, digitResource,
+          campDetailEntry(
+              detail,
+              detail->firstVisibleEntry + entryIndex)->value % 10 + 0xb,
+          panelX, digitY, (u32)alpha, texture);
+      FUN_003c7e20(
+          valueX, valueY, texture, packedValue, 1, 10, 0,
+          campDetailEntry(
+              detail,
+              detail->firstVisibleEntry + entryIndex)->itemId);
+    }
+    else {
+      variant = entryIndex * 0x1a;
+      func_00115bc0(
+          parent, gCampResources[0], 0x1a, panelBase,
+          (rowBaseY + (float)variant) - 1.0f, (u8)alpha, 0x20, 0x43,
+          0x78, texture);
+      textValue = FUN_0017b100(
+          (u16)campDetailEntry(detail,
+                               detail->firstVisibleEntry + entryIndex)->itemId);
+      sprintf(textBuffer, "%s", textValue);
+      frFontDrawTextEffect(
+          textX,
+          (int)(textBaseY + (float)variant + 1.0f + 1.0f), texture,
+          packedValue, 10, 1, textBuffer, 0x10, 0x78);
+      value = campDetailEntry(
+          detail, detail->firstVisibleEntry + entryIndex)->value;
+      if (value >= 10) {
+        digitResource = H_Maestro_001120a0(2);
+        func_001159f0(parent, digitResource, value / 10 + 0xb,
+                       tensX, (panelY + (float)variant) - 3.0f,
+                       (u32)alpha, texture);
+      }
+      digitResource = H_Maestro_001120a0(2);
+      digitY = (panelY + (float)variant) - 3.0f;
+      func_001159f0(
+          parent, digitResource,
+          campDetailEntry(
+              detail,
+              detail->firstVisibleEntry + entryIndex)->value % 10 + 0xb,
+          panelX, digitY, (u32)alpha, texture);
+    }
+  }
+}
+
+
+
+// FUN_00140e30
+
+void FUN_00140e30(CampPair position, f32 texture,
+                  CampEquipmentDetailWork* detail, s32 alpha)
+{
+  void* parent;
+  u32 packedValue;
+  u32 inverseAlpha;
+  const char* textValue;
+  void* digitResource;
+  s32 value;
+  int entryIndex;
+  int variant;
+  int textX;
+  int valueY;
+  int valueX;
+  float rowBaseY;
+  float panelBase;
+  float textBaseY;
+  float panelY;
+  float tensX;
+  float panelX;
+  float originY;
+  float digitY;
+  char textBuffer[256];
+
+  inverseAlpha = 0xffU - alpha;
+  if (detail->entryCount != 0) {
+    func_001159f0(parent, gCampScreenSprites[0], 0x17,
+                    position.x + 2.0f, position.y + 6.0f +
+                        (float)(detail->selectedEntry * 0x1a),
+                    (u8)alpha,
+                    texture);
+    func_001159f0(parent, gCampScreenSprites[0], 0x16,
+                    position.x + 317.0f, position.y + 6.0f +
+                        (float)(detail->selectedEntry * 0x1a),
+                    (u8)alpha,
+                    texture);
+  }
+  func_001159f0(parent, gCampScreenSprites[0], 0x1a,
+                   position.x + 331.0f, position.y + 6.0f,
+                   (u8)alpha, texture);
+  entryIndex = detail->entryCount + -5;
+  if (entryIndex > 0) {
+    entryIndex = (detail->firstVisibleEntry * 0x59) / entryIndex;
+  }
+  else {
+    entryIndex = 0;
+  }
+  func_001159f0(parent, gCampScreenSprites[0], 0x20, position.x + 331.0f,
+                 position.y + 10.0f + (float)entryIndex,
+                 (u32)alpha, texture);
+  entryIndex = 0;
+  originY = position.y;
+  rowBaseY = originY + 2.0f;
+  panelBase = position.x + 15.0f;
+  packedValue = inverseAlpha | 0xffffff00;
+  textBaseY = (float)(int)originY + 11.0f;
+  textX = (int)((float)(int)position.x + 55.0f);
+  panelY = originY + 16.0f;
+  tensX = position.x + 277.0f;
+  panelX = position.x + 293.0f;
+  valueY = (int)((originY + 200.0f) - 40.0f);
+  valueX = (int)(position.x + 10.0f + 14.0f);
+  for (; entryIndex < 5; entryIndex = entryIndex + 1) {
+    if (detail->entryCount <= entryIndex + detail->firstVisibleEntry) {
+      break;
+    }
+    if (entryIndex == detail->selectedEntry) {
+      variant = entryIndex * 0x1a;
+      func_001159f0(parent, gCampResources[0], 0x1d, panelBase,
+                     (rowBaseY + (float)variant) - 1.0f, (u8)alpha,
+                     texture);
+      textValue = FUN_0017b100(
+          (u16)campDetailEntry(detail,
+                               detail->firstVisibleEntry + entryIndex)->itemId);
+      sprintf(textBuffer, "%s", textValue);
+      frFontDrawTextEffect(
+          textX,
+          (int)(textBaseY + (float)variant + 1.0f + 1.0f), texture,
+          packedValue, 6, 1, textBuffer, 0x10, 0x78);
+      value = campDetailEntry(
+          detail, detail->firstVisibleEntry + entryIndex)->value;
+      if (value >= 10) {
+        digitResource = H_Maestro_001120a0(1);
+        func_001159f0(parent, digitResource, value / 10 + 0xb,
+                       tensX, (panelY + (float)variant) - 3.0f,
+                       (u32)alpha, texture);
+      }
+      digitResource = H_Maestro_001120a0(1);
+      digitY = (panelY + (float)variant) - 3.0f;
+      func_001159f0(
+          parent, digitResource,
+          campDetailEntry(
+              detail,
+              detail->firstVisibleEntry + entryIndex)->value % 10 + 0xb,
+          panelX, digitY, (u32)alpha, texture);
+      FUN_003c7e20(
+          valueX, valueY, texture, packedValue, 1, 10, 0,
+          campDetailEntry(
+              detail,
+              detail->firstVisibleEntry + entryIndex)->itemId);
+    }
+    else {
+      variant = entryIndex * 0x1a;
+      func_00115bc0(
+          parent, gCampResources[0], 0x1c, panelBase,
+          (rowBaseY + (float)variant) - 1.0f, (u8)alpha, 0x20, 0x43,
+          0x78, texture);
+      textValue = FUN_0017b100(
+          (u16)campDetailEntry(detail,
+                               detail->firstVisibleEntry + entryIndex)->itemId);
+      sprintf(textBuffer, "%s", textValue);
+      frFontDrawTextEffect(
+          textX,
+          (int)(textBaseY + (float)variant + 1.0f + 1.0f), texture,
+          packedValue, 10, 1, textBuffer, 0x10, 0x78);
+      value = campDetailEntry(
+          detail, detail->firstVisibleEntry + entryIndex)->value;
+      if (value >= 10) {
+        digitResource = H_Maestro_001120a0(2);
+        func_001159f0(parent, digitResource, value / 10 + 0xb,
+                       tensX, (panelY + (float)variant) - 3.0f,
+                       (u32)alpha, texture);
+      }
+      digitResource = H_Maestro_001120a0(2);
+      digitY = (panelY + (float)variant) - 3.0f;
+      func_001159f0(
+          parent, digitResource,
+          campDetailEntry(
+              detail,
+              detail->firstVisibleEntry + entryIndex)->value % 10 + 0xb,
+          panelX, digitY, (u32)alpha, texture);
+    }
+  }
+}
+
+
+
+// FUN_00141590
+
+void FUN_00141590(CampEquipmentWork* work)
+{
+    s32 firstVisibleEntry;
+    s32 selectedEntry;
+    s32 lastEntry;
+    s32 lastVisibleEntry;
+
+    firstVisibleEntry = work->firstVisibleEntry;
+    selectedEntry = work->selectedEntry;
+    func_0016fea0(1, work->entries[firstVisibleEntry + selectedEntry].sourceIndex, 0);
+    FUN_0013cc90(work);
+    if (work->entryCount < 5) {
+        work->firstVisibleEntry = 0;
+        lastEntry = work->entryCount - 1;
+        if (lastEntry < selectedEntry) {
+            work->selectedEntry = lastEntry;
+        } else {
+            work->selectedEntry = selectedEntry;
+        }
+    } else {
+        lastVisibleEntry = work->entryCount - 5;
+        if (lastVisibleEntry < firstVisibleEntry) {
+            work->firstVisibleEntry = lastVisibleEntry;
+            work->selectedEntry = selectedEntry;
+        }
+    }
+}
+
+
+
+/* Residual (measured 16 edits, 593 of 593 instructions as retail): retail forms each slot's address as `row * 0x2a8` (a shift and add chain on the
+ * row, once per branch) and stores through that base; the typed index `(row * 10 + k)` multiplies by the 0x44 record size after the row. Measured
+ * byte-exact variant (0 edits; the banned raw-offset form, not used): `*(u32 *)(work->drawBuffer + row * 0x2a8 + 0x950) = 0;` and `+ 0x994` in the
+ * `row < visibleCount` branch, and `index = row * 0x2a8;` then `*(u32 *)(work->drawBuffer + index + 0x7fc / 0x840 / 0x884 / 0x8c8 / 0x90c / 0x950 / 0x994) = 0;`
+ * in the other. A row view (`typedef CampMenuDrawItem Row[10]` over record 30, with or without a row or slot pointer local) measured 27 to 37 edits. */
+// FUN_00141660 NONMATCHING
+
+void FUN_00141660(CampEquipmentPanelWork* work)
+{
+  CampPair pairE8;
+  CampPair pair;
+  CampPair pairD8;
+  CampPair pairD0;
+  CampPair pairC8;
+  CampPair pairC0;
+  CampPair pairB8;
+  CampPair pairB0;
+  CampPair pairA8;
+  CampPair pairA0;
+  CampPair pair98;
+  CampPair pair90;
+  CampPair pair88;
+  CampPair pair80;
+  CampPair pair78;
+  CampPair pair70;
+  CampPair pair68;
+  s32 index;
+  s32 row;
+  f32 slotX;
+
+  pair.x = 40.0f;
+  pair.y = 12.0f;
+  pairE8 = pair;
+  pairE8.x += 50.0f;
+  func_0018bc10((void*)work->drawBuffer, 0, 2, 1, pairE8, pair, 0, 0, 100.0f, 6, 13);
+
+  pair.x = 219.0f;
+  pair.y = 27.0f;
+  pair68 = pair;
+  pair68.x += 50.0f;
+  func_0018bc10((void*)(work->drawBuffer + 0x44), 0, 2, 1, pair68, pair, 0, 0, 100.0f, 6, 13);
+  pair.x = 318.0f;
+  pair.y = 27.0f;
+  pair70 = pair;
+  pair70.x += 50.0f;
+  func_0018bc10((void*)(work->drawBuffer + 0xcc), 0, 2, 1, pair70, pair, 0, 0, 100.0f, 6, 13);
+
+  pair.x = 341.0f;
+  pair.y = 27.0f;
+  pair78 = pair;
+  pair78.x += 50.0f;
+  func_0018bc10((void*)(work->drawBuffer + 0x110), 0, 2, 1, pair78, pair, 0, 0, 100.0f, 6, 13);
+
+  pair.x = 484.0f;
+  pair.y = 27.0f;
+  pair80 = pair;
+  pair80.x += 50.0f;
+  func_0018bc10((void*)(work->drawBuffer + 0x154), 0, 2, 1, pair80, pair, 0, 0, 100.0f, 6, 13);
+
+  pair.x = 507.0f;
+  pair.y = 27.0f;
+  pair88 = pair;
+  pair88.x += 50.0f;
+  func_0018bc10((void*)(work->drawBuffer + 0x198), 0, 2, 1, pair88, pair, 0, 0, 100.0f, 6, 13);
+
+  pair.x = 227.0f;
+  pair.y = 61.0f;
+  pair90 = pair;
+  pair90.x -= 50.0f;
+  func_0018bc10((void*)(work->drawBuffer + 0x1dc), 0, 2, 1, pair90, pair, 0, 0, 100.0f, 8, 13);
+
+  pair.x = 247.0f;
+  pair.y = 219.0f;
+  pair98 = pair;
+  pair98.x -= 50.0f;
+  func_0018bc10((void*)(work->drawBuffer + 0x220), 0, 2, 1, pair98, pair, 0, 0, 100.0f, 8, 13);
+
+  pair.x = 558.0f;
+  pair.y = 67.0f;
+  pairA0 = pair;
+  pairA0.x -= 50.0f;
+  func_0018bc10((void*)(work->drawBuffer + 0x7f8), 0, 2, 1, pairA0, pair, 0, 0, 100.0f, 8, 13);
+
+  for (row = 0; row < 4; row = row + 1) {
+    if (row < work->visibleCount) {
+      slotX = (f32)(row * 0x55) + 62.0f;
+
+      pair.x = 65.0f;
+      pair.y = slotX + 8.0f;
+      pairA8 = pair;
+      pairA8.x -= 50.0f;
+      index = row * 10;
+      func_0018bc10((void*)(work->drawBuffer + (index + 0x1e) * 0x44), 0, 2, 1, pairA8,
+                    pair, 0, 0, 100.0f, 6, 13);
+
+      pair.x = 65.0f;
+      pair.y = slotX + 31.0f;
+      pairB0 = pair;
+      pairB0.x -= 50.0f;
+      func_0018bc10((void*)(work->drawBuffer + (index + 0x1f) * 0x44), 0, 2, 1, pairB0,
+                    pair, 0, 0, 100.0f, 6, 13);
+
+      pair.x = 65.0f;
+      pair.y = slotX + 45.0f;
+      pairB8 = pair;
+      pairB8.x -= 50.0f;
+      func_0018bc10((void*)(work->drawBuffer + (index + 0x20) * 0x44), 0, 2, 1, pairB8,
+                    pair, 0, 0, 100.0f, 6, 13);
+
+      pair.x = 65.0f;
+      pair.y = slotX + 64.0f;
+      pairC0 = pair;
+      pairC0.x -= 50.0f;
+      func_0018bc10((void*)(work->drawBuffer + (index + 0x21) * 0x44), 0, 2, 1, pairC0,
+                    pair, 0, 0, 100.0f, 6, 13);
+
+      pair.x = 14.0f;
+      pair.y = slotX + 2.0f;
+      pairC8 = pair;
+      pairC8.x -= 50.0f;
+      func_0018bc10((void*)(work->drawBuffer + (index + 0x22) * 0x44), 0, 2, 1, pairC8,
+                    pair, 0, 0, 100.0f, 3, 10);
+      campEquipmentDrawItems(work)[index + 0x23].active = 0;
+      campEquipmentDrawItems(work)[index + 0x24].active = 0;
+    } else {
+      index = row * 10;
+      campEquipmentDrawItems(work)[index + 0x1e].active = 0;
+      campEquipmentDrawItems(work)[index + 0x1f].active = 0;
+      campEquipmentDrawItems(work)[index + 0x20].active = 0;
+      campEquipmentDrawItems(work)[index + 0x21].active = 0;
+      campEquipmentDrawItems(work)[index + 0x22].active = 0;
+      campEquipmentDrawItems(work)[index + 0x23].active = 0;
+      campEquipmentDrawItems(work)[index + 0x24].active = 0;
+    }
+  }
+
+  pair.x = 62.0f;
+  pair.y = (f32)0x19f;
+  pairD0 = pair;
+  pairD0.x -= 50.0f;
+  func_0018bc10((void*)(work->drawBuffer + 0x1298), 0, 2, 1, pairD0, pair, 0, 0, 100.0f, 8, 13);
+  ((CampMenuDrawItem*)work->drawBuffer)[71].active = 0;
+
+  pair.x = 239.0f;
+  pair.y = (f32)0x19f;
+  pairD8 = pair;
+  pairD8.x -= 50.0f;
+  func_0018bc10((void*)(work->drawBuffer + 0x1364), 0, 2, 1, pairD8, pair, 0, 0, 100.0f, 8, 13);
+}
+
+
+
+// FUN_00141fb0
+void FUN_00141fb0(CampEquipmentPanelWork* work)
+{
+    enum { RECORDS_PER_ROW = 10, SELECT_ALL_PARTY = -2 };
+    CampPair tabStart;
+    CampPair position;
+    CampPair titleRowStart;
+    CampPair fourthRowStart;
+    CampPair thirdRowStart;
+    CampPair secondRowStart;
+    CampPair firstRowStart;
+    CampPair selectionStart;
+    CampPair tooltipStart;
+    CampPair detailsStart;
+    CampPair panelStart;
+    CampPair menuStart;
+    CampMenuDrawItem* rowItems;
+    s32 row;
+    s32 index;
+    f32 rowY;
+    f32 slide;
+
+    position.x = 40.0f;
+    position.y = 12.0f;
+    tabStart = position;
+    position.x = 110.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[0], 0, 2, 0, tabStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 219.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[1], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 219.0f;
+    position.y = 27.0f;
+    menuStart = position;
+    position.x = 531.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[2], 0, 2, 1, menuStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 318.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[3], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 341.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 484.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[5], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 507.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[6], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 227.0f;
+    position.y = 61.0f;
+    panelStart = position;
+    position.x = 297.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[7], 0, 2, 0, panelStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 247.0f;
+    position.y = 219.0f;
+    detailsStart = position;
+    position.x = 297.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[8], 0, 2, 0, detailsStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 558.0f;
+    position.y = 67.0f;
+    tooltipStart = position;
+    position.x = 708.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[30], 0, 2, 0, tooltipStart, position, 0, 0, 100.0f, 0, 10);
+    for (row = 0; row < 4; row++) {
+        if (row < work->visibleCount) {
+            rowY = 62.0f + (f32)(row * 85);
+            if (row == work->selectedSlot || work->selectedSlot == SELECT_ALL_PARTY) {
+                slide = 48.0f;
+                position.x = 14.0f;
+                position.y = 2.0f + rowY;
+                selectionStart = position;
+                position.x += slide;
+                func_0018bc10(&campEquipmentDrawItems(work)[row * RECORDS_PER_ROW + 36], 0, 2, 1, selectionStart, position, 0, 0, 100.0f, 0, 10);
+            } else {
+                slide = 27.0f;
+                rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+                rowItems[36].active = 0;
+            }
+            position.x = 65.0f;
+            position.y = 8.0f + rowY;
+            firstRowStart = position;
+            position.x += slide;
+            index = row * RECORDS_PER_ROW;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 30], 0, 2, 0, firstRowStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 31.0f + rowY;
+            secondRowStart = position;
+            position.x += slide;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 31], 0, 2, 0, secondRowStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 45.0f + rowY;
+            thirdRowStart = position;
+            position.x += slide;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 32], 0, 2, 0, thirdRowStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 64.0f + rowY;
+            fourthRowStart = position;
+            position.x += slide;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 33], 0, 2, 0, fourthRowStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 14.0f;
+            position.y = 2.0f + rowY;
+            titleRowStart = position;
+            position.x += slide;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 34], 0, 2, 0, titleRowStart, position, 0, 0, 100.0f, 0, 10);
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[35].active = 0;
+        } else {
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[30].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[31].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[32].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[33].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[34].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[35].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[36].active = 0;
+        }
+    }
+    position.x = 62.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[70], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 95.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[71], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 239.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[73], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 0);
+    position.x = 453.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[74], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 0);
+}
+
+
+
+// FUN_00142930
+void FUN_00142930(CampEquipmentPanelWork* work)
+{
+    enum { RECORDS_PER_ROW = 10, SELECT_ALL_PARTY = -2 };
+    CampPair tabStart;
+    CampPair position;
+    CampPair titleRowStart;
+    CampPair fourthRowStart;
+    CampPair thirdRowStart;
+    CampPair secondRowStart;
+    CampPair firstRowStart;
+    CampPair selectionStart;
+    CampPair tooltipStart;
+    CampPair detailsStart;
+    CampPair panelStart;
+    CampPair menuStart;
+    CampMenuDrawItem* rowItems;
+    s32 row;
+    s32 index;
+    f32 rowY;
+    f32 slide;
+
+    position.x = 40.0f;
+    position.y = 12.0f;
+    tabStart = position;
+    tabStart.x = 110.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[0], 0, 2, 0, tabStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 219.0f;
+    position.y = 27.0f;
+    menuStart = position;
+    menuStart.x = 531.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[1], 0, 2, 1, menuStart, position, 0, 0, 100.0f, 0, 5);
+    position.x = 531.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[2], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+    position.x = 318.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[3], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 5);
+    position.x = 341.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 5);
+    position.x = 484.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[5], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 5);
+    position.x = 507.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[6], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 5);
+    position.x = 227.0f;
+    position.y = 61.0f;
+    panelStart = position;
+    panelStart.x = 297.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[7], 0, 2, 0, panelStart, position, 0, 0, 100.0f, 0, 5);
+    position.x = 247.0f;
+    position.y = 219.0f;
+    detailsStart = position;
+    detailsStart.x = 297.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[8], 0, 2, 0, detailsStart, position, 0, 0, 100.0f, 0, 5);
+    position.x = 558.0f;
+    position.y = 67.0f;
+    tooltipStart = position;
+    tooltipStart.x = 708.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[30], 0, 2, 0, tooltipStart, position, 0, 0, 100.0f, 0, 5);
+    for (row = 0; row < 4; row++) {
+        if (row < work->visibleCount) {
+            rowY = 62.0f + (f32)(row * 85);
+            if (row == work->selectedSlot || work->selectedSlot == SELECT_ALL_PARTY) {
+                slide = 48.0f;
+                position.x = 14.0f;
+                position.y = 2.0f + rowY;
+                selectionStart = position;
+                selectionStart.x += slide;
+                func_0018bc10(&campEquipmentDrawItems(work)[row * RECORDS_PER_ROW + 36], 0, 2, 2, selectionStart, position, 0, 0, 100.0f, 0, 5);
+            } else {
+                slide = 27.0f;
+                rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+                rowItems[36].active = 0;
+            }
+            position.x = 65.0f;
+            position.y = 8.0f + rowY;
+            firstRowStart = position;
+            firstRowStart.x += slide;
+            index = row * RECORDS_PER_ROW;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 30], 0, 2, 0, firstRowStart, position, 0, 0, 100.0f, 0, 5);
+            position.x = 65.0f;
+            position.y = 31.0f + rowY;
+            secondRowStart = position;
+            secondRowStart.x += slide;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 31], 0, 2, 0, secondRowStart, position, 0, 0, 100.0f, 0, 5);
+            position.x = 65.0f;
+            position.y = 45.0f + rowY;
+            thirdRowStart = position;
+            thirdRowStart.x += slide;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 32], 0, 2, 0, thirdRowStart, position, 0, 0, 100.0f, 0, 5);
+            position.x = 65.0f;
+            position.y = 64.0f + rowY;
+            fourthRowStart = position;
+            fourthRowStart.x += slide;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 33], 0, 2, 0, fourthRowStart, position, 0, 0, 100.0f, 0, 5);
+            position.x = 14.0f;
+            position.y = 2.0f + rowY;
+            titleRowStart = position;
+            titleRowStart.x += slide;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 34], 0, 2, 0, titleRowStart, position, 0, 0, 100.0f, 0, 5);
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[35].active = 0;
+        } else {
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[30].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[31].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[32].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[33].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[34].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[35].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[36].active = 0;
+        }
+    }
+    position.x = 62.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[70], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 5);
+    position.x = 95.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[71], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+    position.x = 239.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[73], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 0);
+    position.x = 453.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[74], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 0);
+}
+
+
+
+/* Each slot takes its own depth argument; do not hoist the constant. */
+#pragma push
+#pragma opt_pulloutconstants off
+// FUN_001432f0
+void FUN_001432f0(CampEquipmentPanelWork* work)
+{
+    enum { RECORDS_PER_ROW = 10 };
+    CampPair position;
+    CampMenuDrawItem* rowItems;
+    s32 row;
+    s32 index;
+    f32 rowY;
+
+    position.x = 40.0f;
+    position.y = 12.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[0], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+    position.x = 219.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[1], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+    position.x = 318.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[3], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+    position.x = 341.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+    position.x = 484.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[5], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+    position.x = 507.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[6], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+    position.x = 227.0f;
+    position.y = 61.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[7], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+    position.x = 247.0f;
+    position.y = 219.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[8], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+    position.x = 558.0f;
+    position.y = 67.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[30], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+    for (row = 0; row < 4; row++) {
+        if (row < work->visibleCount) {
+            rowY = 62.0f + (f32)(row * 85);
+            position.x = 65.0f;
+            position.y = 8.0f + rowY;
+            index = row * RECORDS_PER_ROW;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 30], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+            position.x = 65.0f;
+            position.y = 31.0f + rowY;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 31], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+            position.x = 65.0f;
+            position.y = 45.0f + rowY;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 32], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+            position.x = 65.0f;
+            position.y = 64.0f + rowY;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 33], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+            position.x = 14.0f;
+            position.y = 2.0f + rowY;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 34], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[35].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[36].active = 0;
+        } else {
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[30].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[31].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[32].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[33].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[34].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[35].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[36].active = 0;
+        }
+    }
+    position.x = 62.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[70], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+    campEquipmentDrawItems(work)[71].active = 0;
+    position.x = 239.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[73], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
+}
+#pragma pop
+
+
+
+/* Keep the position snapshots and call-local depth; changing dead-assignment elimination leaves nd 54. */
+#pragma push
+#pragma opt_pulloutconstants off
+#pragma opt_dead_assignments off
+// FUN_00143a00
+void FUN_00143a00(CampEquipmentPanelWork* work, s32 targetSlot)
+{
+    s32 row;
+    f32 rowY;
+    f32 slideX;
+    f32 titleY;
+    CampPair fromTitle;
+    CampPair to;
+    CampPair fromFifth;
+    CampPair fromFourth;
+    CampPair fromThird;
+    CampPair fromSecond;
+    CampPair fromFirst;
+    CampPair fromLabel;
+    CampMenuDrawItem* drawItems;
+    CampMenuDrawItem* slot;
+    CampMenuDrawItem* rowItems;
+
+    for (row = 0; row < 4; row++) {
+        if (row < work->visibleCount) {
+            rowY = 62.0f + (f32)(row * 85);
+            if (row == work->selectedSlot) {
+                slideX = 48.0f;
+                to.x = 14.0f;
+                titleY = 2.0f + rowY;
+                to.y = titleY;
+                fromTitle = to;
+                fromTitle.x += 27.0f;
+                to.x += slideX;
+                func_0018bc10(&campEquipmentDrawItems(work)[row * 10 + 36], 0, 2, 1, fromTitle, to, 0, 0, 100.0f, 0, 2);
+            } else if (row == targetSlot) {
+                slideX = 27.0f;
+                drawItems = campEquipmentDrawItems(work);
+                rowItems = &drawItems[row * 10];
+                slot = &rowItems[36];
+                {
+                    f32 x = slot->x;
+                    f32 y = slot->y;
+                    fromLabel.x = x;
+                    fromLabel.y = y;
+                }
+                to.x = 14.0f;
+                titleY = 2.0f + rowY;
+                to.y = titleY;
+                to.x += slideX;
+                func_0018bc10(&drawItems[row * 10 + 36], 0, 2, 2, fromLabel, to, 0, 0, 100.0f, 0, 2);
+            } else {
+                continue;
+            }
+
+            drawItems = campEquipmentDrawItems(work);
+            rowItems = &drawItems[row * 10];
+            slot = &rowItems[30];
+            {
+                f32 x = slot->x;
+                f32 y = slot->y;
+                fromFirst.x = x;
+                fromFirst.y = y;
+            }
+            to.x = 65.0f;
+            to.y = 8.0f + rowY;
+            to.x += slideX;
+            func_0018bc10(&drawItems[row * 10 + 30], 0, 2, 0, fromFirst, to, 0, 0, 100.0f, 0, 2);
+            drawItems = campEquipmentDrawItems(work);
+            rowItems = &drawItems[row * 10];
+            slot = &rowItems[31];
+            {
+                f32 x = slot->x;
+                f32 y = slot->y;
+                fromSecond.x = x;
+                fromSecond.y = y;
+            }
+            to.x = 65.0f;
+            to.y = 31.0f + rowY;
+            to.x += slideX;
+            func_0018bc10(&drawItems[row * 10 + 31], 0, 2, 0, fromSecond, to, 0, 0, 100.0f, 0, 2);
+            drawItems = campEquipmentDrawItems(work);
+            rowItems = &drawItems[row * 10];
+            slot = &rowItems[32];
+            {
+                f32 x = slot->x;
+                f32 y = slot->y;
+                fromThird.x = x;
+                fromThird.y = y;
+            }
+            to.x = 65.0f;
+            to.y = 45.0f + rowY;
+            to.x += slideX;
+            func_0018bc10(&drawItems[row * 10 + 32], 0, 2, 0, fromThird, to, 0, 0, 100.0f, 0, 2);
+            drawItems = campEquipmentDrawItems(work);
+            rowItems = &drawItems[row * 10];
+            slot = &rowItems[33];
+            {
+                f32 x = slot->x;
+                f32 y = slot->y;
+                fromFourth.x = x;
+                fromFourth.y = y;
+            }
+            to.x = 65.0f;
+            to.y = 64.0f + rowY;
+            to.x += slideX;
+            func_0018bc10(&drawItems[row * 10 + 33], 0, 2, 0, fromFourth, to, 0, 0, 100.0f, 0, 2);
+            drawItems = campEquipmentDrawItems(work);
+            rowItems = &drawItems[row * 10];
+            slot = &rowItems[34];
+            {
+                f32 x = slot->x;
+                f32 y = slot->y;
+                fromFifth.x = x;
+                fromFifth.y = y;
+            }
+            to.x = 14.0f;
+            to.y = titleY;
+            to.x += slideX;
+            func_0018bc10(&drawItems[row * 10 + 34], 0, 2, 0, fromFifth, to, 0, 0, 100.0f, 0, 2);
+        }
+    }
+}
+#pragma pop
+
+
+
+/* Keep depth arguments with their own transitions. */
+#pragma push
+#pragma opt_pulloutconstants off
+// FUN_00143ee0
+void FUN_00143ee0(CampEquipmentPanelWork* work)
+{
+    enum { RECORDS_PER_ROW = 10 };
+    CampPair tabStart;
+    CampPair position;
+    CampPair listStart;
+    CampPair titleRowStart;
+    CampPair fourthRowStart;
+    CampPair thirdRowStart;
+    CampPair secondRowStart;
+    CampPair firstRowStart;
+    CampPair tooltipStart;
+    CampPair detailsStart;
+    CampPair panelStart;
+    CampPair menuStart;
+    CampMenuDrawItem* rowItems;
+    s32 row;
+    s32 index;
+    s32 entry;
+    f32 rowY;
+
+    position.x = 40.0f;
+    position.y = 12.0f;
+    tabStart = position;
+    position.x = 110.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[0], 0, 2, 0, tabStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 219.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[1], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 219.0f;
+    position.y = 27.0f;
+    menuStart = position;
+    position.x = 531.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[2], 0, 2, 1, menuStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 318.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[3], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 341.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 484.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[5], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 507.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[6], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 227.0f;
+    position.y = 61.0f;
+    panelStart = position;
+    position.x = 297.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[7], 0, 2, 0, panelStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 247.0f;
+    position.y = 219.0f;
+    detailsStart = position;
+    position.x = 297.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[8], 0, 2, 0, detailsStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 558.0f;
+    position.y = 67.0f;
+    tooltipStart = position;
+    position.x = 708.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[30], 0, 2, 0, tooltipStart, position, 0, 0, 100.0f, 0, 10);
+    for (row = 0; row < 4; row++) {
+        if (row < work->visibleCount) {
+            rowY = 62.0f + (f32)(row * 85);
+            position.x = 65.0f;
+            position.y = 8.0f + rowY;
+            firstRowStart = position;
+            position.x += -100.0f;
+            index = row * RECORDS_PER_ROW;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 30], 0, 2, 2, firstRowStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 31.0f + rowY;
+            secondRowStart = position;
+            position.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 31], 0, 2, 2, secondRowStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 45.0f + rowY;
+            thirdRowStart = position;
+            position.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 32], 0, 2, 2, thirdRowStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 64.0f + rowY;
+            fourthRowStart = position;
+            position.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 33], 0, 2, 2, fourthRowStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 14.0f;
+            position.y = 2.0f + rowY;
+            titleRowStart = position;
+            position.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 34], 0, 2, 2, titleRowStart, position, 0, 0, 100.0f, 0, 10);
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[35].active = 0;
+        } else {
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[30].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[31].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[32].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[33].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[34].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[35].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[36].active = 0;
+        }
+    }
+    position.x = 62.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[70], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 26.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[72], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 239.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[73], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 0);
+    position.x = 453.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[74], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 0);
+    for (entry = 0; entry < 12; entry++) {
+        if (entry < work->listCount) {
+            if (entry == work->highlightedSlot) {
+                position.x = 21.0f;
+                position.y = 61.0f + (f32)(entry * 29);
+            } else {
+                position.x = 0.0f;
+                position.y = 61.0f + (f32)(entry * 29);
+            }
+            listStart = position;
+            listStart.x -= 100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[entry + 10], 0, 2, 1, listStart, position, 0, 0, 103.0f, 0, 10);
+        } else {
+            campEquipmentDrawItems(work)[entry + 10].active = 0;
+        }
+    }
+}
+#pragma pop
+
+
+
+/* Keep depth arguments with their own transitions. */
+#pragma push
+#pragma opt_propagation off
+#pragma opt_pulloutconstants off
+// FUN_00144910
+void FUN_00144910(CampEquipmentPanelWork* work)
+{
+    enum { RECORDS_PER_ROW = 10 };
+    CampPair tabStart;
+    CampPair position;
+    CampPair listStart;
+    CampPair titleRowStart;
+    CampPair fourthRowStart;
+    CampPair thirdRowStart;
+    CampPair secondRowStart;
+    CampPair firstRowStart;
+    CampPair tooltipStart;
+    CampPair detailsStart;
+    CampPair panelStart;
+    CampPair menuStart;
+    CampMenuDrawItem* rowItems;
+    CampMenuDrawItem* drawItems;
+    s32 row;
+    s32 index;
+    s32 entry;
+    f32 rowY;
+
+    position.x = 40.0f;
+    position.y = 12.0f;
+    tabStart = position;
+    tabStart.x = 110.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[0], 0, 2, 0, tabStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 219.0f;
+    position.y = 27.0f;
+    menuStart = position;
+    menuStart.x = 531.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[1], 0, 2, 1, menuStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 531.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[2], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 318.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[3], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 341.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 484.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[5], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 507.0f;
+    position.y = 27.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[6], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
+    drawItems = campEquipmentDrawItems(work);
+    panelStart = drawItems[7].position;
+    position.x = 227.0f;
+    position.y = 61.0f;
+    func_0018bc10(&drawItems[7], 0, 2, 0, panelStart, position, 0, 0, 100.0f, 0, 10);
+    drawItems = campEquipmentDrawItems(work);
+    detailsStart = drawItems[8].position;
+    position.x = 247.0f;
+    position.y = 219.0f;
+    func_0018bc10(&drawItems[8], 0, 2, 0, detailsStart, position, 0, 0, 100.0f, 0, 10);
+    drawItems = campEquipmentDrawItems(work);
+    tooltipStart = drawItems[30].position;
+    position.x = 558.0f;
+    position.y = 67.0f;
+    func_0018bc10(&drawItems[30], 0, 2, 0, tooltipStart, position, 0, 0, 100.0f, 0, 10);
+    for (row = 0; row < 4; row++) {
+        if (row < work->visibleCount) {
+            rowY = 62.0f + (f32)(row * 85);
+            position.x = 65.0f;
+            position.y = 8.0f + rowY;
+            firstRowStart = position;
+            firstRowStart.x += -100.0f;
+            index = row * RECORDS_PER_ROW;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 30], 0, 2, 1, firstRowStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 31.0f + rowY;
+            secondRowStart = position;
+            secondRowStart.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 31], 0, 2, 1, secondRowStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 45.0f + rowY;
+            thirdRowStart = position;
+            thirdRowStart.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 32], 0, 2, 1, thirdRowStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 64.0f + rowY;
+            fourthRowStart = position;
+            fourthRowStart.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 33], 0, 2, 1, fourthRowStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 14.0f;
+            position.y = 2.0f + rowY;
+            titleRowStart = position;
+            titleRowStart.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[index + 34], 0, 2, 1, titleRowStart, position, 0, 0, 100.0f, 0, 10);
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[35].active = 0;
+        } else {
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[30].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[31].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[32].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[33].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[34].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[35].active = 0;
+            rowItems = campEquipmentDrawItems(work) + row * RECORDS_PER_ROW;
+            rowItems[36].active = 0;
+        }
+    }
+    position.x = 62.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[70], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 26.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[72], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 239.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[73], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 0);
+    position.x = 453.0f;
+    position.y = 415.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[74], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 0);
+    for (entry = 0; entry < 12; entry++) {
+        if (entry < work->listCount) {
+            if (entry == work->highlightedSlot) {
+                position.x = 21.0f;
+                position.y = 61.0f + (f32)(entry * 29);
+            } else {
+                position.x = 0.0f;
+                position.y = 61.0f + (f32)(entry * 29);
+            }
+            listStart = position;
+            position.x -= 100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[entry + 10], 0, 2, 2, listStart, position, 0, 0, 103.0f, 0, 10);
+        } else {
+            campEquipmentDrawItems(work)[entry + 10].active = 0;
+        }
+    }
+}
+#pragma pop
+
+
+
+/* Typed buffer locals (the schedule off this note measured was later removed: no row changes); W310 with pragma on: nd338/416B, off: nd110/452B; the retained 28B over the alias-only 424B baseline are retail-aligned instructions (fndiff, no padding). */
+
+#pragma push
+/* Measured: on propagates each coordinate into its store (nd6, 452B); off keeps
+ * the two current-position loads together before the two stores (nd0, 452B). */
+#pragma opt_propagation off
+// FUN_00145350
+void FUN_00145350(CampEquipmentPanelWork* work, s32 hoverSlot)
+{
+    s32 index;
+    f32 x;
+    f32 y;
+    CampPair selectedStart;
+    CampPair end;
+    CampPair hoverStart;
+
+    for (index = 0; index < 0xc; index++) {
+        if (index < work->listCount) {
+            if (index == work->highlightedSlot) {
+                CampMenuDrawItem* drawBuffer;
+                f32 currentX, currentY;
+                CampMenuDrawItem* rowHead;
+                y = 21.0f;
+                end.x = y;
+                x = (f32)(index * 0x1d) + 61.0f;
+                end.y = x;
+                drawBuffer = campEquipmentDrawItems(work);
+                rowHead = &drawBuffer[index];
+                currentX = rowHead[10].x;
+                currentY = rowHead[10].y;
+                selectedStart.x = currentX;
+                selectedStart.y = currentY;
+                func_0018bc10(&drawBuffer[index + 10], 0, 2, 0, selectedStart,
+                              end, 0, 0, 103.0f, 0, 2);
+            } else if (index == hoverSlot) {
+                CampMenuDrawItem* drawBuffer;
+                f32 currentX, currentY;
+                CampMenuDrawItem* rowHead;
+                y = 0.0f;
+                end.x = y;
+                x = (f32)(index * 0x1d) + 61.0f;
+                end.y = x;
+                drawBuffer = campEquipmentDrawItems(work);
+                rowHead = &drawBuffer[index];
+                currentX = rowHead[10].x;
+                currentY = rowHead[10].y;
+                hoverStart.x = currentX;
+                hoverStart.y = currentY;
+                func_0018bc10(&drawBuffer[index + 10], 0, 2, 0, hoverStart,
+                              end, 0, 0, 103.0f, 0, 2);
+            }
+        }
+    }
+}
+#pragma pop
+
+
+
+typedef struct CampItemInfo {
+    u32 reserved00;
+    s32 targetType;
+    u32 effectId;
+    u8 reserved0c[0x10];
+} CampItemInfo;
+
+extern s16 sCampSelectedConsumable; /* 007cdf94, shared with the item row drawer */
+void func_00145520(CampMenuDrawItem* entry, s32 row, CampEquipmentPanelWork* work);
+/* Draw callback of the item screen's records: the frame pieces (0-6), the item list (7), the selectable persona rows
+ * (10-21: marker, the upgrade arrow when the selected item would raise a stat that is not at 99, level and name) and,
+ * per party member in steps of ten from 30, the name, HP and SP with their gauges, the level with the condition icon
+ * and three fixed pieces; 70-74 are the hint strips. The party id is written as work->partyIds[(row - n) / 10] at
+ * each use: retail keeps the element address (addiu s0,v0,0xC at 001457a4) rather than a pointer local. The level row
+ * indexes with (row - 32), as retail does (00145dac). */
+// FUN_00145520
+void func_00145520(CampMenuDrawItem* entry, s32 row, CampEquipmentPanelWork* work)
+{
+    CampPair position;
+    char text[0x100];
+    /* Never assigned: the sprite draws ignore their first argument and retail forwards inherited s5 (0014557c). */
+    MaestroRenderNode* inheritedParent;
+    s32 pcId;
+    s32 hpValue;
+    s32 hpHundreds;
+    s32 spHundreds;
+    s32 spValue;
+    s32 level;
+    s32 scaled;
+    s32 barOffset;
+    s32 icon;
+    s32 opacity;
+    s32 highlighted;
+    DatPersonaWork* persona;
+    s32 upgradable;
+    s32 stat;
+    const CampItemInfo* consumable;
+
+    switch (row) {
+    case 0:
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x2b, entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        break;
+    case 1:
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x27, entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        break;
+    case 2:
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x21, entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        break;
+    case 3:
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x24, entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        break;
+    case 4:
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x22, entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        break;
+    case 5:
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x24, entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        break;
+    case 6:
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x23, entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        break;
+    case 7:
+        position.x = entry->x;
+        position.y = entry->y;
+        FUN_001406d0(position, entry->scale, work->itemList, entry->alpha);
+        break;
+    case 30:
+    case 40:
+    case 50:
+    case 60:
+        opacity = 255 - entry->alpha;
+        sprintf(text, sCampHpNameFormat, func_00177790(work->partyIds[(row - 30) / 10]));
+        frFontDrawTextEffect(entry->x, (s32)entry->y + 3, entry->scale, opacity | 0xffffff00U, 10, 1, text, 0x10, 0x78);
+        break;
+    case 31:
+    case 41:
+    case 51:
+    case 61:
+        hpValue = datGetHp(work->partyIds[(row - 31) / 10]);
+        hpHundreds = 0;
+        if (hpValue >= 100) {
+            hpHundreds = 1;
+            func_00115ad0(inheritedParent, H_Maestro_001120a0(2), hpValue / 100 + 11, entry->x, entry->y, 0x27,
+                          (u8)entry->alpha, entry->scale);
+            hpValue %= 100;
+        }
+        if (hpValue >= 10 || hpHundreds != 0) {
+            func_00115ad0(inheritedParent, H_Maestro_001120a0(2), hpValue / 10 + 11, 16.0f + entry->x, entry->y, 0x27,
+                          (u8)entry->alpha, entry->scale);
+            hpValue %= 10;
+        }
+        func_00115ad0(inheritedParent, H_Maestro_001120a0(2), hpValue % 10 + 11, 32.0f + entry->x, entry->y, 0x27,
+                      (u8)entry->alpha, entry->scale);
+        pcId = work->partyIds[(row - 31) / 10];
+        scaled = datGetHp((s16)pcId) * 76;
+        barOffset = 76 - scaled / datGetMaxHp((s16)pcId);
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 0xd, 50.0f + entry->x, 2.0f + entry->y, (u8)entry->alpha,
+                      entry->scale);
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 0xb, 55.0f + entry->x, (2.0f + entry->y) - 1.0f,
+                      (u8)entry->alpha, entry->scale);
+        if (barOffset != 0) {
+            func_00113a30(entry->scale - 1.0f, 0xffffff00U, 56.0f + entry->x + (f32)(76 - barOffset),
+                          (2.0f + entry->y) - 1.0f, barOffset, 10);
+        }
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 9, 55.0f + entry->x, (2.0f + entry->y) - 1.0f, (u8)entry->alpha,
+                      entry->scale);
+        break;
+    case 32:
+    case 42:
+    case 52:
+    case 62:
+        spValue = datGetSp(work->partyIds[(row - 32) / 10]);
+        spHundreds = 0;
+        if (spValue >= 100) {
+            spHundreds = 1;
+            func_00115ad0(inheritedParent, H_Maestro_001120a0(2), spValue / 100 + 11, entry->x, entry->y, 0x27,
+                          (u8)entry->alpha, entry->scale);
+            spValue %= 100;
+        }
+        if (spValue >= 10 || spHundreds != 0) {
+            func_00115ad0(inheritedParent, H_Maestro_001120a0(2), spValue / 10 + 11, 16.0f + entry->x, entry->y, 0x27,
+                          (u8)entry->alpha, entry->scale);
+            spValue %= 10;
+        }
+        func_00115ad0(inheritedParent, H_Maestro_001120a0(2), spValue % 10 + 11, 32.0f + entry->x, entry->y, 0x27,
+                      (u8)entry->alpha, entry->scale);
+        pcId = work->partyIds[(row - 32) / 10];
+        scaled = datGetSp((s16)pcId) * 76;
+        barOffset = 76 - scaled / func_0016c670((s16)pcId);
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 0xd, 50.0f + entry->x, 2.0f + entry->y, (u8)entry->alpha,
+                      entry->scale);
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 0xc, 55.0f + entry->x, (2.0f + entry->y) - 1.0f,
+                      (u8)entry->alpha, entry->scale);
+        if (barOffset != 0) {
+            func_00113a30(entry->scale - 1.0f, 0xffffff00U, 56.0f + entry->x + (f32)(76 - barOffset),
+                          (2.0f + entry->y) - 1.0f, barOffset, 10);
+        }
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 0xa, 55.0f + entry->x, (2.0f + entry->y) - 1.0f,
+                      (u8)entry->alpha, entry->scale);
+        break;
+    case 33:
+    case 43:
+    case 53:
+    case 63:
+        level = datGetLevel(work->partyIds[(row - 32) / 10]);
+        if (level >= 10) {
+            func_00115ad0(inheritedParent, H_Maestro_001120a0(2), level / 10 + 11, entry->x, entry->y, 0x27,
+                          (u8)entry->alpha, entry->scale);
+            level %= 10;
+        }
+        func_00115ad0(inheritedParent, H_Maestro_001120a0(2), level % 10 + 11, 16.0f + entry->x, entry->y, 0x27,
+                      (u8)entry->alpha, entry->scale);
+        if ((datGetBadStatusNoDown(work->partyIds[(row - 32) / 10]) & 0x80000) != 0) {
+            icon = 0xe;
+        } else if ((datGetBadStatusNoDown(work->partyIds[(row - 32) / 10]) & 0x80) != 0) {
+            icon = 0xf;
+        } else {
+            switch (datGetPhysicalCondition(work->partyIds[(row - 32) / 10])) {
+            case 3:
+                icon = 2;
+                break;
+            case 4:
+                icon = 0;
+                break;
+            case 5:
+                icon = 1;
+                break;
+            default:
+                icon = -1;
+                break;
+            }
+        }
+        if (icon != -1) {
+            func_001159f0(inheritedParent, gCampScreenSprites[1], icon, 44.0f + entry->x, entry->y - 6.0f, (u8)entry->alpha,
+                          entry->scale);
+        }
+        break;
+    case 34:
+    case 44:
+    case 54:
+    case 64:
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 3, entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        break;
+    case 35:
+    case 45:
+    case 55:
+    case 65:
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 3, entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        break;
+    case 36:
+    case 46:
+    case 56:
+    case 66:
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 4, entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        break;
+    case 10:
+    case 11:
+    case 12:
+    case 13:
+    case 14:
+    case 15:
+    case 16:
+    case 17:
+    case 18:
+    case 19:
+    case 20:
+    case 21:
+        persona = datPersonaGetHeroPersona(row - 10);
+        highlighted = 0;
+        if (work->highlightedSlot == row - 10) {
+            highlighted = 1;
+        }
+        if (highlighted != 0) {
+            func_001159f0(inheritedParent, gCampScreenSprites[1], 8, (60.0f + entry->x) - 10.0f, 3.0f + entry->y,
+                          (u8)entry->alpha, entry->scale);
+        } else {
+            func_001159f0(inheritedParent, gCampScreenSprites[1], 7, (60.0f + entry->x) - 10.0f, 3.0f + entry->y,
+                          (u8)entry->alpha, entry->scale);
+        }
+        upgradable = 0;
+        consumable = func_00170e90(sCampSelectedConsumable);
+        if (dat0017bf70((u16)consumable->effectId) != 0) {
+            for (stat = 0; stat < 5; stat++) {
+                consumable = func_00170e90(sCampSelectedConsumable);
+                if (FUN_0017bfa0((u16)consumable->effectId, (u8)stat) != 0 &&
+                    (u8)datPersonaGetTotalStat(persona, (u16)stat) != 99) {
+                    upgradable = 1;
+                }
+            }
+        }
+        if (upgradable != 0) {
+            if (highlighted != 0) {
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x26, (19.0f + entry->x) - 10.0f, 9.0f + entry->y,
+                              (u8)entry->alpha, entry->scale);
+            } else {
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x25, (18.0f + entry->x) - 10.0f, 8.0f + entry->y,
+                              (u8)entry->alpha, entry->scale);
+            }
+        }
+        if (highlighted != 0) {
+            if (persona->level >= 10) {
+                func_001159f0(inheritedParent, H_Maestro_001120a0(1), persona->level / 10 + 11, (88.0f + entry->x) - 10.0f,
+                              11.0f + entry->y, (u8)entry->alpha, entry->scale);
+            }
+            func_001159f0(inheritedParent, H_Maestro_001120a0(1), persona->level % 10 + 11, (104.0f + entry->x) - 10.0f,
+                          11.0f + entry->y, (u8)entry->alpha, entry->scale);
+        } else {
+            if (persona->level >= 10) {
+                func_001159f0(inheritedParent, H_Maestro_001120a0(2), persona->level / 10 + 11, (88.0f + entry->x) - 10.0f,
+                              11.0f + entry->y, (u8)entry->alpha, entry->scale);
+            }
+            func_001159f0(inheritedParent, H_Maestro_001120a0(2), persona->level % 10 + 11, (104.0f + entry->x) - 10.0f,
+                          11.0f + entry->y, (u8)entry->alpha, entry->scale);
+        }
+        opacity = 255 - entry->alpha;
+        FUN_003b2cb0((130.0f + (f32)(s32)entry->x) - 10.0f, 10.0f + (f32)(s32)entry->y, 100.0f, opacity | 0xffffff00U, 10,
+                     1, func_00173220(persona->id), 0x10, 0);
+        break;
+    case 70:
+        func_001159f0(inheritedParent, gCampScreenSprites[2], 8, entry->x - 16.0f, entry->y, (u8)entry->alpha, entry->scale);
+        func_001159f0(inheritedParent, gCampScreenSprites[2], 1, entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        break;
+    case 71:
+        func_001159f0(inheritedParent, gCampScreenSprites[2], 8, entry->x - 16.0f, entry->y, (u8)entry->alpha, entry->scale);
+        func_001159f0(inheritedParent, gCampScreenSprites[2], 2, entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        break;
+    case 72:
+        func_001159f0(inheritedParent, gCampScreenSprites[2], 8, entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        func_001159f0(inheritedParent, gCampScreenSprites[2], 3, 16.0f + entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        break;
+    case 73:
+        func_001159f0(inheritedParent, gCampResources[13], 0, 246.0f + entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        func_001159f0(inheritedParent, gCampResources[13], 3, 322.0f + entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        func_001159f0(inheritedParent, gCampResources[13], 5, entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        break;
+    case 74:
+        func_001159f0(inheritedParent, gCampResources[13], 0, 32.0f + entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        func_001159f0(inheritedParent, gCampResources[13], 3, 108.0f + entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        break;
+    }
+}
+
+
+
+/* measured: FUN_00146710 nd 1346 -> 0 (3,548 bytes) with opt_loop_invariants on and opt_lifetimes on (alone they leave nd 9 and 14). The closing page: the blur strip records slide out to the
+ * left (the end pair moves by -100) and the list records slide in from the right (the start pair moves by +100); records
+ * past the visible count are deactivated. Every call keeps its own pair copy, declared first, then the shared position,
+ * then the rest in reverse call order (retail's stack slots rise with the call order). */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_00146710
+void FUN_00146710(CampEquipmentPanelWork* work)
+{
+    CampPair stripSlide0;
+    CampPair position;
+    CampPair listSlide25;
+    CampPair listSlide24;
+    CampPair listSlide23;
+    CampPair listSlide22;
+    CampPair listSlide21;
+    CampPair listSlide20;
+    CampPair listSlide19;
+    CampPair listSlide18;
+    CampPair listSlide17;
+    CampPair listSlide16;
+    CampPair stripSlide15;
+    CampPair stripSlide14;
+    CampPair rowSlide13;
+    CampPair rowSlide12;
+    CampPair rowSlide11;
+    CampPair rowSlide10;
+    CampPair rowSlide9;
+    CampPair stripSlide8;
+    CampPair stripSlide7;
+    CampPair stripSlide6;
+    CampPair stripSlide5;
+    CampPair stripSlide4;
+    CampPair stripSlide3;
+    CampPair stripSlide2;
+    CampPair stripSlide1;
+    f32 rowY;
+    s32 i;
+
+    position.x = 40.0f;
+    position.y = 12.0f;
+    stripSlide0 = position;
+    position.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[0], 0, 2, 2, stripSlide0, position, 0, 0, 100.0f, 0, 10);
+    position.x = 219.0f;
+    position.y = 27.0f;
+    stripSlide1 = position;
+    position.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[1], 0, 2, 2, stripSlide1, position, 0, 0, 100.0f, 0, 10);
+    position.x = 318.0f;
+    position.y = 27.0f;
+    stripSlide2 = position;
+    position.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[3], 0, 2, 2, stripSlide2, position, 0, 0, 100.0f, 0, 10);
+    position.x = 341.0f;
+    position.y = 27.0f;
+    stripSlide3 = position;
+    position.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 2, stripSlide3, position, 0, 0, 100.0f, 0, 10);
+    position.x = 484.0f;
+    position.y = 27.0f;
+    stripSlide4 = position;
+    position.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[5], 0, 2, 2, stripSlide4, position, 0, 0, 100.0f, 0, 10);
+    position.x = 507.0f;
+    position.y = 27.0f;
+    stripSlide5 = position;
+    position.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[6], 0, 2, 2, stripSlide5, position, 0, 0, 100.0f, 0, 10);
+    position.x = 227.0f;
+    position.y = 61.0f;
+    stripSlide6 = position;
+    position.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[7], 0, 2, 2, stripSlide6, position, 0, 0, 100.0f, 0, 10);
+    position.x = 247.0f;
+    position.y = 219.0f;
+    stripSlide7 = position;
+    position.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[8], 0, 2, 2, stripSlide7, position, 0, 0, 100.0f, 0, 10);
+    position.x = 558.0f;
+    position.y = 67.0f;
+    stripSlide8 = position;
+    position.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[30], 0, 2, 2, stripSlide8, position, 0, 0, 100.0f, 0, 10);
+    for (i = 0; i < 4; i++) {
+        if (i < work->visibleCount) {
+            rowY = 62.0f + (f32)(i * 85);
+            position.x = 65.0f;
+            position.y = rowY + 8.0f;
+            rowSlide9 = position;
+            position.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 30], 0, 2, 2, rowSlide9, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = rowY + 31.0f;
+            rowSlide10 = position;
+            position.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 31], 0, 2, 2, rowSlide10, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = rowY + 45.0f;
+            rowSlide11 = position;
+            position.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 32], 0, 2, 2, rowSlide11, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = rowY + 64.0f;
+            rowSlide12 = position;
+            position.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 33], 0, 2, 2, rowSlide12, position, 0, 0, 100.0f, 0, 10);
+            position.x = 14.0f;
+            position.y = rowY + 2.0f;
+            rowSlide13 = position;
+            position.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 34], 0, 2, 2, rowSlide13, position, 0, 0, 100.0f, 0, 10);
+            campEquipmentDrawItems(work)[i * 10 + 35].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 36].active = 0;
+        } else {
+            campEquipmentDrawItems(work)[i * 10 + 30].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 31].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 32].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 33].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 34].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 35].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 36].active = 0;
+        }
+    }
+    position.x = 62.0f;
+    position.y = 415.0f;
+    stripSlide14 = position;
+    position.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[70], 0, 2, 2, stripSlide14, position, 0, 0, 100.0f, 0, 10);
+    campEquipmentDrawItems(work)[71].active = 0;
+    position.x = 239.0f;
+    position.y = 415.0f;
+    stripSlide15 = position;
+    position.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[73], 0, 2, 2, stripSlide15, position, 0, 0, 100.0f, 0, 10);
+    position.x = 379.0f;
+    position.y = 12.0f;
+    listSlide16 = position;
+    listSlide16.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[0], 0, 2, 1, listSlide16, position, 0, 0, 100.0f, 0, 10);
+    position.x = 13.0f;
+    position.y = 27.0f;
+    listSlide17 = position;
+    listSlide17.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[1], 0, 2, 1, listSlide17, position, 0, 0, 100.0f, 0, 10);
+    position.x = 112.0f;
+    position.y = 27.0f;
+    listSlide18 = position;
+    listSlide18.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[2], 0, 2, 1, listSlide18, position, 0, 0, 100.0f, 0, 10);
+    position.x = 135.0f;
+    position.y = 27.0f;
+    listSlide19 = position;
+    listSlide19.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[3], 0, 2, 1, listSlide19, position, 0, 0, 100.0f, 0, 10);
+    position.x = 278.0f;
+    position.y = 27.0f;
+    listSlide20 = position;
+    listSlide20.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[4], 0, 2, 1, listSlide20, position, 0, 0, 100.0f, 0, 10);
+    position.x = 301.0f;
+    position.y = 27.0f;
+    listSlide21 = position;
+    listSlide21.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[5], 0, 2, 1, listSlide21, position, 0, 0, 100.0f, 0, 10);
+    for (i = 0; i < 4; i++) {
+        if (i <= work->visibleCount - 1) {
+            position.x = 30.0f;
+            position.y = 64.0f + (f32)(i * 85);
+            func_0018bc10(&work->statusBuffer[i + 10], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
+        } else {
+            work->statusBuffer[i + 10].active = 0;
+        }
+    }
+    position.x = 104.0f;
+    position.y = 61.0f;
+    listSlide22 = position;
+    listSlide22.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[20], 0, 2, 1, listSlide22, position, 0, 0, 100.0f, 0, 10);
+    position.x = 124.0f;
+    position.y = 219.0f;
+    listSlide23 = position;
+    listSlide23.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[21], 0, 2, 1, listSlide23, position, 0, 0, 100.0f, 0, 10);
+    position.x = 226.0f;
+    position.y = 415.0f;
+    listSlide24 = position;
+    listSlide24.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[31], 0, 2, 1, listSlide24, position, 0, 0, 100.0f, 0, 10);
+    position.x = 439.0f;
+    position.y = 415.0f;
+    listSlide25 = position;
+    listSlide25.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[32], 0, 2, 1, listSlide25, position, 0, 0, 100.0f, 0, 10);
+}
+#pragma pop
+
+
+
+
+/* measured: FUN_001474f0 nd 2651 -> 0 (3,572 bytes) with opt_loop_invariants on and opt_lifetimes on (as 00146710). The opening page: the blur strip records slide in from
+ * the left (the start pair moves by -100) and the list records from the right (the end pair moves by +100). */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_001474F0
+void FUN_001474f0(CampEquipmentPanelWork* work)
+{
+    CampPair stripSlide0;
+    CampPair position;
+    CampPair listSlide25;
+    CampPair listSlide24;
+    CampPair listSlide23;
+    CampPair listSlide22;
+    CampPair listSlide21;
+    CampPair listSlide20;
+    CampPair listSlide19;
+    CampPair listSlide18;
+    CampPair listSlide17;
+    CampPair listSlide16;
+    CampPair stripSlide15;
+    CampPair stripSlide14;
+    CampPair rowSlide13;
+    CampPair rowSlide12;
+    CampPair rowSlide11;
+    CampPair rowSlide10;
+    CampPair rowSlide9;
+    CampPair stripSlide8;
+    CampPair stripSlide7;
+    CampPair stripSlide6;
+    CampPair stripSlide5;
+    CampPair stripSlide4;
+    CampPair stripSlide3;
+    CampPair stripSlide2;
+    CampPair stripSlide1;
+    f32 rowY;
+    s32 i;
+
+    position.x = 40.0f;
+    position.y = 12.0f;
+    stripSlide0 = position;
+    stripSlide0.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[0], 0, 2, 1, stripSlide0, position, 0, 0, 100.0f, 0, 10);
+    position.x = 219.0f;
+    position.y = 27.0f;
+    stripSlide1 = position;
+    stripSlide1.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[1], 0, 2, 1, stripSlide1, position, 0, 0, 100.0f, 0, 10);
+    position.x = 318.0f;
+    position.y = 27.0f;
+    stripSlide2 = position;
+    stripSlide2.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[3], 0, 2, 1, stripSlide2, position, 0, 0, 100.0f, 0, 10);
+    position.x = 341.0f;
+    position.y = 27.0f;
+    stripSlide3 = position;
+    stripSlide3.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 1, stripSlide3, position, 0, 0, 100.0f, 0, 10);
+    position.x = 484.0f;
+    position.y = 27.0f;
+    stripSlide4 = position;
+    stripSlide4.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[5], 0, 2, 1, stripSlide4, position, 0, 0, 100.0f, 0, 10);
+    position.x = 507.0f;
+    position.y = 27.0f;
+    stripSlide5 = position;
+    stripSlide5.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[6], 0, 2, 1, stripSlide5, position, 0, 0, 100.0f, 0, 10);
+    position.x = 227.0f;
+    position.y = 61.0f;
+    stripSlide6 = position;
+    stripSlide6.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[7], 0, 2, 1, stripSlide6, position, 0, 0, 100.0f, 0, 10);
+    position.x = 247.0f;
+    position.y = 219.0f;
+    stripSlide7 = position;
+    stripSlide7.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[8], 0, 2, 1, stripSlide7, position, 0, 0, 100.0f, 0, 10);
+    position.x = 558.0f;
+    position.y = 67.0f;
+    stripSlide8 = position;
+    stripSlide8.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[30], 0, 2, 1, stripSlide8, position, 0, 0, 100.0f, 0, 10);
+    for (i = 0; i < 4; i++) {
+        if (i < work->visibleCount) {
+            rowY = 62.0f + (f32)(i * 85);
+            position.x = 65.0f;
+            position.y = rowY + 8.0f;
+            rowSlide9 = position;
+            rowSlide9.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 30], 0, 2, 1, rowSlide9, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = rowY + 31.0f;
+            rowSlide10 = position;
+            rowSlide10.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 31], 0, 2, 1, rowSlide10, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = rowY + 45.0f;
+            rowSlide11 = position;
+            rowSlide11.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 32], 0, 2, 1, rowSlide11, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = rowY + 64.0f;
+            rowSlide12 = position;
+            rowSlide12.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 33], 0, 2, 1, rowSlide12, position, 0, 0, 100.0f, 0, 10);
+            position.x = 14.0f;
+            position.y = rowY + 2.0f;
+            rowSlide13 = position;
+            rowSlide13.x += -100.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 34], 0, 2, 1, rowSlide13, position, 0, 0, 100.0f, 0, 10);
+            campEquipmentDrawItems(work)[i * 10 + 35].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 36].active = 0;
+        } else {
+            campEquipmentDrawItems(work)[i * 10 + 30].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 31].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 32].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 33].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 34].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 35].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 36].active = 0;
+        }
+    }
+    position.x = 62.0f;
+    position.y = 415.0f;
+    stripSlide14 = position;
+    stripSlide14.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[70], 0, 2, 1, stripSlide14, position, 0, 0, 100.0f, 0, 10);
+    campEquipmentDrawItems(work)[71].active = 0;
+    position.x = 239.0f;
+    position.y = 415.0f;
+    stripSlide15 = position;
+    stripSlide15.x += -100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[73], 0, 2, 1, stripSlide15, position, 0, 0, 100.0f, 0, 10);
+    position.x = 379.0f;
+    position.y = 12.0f;
+    listSlide16 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[0], 0, 2, 2, listSlide16, position, 0, 0, 100.0f, 0, 10);
+    position.x = 13.0f;
+    position.y = 27.0f;
+    listSlide17 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[1], 0, 2, 2, listSlide17, position, 0, 0, 100.0f, 0, 10);
+    position.x = 112.0f;
+    position.y = 27.0f;
+    listSlide18 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[2], 0, 2, 2, listSlide18, position, 0, 0, 100.0f, 0, 10);
+    position.x = 135.0f;
+    position.y = 27.0f;
+    listSlide19 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[3], 0, 2, 2, listSlide19, position, 0, 0, 100.0f, 0, 10);
+    position.x = 278.0f;
+    position.y = 27.0f;
+    listSlide20 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[4], 0, 2, 2, listSlide20, position, 0, 0, 100.0f, 0, 10);
+    position.x = 301.0f;
+    position.y = 27.0f;
+    listSlide21 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[5], 0, 2, 2, listSlide21, position, 0, 0, 100.0f, 0, 10);
+    for (i = 0; i < 4; i++) {
+        if (i <= work->visibleCount - 1) {
+            position.x = 30.0f;
+            position.y = 64.0f + (f32)(i * 85);
+            func_0018bc10(&work->statusBuffer[i + 10], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+        } else {
+            work->statusBuffer[i + 10].active = 0;
+        }
+    }
+    position.x = 104.0f;
+    position.y = 61.0f;
+    listSlide22 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[20], 0, 2, 2, listSlide22, position, 0, 0, 100.0f, 0, 10);
+    position.x = 124.0f;
+    position.y = 219.0f;
+    listSlide23 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[21], 0, 2, 2, listSlide23, position, 0, 0, 100.0f, 0, 10);
+    position.x = 226.0f;
+    position.y = 415.0f;
+    listSlide24 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[31], 0, 2, 2, listSlide24, position, 0, 0, 100.0f, 0, 10);
+    position.x = 439.0f;
+    position.y = 415.0f;
+    listSlide25 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->statusBuffer[32], 0, 2, 2, listSlide25, position, 0, 0, 100.0f, 0, 10);
+}
+#pragma pop
+
+
+
+
+typedef int bool;
+#ifndef UINT32_C
+#define UINT32_C(x) x##u
+#endif
+#ifndef UINT64_C
+#define UINT64_C(x) x##ull
+#endif
+extern void *memcpy(void *dst, const void *src, u32 size);
+extern const char D_005DBD00[];
+extern void* h_campUpdateSystemMenuTask(KwlnTask* task);
+#define h_campFrStatusCreatePersonaDrawTask FUN_00167f40_skill
+#define campDrawEquipmentDetailListAlt campDrawEquipmentDetailListAlt_148
+#define h_campUpdateSystemMenuTask h_campUpdateSystemMenuTask_148
+
+/* Camp retail slice 0x148000-0x14F7D0. */
+
+/* Ghidra's decompiler uses fixed-width aliases for the EE types. */
+typedef u8 undefined1;
+typedef u16 undefined2;
+typedef u32 undefined4;
+typedef u64 undefined8;
+
+extern u8* DAT_007cdf60_y5;
+#include "Main/datSocialLink.h"
+extern void h_campItemDestroyNewItemTask(KwlnTask* task);
+
+extern void campDrawEquipmentDetailListAlt(CampPair position, f32 alpha,
+                                           void* work, s32 fade);
+extern u32 FUN_00154F70();
+extern u32 FUN_00155710();
+extern u32 FUN_00156140();
+extern u32 FUN_00156E80();
+extern u32 FUN_00159900();
+extern u32 FUN_0017d830();
+// FUN_001482F0
+void h_campDrawStatusOverview(CampEquipmentPanelWork* work)
+{
+    CampPair overviewStart;
+    CampPair position;
+    CampPair confirmStart;
+    CampPair valueStart;
+    CampPair compareStart;
+    CampPair detailStart;
+    CampPair rowStart;
+    CampPair skillStart;
+    CampPair equippedStart;
+    CampPair levelStart;
+    CampPair arcanaStart;
+    CampPair heroStart;
+    s32 row;
+    /* The other panel phases slide the X origin; this phase adds zero (0014832c-00148338). */
+    f32 startOffsetX = 0.0f;
+
+    position.x = 379.0f;
+    position.y = 12.0f;
+    overviewStart = position;
+    overviewStart.x += startOffsetX;
+    func_0018bc10(&work->statusBuffer[0], 0, 2, 2, overviewStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 13.0f;
+    position.y = 27.0f;
+    heroStart = position;
+    heroStart.x += startOffsetX;
+    func_0018bc10(&work->statusBuffer[1], 0, 2, 2, heroStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 112.0f;
+    position.y = 27.0f;
+    arcanaStart = position;
+    arcanaStart.x += startOffsetX;
+    func_0018bc10(&work->statusBuffer[2], 0, 2, 2, arcanaStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 135.0f;
+    position.y = 27.0f;
+    levelStart = position;
+    levelStart.x += startOffsetX;
+    func_0018bc10(&work->statusBuffer[3], 0, 2, 2, levelStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 278.0f;
+    position.y = 27.0f;
+    equippedStart = position;
+    equippedStart.x += startOffsetX;
+    func_0018bc10(&work->statusBuffer[4], 0, 2, 2, equippedStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 301.0f;
+    position.y = 27.0f;
+    skillStart = position;
+    skillStart.x += startOffsetX;
+    func_0018bc10(&work->statusBuffer[5], 0, 2, 2, skillStart, position, 0, 0, 100.0f, 0, 10);
+    for (row = 0; row < 4; row++) {
+        if (row <= work->visibleCount - 1) {
+            position.x = 30.0f;
+            position.y = 64.0f + (f32)(row * 85);
+            rowStart = position;
+            rowStart.x += startOffsetX;
+            func_0018bc10(&work->statusBuffer[row + 10], 0, 2, 2, rowStart, position, 0, 0, 100.0f, 0, 10);
+        } else {
+            CampMenuDrawItem* item = &work->statusBuffer[row];
+            item[10].active = 0;
+        }
+    }
+    position.x = 104.0f;
+    position.y = 61.0f;
+    detailStart = position;
+    detailStart.x += startOffsetX;
+    func_0018bc10(&work->statusBuffer[20], 0, 2, 2, detailStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 124.0f;
+    position.y = 219.0f;
+    compareStart = position;
+    compareStart.x += startOffsetX;
+    func_0018bc10(&work->statusBuffer[21], 0, 2, 2, compareStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 226.0f;
+    position.y = 415.0f;
+    valueStart = position;
+    valueStart.x += startOffsetX;
+    func_0018bc10(&work->statusBuffer[31], 0, 2, 2, valueStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 439.0f;
+    position.y = 415.0f;
+    confirmStart = position;
+    confirmStart.x += startOffsetX;
+    func_0018bc10(&work->statusBuffer[32], 0, 2, 2, confirmStart, position, 0, 0, 100.0f, 0, 10);
+}
+// FUN_00148880
+void h_campDrawListEntry(const CampMenuDrawItem* item, s32 type, CampEquipmentPanelWork* work)
+{
+    enum { CAMP_EQUIPMENT_HINT_ATLAS = 13 };
+    // Sprite draws ignore a0. Retail forwards inherited $s0 at 00148944 and 00148b34.
+    MaestroRenderNode* inheritedParent;
+
+    switch (type) {
+    case 0:
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x2c,
+                     item->x, item->y, (u8)item->alpha, item->scale);
+        break;
+    case 1:
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x21,
+                     item->x, item->y, (u8)item->alpha, item->scale);
+        break;
+    case 2:
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x24,
+                     item->x, item->y, (u8)item->alpha, item->scale);
+        break;
+    case 3:
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x28,
+                     item->x, item->y, (u8)item->alpha, item->scale);
+        break;
+    case 4:
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x24,
+                     item->x, item->y, (u8)item->alpha, item->scale);
+        break;
+    case 5:
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x23,
+                     item->x, item->y, (u8)item->alpha, item->scale);
+        break;
+    case 10:
+    case 11:
+    case 12:
+    case 13:
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 5,
+                     item->x, item->y, (u8)item->alpha, item->scale);
+        break;
+    case 20:
+        FUN_0013e710(item->position, item->scale, work->equipmentListAlt, item->alpha);
+        break;
+    case 21:
+        break;
+    case 31:
+        func_001159f0(inheritedParent, gCampScreenSprites[2], 8,
+                     item->x, item->y, (u8)item->alpha, item->scale);
+        func_001159f0(inheritedParent, gCampScreenSprites[2], 4,
+                     16.0f + item->x, item->y, (u8)item->alpha, item->scale);
+        break;
+    case 32:
+        func_001159f0(inheritedParent, gCampResources[CAMP_EQUIPMENT_HINT_ATLAS], 5,
+                     20.0f + item->x, item->y, (u8)item->alpha, item->scale);
+        func_001159f0(inheritedParent, gCampResources[CAMP_EQUIPMENT_HINT_ATLAS], 9,
+                     97.0f + item->x, (389.0f + item->y) - 415.0f,
+                     (u8)item->alpha, item->scale);
+        func_001159f0(inheritedParent, gCampResources[CAMP_EQUIPMENT_HINT_ATLAS], 3,
+                     122.0f + item->x, item->y, (u8)item->alpha, item->scale);
+        break;
+    default:
+        break;
+    }
+}
+
+/* measured: h_campDrawStatusComparison nd 28 -> 0 (2,772 bytes) with opt_loop_invariants on. The comparison
+ * page: the status records slide out to the left (the end pair moves by -100) and the Social Link records slide in from
+ * the right (the start pair moves by +100), records past the visible count are deactivated. Every slide keeps its own
+ * pair copy, declared first, then the shared position, then the rest in reverse call order (retail's stack slots rise
+ * with the call order). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00148C10
+void h_campDrawStatusComparison(CampEquipmentPanelWork* work)
+{
+    CampPair statusSlide0;
+    CampPair position;
+    CampPair itemSlide21;
+    CampPair itemSlide20;
+    CampPair itemSlide19;
+    CampPair itemSlide18;
+    CampPair itemSlide17;
+    CampPair itemSlide16;
+    CampPair itemSlide15;
+    CampPair itemSlide14;
+    CampPair itemSlide13;
+    CampPair itemSlide12;
+    CampPair itemSlide11;
+    CampPair statusSlide10;
+    CampPair statusSlide9;
+    CampPair statusSlide8;
+    CampPair statusSlide7;
+    CampPair statusSlide6;
+    CampPair statusSlide5;
+    CampPair statusSlide4;
+    CampPair statusSlide3;
+    CampPair statusSlide2;
+    CampPair statusSlide1;
+    f32 rowY;
+    s32 i;
+
+    position.x = 379.0f;
+    position.y = 12.0f;
+    statusSlide0 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[0], 0, 2, 2, statusSlide0, position, 0, 0, 100.0f, 0, 10);
+    position.x = 13.0f;
+    position.y = 27.0f;
+    statusSlide1 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[1], 0, 2, 2, statusSlide1, position, 0, 0, 100.0f, 0, 10);
+    position.x = 112.0f;
+    position.y = 27.0f;
+    statusSlide2 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[2], 0, 2, 2, statusSlide2, position, 0, 0, 100.0f, 0, 10);
+    position.x = 135.0f;
+    position.y = 27.0f;
+    statusSlide3 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[3], 0, 2, 2, statusSlide3, position, 0, 0, 100.0f, 0, 10);
+    position.x = 278.0f;
+    position.y = 27.0f;
+    statusSlide4 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[4], 0, 2, 2, statusSlide4, position, 0, 0, 100.0f, 0, 10);
+    position.x = 301.0f;
+    position.y = 27.0f;
+    statusSlide5 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[5], 0, 2, 2, statusSlide5, position, 0, 0, 100.0f, 0, 10);
+    for (i = 0; i < 4; i++) {
+        if (i <= work->visibleCount - 1) {
+            position.x = 30.0f;
+            position.y = 64.0f + (f32)(i * 85);
+            statusSlide6 = position;
+            position.x += -100.0f;
+            func_0018bc10(&work->statusBuffer[i + 10], 0, 2, 2, statusSlide6, position, 0, 0, 100.0f, 0, 10);
+        } else {
+            work->statusBuffer[i + 10].active = 0;
+        }
+    }
+    position.x = 104.0f;
+    position.y = 61.0f;
+    statusSlide7 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[20], 0, 2, 2, statusSlide7, position, 0, 0, 100.0f, 0, 10);
+    position.x = 124.0f;
+    position.y = 219.0f;
+    statusSlide8 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[21], 0, 2, 2, statusSlide8, position, 0, 0, 100.0f, 0, 10);
+    position.x = 226.0f;
+    position.y = 415.0f;
+    statusSlide9 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[31], 0, 2, 2, statusSlide9, position, 0, 0, 100.0f, 0, 10);
+    position.x = 439.0f;
+    position.y = 415.0f;
+    statusSlide10 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[32], 0, 2, 2, statusSlide10, position, 0, 0, 100.0f, 0, 10);
+    position.x = 381.0f;
+    position.y = 12.0f;
+    itemSlide11 = position;
+    itemSlide11.x += 100.0f;
+    func_0018bc10(&work->items[0], 0, 2, 1, itemSlide11, position, 0, 0, 100.0f, 0, 10);
+    position.x = 13.0f;
+    position.y = 27.0f;
+    itemSlide12 = position;
+    itemSlide12.x += 100.0f;
+    func_0018bc10(&work->items[1], 0, 2, 1, itemSlide12, position, 0, 0, 100.0f, 0, 10);
+    position.x = 112.0f;
+    position.y = 27.0f;
+    itemSlide13 = position;
+    itemSlide13.x += 100.0f;
+    func_0018bc10(&work->items[2], 0, 2, 1, itemSlide13, position, 0, 0, 100.0f, 0, 10);
+    position.x = 135.0f;
+    position.y = 27.0f;
+    itemSlide14 = position;
+    itemSlide14.x += 100.0f;
+    func_0018bc10(&work->items[3], 0, 2, 1, itemSlide14, position, 0, 0, 100.0f, 0, 10);
+    position.x = 273.0f;
+    position.y = 27.0f;
+    itemSlide15 = position;
+    itemSlide15.x += 100.0f;
+    func_0018bc10(&work->items[4], 0, 2, 1, itemSlide15, position, 0, 0, 100.0f, 0, 10);
+    position.x = 301.0f;
+    position.y = 27.0f;
+    itemSlide16 = position;
+    itemSlide16.x += 100.0f;
+    func_0018bc10(&work->items[5], 0, 2, 1, itemSlide16, position, 0, 0, 100.0f, 0, 10);
+    for (i = 0; i < 4; i++) {
+        if (i <= work->visibleCount - 1) {
+            position.x = 610.0f;
+            position.y = 64.0f + (f32)(i * 85);
+            itemSlide17 = position;
+            itemSlide17.x += 100.0f;
+            func_0018bc10(&work->items[i + 10], 0, 2, 1, itemSlide17, position, 0, 0, 100.0f, 0, 10);
+        } else {
+            work->items[i + 10].active = 0;
+        }
+    }
+    position.x = 47.0f;
+    position.y = 61.0f;
+    itemSlide18 = position;
+    itemSlide18.x += 100.0f;
+    func_0018bc10(&work->items[20], 0, 2, 1, itemSlide18, position, 0, 0, 100.0f, 0, 10);
+    position.x = 67.0f;
+    position.y = 219.0f;
+    itemSlide19 = position;
+    itemSlide19.x += 100.0f;
+    func_0018bc10(&work->items[21], 0, 2, 1, itemSlide19, position, 0, 0, 100.0f, 0, 10);
+    position.x = 226.0f;
+    position.y = 415.0f;
+    itemSlide20 = position;
+    itemSlide20.x += 100.0f;
+    func_0018bc10(&work->items[30], 0, 2, 1, itemSlide20, position, 0, 0, 100.0f, 0, 10);
+    position.x = 561.0f;
+    position.y = 415.0f;
+    itemSlide21 = position;
+    itemSlide21.x += 100.0f;
+    func_0018bc10(&work->items[31], 0, 2, 1, itemSlide21, position, 0, 0, 100.0f, 0, 10);
+}
+#pragma pop
+#undef spe8
+#undef spe0
+#undef spd8
+#undef spd0
+#undef spc8
+#undef spc0
+#undef spb8
+#undef spb0
+#undef spa8
+#undef spa0
+#undef sp98
+#undef sp90
+#undef sp88
+#undef sp80
+#undef sp78
+#undef sp70
+#undef sp68
+#undef sp60
+#undef sp58
+#undef sp50
+#undef sp48
+#undef start
+/* measured: h_campDrawPersonaOverview nd 2626 -> 0 (3,488 bytes) with opt_loop_invariants on and opt_lifetimes on (alone they
+ * leave nd 9 and 14). The overview page: the blur strip
+ * records slide in from the right (the start pair moves by +100) with the card rows drawn at their own position (frame
+ * values 7..10, the last row 9..10 with its alpha cleared first), and the Social Link list slides out to the left (the
+ * end pair moves by -100); records past the visible count are deactivated. Every slide keeps its own pair copy, declared
+ * first, then the shared position, then the rest in reverse call order (retail's stack slots rise with the call order). */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_001496F0
+void h_campDrawPersonaOverview(CampEquipmentPanelWork* work)
+{
+    CampPair stripSlide0;
+    CampPair position;
+    CampPair itemSlide21;
+    CampPair itemSlide20;
+    CampPair itemSlide19;
+    CampPair itemSlide18;
+    CampPair itemSlide17;
+    CampPair itemSlide16;
+    CampPair itemSlide15;
+    CampPair itemSlide14;
+    CampPair itemSlide13;
+    CampPair itemSlide12;
+    CampPair itemSlide11;
+    CampPair stripSlide10;
+    CampPair stripSlide9;
+    CampPair stripSlide8;
+    CampPair stripSlide7;
+    CampPair stripSlide6;
+    CampPair stripSlide5;
+    CampPair stripSlide4;
+    CampPair stripSlide3;
+    CampPair stripSlide2;
+    CampPair stripSlide1;
+    f32 rowY;
+    s32 i;
+
+    position.x = 40.0f;
+    position.y = 12.0f;
+    stripSlide0 = position;
+    stripSlide0.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[0], 0, 2, 1, stripSlide0, position, 0, 0, 100.0f, 0, 10);
+    position.x = 219.0f;
+    position.y = 27.0f;
+    stripSlide1 = position;
+    stripSlide1.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[1], 0, 2, 1, stripSlide1, position, 0, 0, 100.0f, 0, 10);
+    position.x = 318.0f;
+    position.y = 27.0f;
+    stripSlide2 = position;
+    stripSlide2.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[3], 0, 2, 1, stripSlide2, position, 0, 0, 100.0f, 0, 10);
+    position.x = 341.0f;
+    position.y = 27.0f;
+    stripSlide3 = position;
+    stripSlide3.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 1, stripSlide3, position, 0, 0, 100.0f, 0, 10);
+    position.x = 484.0f;
+    position.y = 27.0f;
+    stripSlide4 = position;
+    stripSlide4.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[5], 0, 2, 1, stripSlide4, position, 0, 0, 100.0f, 0, 10);
+    position.x = 507.0f;
+    position.y = 27.0f;
+    stripSlide5 = position;
+    stripSlide5.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[6], 0, 2, 1, stripSlide5, position, 0, 0, 100.0f, 0, 10);
+    position.x = 227.0f;
+    position.y = 61.0f;
+    stripSlide6 = position;
+    stripSlide6.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[7], 0, 2, 1, stripSlide6, position, 0, 0, 100.0f, 0, 10);
+    position.x = 247.0f;
+    position.y = 219.0f;
+    stripSlide7 = position;
+    stripSlide7.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[8], 0, 2, 1, stripSlide7, position, 0, 0, 100.0f, 0, 10);
+    position.x = 558.0f;
+    position.y = 67.0f;
+    stripSlide8 = position;
+    stripSlide8.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[30], 0, 2, 1, stripSlide8, position, 0, 0, 100.0f, 0, 10);
+    for (i = 0; i < 4; i++) {
+        if (i < work->visibleCount) {
+            rowY = 62.0f + (f32)(i * 85);
+            position.x = 65.0f;
+            position.y = rowY + 8.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 30], 0, 2, 1, position, position, 0, 0, 100.0f, 7, 10);
+            position.x = 65.0f;
+            position.y = rowY + 31.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 31], 0, 2, 1, position, position, 0, 0, 100.0f, 7, 10);
+            position.x = 65.0f;
+            position.y = rowY + 45.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 32], 0, 2, 1, position, position, 0, 0, 100.0f, 7, 10);
+            position.x = 65.0f;
+            position.y = rowY + 64.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 33], 0, 2, 1, position, position, 0, 0, 100.0f, 7, 10);
+            position.x = 14.0f;
+            position.y = rowY + 2.0f;
+            campEquipmentDrawItems(work)[i * 10 + 34].alpha = 0;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 34], 0, 2, 0, position, position, 0, 0, 100.0f, 9, 10);
+            campEquipmentDrawItems(work)[i * 10 + 35].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 36].active = 0;
+        } else {
+            campEquipmentDrawItems(work)[i * 10 + 30].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 31].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 32].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 33].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 34].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 35].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 36].active = 0;
+        }
+    }
+    position.x = 62.0f;
+    position.y = 415.0f;
+    stripSlide9 = position;
+    stripSlide9.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[70], 0, 2, 1, stripSlide9, position, 0, 0, 100.0f, 0, 10);
+    campEquipmentDrawItems(work)[71].active = 0;
+    position.x = 239.0f;
+    position.y = 415.0f;
+    stripSlide10 = position;
+    stripSlide10.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[73], 0, 2, 1, stripSlide10, position, 0, 0, 100.0f, 0, 10);
+    position.x = 381.0f;
+    position.y = 12.0f;
+    itemSlide11 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->items[0], 0, 2, 2, itemSlide11, position, 0, 0, 100.0f, 0, 10);
+    position.x = 13.0f;
+    position.y = 27.0f;
+    itemSlide12 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->items[1], 0, 2, 2, itemSlide12, position, 0, 0, 100.0f, 0, 10);
+    position.x = 112.0f;
+    position.y = 27.0f;
+    itemSlide13 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->items[2], 0, 2, 2, itemSlide13, position, 0, 0, 100.0f, 0, 10);
+    position.x = 135.0f;
+    position.y = 27.0f;
+    itemSlide14 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->items[3], 0, 2, 2, itemSlide14, position, 0, 0, 100.0f, 0, 10);
+    position.x = 273.0f;
+    position.y = 27.0f;
+    itemSlide15 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->items[4], 0, 2, 2, itemSlide15, position, 0, 0, 100.0f, 0, 10);
+    position.x = 301.0f;
+    position.y = 27.0f;
+    itemSlide16 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->items[5], 0, 2, 2, itemSlide16, position, 0, 0, 100.0f, 0, 10);
+    for (i = 0; i < 4; i++) {
+        if (i <= work->visibleCount - 1) {
+            position.x = 610.0f;
+            position.y = 64.0f + (f32)(i * 85);
+            itemSlide17 = position;
+            position.x = -45.0f;
+            work->items[i + 10].alpha = 0;
+            func_0018bc10(&work->items[i + 10], 0, 2, 0, itemSlide17, position, 0, 0, 100.0f, 0, 8);
+        } else {
+            work->items[i + 10].active = 0;
+        }
+    }
+    position.x = 47.0f;
+    position.y = 61.0f;
+    itemSlide18 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->items[20], 0, 2, 2, itemSlide18, position, 0, 0, 100.0f, 0, 10);
+    position.x = 67.0f;
+    position.y = 219.0f;
+    itemSlide19 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->items[21], 0, 2, 2, itemSlide19, position, 0, 0, 100.0f, 0, 10);
+    position.x = 226.0f;
+    position.y = 415.0f;
+    itemSlide20 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->items[30], 0, 2, 2, itemSlide20, position, 0, 0, 100.0f, 0, 10);
+    position.x = 561.0f;
+    position.y = 415.0f;
+    itemSlide21 = position;
+    position.x += -100.0f;
+    func_0018bc10(&work->items[31], 0, 2, 2, itemSlide21, position, 0, 0, 100.0f, 0, 10);
+}
+#pragma pop
+
+/* measured: h_campDrawPersonaEquipment nd 2733 -> 0 (3,452 bytes) with opt_loop_invariants on and opt_lifetimes on (alone they
+ * leave nd 9 and 15). Mirror of the overview page: the blur strip records slide in from the left (the end pair moves by
+ * +100), the card rows are drawn at their own position (frames 0..4, the last row 0..2), and the Social Link list slides
+ * out to the right; the list-row start pair is the row origin minus the origin x. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_0014A490
+void h_campDrawPersonaEquipment(CampEquipmentPanelWork* work)
+{
+    CampPair stripSlide0;
+    CampPair position;
+    CampPair itemSlide21;
+    CampPair itemSlide20;
+    CampPair itemSlide19;
+    CampPair itemSlide18;
+    CampPair itemSlide17;
+    CampPair itemSlide16;
+    CampPair itemSlide15;
+    CampPair itemSlide14;
+    CampPair itemSlide13;
+    CampPair itemSlide12;
+    CampPair itemSlide11;
+    CampPair stripSlide10;
+    CampPair stripSlide9;
+    CampPair stripSlide8;
+    CampPair stripSlide7;
+    CampPair stripSlide6;
+    CampPair stripSlide5;
+    CampPair stripSlide4;
+    CampPair stripSlide3;
+    CampPair stripSlide2;
+    CampPair stripSlide1;
+    f32 rowY;
+    s32 i;
+
+    position.x = 40.0f;
+    position.y = 12.0f;
+    stripSlide0 = position;
+    position.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[0], 0, 2, 2, stripSlide0, position, 0, 0, 100.0f, 0, 10);
+    position.x = 219.0f;
+    position.y = 27.0f;
+    stripSlide1 = position;
+    position.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[1], 0, 2, 2, stripSlide1, position, 0, 0, 100.0f, 0, 10);
+    position.x = 318.0f;
+    position.y = 27.0f;
+    stripSlide2 = position;
+    position.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[3], 0, 2, 2, stripSlide2, position, 0, 0, 100.0f, 0, 10);
+    position.x = 341.0f;
+    position.y = 27.0f;
+    stripSlide3 = position;
+    position.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 2, stripSlide3, position, 0, 0, 100.0f, 0, 10);
+    position.x = 484.0f;
+    position.y = 27.0f;
+    stripSlide4 = position;
+    position.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[5], 0, 2, 2, stripSlide4, position, 0, 0, 100.0f, 0, 10);
+    position.x = 507.0f;
+    position.y = 27.0f;
+    stripSlide5 = position;
+    position.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[6], 0, 2, 2, stripSlide5, position, 0, 0, 100.0f, 0, 10);
+    position.x = 227.0f;
+    position.y = 61.0f;
+    stripSlide6 = position;
+    position.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[7], 0, 2, 2, stripSlide6, position, 0, 0, 100.0f, 0, 10);
+    position.x = 247.0f;
+    position.y = 219.0f;
+    stripSlide7 = position;
+    position.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[8], 0, 2, 2, stripSlide7, position, 0, 0, 100.0f, 0, 10);
+    position.x = 558.0f;
+    position.y = 67.0f;
+    stripSlide8 = position;
+    position.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[30], 0, 2, 2, stripSlide8, position, 0, 0, 100.0f, 0, 10);
+    for (i = 0; i < 4; i++) {
+        if (i < work->visibleCount) {
+            rowY = 62.0f + (f32)(i * 85);
+            position.x = 65.0f;
+            position.y = rowY + 8.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 30], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 4);
+            position.x = 65.0f;
+            position.y = rowY + 31.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 31], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 4);
+            position.x = 65.0f;
+            position.y = rowY + 45.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 32], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 4);
+            position.x = 65.0f;
+            position.y = rowY + 64.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 33], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 4);
+            position.x = 14.0f;
+            position.y = rowY + 2.0f;
+            func_0018bc10(&campEquipmentDrawItems(work)[i * 10 + 34], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 2);
+            campEquipmentDrawItems(work)[i * 10 + 35].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 36].active = 0;
+        } else {
+            campEquipmentDrawItems(work)[i * 10 + 30].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 31].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 32].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 33].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 34].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 35].active = 0;
+            campEquipmentDrawItems(work)[i * 10 + 36].active = 0;
+        }
+    }
+    position.x = 62.0f;
+    position.y = 415.0f;
+    stripSlide9 = position;
+    position.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[70], 0, 2, 2, stripSlide9, position, 0, 0, 100.0f, 0, 10);
+    campEquipmentDrawItems(work)[71].active = 0;
+    position.x = 239.0f;
+    position.y = 415.0f;
+    stripSlide10 = position;
+    position.x += 100.0f;
+    func_0018bc10(&campEquipmentDrawItems(work)[73], 0, 2, 2, stripSlide10, position, 0, 0, 100.0f, 0, 10);
+    position.x = 381.0f;
+    position.y = 12.0f;
+    itemSlide11 = position;
+    itemSlide11.x += -100.0f;
+    func_0018bc10(&work->items[0], 0, 2, 1, itemSlide11, position, 0, 0, 100.0f, 0, 10);
+    position.x = 13.0f;
+    position.y = 27.0f;
+    itemSlide12 = position;
+    itemSlide12.x += -100.0f;
+    func_0018bc10(&work->items[1], 0, 2, 1, itemSlide12, position, 0, 0, 100.0f, 0, 10);
+    position.x = 112.0f;
+    position.y = 27.0f;
+    itemSlide13 = position;
+    itemSlide13.x += -100.0f;
+    func_0018bc10(&work->items[2], 0, 2, 1, itemSlide13, position, 0, 0, 100.0f, 0, 10);
+    position.x = 135.0f;
+    position.y = 27.0f;
+    itemSlide14 = position;
+    itemSlide14.x += -100.0f;
+    func_0018bc10(&work->items[3], 0, 2, 1, itemSlide14, position, 0, 0, 100.0f, 0, 10);
+    position.x = 273.0f;
+    position.y = 27.0f;
+    itemSlide15 = position;
+    itemSlide15.x += -100.0f;
+    func_0018bc10(&work->items[4], 0, 2, 1, itemSlide15, position, 0, 0, 100.0f, 0, 10);
+    position.x = 301.0f;
+    position.y = 27.0f;
+    itemSlide16 = position;
+    itemSlide16.x += -100.0f;
+    func_0018bc10(&work->items[5], 0, 2, 1, itemSlide16, position, 0, 0, 100.0f, 0, 10);
+    for (i = 0; i < 4; i++) {
+        if (i <= work->visibleCount - 1) {
+            position.x = 610.0f;
+            position.y = 64.0f + (f32)(i * 85);
+            itemSlide17 = position;
+            itemSlide17.x -= 610.0f;
+            work->items[i + 10].alpha = 0;
+            func_0018bc10(&work->items[i + 10], 0, 2, 0, itemSlide17, position, 0, 0, 100.0f, 0, 10);
+        } else {
+            work->items[i + 10].active = 0;
+        }
+    }
+    position.x = 47.0f;
+    position.y = 61.0f;
+    itemSlide18 = position;
+    itemSlide18.x += -100.0f;
+    func_0018bc10(&work->items[20], 0, 2, 1, itemSlide18, position, 0, 0, 100.0f, 0, 10);
+    position.x = 67.0f;
+    position.y = 219.0f;
+    itemSlide19 = position;
+    itemSlide19.x += -100.0f;
+    func_0018bc10(&work->items[21], 0, 2, 1, itemSlide19, position, 0, 0, 100.0f, 0, 10);
+    position.x = 226.0f;
+    position.y = 415.0f;
+    itemSlide20 = position;
+    itemSlide20.x += -100.0f;
+    func_0018bc10(&work->items[30], 0, 2, 1, itemSlide20, position, 0, 0, 100.0f, 0, 10);
+    position.x = 561.0f;
+    position.y = 415.0f;
+    itemSlide21 = position;
+    itemSlide21.x += -100.0f;
+    func_0018bc10(&work->items[31], 0, 2, 1, itemSlide21, position, 0, 0, 100.0f, 0, 10);
+}
+#pragma pop
+
+/* measured: h_campDrawPersonaList nd 2051 -> 0 (2,764 bytes) with opt_loop_invariants on (without it nd 9). Each
+ * slide-in call keeps its own start pair, declared first, then the shared end pair, then the rest in reverse call order
+ * (retail's stack slots rise with the call order). The status records slide in from the left and the item records from
+ * the right. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0014B210
+void h_campDrawPersonaList(CampEquipmentPanelWork* work)
+{
+    CampPair statusStart0;
+    CampPair position;
+    CampPair itemStart31;
+    CampPair itemStart30;
+    CampPair itemStart21;
+    CampPair itemStart20;
+    CampPair itemRowStart;
+    CampPair itemStart5;
+    CampPair itemStart4;
+    CampPair itemStart3;
+    CampPair itemStart2;
+    CampPair itemStart1;
+    CampPair itemStart0;
+    CampPair statusStart32;
+    CampPair statusStart31;
+    CampPair statusStart21;
+    CampPair statusStart20;
+    CampPair statusRowStart;
+    CampPair statusStart5;
+    CampPair statusStart4;
+    CampPair statusStart3;
+    CampPair statusStart2;
+    CampPair statusStart1;
+    s32 i;
+
+    position.x = 379.0f;
+    position.y = 12.0f;
+    statusStart0 = position;
+    statusStart0.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[0], 0, 2, 1, statusStart0, position, 0, 0, 100.0f, 0, 10);
+    position.x = 13.0f;
+    position.y = 27.0f;
+    statusStart1 = position;
+    statusStart1.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[1], 0, 2, 1, statusStart1, position, 0, 0, 100.0f, 0, 10);
+    position.x = 112.0f;
+    position.y = 27.0f;
+    statusStart2 = position;
+    statusStart2.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[2], 0, 2, 1, statusStart2, position, 0, 0, 100.0f, 0, 10);
+    position.x = 135.0f;
+    position.y = 27.0f;
+    statusStart3 = position;
+    statusStart3.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[3], 0, 2, 1, statusStart3, position, 0, 0, 100.0f, 0, 10);
+    position.x = 278.0f;
+    position.y = 27.0f;
+    statusStart4 = position;
+    statusStart4.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[4], 0, 2, 1, statusStart4, position, 0, 0, 100.0f, 0, 10);
+    position.x = 301.0f;
+    position.y = 27.0f;
+    statusStart5 = position;
+    statusStart5.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[5], 0, 2, 1, statusStart5, position, 0, 0, 100.0f, 0, 10);
+    for (i = 0; i < 4; i++) {
+        if (i <= work->visibleCount - 1) {
+            position.x = 30.0f;
+            position.y = 64.0f + (f32)(i * 85);
+            statusRowStart = position;
+            statusRowStart.x += -100.0f;
+            func_0018bc10(&work->statusBuffer[i + 10], 0, 2, 1, statusRowStart, position, 0, 0, 100.0f, 0, 10);
+        } else {
+            work->statusBuffer[i + 10].active = 0;
+        }
+    }
+    position.x = 104.0f;
+    position.y = 61.0f;
+    statusStart20 = position;
+    statusStart20.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[20], 0, 2, 1, statusStart20, position, 0, 0, 100.0f, 0, 10);
+    position.x = 124.0f;
+    position.y = 219.0f;
+    statusStart21 = position;
+    statusStart21.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[21], 0, 2, 1, statusStart21, position, 0, 0, 100.0f, 0, 10);
+    position.x = 226.0f;
+    position.y = 415.0f;
+    statusStart31 = position;
+    statusStart31.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[31], 0, 2, 1, statusStart31, position, 0, 0, 100.0f, 0, 10);
+    position.x = 439.0f;
+    position.y = 415.0f;
+    statusStart32 = position;
+    statusStart32.x += -100.0f;
+    func_0018bc10(&work->statusBuffer[32], 0, 2, 1, statusStart32, position, 0, 0, 100.0f, 0, 10);
+    position.x = 381.0f;
+    position.y = 12.0f;
+    itemStart0 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->items[0], 0, 2, 2, itemStart0, position, 0, 0, 100.0f, 0, 10);
+    position.x = 13.0f;
+    position.y = 27.0f;
+    itemStart1 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->items[1], 0, 2, 2, itemStart1, position, 0, 0, 100.0f, 0, 10);
+    position.x = 112.0f;
+    position.y = 27.0f;
+    itemStart2 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->items[2], 0, 2, 2, itemStart2, position, 0, 0, 100.0f, 0, 10);
+    position.x = 135.0f;
+    position.y = 27.0f;
+    itemStart3 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->items[3], 0, 2, 2, itemStart3, position, 0, 0, 100.0f, 0, 10);
+    position.x = 273.0f;
+    position.y = 27.0f;
+    itemStart4 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->items[4], 0, 2, 2, itemStart4, position, 0, 0, 100.0f, 0, 10);
+    position.x = 301.0f;
+    position.y = 27.0f;
+    itemStart5 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->items[5], 0, 2, 2, itemStart5, position, 0, 0, 100.0f, 0, 10);
+    for (i = 0; i < 4; i++) {
+        if (i <= work->visibleCount - 1) {
+            position.x = 610.0f;
+            position.y = 64.0f + (f32)(i * 85);
+            itemRowStart = position;
+            position.x += 100.0f;
+            func_0018bc10(&work->items[i + 10], 0, 2, 2, itemRowStart, position, 0, 0, 100.0f, 0, 10);
+        } else {
+            work->items[i + 10].active = 0;
+        }
+    }
+    position.x = 47.0f;
+    position.y = 61.0f;
+    itemStart20 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->items[20], 0, 2, 2, itemStart20, position, 0, 0, 100.0f, 0, 10);
+    position.x = 67.0f;
+    position.y = 219.0f;
+    itemStart21 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->items[21], 0, 2, 2, itemStart21, position, 0, 0, 100.0f, 0, 10);
+    position.x = 226.0f;
+    position.y = 415.0f;
+    itemStart30 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->items[30], 0, 2, 2, itemStart30, position, 0, 0, 100.0f, 0, 10);
+    position.x = 561.0f;
+    position.y = 415.0f;
+    itemStart31 = position;
+    position.x += 100.0f;
+    func_0018bc10(&work->items[31], 0, 2, 2, itemStart31, position, 0, 0, 100.0f, 0, 10);
+}
+#pragma pop
+
+
+#pragma push
+/* Measured: opt_loop_invariants on reproduces retail's row-loop setup
+ * (off nd14, on nd0; both 1448B). */
+#pragma opt_loop_invariants on
+// FUN_0014BCE0
+void h_campDrawSocialList(CampEquipmentPanelWork* work)
+{
+    CampPair entry0Start;
+    CampPair position;
+    CampPair entry31Start, entry30Start, entry21Start, entry20Start, rowStart;
+    CampPair entry5Start, entry4Start, entry3Start, entry2Start, entry1Start;
+    s32 i;
+    f32 y;
+    // Unlike the adjacent sliding list, this settled list has no horizontal offset.
+    f32 horizontalOffset = 0.0f;
+
+    position.x = 381.0f;
+    position.y = 12.0f;
+    entry0Start = position;
+    entry0Start.x = entry0Start.x + horizontalOffset;
+    func_0018bc10(work->items, 0, 2, 2, entry0Start, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 13.0f;
+    position.y = 27.0f;
+    entry1Start = position;
+    entry1Start.x = entry1Start.x + horizontalOffset;
+    func_0018bc10(&work->items[1], 0, 2, 2, entry1Start, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 112.0f;
+    position.y = 27.0f;
+    entry2Start = position;
+    entry2Start.x = entry2Start.x + horizontalOffset;
+    func_0018bc10(&work->items[2], 0, 2, 2, entry2Start, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 135.0f;
+    position.y = 27.0f;
+    entry3Start = position;
+    entry3Start.x = entry3Start.x + horizontalOffset;
+    func_0018bc10(&work->items[3], 0, 2, 2, entry3Start, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 273.0f;
+    position.y = 27.0f;
+    entry4Start = position;
+    entry4Start.x = entry4Start.x + horizontalOffset;
+    func_0018bc10(&work->items[4], 0, 2, 2, entry4Start, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 301.0f;
+    position.y = 27.0f;
+    entry5Start = position;
+    entry5Start.x = entry5Start.x + horizontalOffset;
+    func_0018bc10(&work->items[5], 0, 2, 2, entry5Start, position, 0, 0, 100.0f, 0, 10);
+
+    for (i = 0; i < 4; i++) {
+        if (i <= work->visibleCount - 1) {
+            y = (f32)(i * 0x55) + 64.0f;
+            position.x = 610.0f;
+            position.y = y;
+            rowStart = position;
+            rowStart.x = rowStart.x + horizontalOffset;
+            func_0018bc10(&work->items[i + 10], 0, 2, 2, rowStart, position, 0, 0, 100.0f, 0, 10);
+        } else {
+            work->items[i + 10].active = 0;
+        }
+    }
+
+    position.x = 47.0f;
+    position.y = 61.0f;
+    entry20Start = position;
+    entry20Start.x = entry20Start.x + horizontalOffset;
+    func_0018bc10(&work->items[20], 0, 2, 2, entry20Start, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 67.0f;
+    position.y = 219.0f;
+    entry21Start = position;
+    entry21Start.x = entry21Start.x + horizontalOffset;
+    func_0018bc10(&work->items[21], 0, 2, 2, entry21Start, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 226.0f;
+    position.y = 415.0f;
+    entry30Start = position;
+    entry30Start.x = entry30Start.x + horizontalOffset;
+    func_0018bc10(&work->items[30], 0, 2, 2, entry30Start, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 561.0f;
+    position.y = 415.0f;
+    entry31Start = position;
+    entry31Start.x = entry31Start.x + horizontalOffset;
+    func_0018bc10(&work->items[31], 0, 2, 2, entry31Start, position, 0, 0, 100.0f, 0, 10);
+}
+#pragma pop
+
+
+// FUN_0014C290
+void h_campDrawSocialEntry(CampMenuDrawItem* item, s32 type, CampEquipmentPanelWork* work)
+{
+    void* parent;
+
+    switch (type) {
+    case 0:
+        func_001159f0(parent, (void*)gCampScreenSprites[0], 0x2d,
+                        item->x, item->y,
+                        (u8)item->alpha, item->scale);
+        break;
+    case 1:
+        func_001159f0(parent, (void*)gCampScreenSprites[0], 0x21,
+                        item->x, item->y,
+                        (u8)item->alpha, item->scale);
+        break;
+    case 2:
+        func_001159f0(parent, (void*)gCampScreenSprites[0], 0x24,
+                        item->x, item->y,
+                        (u8)item->alpha, item->scale);
+        break;
+    case 3:
+        func_001159f0(parent, (void*)gCampScreenSprites[0], 0x22,
+                        item->x, item->y,
+                        (u8)item->alpha, item->scale);
+        break;
+    case 4:
+        func_001159f0(parent, (void*)gCampScreenSprites[0], 0x24,
+                        item->x, item->y,
+                        (u8)item->alpha, item->scale);
+        break;
+    case 5:
+        func_001159f0(parent, (void*)gCampScreenSprites[0], 0x29,
+                        item->x, item->y,
+                        (u8)item->alpha, item->scale);
+        break;
+    case 10:
+    case 11:
+    case 12:
+    case 13:
+        func_001159f0(parent, (void*)gCampScreenSprites[1], 6,
+                        item->x, item->y,
+                        (u8)item->alpha, item->scale);
+        break;
+    case 0x14:
+        FUN_00140e30(item->position,
+                                       item->scale,
+                                       work->socialList,
+                                       item->alpha);
+        break;
+    case 0x15:
+        break;
+    case 0x1e:
+        func_001159f0(parent, (void*)gCampScreenSprites[2], 8,
+                        item->x, item->y,
+                        (u8)item->alpha, item->scale);
+        func_001159f0(parent, (void*)gCampScreenSprites[2], 4,
+                        item->x + 16.0f,
+                        item->y,
+                        (u8)item->alpha, item->scale);
+        break;
+    case 0x1f:
+        func_001159f0(parent, (void*)gCampScreenSprites[0x55], 3,
+                        item->x, item->y,
+                        (u8)item->alpha, item->scale);
+        func_001159f0(parent, (void*)gCampScreenSprites[0x55], 5,
+                        (item->x - 561.0f) + 459.0f,
+                        item->y,
+                        (u8)item->alpha, item->scale);
+        break;
+    default:
+        break;
+    }
+}
+
+extern u32 FUN_003c74e0(s32 string);
+enum CampItemScreenState {
+    CAMP_ITEM_LOAD = 0,
+    CAMP_ITEM_WAIT_RESOURCES = 1,
+    CAMP_ITEM_OPEN = 2,
+    CAMP_ITEM_BUILD_LISTS = 3,
+    CAMP_ITEM_ITEMS = 4,
+    CAMP_ITEM_CLOSE_ITEMS = 5,
+    CAMP_ITEM_OPEN_TARGETS = 6,
+    CAMP_ITEM_TARGETS = 7,
+    CAMP_ITEM_CLOSE_TARGETS = 8,
+    CAMP_ITEM_OPEN_PERSONA_TARGETS = 9,
+    CAMP_ITEM_PERSONA_TARGETS = 10,
+    CAMP_ITEM_CLOSE_PERSONA_TARGETS = 11,
+    CAMP_ITEM_OPEN_ITEMS_FROM_EQUIPMENT = 12,
+    CAMP_ITEM_WAIT_ITEMS_FROM_EQUIPMENT = 13,
+    CAMP_ITEM_OPEN_SOCIAL_FROM_ITEMS = 14,
+    CAMP_ITEM_WAIT_SOCIAL_FROM_ITEMS = 15,
+    CAMP_ITEM_OPEN_EQUIPMENT = 16,
+    CAMP_ITEM_WAIT_EQUIPMENT = 17,
+    CAMP_ITEM_EQUIPMENT = 18,
+    CAMP_ITEM_CLOSE_EQUIPMENT = 19,
+    CAMP_ITEM_OPEN_EQUIPMENT_FROM_SOCIAL = 20,
+    CAMP_ITEM_WAIT_EQUIPMENT_FROM_SOCIAL = 21,
+    CAMP_ITEM_OPEN_EQUIP_PROMPT = 22,
+    CAMP_ITEM_WAIT_EQUIP_NOTICE = 23,
+    CAMP_ITEM_WAIT_EQUIP_PROMPT = 24,
+    CAMP_ITEM_OPEN_SOCIAL_FROM_EQUIPMENT = 25,
+    CAMP_ITEM_WAIT_SOCIAL_FROM_EQUIPMENT = 26,
+    CAMP_ITEM_SOCIAL = 27,
+    CAMP_ITEM_CLOSE_SOCIAL = 28,
+    CAMP_ITEM_OPEN_SOCIAL = 29,
+    CAMP_ITEM_WAIT_SOCIAL = 30,
+};
+
+/* measured: the scoped loop invariants, dead-assignment and lifetime settings
+ * reproduce the draw loops' base reloads and counter lifetimes (nd 6263 -> 0). */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_dead_assignments off
+#pragma opt_lifetimes on
+// FUN_0014C5C0
+void* h_campUpdateNewItemTask(KwlnTask* task)
+{
+    CampEquipmentPanelWork* work = task->workData;
+    CampMenuDrawItem* drawItems;
+    CampMenuDrawItem* row;
+    s32 entryIndex;
+    s32 closeRow;
+    u32 complete, appliedAny;
+    s16 portalItem;
+    s16 partyId;
+    u8 currentStat;
+    s32 bonus;
+    u16 stock;
+    s32 itemId, count, result, index, nextEntry;
+    u32 fileSize;
+    CampPair titleOrigin;
+    CampEquipmentDetailWork* itemList;
+    CampEquipmentWork* equipmentList;
+    CampEquipmentDetailEntry* item;
+    DatPersonaWork* persona;
+    const CampItemInfo* consumable;
+
+    if (work->title.enabled != 0 && func_0018b700(&work->title) != 0) {
+        FUN_0013BCE0(work->title.alpha);
+    }
+    switch (work->state) {
+    case CAMP_ITEM_LOAD: {
+        iGpffffb2a0 = 300;
+        result = H_Cdvd_IsFileLoaded(work->cdvd);
+        if (result != 0) {
+            work->resources[0] = func_00112420(H_Cdvd_ArchiveGetFile(work->cdvd, 0, &fileSize));
+            work->resources[1] = func_00112420(H_Cdvd_ArchiveGetFile(work->cdvd, 1, &fileSize));
+            work->resources[2] = func_00112420(H_Cdvd_ArchiveGetFile(work->cdvd, 2, &fileSize));
+            {
+                s32 resourceIndex = 0;
+                for (; resourceIndex < 3; resourceIndex++) {
+                    gCampScreenSprites[resourceIndex] = work->resources[resourceIndex];
+                }
+            }
+            work->state = CAMP_ITEM_WAIT_RESOURCES;
+        }
+        break;
+    }
+    case CAMP_ITEM_WAIT_RESOURCES:
+        if (H_Maestro_00111f30(&work->resources[0]->state) &&
+            H_Maestro_00111f30(&work->resources[1]->state) &&
+            H_Maestro_00111f30(&work->resources[2]->state)) {
+            work->drawBuffer = func_0018b6d0(80);
+            work->statusBuffer = func_0018b6d0(40);
+            work->items = func_0018b6d0(40);
+            itemList = RwCalloc(1, sizeof(CampEquipmentDetailWork), 0x40000);
+            for (entryIndex = 0; entryIndex < 300; entryIndex++) {
+                itemList->entries[entryIndex].itemId = -1;
+                itemList->entries[entryIndex].value = 0;
+            }
+            work->itemList = itemList;
+            equipmentList = RwCalloc(1, sizeof(CampEquipmentWork), 0x40000);
+            for (entryIndex = 0; entryIndex < 320; entryIndex++) {
+                equipmentList->entries[entryIndex].itemId = -1;
+                equipmentList->entries[entryIndex].unknown08 = 0;
+                equipmentList->entries[entryIndex].sourceIndex = -1;
+                equipmentList->entries[entryIndex].ownedFlag = 0;
+            }
+            work->equipmentListAlt = equipmentList;
+            itemList = RwCalloc(1, sizeof(CampEquipmentDetailWork), 0x40000);
+            for (entryIndex = 0; entryIndex < 300; entryIndex++) {
+                itemList->entries[entryIndex].itemId = -1;
+                itemList->entries[entryIndex].value = 0;
+            }
+            work->socialList = itemList;
+            work->state = CAMP_ITEM_BUILD_LISTS;
+        }
+        break;
+    case CAMP_ITEM_OPEN: {
+        s32 frame = work->openFrame;
+        if (frame < 8) {
+            f32 x;
+            f32 baseY;
+            s32 cutoff;
+            s16 openingCutoff;
+            CampPersonaTextureControlWork* textureWork;
+            RwTexture* texture;
+            if (frame > 0) {
+                /* Retail repeats this bound at 0014c8a8. The outer check
+                 * guarantees that both coordinates and cutoff are set. */
+                if (frame < 8) {
+                    x = (f32)(frame * 300 / 8);
+                    baseY = 0.0f;
+                    cutoff = frame * 255 / 8;
+                }
+            } else {
+                x = 0.0f;
+                baseY = x;
+                cutoff = 0;
+            }
+            if (sCampPersonaControlTask == NULL) {
+                texture = NULL;
+            } else {
+                textureWork = sCampPersonaControlTask->workData;
+                if (textureWork->state == 3) {
+                    texture = textureWork->archive;
+                } else {
+                    texture = NULL;
+                }
+            }
+            if (texture != NULL) {
+                u32 opacity;
+                u32 glow;
+                openingCutoff = (s16)cutoff;
+                opacity = 255 - openingCutoff;
+                glow = opacity;
+                if (opacity >= 25) {
+                    glow = 25;
+                }
+                func_00114450(102.0f, opacity | 0xffffff00, glow | 0x4fa4ff00, x, -87.0f + baseY, 640, 640,
+                              texture);
+            }
+            {
+                f32 origin = 0.0f;
+                f32 depth = 102.0f;
+                h_campNoopRootDrawCallback(origin, origin, depth, cutoff, 0);
+            }
+            frame = work->openFrame;
+            if (frame < 6) {
+                MaestroRenderNode* sprite;
+                x = (f32)(frame * 600 / 6);
+                cutoff = frame * 255 / 6;
+                sprite = campD8MakeSprite(NULL, gCampResources[2], 0);
+                sprite->depth = 101.0f;
+                sprite->x = 428.0f + x;
+                sprite->y = 27.0f;
+                sprite->alphaCutoff = (s16)cutoff;
+                sprite->xScale = 0;
+                sprite->yScale = 0;
+                campD8SetSprite(sprite, 1);
+                campD8SubmitSprite(sprite);
+            }
+            if (work->openFrame == 0) {
+                CampRootDrawWork* root = sCampRootDrawTask->workData;
+                h_campDrawRootMenuEntriesFadeOut(root, 100.0f);
+                root->state = 9;
+                root->frame = 0;
+            }
+            if (work->openFrame == 4) {
+                h_campRequestMenuTransition(sCampPanelTransitionTask, 9);
+                FUN_00122710(sCampKaniControlTask, 9);
+            }
+            work->openFrame++;
+        } else {
+            work->state = CAMP_ITEM_LOAD;
+        }
+        break;
+    }
+    case CAMP_ITEM_BUILD_LISTS:
+        result = h_campRequestRootMenuTransition(sCampMenuTask, 9);
+        if (result != 0) {
+            itemList = work->itemList;
+            {
+                s32 inventoryId;
+                s32 inventoryCount = 0;
+                for (inventoryId = 4000; inventoryId < 0x1080; inventoryId++) {
+                    stock = func_00170760(1, (s16)inventoryId);
+                    if (stock != 0) {
+                        itemList->entries[inventoryCount].itemId = inventoryId;
+                        stock = func_00170760(1, (s16)inventoryId);
+                        itemList->entries[inventoryCount].value = stock;
+                        inventoryCount++;
+                    }
+                }
+                itemList->entryCount = inventoryCount;
+            }
+            FUN_0013cc90(work->equipmentListAlt);
+            itemList = work->socialList;
+            count = 0;
+            nextEntry = 0x1389;
+            for (itemId = nextEntry; itemId < 0x1408; itemId++) {
+                result = datGetFlag(itemId - 0x1188);
+                if (result != 0) {
+                    item = campDetailEntry(itemList, count);
+                    item->itemId = nextEntry;
+                    item->value = 1;
+                    count = count + 1;
+                }
+                nextEntry = nextEntry + 1;
+            }
+            itemList->entryCount = count;
+            work->partyIds[0] = 1;
+            work->visibleCount = 1;
+            for (index = 0; index < 3; index++) {
+                s16 validPartyId = datGetPartyId(index);
+                if (validPartyId == 0) {
+                    break;
+                }
+                partyId = datGetPartyId(index);
+                work->partyIds[work->visibleCount] = partyId;
+                work->visibleCount = work->visibleCount + 1;
+            }
+            work->listCount = 0;
+            for (index = 0; index < 12; index++) {
+                if (!datPersonaHeroPersonaValid((s16)index)) {
+                    break;
+                }
+                work->personaIndices[index] = index;
+                work->listCount = work->listCount + 1;
+            }
+            FUN_00141660(work);
+            titleOrigin.x = 0.0f;
+            titleOrigin.y = 0.0f;
+            func_0018bc10(&work->title, 0, 2, 1, titleOrigin, titleOrigin, 0, 0,
+                          100.0f, 3, 13);
+            work->state = CAMP_ITEM_ITEMS;
+        }
+        break;
+    case CAMP_ITEM_ITEMS: {
+        s32 rowIndex;
+        u32 settled = true;
+        {
+            for (rowIndex = 0; rowIndex < 0x50; rowIndex++) {
+                drawItems = campEquipmentDrawItems(work);
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        func_00145520(campMenuItemAt(campEquipmentDrawItems(work), rowIndex), rowIndex, work);
+                    }
+                    if (campMenuItemAt(campEquipmentDrawItems(work), rowIndex)->current !=
+                        campMenuItemAt(campEquipmentDrawItems(work), rowIndex)->target) {
+                        settled = false;
+                    }
+                }
+            }
+        }
+        if (settled) {
+            if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CROSS) != 0) {
+                itemList = work->itemList;
+                if (itemList->selectedEntry < itemList->entryCount) {
+                    s16 selected = itemList->entries[itemList->selectedEntry + itemList->firstVisibleEntry].itemId;
+                    sCampSelectedConsumable = selected;
+                    consumable = func_00170e90(selected);
+                    if ((consumable->targetType == 0) || (consumable->targetType == 2)) {
+                        u16 effectFlags = FUN_0017bbb0((u16)consumable->effectId);
+                        if ((effectFlags & 4) != 0) {
+                            work->highlightedSlot = 0;
+                            work->state = CAMP_ITEM_OPEN_PERSONA_TARGETS;
+                        } else {
+                            work->effectKind = FUN_0017bb40((u16)consumable->effectId);
+                            if (work->effectKind != 3) {
+                                if (work->effectKind == 0) {
+                                    work->selectedSlot = 0;
+                                } else {
+                                    work->selectedSlot = -2;
+                                }
+                                work->state = CAMP_ITEM_OPEN_TARGETS;
+                            }
+                        }
+                    } else {
+                        sdkSndStartStream(0, 0, 0, 8);
+                    }
+                }
+            } else if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) != 0) {
+                sdkSndStartStream(0, 0, 0, 2);
+                titleOrigin.x = 0.0f;
+                titleOrigin.y = 0.0f;
+                func_0018bc10(&work->title, 0, 2, 2, titleOrigin, titleOrigin,
+                              0, 0, 100.0f, 0, 10);
+                FUN_001432f0(work);
+                work->state = CAMP_ITEM_CLOSE_ITEMS;
+            } else {
+                u32 directionPressed = true;
+                if (((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_RIGHT) == 0) &&
+                    ((gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_RIGHT) == 0)) {
+                    directionPressed = false;
+                }
+                if (directionPressed) {
+                    work->state = CAMP_ITEM_OPEN_EQUIPMENT;
+                } else {
+                    u32 left = (gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_LEFT) != 0;
+                    if (!left) {
+                        left = (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_LEFT) != 0;
+                    }
+                    if (left) {
+                        work->state = CAMP_ITEM_OPEN_SOCIAL;
+                    } else {
+                        itemList = work->itemList;
+                        h_campUpdatePagedCursor(itemList->entryCount, 5, &itemList->firstVisibleEntry,
+                                                &itemList->selectedEntry);
+                    }
+                }
+            }
+        }
+        break;
+    }
+    case CAMP_ITEM_CLOSE_ITEMS:
+        complete = true;
+        {
+            for (closeRow = 0; closeRow < 0x50; closeRow++) {
+                drawItems = campEquipmentDrawItems(work);
+                row = campMenuItemAt(drawItems, closeRow);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        func_00145520(campMenuItemAt(campEquipmentDrawItems(work), closeRow), closeRow, work);
+                    }
+                    if (campMenuItemAt(campEquipmentDrawItems(work), closeRow)->current !=
+                        campMenuItemAt(campEquipmentDrawItems(work), closeRow)->target) {
+                        complete = false;
+                    }
+                }
+            }
+        }
+        if (complete) {
+            return (void*)-1;
+        }
+        break;
+    case CAMP_ITEM_OPEN_TARGETS:
+        for (index = 0; index < 0x50; index++) {
+            drawItems = campEquipmentDrawItems(work);
+            row = campMenuItemAt(drawItems, index);
+            if (row->active != 0) {
+                if (func_0018b700(row) != 0) {
+                    func_00145520(campMenuItemAt(campEquipmentDrawItems(work), index), index, work);
+                }
+            }
+        }
+        result = h_campRequestRootMenuTransition(sCampMenuTask, 10);
+        if (result != 0) {
+            FUN_00141fb0(work);
+            work->state = CAMP_ITEM_TARGETS;
+        }
+        break;
+    case CAMP_ITEM_TARGETS:
+        complete = true;
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x50; rowIndex++) {
+                drawItems = campEquipmentDrawItems(work);
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        func_00145520(campMenuItemAt(campEquipmentDrawItems(work), rowIndex), rowIndex, work);
+                    }
+                    if (campMenuItemAt(campEquipmentDrawItems(work), rowIndex)->current !=
+                        campMenuItemAt(campEquipmentDrawItems(work), rowIndex)->target) {
+                        complete = false;
+                    }
+                }
+            }
+        }
+        if (complete) {
+            index = work->selectedSlot;
+            if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CROSS) != 0) {
+                itemList = work->itemList;
+                consumable = func_00170e90(
+                    itemList->entries[itemList->selectedEntry + itemList->firstVisibleEntry].itemId);
+                if (consumable->effectId == 0xe9) {
+                    result = K_FldDungeon_IsCurrentFloorExplorable();
+                    if (result != 0) {
+                        itemList = work->itemList;
+                        portalItem = itemList->entries[itemList->selectedEntry + itemList->firstVisibleEntry].itemId;
+                        partyId = func_00170760(1, portalItem);
+                        func_00170860(1, portalItem, (s16)(partyId - 1));
+                        datSetFlag(0x1417, 1);
+                        sdkSndStartStream(0, 0, 0, 1);
+                        return (void*)-1;
+                    }
+                    sdkSndStartStream(0, 0, 0, 8);
+                } else if (work->effectKind == 0) {
+                    result = FUN_0013BE50(work->itemList, work->selectedSlot);
+                    if (result != 0) {
+                        sdkSndStartStream(1, 0, 3, 1);
+                        work->state = CAMP_ITEM_CLOSE_TARGETS;
+                    } else {
+                        sdkSndStartStream(0, 0, 0, 8);
+                    }
+                } else {
+                    result = FUN_0013BE50(work->itemList, work->selectedSlot);
+                    if (result != 0) {
+                        sdkSndStartStream(1, 0, 3, 1);
+                        work->state = CAMP_ITEM_CLOSE_TARGETS;
+                    } else {
+                        sdkSndStartStream(0, 0, 0, 8);
+                    }
+                }
+            } else if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) != 0) {
+                sdkSndStartStream(0, 0, 0, 2);
+                work->state = CAMP_ITEM_CLOSE_TARGETS;
+            } else {
+                u32 directionPressed = true;
+                if (((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_UP) == 0) &&
+                    ((gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_UP) == 0)) {
+                    directionPressed = false;
+                }
+                if (directionPressed) {
+                    if (index != -2) {
+                        if (index != 0) {
+                            work->selectedSlot--;
+                        } else {
+                            if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_UP) != 0 ||
+                                (gPads[HPAD_PORT_1].btn[1].released & HPAD_BTN_UP) != 0) {
+                                work->selectedSlot = work->visibleCount - 1;
+                            }
+                        }
+                    }
+                } else {
+                    u32 down = (gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_DOWN) != 0 ||
+                                   (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_DOWN) != 0;
+                    if (down && index != -2) {
+                        if (index != work->visibleCount - 1) {
+                            work->selectedSlot++;
+                        } else {
+                            if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_DOWN) != 0 ||
+                                (gPads[HPAD_PORT_1].btn[1].released & HPAD_BTN_DOWN) != 0) {
+                                work->selectedSlot = 0;
+                            }
+                        }
+                    }
+                }
+            }
+            if (index != work->selectedSlot) {
+                sdkSndStartStream(0, 0, 0, 0);
+                FUN_00143a00(work, index);
+            }
+        }
+        break;
+    case CAMP_ITEM_CLOSE_TARGETS:
+        for (index = 0; index < 0x50; index++) {
+            drawItems = campEquipmentDrawItems(work);
+            row = campMenuItemAt(drawItems, index);
+            if (row->active != 0) {
+                if (func_0018b700(row) != 0) {
+                    func_00145520(campMenuItemAt(campEquipmentDrawItems(work), index), index, work);
+                }
+            }
+        }
+        result = h_campRequestRootMenuTransition(sCampMenuTask, 9);
+        if (result != 0) {
+            FUN_00142930(work);
+            work->state = CAMP_ITEM_ITEMS;
+        }
+        break;
+    case CAMP_ITEM_OPEN_PERSONA_TARGETS:
+        for (index = 0; index < 0x50; index++) {
+            drawItems = campEquipmentDrawItems(work);
+            row = campMenuItemAt(drawItems, index);
+            if (row->active != 0) {
+                if (func_0018b700(row) != 0) {
+                    func_00145520(campMenuItemAt(campEquipmentDrawItems(work), index), index, work);
+                }
+            }
+        }
+        result = h_campRequestRootMenuTransition(sCampMenuTask, 10);
+        if (result != 0) {
+            FUN_00143ee0(work);
+            work->state = CAMP_ITEM_PERSONA_TARGETS;
+        }
+        break;
+    case CAMP_ITEM_PERSONA_TARGETS:
+        complete = true;
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x50; rowIndex++) {
+                drawItems = campEquipmentDrawItems(work);
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        func_00145520(campMenuItemAt(campEquipmentDrawItems(work), rowIndex), rowIndex, work);
+                    }
+                    if (campMenuItemAt(campEquipmentDrawItems(work), rowIndex)->current !=
+                        campMenuItemAt(campEquipmentDrawItems(work), rowIndex)->target) {
+                        complete = false;
+                    }
+                }
+            }
+        }
+        if (complete) {
+            s32 previousSlot = work->highlightedSlot;
+            if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CROSS) != 0) {
+                consumable = func_00170e90(sCampSelectedConsumable);
+                persona = datPersonaGetHeroPersona(work->highlightedSlot);
+                appliedAny = false;
+                result = dat0017bf70((u16)consumable->effectId);
+                if (result != 0) {
+                    s32 statIndex;
+                    for (statIndex = 0; statIndex < 5; statIndex = statIndex + 1) {
+                        bonus = FUN_0017bfa0((u16)consumable->effectId, (u8)statIndex);
+
+                        if (bonus != 0) {
+                            currentStat = datPersonaGetTotalStat(persona, (u16)statIndex);
+                            if (currentStat != 99) {
+                                if (currentStat + bonus > 99) {
+                                    /* Retail adds the excess rather than subtracting it. */
+                                    bonus += currentStat - 99;
+                                }
+                                persona->bonusStats[statIndex] += bonus;
+                                appliedAny = true;
+                            }
+                        }
+                    }
+                    if (appliedAny) {
+                        s32* valueSlot;
+                        CampEquipmentDetailEntry* entries;
+                        itemList = work->itemList;
+                        nextEntry = itemList->selectedEntry + itemList->firstVisibleEntry;
+                        entries = itemList->entries;
+                        valueSlot = &entries[nextEntry].value;
+                        itemId = *valueSlot;
+                        if (itemId == 1) {
+                            func_00170860(1, sCampSelectedConsumable, 0);
+                            for (; nextEntry < itemList->entryCount - 1; nextEntry++) {
+                                itemList->entries[nextEntry] = itemList->entries[nextEntry + 1];
+                            }
+                            itemList->entries[itemList->entryCount].itemId = 0xffffffff;
+                            itemList->entries[itemList->entryCount].value = 0;
+                            itemId = itemList->entryCount;
+                            nextEntry = itemId - 1;
+                            itemList->entryCount = nextEntry;
+                            if (nextEntry == 0) {
+                                itemList->firstVisibleEntry = 0;
+                                itemList->selectedEntry = 0;
+                            } else if (itemList->selectedEntry >= nextEntry) {
+                                itemList->selectedEntry = nextEntry - 1;
+                                itemList->firstVisibleEntry = 0;
+                            } else if (nextEntry < 5) {
+                                itemList->firstVisibleEntry = 0;
+                            } else if (nextEntry - 5 < itemList->firstVisibleEntry) {
+                                itemList->firstVisibleEntry = nextEntry - 5;
+                            }
+                        } else {
+                            *valueSlot = itemId - 1;
+                            func_00170860(1, sCampSelectedConsumable, (u16)*valueSlot);
+                        }
+                    }
+                }
+                if (appliedAny) {
+                    sdkSndStartStream(1, 0, 3, 1);
+                    work->state = CAMP_ITEM_CLOSE_PERSONA_TARGETS;
+                } else {
+                    sdkSndStartStream(0, 0, 0, 8);
+                }
+            } else if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) != 0) {
+                sdkSndStartStream(0, 0, 0, 2);
+                work->state = CAMP_ITEM_CLOSE_PERSONA_TARGETS;
+            } else {
+                u32 directionPressed = true;
+                if (((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_UP) == 0) &&
+                    ((gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_UP) == 0)) {
+                    directionPressed = false;
+                }
+                if (directionPressed) {
+                    if (previousSlot != 0) {
+                        work->highlightedSlot = work->highlightedSlot - 1;
+                    } else {
+                        u32 wrap = (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_UP) != 0 ||
+                                   (gPads[HPAD_PORT_1].btn[1].released & HPAD_BTN_UP) != 0;
+                        if (wrap) {
+                            work->highlightedSlot = work->listCount - 1;
+                        }
+                    }
+                } else {
+                    u32 down = (gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_DOWN) != 0 ||
+                               (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_DOWN) != 0;
+                    if (down) {
+                        if (previousSlot != work->listCount - 1) {
+                            work->highlightedSlot = work->highlightedSlot + 1;
+                        } else {
+                            u32 wrap = (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_DOWN) != 0 ||
+                                       (gPads[HPAD_PORT_1].btn[1].released & HPAD_BTN_DOWN) != 0;
+                            if (wrap) {
+                                work->highlightedSlot = 0;
+                            }
+                        }
+                    }
+                }
+            }
+            if (work->highlightedSlot != previousSlot) {
+                sdkSndStartStream(0, 0, 0, 0);
+                FUN_00145350(work, previousSlot);
+            }
+        }
+        break;
+    case CAMP_ITEM_CLOSE_PERSONA_TARGETS:
+        for (index = 0; index < 0x50; index++) {
+            drawItems = campEquipmentDrawItems(work);
+            row = campMenuItemAt(drawItems, index);
+            if (row->active != 0) {
+                if (func_0018b700(row) != 0) {
+                    func_00145520(campMenuItemAt(campEquipmentDrawItems(work), index), index, work);
+                }
+            }
+        }
+        result = h_campRequestRootMenuTransition(sCampMenuTask, 9);
+        if (result != 0) {
+            FUN_00144910(work);
+            work->state = CAMP_ITEM_ITEMS;
+        }
+        break;
+    case CAMP_ITEM_OPEN_ITEMS_FROM_EQUIPMENT:
+        for (index = 0; index < 0x28; index++) {
+            drawItems = work->statusBuffer;
+            row = campMenuItemAt(drawItems, index);
+            if (row->active != 0) {
+                if (func_0018b700(row) != 0) {
+                    h_campDrawListEntry(campMenuItemAt(work->statusBuffer, index), index, work);
+                }
+            }
+        }
+        result = h_campRequestRootMenuTransition(sCampMenuTask, 9);
+        if (result != 0) {
+            FUN_001474f0(work);
+            work->state = CAMP_ITEM_WAIT_ITEMS_FROM_EQUIPMENT;
+        }
+        break;
+    case CAMP_ITEM_WAIT_ITEMS_FROM_EQUIPMENT:
+        complete = true;
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x28; rowIndex++) {
+                drawItems = work->statusBuffer;
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        h_campDrawListEntry(campMenuItemAt(work->statusBuffer, rowIndex), rowIndex, work);
+                    }
+                    if (campMenuItemAt(work->statusBuffer, rowIndex)->current !=
+                        campMenuItemAt(work->statusBuffer, rowIndex)->target) {
+                        complete = false;
+                    }
+                }
+            }
+        }
+        if (complete) {
+            work->state = CAMP_ITEM_ITEMS;
+        }
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x50; rowIndex++) {
+                drawItems = campEquipmentDrawItems(work);
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        func_00145520(campMenuItemAt(campEquipmentDrawItems(work), rowIndex), rowIndex, work);
+                    }
+                }
+            }
+        }
+        break;
+    case CAMP_ITEM_OPEN_SOCIAL_FROM_ITEMS:
+        for (index = 0; index < 0x28; index++) {
+            drawItems = work->items;
+            row = campMenuItemAt(drawItems, index);
+            if (row->active != 0) {
+                if (func_0018b700(row) != 0) {
+                    h_campDrawSocialEntry(campMenuItemAt(work->items, index), index, work);
+                }
+            }
+        }
+        result = h_campRequestRootMenuTransition(sCampMenuTask, 9);
+        if (result != 0) {
+            h_campDrawPersonaOverview(work);
+            work->state = CAMP_ITEM_WAIT_SOCIAL_FROM_ITEMS;
+        }
+        break;
+    case CAMP_ITEM_WAIT_SOCIAL_FROM_ITEMS:
+        complete = true;
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x28; rowIndex++) {
+                drawItems = work->items;
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        h_campDrawSocialEntry(campMenuItemAt(work->items, rowIndex), rowIndex, work);
+                    }
+                    if (campMenuItemAt(work->items, rowIndex)->current !=
+                        campMenuItemAt(work->items, rowIndex)->target) {
+                        complete = false;
+                    }
+                }
+            }
+        }
+        if (complete) {
+            work->state = CAMP_ITEM_ITEMS;
+        }
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x50; rowIndex++) {
+                drawItems = campEquipmentDrawItems(work);
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        func_00145520(campMenuItemAt(campEquipmentDrawItems(work), rowIndex), rowIndex, work);
+                    }
+                }
+            }
+        }
+        break;
+    case CAMP_ITEM_OPEN_EQUIPMENT:
+        for (index = 0; index < 0x50; index++) {
+            drawItems = campEquipmentDrawItems(work);
+            row = campMenuItemAt(drawItems, index);
+            if (row->active != 0) {
+                if (func_0018b700(row) != 0) {
+                    func_00145520(campMenuItemAt(campEquipmentDrawItems(work), index), index, work);
+                }
+            }
+        }
+        result = h_campRequestRootMenuTransition(sCampMenuTask, 0xb);
+        if (result != 0) {
+            FUN_00146710(work);
+            work->state = CAMP_ITEM_WAIT_EQUIPMENT;
+        }
+        break;
+    case CAMP_ITEM_WAIT_EQUIPMENT:
+        complete = true;
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x50; rowIndex++) {
+                drawItems = campEquipmentDrawItems(work);
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        func_00145520(campMenuItemAt(campEquipmentDrawItems(work), rowIndex), rowIndex, work);
+                    }
+                    if (campMenuItemAt(campEquipmentDrawItems(work), rowIndex)->current !=
+                        campMenuItemAt(campEquipmentDrawItems(work), rowIndex)->target) {
+                        complete = false;
+                    }
+                }
+            }
+        }
+        if (complete) {
+            work->state = CAMP_ITEM_EQUIPMENT;
+        }
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x28; rowIndex++) {
+                drawItems = work->statusBuffer;
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        h_campDrawListEntry(campMenuItemAt(work->statusBuffer, rowIndex), rowIndex, work);
+                    }
+                }
+            }
+        }
+        break;
+    case CAMP_ITEM_EQUIPMENT:
+        complete = true;
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x28; rowIndex++) {
+                drawItems = work->statusBuffer;
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        h_campDrawListEntry(campMenuItemAt(work->statusBuffer, rowIndex), rowIndex, work);
+                    }
+                    if (campMenuItemAt(work->statusBuffer, rowIndex)->current !=
+                        campMenuItemAt(work->statusBuffer, rowIndex)->target) {
+                        complete = false;
+                    }
+                }
+            }
+        }
+        if (complete) {
+            if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) != 0) {
+                sdkSndStartStream(0, 0, 0, 2);
+                titleOrigin.x = 0.0f;
+                titleOrigin.y = 0.0f;
+                func_0018bc10(&work->title, 0, 2, 2, titleOrigin, titleOrigin, 0, 0,
+                              100.0f, 0, 10);
+                h_campDrawStatusOverview(work);
+                work->state = CAMP_ITEM_CLOSE_EQUIPMENT;
+            } else if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_SQUARE) != 0) {
+                sdkSndStartStream(0, 0, 0, 1);
+                work->state = CAMP_ITEM_OPEN_EQUIP_PROMPT;
+            } else {
+                u32 left = (gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_LEFT) != 0;
+                if (!left) {
+                    left = (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_LEFT) != 0;
+                }
+                if (left) {
+                    work->state = CAMP_ITEM_OPEN_ITEMS_FROM_EQUIPMENT;
+                } else {
+                    u32 right = (gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_RIGHT) != 0 ||
+                                (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_RIGHT) != 0;
+                    if (right) {
+                        work->state = CAMP_ITEM_OPEN_SOCIAL_FROM_EQUIPMENT;
+                    } else {
+                        equipmentList = work->equipmentListAlt;
+                        h_campUpdatePagedCursor(equipmentList->entryCount, 5,
+                                                &equipmentList->firstVisibleEntry,
+                                                &equipmentList->selectedEntry);
+                    }
+                }
+            }
+        }
+        break;
+    case CAMP_ITEM_OPEN_EQUIP_PROMPT:
+        for (index = 0; index < 0x28; index++) {
+            drawItems = work->statusBuffer;
+            row = campMenuItemAt(drawItems, index);
+            if (row->active != 0) {
+                if (func_0018b700(row) != 0) {
+                    h_campDrawListEntry(campMenuItemAt(work->statusBuffer, index), index, work);
+                }
+            }
+        }
+        equipmentList = work->equipmentListAlt;
+        result = equipmentList->entries[equipmentList->firstVisibleEntry + equipmentList->selectedEntry]
+                     .sourceIndex;
+        partyId = datGetEquipmentIdx(1, 0);
+        if (result == partyId || result == datGetEquipmentIdx(1, 1) ||
+            result == datGetEquipmentIdx(1, 2) || result == datGetEquipmentIdx(1, 3)) {
+            FUN_003c7430(6);
+            work->state = CAMP_ITEM_WAIT_EQUIP_NOTICE;
+        } else {
+            FUN_003c7430(5);
+            FUN_003c74e0(0);
+            nmMesWindowSetCurrentFlag(0);
+            work->state = CAMP_ITEM_WAIT_EQUIP_PROMPT;
+        }
+        break;
+    case CAMP_ITEM_WAIT_EQUIP_NOTICE:
+        for (index = 0; index < 0x28; index++) {
+            drawItems = work->statusBuffer;
+            row = campMenuItemAt(drawItems, index);
+            if (row->active != 0) {
+                if (func_0018b700(row) != 0) {
+                    h_campDrawListEntry(campMenuItemAt(work->statusBuffer, index), index, work);
+                }
+            }
+        }
+        result = nmMesWindowCurrentOpenState();
+        if (result == 0) {
+            nmMesWindowReleaseCurrent();
+            work->state = CAMP_ITEM_EQUIPMENT;
+        }
+        break;
+    case CAMP_ITEM_WAIT_EQUIP_PROMPT:
+        for (index = 0; index < 0x28; index++) {
+            drawItems = work->statusBuffer;
+            row = campMenuItemAt(drawItems, index);
+            if (row->active != 0) {
+                if (func_0018b700(row) != 0) {
+                    h_campDrawListEntry(campMenuItemAt(work->statusBuffer, index), index, work);
+                }
+            }
+        }
+        result = nmMesWindowCurrentOpenState();
+        if (result == 0) {
+            result = nmMesWindowCurrentAnimFlag();
+            switch (result) {
+            case 0:
+                FUN_00141590(work->equipmentListAlt);
+                break;
+            case 1:
+                break;
+            }
+            nmMesWindowReleaseCurrent();
+            work->state = CAMP_ITEM_EQUIPMENT;
+        }
+        break;
+    case CAMP_ITEM_CLOSE_EQUIPMENT:
+        complete = true;
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x28; rowIndex++) {
+                drawItems = work->statusBuffer;
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        h_campDrawListEntry(campMenuItemAt(work->statusBuffer, rowIndex), rowIndex, work);
+                    }
+                    if (campMenuItemAt(work->statusBuffer, rowIndex)->current !=
+                        campMenuItemAt(work->statusBuffer, rowIndex)->target) {
+                        complete = false;
+                    }
+                }
+            }
+        }
+        if (complete) {
+            return (void*)-1;
+        }
+        break;
+    case CAMP_ITEM_OPEN_EQUIPMENT_FROM_SOCIAL:
+        for (index = 0; index < 0x28; index++) {
+            drawItems = work->items;
+            row = campMenuItemAt(drawItems, index);
+            if (row->active != 0) {
+                if (func_0018b700(row) != 0) {
+                    h_campDrawSocialEntry(campMenuItemAt(work->items, index), index, work);
+                }
+            }
+        }
+        result = h_campRequestRootMenuTransition(sCampMenuTask, 0xb);
+        if (result != 0) {
+            h_campDrawPersonaList(work);
+            work->state = CAMP_ITEM_WAIT_EQUIPMENT_FROM_SOCIAL;
+        }
+        break;
+    case CAMP_ITEM_WAIT_EQUIPMENT_FROM_SOCIAL:
+        complete = true;
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x28; rowIndex++) {
+                drawItems = work->items;
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        h_campDrawSocialEntry(campMenuItemAt(work->items, rowIndex), rowIndex, work);
+                    }
+                    if (campMenuItemAt(work->items, rowIndex)->current !=
+                        campMenuItemAt(work->items, rowIndex)->target) {
+                        complete = false;
+                    }
+                }
+            }
+        }
+        if (complete) {
+            work->state = CAMP_ITEM_EQUIPMENT;
+        }
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x28; rowIndex++) {
+                drawItems = work->statusBuffer;
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        h_campDrawListEntry(campMenuItemAt(work->statusBuffer, rowIndex), rowIndex, work);
+                    }
+                }
+            }
+        }
+        break;
+    case CAMP_ITEM_OPEN_SOCIAL_FROM_EQUIPMENT:
+        for (index = 0; index < 0x28; index++) {
+            drawItems = work->statusBuffer;
+            row = campMenuItemAt(drawItems, index);
+            if (row->active != 0) {
+                if (func_0018b700(row) != 0) {
+                    h_campDrawListEntry(campMenuItemAt(work->statusBuffer, index), index, work);
+                }
+            }
+        }
+        result = h_campRequestRootMenuTransition(sCampMenuTask, 0xc);
+        if (result != 0) {
+            h_campDrawStatusComparison(work);
+            work->state = CAMP_ITEM_WAIT_SOCIAL_FROM_EQUIPMENT;
+        }
+        break;
+    case CAMP_ITEM_WAIT_SOCIAL_FROM_EQUIPMENT:
+        complete = true;
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x28; rowIndex++) {
+                drawItems = work->statusBuffer;
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        h_campDrawListEntry(campMenuItemAt(work->statusBuffer, rowIndex), rowIndex, work);
+                    }
+                    if (campMenuItemAt(work->statusBuffer, rowIndex)->current !=
+                        campMenuItemAt(work->statusBuffer, rowIndex)->target) {
+                        complete = false;
+                    }
+                }
+            }
+        }
+        if (complete) {
+            work->state = CAMP_ITEM_SOCIAL;
+        }
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x28; rowIndex++) {
+                drawItems = work->items;
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        h_campDrawSocialEntry(campMenuItemAt(work->items, rowIndex), rowIndex, work);
+                    }
+                }
+            }
+        }
+        break;
+    case CAMP_ITEM_SOCIAL:
+        complete = true;
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x28; rowIndex++) {
+                drawItems = work->items;
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        h_campDrawSocialEntry(campMenuItemAt(work->items, rowIndex), rowIndex, work);
+                    }
+                    if (campMenuItemAt(work->items, rowIndex)->current !=
+                        campMenuItemAt(work->items, rowIndex)->target) {
+                        complete = false;
+                    }
+                }
+            }
+        }
+        if (complete) {
+            if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) != 0) {
+                sdkSndStartStream(0, 0, 0, 2);
+                titleOrigin.x = 0.0f;
+                titleOrigin.y = 0.0f;
+                func_0018bc10(&work->title, 0, 2, 2, titleOrigin, titleOrigin, 0, 0,
+                              100.0f, 0, 10);
+                h_campDrawSocialList(work);
+                work->state = CAMP_ITEM_CLOSE_SOCIAL;
+            } else {
+                u32 directionPressed = true;
+                if (((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_LEFT) == 0) &&
+                    ((gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_LEFT) == 0)) {
+                    directionPressed = false;
+                }
+                if (directionPressed) {
+                    work->state = CAMP_ITEM_OPEN_EQUIPMENT_FROM_SOCIAL;
+                } else {
+                    u32 right = (gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_RIGHT) != 0 ||
+                                 (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_RIGHT) != 0;
+                    if (right) {
+                        work->state = CAMP_ITEM_OPEN_SOCIAL_FROM_ITEMS;
+                    } else {
+                        itemList = work->socialList;
+                        h_campUpdatePagedCursor(itemList->entryCount, 5, &itemList->firstVisibleEntry,
+                                                &itemList->selectedEntry);
+                    }
+                }
+            }
+        }
+        break;
+    case CAMP_ITEM_CLOSE_SOCIAL:
+        complete = true;
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x28; rowIndex++) {
+                drawItems = work->items;
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        h_campDrawSocialEntry(campMenuItemAt(work->items, rowIndex), rowIndex, work);
+                    }
+                    if (campMenuItemAt(work->items, rowIndex)->current !=
+                        campMenuItemAt(work->items, rowIndex)->target) {
+                        complete = false;
+                    }
+                }
+            }
+        }
+        if (complete) {
+            return (void*)-1;
+        }
+        break;
+    case CAMP_ITEM_OPEN_SOCIAL:
+        for (index = 0; index < 0x50; index++) {
+            drawItems = campEquipmentDrawItems(work);
+            row = campMenuItemAt(drawItems, index);
+            if (row->active != 0) {
+                if (func_0018b700(row) != 0) {
+                    func_00145520(campMenuItemAt(campEquipmentDrawItems(work), index), index, work);
+                }
+            }
+        }
+        result = h_campRequestRootMenuTransition(sCampMenuTask, 0xc);
+        if (result != 0) {
+            h_campDrawPersonaEquipment(work);
+            work->state = CAMP_ITEM_WAIT_SOCIAL;
+        }
+        break;
+    case CAMP_ITEM_WAIT_SOCIAL:
+        complete = true;
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x50; rowIndex++) {
+                drawItems = campEquipmentDrawItems(work);
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        func_00145520(campMenuItemAt(campEquipmentDrawItems(work), rowIndex), rowIndex, work);
+                    }
+                    if (campMenuItemAt(campEquipmentDrawItems(work), rowIndex)->current !=
+                        campMenuItemAt(campEquipmentDrawItems(work), rowIndex)->target) {
+                        complete = false;
+                    }
+                }
+            }
+        }
+        if (complete) {
+            work->state = CAMP_ITEM_SOCIAL;
+        }
+        {
+            s32 rowIndex;
+            for (rowIndex = 0; rowIndex < 0x28; rowIndex++) {
+                drawItems = work->items;
+                row = campMenuItemAt(drawItems, rowIndex);
+                if (row->active != 0) {
+                    if (func_0018b700(row) != 0) {
+                        h_campDrawSocialEntry(campMenuItemAt(work->items, rowIndex), rowIndex, work);
+                    }
+                }
+            }
+        }
+    }
+    return NULL;
+}
+#pragma pop
+
+#include "Camp/_h_camp_item.h"
+
+
+// workData[2] holds the "camp/camp_item.pak" cdvd handle.
+// FUN_0014ed20. Destroy callback of the "H_CampNewItem" (item screen) task
+void h_campItemDestroyNewItemTask(KwlnTask* task)
+{
+    CampEquipmentPanelWork* work;
+    MaestroBlobNode** slot;
+    s32 i;
+
+    work = task->workData;
+    for (i = 0; i < 3; i++) {
+        slot = &work->resources[i];
+        if (*slot != NULL) {
+            func_001124b0(*slot);
+            *slot = NULL;
+            gCampScreenSprites[i] = NULL;
+        }
+    }
+    if (work->cdvd != NULL) {
+        H_Cdvd_Destroy(work->cdvd);
+        work->cdvd = NULL;
+    }
+    if (work->itemList != NULL) {
+        RwFree(work->itemList);
+    }
+    if (work->equipmentListAlt != NULL) {
+        RwFree(work->equipmentListAlt);
+    }
+    if (work->socialList != NULL) {
+        RwFree(work->socialList);
+    }
+    if (work->drawBuffer != NULL) {
+        RwFree(work->drawBuffer);
+    }
+    if (work->statusBuffer != NULL) {
+        RwFree(work->statusBuffer);
+    }
+    if (work->items != NULL) {
+        RwFree(work->items);
+    }
+    RwFree(work);
+}
+// FUN_0014EE80
+KwlnTask* h_campCreateNewItemTask(KwlnTask* parent, u32 priority)
+{
+    KwlnTask* task;
+    CampEquipmentPanelWork* work;
+    work = (CampEquipmentPanelWork*)RwCalloc(1, sizeof(CampEquipmentPanelWork), 0x40000);
+    if (work == NULL) {
+        return NULL;
+    }
+    task = kwlnTaskCreate(parent, "H_CampNewItem", priority,
+                          h_campUpdateNewItemTask,
+                          h_campItemDestroyNewItemTask, work);
+    if (task == NULL) {
+        return NULL;
+    }
+    work->cdvd = H_Cdvd_Request(DAT_005dbc60, 1);
+    work->state = 2;
+    return task;
+}
+
+// FUN_0014EF60
+void h_campDrawItemFrame(CampSystemMenuWork* work)
+{
+    CampPair position;
+    CampPair start2;
+    CampPair start5;
+    CampPair start4;
+    CampPair start3;
+    CampPair start1;
+
+    position.x = 47.0f;
+    position.y = -14.0f;
+    func_0018bc10(&work->transitions[0], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 590;
+    position.y = 124.0f + (f32)(work->selectedRow * 33);
+    start2 = position;
+    start2.y -= 300.0f;
+    func_0018bc10(&work->transitions[2], 0, 2, 1, start2, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 394.0f;
+    position.y = 125.0f;
+    start1 = position;
+    start1.y -= 600.0f;
+    func_0018bc10(&work->transitions[1], 0, 2, 1, start1, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 402.0f;
+    position.y = 126.0f;
+    start3 = position;
+    start3.x += 300.0f;
+    func_0018bc10(&work->transitions[3], 0, 2, 1, start3, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 321;
+    position.y = 15.0f;
+    start4 = position;
+    start4.y -= 300.0f;
+    work->transitions[4].alpha = 0;
+    func_0018bc10(&work->transitions[4], 0, 2, 0, start4, position, 0, 0, 100.0f, 4, 7);
+
+    position.x = 355;
+    position.y = 124.0f;
+    start5 = position;
+    start5.y -= 300.0f;
+    work->transitions[5].alpha = 0;
+    func_0018bc10(&work->transitions[5], 0, 2, 1, start5, position, 0, 0, 100.0f, 0, 7);
+
+    // Retail clears transition 5 alpha again at 0014f268.
+    position.x = 47.0f;
+    position.y = 385;
+    work->transitions[5].alpha = 0;
+    func_0018bc10(&work->transitions[6], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 392.0f;
+    position.y = 385;
+    func_0018bc10(&work->transitions[7], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
+}
+
+// FUN_0014F320
+void h_campDrawItemFrameSelected(CampSystemMenuWork* work)
+{
+    CampPair position;
+    CampPair firstStart;
+    CampPair secondStart;
+
+    position = work->transitions[0].endPos;
+    func_0018bc10(&work->transitions[0], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 590;
+    position.y = 124.0f + (f32)(work->selectedRow * 33);
+    func_0018bc10(&work->transitions[2], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 394.0f;
+    position.y = 125.0f;
+    func_0018bc10(&work->transitions[1], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 402.0f;
+    position.y = 126.0f;
+    func_0018bc10(&work->transitions[3], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 321;
+    position.y = 15.0f;
+    firstStart = position;
+    position.y += 600.0f;
+    work->transitions[4].alpha = 0;
+    func_0018bc10(&work->transitions[4], 0, 2, 2, firstStart, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 355;
+    position.y = 124.0f;
+    secondStart = position;
+    position.y += 600.0f;
+    work->transitions[5].alpha = 0;
+    func_0018bc10(&work->transitions[5], 0, 2, 2, secondStart, position, 0, 0, 100.0f, 0, 10);
+
+    // Retail clears the transition 5 alpha again at 0014f5bc and 0014f620.
+    position.x = 47.0f;
+    position.y = 385;
+    work->transitions[5].alpha = 0;
+    func_0018bc10(&work->transitions[6], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+
+    position.x = 392.0f;
+    position.y = 385;
+    work->transitions[5].alpha = 0;
+    func_0018bc10(&work->transitions[7], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+}
+#pragma schedule reset
+#pragma schedule reset

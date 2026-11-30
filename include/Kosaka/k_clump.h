@@ -1,0 +1,79 @@
+#ifndef K_CLUMP_H
+#define K_CLUMP_H
+
+#include "Utils.h"
+
+typedef struct RpMaterial RpMaterial;
+typedef struct HCdvd HCdvd;
+
+// 44 bytes. Render-list entry used by the field clump material callbacks.
+typedef struct KClumpMaterialNode
+{
+    void* object;         // 0x00
+    u32 enabled;          // 0x04
+    u32 flags;            // 0x08
+    f32 colorScale[4];    // 0x0c
+    u32 kind;             // 0x1c
+    u8 reserved[8];       // 0x20
+    struct KClumpMaterialNode* next; // 0x28
+} KClumpMaterialNode;
+typedef char KClumpMaterialNodeSizeCheck[(sizeof(KClumpMaterialNode) == 0x2c) ? 1 : -1];
+
+typedef struct KClumpFreeState
+{
+    s32 active;                  // 0x00
+    s32 unk04;                   // 0x04
+    KClumpMaterialNode* lists[9]; // 0x08
+} KClumpFreeState;
+
+// Variable-length render list: count followed by up to 128 material nodes.
+typedef struct KClumpNodeList
+{
+    s32 count;            // 0x00
+    KClumpMaterialNode items[1]; // 0x04
+} KClumpNodeList;
+
+// 180 bytes. Task data for a field effect stream player.
+typedef struct KClumpStreamWork
+{
+    u32 state;            // 0x00
+    HCdvd* cdvd;          // 0x04
+    u32 duration;         // 0x08
+    u32 fromMemory;       // 0x0c
+    u32 mode;             // 0x10
+    void* stream;         // 0x14
+    u32 current;          // 0x18
+    u16 currentStatus;    // 0x1c
+    u16 pad1e;            // 0x1e
+    u32 count;            // 0x20
+    void* queuedStreams[8]; // 0x24
+    u32 queuedValues[8];  // 0x44
+    u16 queuedStatus[8];  // 0x64
+    char path[0x40];      // 0x74
+} KClumpStreamWork;
+typedef char KClumpStreamWorkSizeCheck[(sizeof(KClumpStreamWork) == 0xb4) ? 1 : -1];
+
+void func_001a8140(void* object, u32 mode);
+void func_001a7b50(void* stateData, u32 mode);
+void func_001a88e0(void* object);
+void func_001a8920(KClumpNodeList* entries, const KClumpMaterialNode* source);
+
+/* Integer user-data lookup by ordinal: the output pair is the value and its owning frame. */
+typedef struct KClumpIntPropertyResult
+{
+    s32 value;
+    void* frame;
+} KClumpIntPropertyResult;
+
+s32 K_Clump_CountIntUsrData(void* object, const char* name);
+/* Retail callers load a0 = 0 before the jal and the callee ignores it. */
+void K_Clump_CreateKillMetricsTask(s32 unused);
+/* Stub: returns NULL; its callers also load a0 = 0 (see K_Clump_CreateKillMetricsTask). */
+void* K_Clump_CreateMetricsDrawTask(s32 unused);
+void K_Clump_GetIntUsrDataAt(KClumpIntPropertyResult* result, void* object, const char* name, s32 index);
+s32 K_Clump_MatUsrDataGetInt(const RpMaterial* material, const char* name);
+u32 K_Clump_MatUsrDataHasData(const RpMaterial* material, const char* name);
+
+void* K_Clump_FindIntUsrDataFrame(void* object, const char* name, s32 value);
+
+#endif

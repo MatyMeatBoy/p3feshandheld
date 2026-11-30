@@ -1,0 +1,3120 @@
+typedef void (*MdlVoidFn)(...);
+typedef void (*MdlVoidFnU32)(unsigned int);
+#include "Graphics/Model/mdlFile.h"
+#include "Graphics/Model/mdlEffect.h"
+#include "rw/rwTextureInternal.h"
+#include "include_asm.h"
+#include "Graphics/Model/mdlManager.h"
+#include "Graphics/Model/mdlFldCharIds.h"
+#include "Graphics/Model/mdlFileTypes.h"
+#include "Main/g_data.h"
+#include "Main/Battle/Data/datCalc.h"
+#include "Main/Battle/Data/datUnit.h"
+#include "Battle/btlVoice.h"
+#include "Battle/btlBoss.h"
+#include "Battle/btlMain.h"
+#include "temporary.h"
+#include "rw/rtquat.h"
+
+
+
+extern f32 sqrtf(f32 value);
+extern f32 fabsf(f32 value);
+#pragma intrinsic fabsf
+#define MODEL_PATH "model/"
+u32 func_0031c820(u16 type, u16 id, char* dst);
+u32 func_0031e420(u16 type, u16 id);
+
+
+
+typedef int (*code)(...);
+typedef u8 MdlDispatchSlot[0x10];
+typedef u8 bool;
+typedef struct MdlTypeDispatch {
+    code destroy;
+    code create;
+    code release;
+    code advance;
+    code finish;
+    s32 allocationSize;
+} MdlTypeDispatch;
+typedef struct MdlExtendedDispatch {
+    code callback0;
+    code callback1;
+    code callback2;
+    code callback3;
+    code callback4;
+    code callback5;
+    code callback6;
+} MdlExtendedDispatch;
+typedef struct MdlDispatch13 {
+    code callbacks[13];
+} MdlDispatch13;
+typedef struct MdlStridedValue {
+    s32 value;
+    u8 next[0x18];
+} MdlStridedValue;
+typedef struct MdlStridedCallback24 {
+    code callback;
+    u8 next[0x14];
+} MdlStridedCallback24;
+typedef struct MdlStridedCallback28 {
+    code callback;
+    u8 next[0x18];
+} MdlStridedCallback28;
+typedef struct MdlAnimationCursor {
+    u32 frame;
+    int animation[1];
+} MdlAnimationCursor;
+typedef struct MdlFileResource {
+    u8 unk_00[4];
+    int child;
+    u8 unk_08[0x58];
+    u32 unk_60;
+    u32 unk_64;
+} MdlFileResource;
+typedef struct MdlRuntimeState {
+    u8 unk_00[0x38];
+    s32 allocationCount;
+    u8 unk_3c[0x50];
+    u32 minimumMode;
+} MdlRuntimeState;
+static const u32 sMdlNanBits = 0x7fffffff;
+typedef u8 *(*MdlMatAnimBeginFn)(MdlMatAnimChannel *channel, f32 scale);
+typedef u8 *(*MdlMatAnimBlendFn)(MdlMatAnimChannel *channel, MdlMatAnimChannel *other, f32 scale1, f32 scale2, f32 scale3);
+typedef u8 *(*MdlMatAnimCreateFn)(MdlMatAnimChannel *channel, f32 scale1, RwRGBA *color, f32 scale2);
+typedef void (*MdlMatAnimApplyFn)(u8 *work, RpMaterial *material);
+/* One entry per material animation channel kind: start a channel, blend two channels, start a
+ * channel against the node colour, then apply the working object to each collected material. */
+typedef struct MdlFrameDispatch {
+    MdlMatAnimBeginFn begin;
+    MdlMatAnimBlendFn blend;
+    MdlMatAnimCreateFn create;
+    MdlMatAnimApplyFn apply;
+} MdlFrameDispatch;
+/* Four-entry per-channel callback table of the material animation nodes (0x0069bb10). */
+extern MdlFrameDispatch PTR_LAB_0069bb10[4];
+/* Header of one material animation chunk: channel size, duration and stride, then the length of the
+ * material name that follows it in the stream. */
+typedef struct MdlMatAnimChunkHeader {
+    u32 count;
+    f32 duration;
+    u32 stride;
+    u32 nameLength;
+    u32 unk10;
+} MdlMatAnimChunkHeader;
+/* Context of mdlMatAnimFlagClumpMatches: the collector to fill and the name to look for. */
+typedef struct MdlMatAnimSearch {
+    u32 collector;
+    const char *name;
+} MdlMatAnimSearch;
+static inline uintptr_t MdlFile_AddOffsetFirst(uintptr_t offset, uintptr_t base)
+{
+  return offset + base;
+}
+static u64 _DAT_0069c4a0;
+static float _fStack_50;
+static u8 bGpffffb854, bGpffffb855, bGpffffb856, bGpffffb857;
+u32 func_0031d6b0(void);
+void mdlFileEffectListClear(u32 *list);
+void func_0031dc80(u8 **list, s32 *color);
+void func_0031dd40(u8 **list, s32 *color);
+void mdlEffectListSetUniformScale(int *list, float scale[3]);
+void mdlEffectListReleaseNodes(u32 *list);
+void mdlEffectListRefreshHandles(u32 *list);
+void mdlEffectListReleaseHandles(u32 *list);
+/* All three retail callers pass the owning model, but this updater does not read it. */ void mdlRefreshSecondaryEffect(u8 *attachment, void *model);
+/* All three retail callers pass the owning model, but this updater does not read it. */ void func_0031e1e0(u8 *attachment, void *model);
+/* All three retail callers pass the owning model, but this updater does not read it. */ void func_0031e210(u8 *attachment, void *model);
+/* All three retail callers pass the owning model, but this updater does not read it. */ void func_0031e240(u8 *attachment, void *model);
+void mdlSetWrapperValue(int wrapper,u32 value);
+void mdlClearWrapperHandle(MdlFileAttachment *wrapper);
+/* Dereferences the resource pointer then returns the first word of its payload. */ u32 mdlReadResourceHeaderWord(u32* resource);
+int mdlFileSelectCacheSlot(u16 type, u16 id);
+void FUN_0031e4d0(MdlCueOwner *owner, u16 type, u16 id);
+u32 func_0031ebe0(MdlCueOwner *owner);
+static s32 mdlFindTrackKeyIndex(MdlFileTrack *track, f32 sampleTime);
+u8 *mdlSampleTrackScalar(MdlFileTrack *track, f32 time);
+u8 *mdlBlendTrackSamples(MdlFileTrack *track, f32 sampleTime, MdlFileTrack *other, f32 otherTime, f32 blendFactor);
+void *mdlBlendTrackWithAlpha(float sampleTime,MdlFileTrack *track,float otherTime,int *other);
+void mdlApplyMaterialColorRow(void *row,void *material);
+static u32 *mdlSampleVec4Track(int *table, float t);
+u8 * mdlBlendVec4Tracks(float firstTime, int *track1, float secondTime, int *track2, float blend);
+void *mdlBlendTrackColorBytes(u8 *track, f32 time, u8 *color, f32 weight);
+void FUN_00320080(MdlMatAnimNode *node, f32 scale1, MdlMatAnimNode *other, f32 scale2, f32 scale3);
+u32 func_00320230(void);
+void mdlMatAnimFreeList(MdlMatAnimNode **list);
+void mdlMatAnimApplyScaled(MdlMatAnimNode **list, f32 scale);
+void func_003204a0(MdlMatAnimNode **list, f32 scale1, f32 scale2, f32 scale3);
+void mdlMatAnimApplyWithPivot(MdlMatAnimNode **list, f32 scale1, f32 scale2);
+void mdlMatAnimCopyNodeMaterial(MdlMatAnimNode **list);
+f32 mdlMatAnimMaxDuration(u8 **list);
+u32 func_00320880(RwStream *stream, MdlMatAnimNode **list, s32 chunkTag, void *clump);
+void *mdlMatAnimCollectMaterial(void *material, void *context);
+void *mdlMatAnimFlagMatchedAtomic(void *atomic, void *context);
+void *mdlMatAnimFlagClumpMatches(void *clump, void *context);
+void *mdlMatAnimCountAtomicMatch(void *atomic, void *context);
+u16 mdlMatAnimCountClumpMatches(void *clump, u32 nameAddress);
+u32 FUN_00320fb0(u16 param_1);
+void mdlReleaseU16Ref(int wrapper);
+u32 mdlRetainU16Ref(int wrapper);
+void mdlAppendU32Entry(MdlU32List *list, u32 value);
+void GeometryBlockDestroy(int param_1);
+ extern void FUN_003237c0_i(int param_1);
+ extern void FUN_00323920_out(u8 *param_1);
+ extern void FUN_00323a30_out(u8 *param_1);
+void GeometryMatrixBuild(RwMatrix *param_1,void *param_2,s32 param_3,f32 param_4);
+void GeometryMatrixBuildCombined(RwMatrix *param_1,void *param_2,s32 param_3,void *param_4);
+int FUN_00323fb0(u32 param_1,u32 param_2,int param_3,u16 param_4,u32 param_5);
+int mdlEffectResolveRelPtrA(int param_1);
+ extern int FUN_003245b0_passthru(void);
+void mdlEffectSampleKeyState(u8 (*param_1) [16],int param_2,int param_3,
+
+                 u8 (*param_4) [16]);
+void FUN_00332210(int param_1);
+void FUN_003397d0(int param_1);
+void FUN_0033b0d0(int param_1);
+void FUN_0033bda0(int param_1);
+void FUN_0033be90(int param_1,int param_2);
+void FUN_0033cc10(int param_1,int param_2);
+void FUN_0033d890(int param_1);
+void FUN_0033d980(int param_1,int param_2);
+void FUN_0033e700(int param_1);
+void FUN_0033f590(int param_1,int param_2);
+void FUN_003402c0(int param_1);
+u32 FUN_00347170(u64 param_1);
+extern void FUN_0034fd70(void *object, s32 *packedColor);
+void mdlEffectUpdateScreenSprite(int *param_1);
+bool FUN_00351290(int param_1);
+extern u64 func_0010a240();
+extern u32 FUN_001a6400(u32 wrapper,u8 *value);
+extern u64 FUN_001b5ae0();
+extern u32 func_001eda00(u32 wrapper, u32 value);
+extern void FUN_00317a20(Model* param_1);
+extern void FUN_00358a30(float param_1,void *param_2,void *param_3,int param_4);
+extern void FUN_00359380(float param_1,void *param_2,int param_3);
+extern s32 func_0048ef30(RpUserDataArray *array);
+extern char *func_0048ef80(RpUserDataArray *array, s32 index);
+extern void *RpClumpForAllAtomics(void *clump, void *callback, void *data);
+/* Per-index unlock flag ids (-1 when always available). */
+extern u32 gMdlCueCacheUseCounter;
+extern MdlScalarSample gMdlScalarSample0; /* 0x007ce530: time, value */
+extern MdlScalarSample gMdlScalarSample1; /* 0x007ce538: time, value */
+extern u8 gp0xffff9d30;
+extern u8 LAB_003209a8;
+typedef void (*MdlVoidFn)(...);
+#include "rw/rpworld.h"
+#include "rw/rphanim.h"
+#include "h_cdvd.h"
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+extern void Vpad_MarkDirty();
+extern void func_001ee220();
+extern void Vpad_SetColor();
+f32 gFrameDuration = (1.0f / 30.0f);   // 007cadd4. 33.3ms. Not sure where to place this
+typedef struct MdlShortVec8 {
+    short values[8];
+} MdlShortVec8;
+void mdl003196d0(Model* mdl, u16 wpnIdx, s32 value);
+/* "model/", the model directory. Unsized: retail takes its address absolutely (lui/addiu at 0031e5a8), not through gp. */
+extern char DAT_007cca10[];
+void func_00314d30(void* state);
+void func_00314850(RpClump* clump, void* state, s16 id, u16 blendFrameCount, u16 flags);
+void* func_00313490(MdlAnimSlot* slot, void* hierarchy);
+void func_00316970(Model* mdl);
+extern void func_004916d0_callback(RpClump* object, void (*callback)(void), void* data);
+typedef struct MdlAnimResourceEntry
+{
+    void* resource;
+    u8 flags;
+    u8 unk_05[3];
+} MdlAnimResourceEntry;
+typedef int (*code)(...);
+typedef u8 bool;
+extern u8 gp0xffff9d20;
+/* Remap of one NPC model id to another while a story flag is set: flag, source id, replacement id. */
+typedef struct MdlNpcModelRemap {
+    u16 flag;
+    u16 from;
+    u16 to;
+} MdlNpcModelRemap;
+extern MdlNpcModelRemap DAT_0069aee0[4];
+/* Ascending ids of the NPC models that have seasonal variants. */
+extern u16 DAT_0069af00[0xbe];
+u32 mdlBlendAnimInterpolators(RtAnimInterpolator* param_2, RtAnimInterpolator* param_3,
+                  RtAnimInterpolator* param_4, f32 param_1);
+u32 func_00319970(Model* param_1);
+int func_0031aad0(Model* param_1);
+void func_0031b4a0(char* param_1,u16 param_2);
+u32 func_0031b680(int param_1,int param_2,int *param_3,int *param_4);
+void func_0031c000(char* param_1,u16 param_2);
+u32 func_0031c820(u16 param_1,u16 param_2,char* param_3);
+
+/* ---- plausible declarations ---- */
+extern void *func_0010e880(const TmxHeader *image);
+extern void sdkSndStartStream(s16 bank, s16 cue, s16 variant, s16 pan);
+extern s32 func_0010a500(s16 channelIndex);
+extern void H_Snd_FUN_0010a0e0(s16 bank, s16 cue);
+extern const u16 DAT_0069b0d0[];
+typedef struct MdlCacheSlot {
+    u32 lastUse; /* +0x0 */
+    u16 type; /* +0x4 */
+    u16 id; /* +0x6 */
+} MdlCacheSlot;
+extern MdlCacheSlot gMdlCueCacheSlots[3];
+u32 FUN_0031e420(u16 type, u32 id);
+u32 FUN_0031d900(MdlEffectListNode **list, MdlEffectListNode *source, u16 matrixIndex);
+u32 func_0031d700(MdlEffectListNode **source);
+u32 FUN_0031dff0(const void *source, u32 size);
+u32 func_0031e0b0(MdlRefWrapper *source);
+void func_0031ee80(MdlCue **dst, MdlCue **src);
+void func_0031eeb0(MdlCueOwner *owner);
+void func_0031eee0(MdlCue **slot);
+void FUN_0031f5c0(MdlCueOwner *owner);
+void FUN_0031f6d0(MdlCueOwner *owner, u16 a, u16 b, u16 c);
+
+
+/* measured: func_0031b4a0 nd 299 -> 0 with opt_loop_invariants on (the remap and table loops keep their bases in registers). */
+#pragma push
+#pragma opt_loop_invariants on
+/* Seasonal NPC model remap: the first table entry whose flag is set and whose source id matches. Retail inlines it
+ * into func_0031b4a0 (the loop exit and the early return merge in one register). */
+static inline u16 mdlNpcRemapModel(u32 id)
+{
+    s32 i;
+
+    for (i = 0; i < 4; i++) {
+        if (datGetFlag(DAT_0069aee0[i].flag) == 1 && id == DAT_0069aee0[i].from) {
+            return DAT_0069aee0[i].to;
+        }
+    }
+    return id;
+}
+
+// FUN_0031B4A0
+void func_0031b4a0(char* dst, u16 id)
+{
+    s32 seasonal;
+    u32 index;
+    s16 days;
+    u16 modelId;
+
+    seasonal = 0;
+    modelId = mdlNpcRemapModel(id);
+    for (index = 0; index < 0xbe; index++) {
+        if (modelId == DAT_0069af00[index]) {
+            seasonal = 1;
+            break;
+        }
+        if (DAT_0069af00[index] > modelId) {
+            break;
+        }
+    }
+    if (seasonal == 1) {
+        days = datGetDaysSinceApr5();
+        if (days < 0x39) {
+            sprintf(dst, "%snpc/n%05db.RMD", &gp0xffff9d20, modelId);
+        } else if (days < 0xb3) {
+            sprintf(dst, "%snpc/n%05da.RMD", &gp0xffff9d20, modelId);
+        } else {
+            sprintf(dst, "%snpc/n%05db.RMD", &gp0xffff9d20, modelId);
+        }
+    } else {
+        sprintf(dst, "%snpc/n%05d.RMD", &gp0xffff9d20, modelId);
+    }
+}
+#pragma pop
+
+
+
+
+// FUN_0031B680
+u32 func_0031b680(int kind, int id, int* category, int* variant)
+{
+    s16 partyId;
+
+    if (kind != 5) {
+        return 0;
+    }
+    if ((id >= 60000) && (id < 0xeac4)) {
+        *category = 1;
+        *variant = id % 100;
+        return 1;
+    }
+    if ((id >= 0xeac4) && (id < 0xeb28)) {
+        partyId = datGetPartyId(0);
+        *category = partyId;
+        *variant = id % 100;
+        return 1;
+    }
+    if ((id >= 0xeb28) && (id < 0xeb8c)) {
+        partyId = datGetPartyId(1);
+        *category = partyId;
+        *variant = id % 100;
+        return 1;
+    }
+    if ((id >= 0xeb8c) && (id < 0xebf0)) {
+        partyId = datGetPartyId(2);
+        *category = partyId;
+        *variant = id % 100;
+        return 1;
+    }
+    return 0;
+}
+
+
+
+
+/* Attaches the weapon models of a battle character (CATEGORY is the party member): the right-hand model, and for the categories that wield a
+ * pair the left-hand model, whose id is the right one plus 1000. A missing model file is built from its path. */
+/* measured: func_0031b820 nd 34 -> 0 with opt_propagation off (the pair cases widen the weapon id once for the left-hand sum and again for the path
+ * argument, as retail does). Old-style definition on purpose: a prototype in scope here changes func_0031be80's argument setup (see mdlFile.h). */
+#pragma push
+#pragma opt_propagation off
+// FUN_0031B820
+void func_0031b820(mdl, category)
+Model* mdl;
+u32 category;
+{
+    char path[0x100];
+    s32 hasLeft;
+    s32 hasMain;
+    u32 leftModel;
+    u16 weaponModel;
+    u16 rightModel;
+    u32 weaponType;
+
+    hasLeft = 0;
+    weaponModel = datGetEquipmentId(category, datGetEquipmentIdx(category, 0));
+    switch (category)
+    {
+    case 1:
+        weaponType = (u8)datCalcGetHeldWeaponType(datGetUnit(1));
+        if (weaponType != 3 && weaponType != 7)
+        {
+            func_00319490(mdl, 3, 10, weaponModel, 0);
+        }
+        else
+        {
+            if (mdlSearch(7, weaponModel, 0) == 0)
+            {
+                if (weaponType != 7)
+                {
+                    sprintf(path, "%sweapon/wp%03X_R_h.RMD", MODEL_PATH, weaponModel);
+                }
+                else
+                {
+                    sprintf(path, "%sweapon/wp%03X_R.RMD", MODEL_PATH, weaponModel);
+                }
+                func_003192a0(mdl, 3, 7, weaponModel, path, 0);
+            }
+            else
+            {
+                func_00319490(mdl, 3, 7, weaponModel, 0);
+            }
+            leftModel = weaponModel + 0x3e8;
+            if (mdlSearch(7, leftModel, 0) == 0)
+            {
+                if (weaponType != 7)
+                {
+                    sprintf(path, "%sweapon/wp%03X_L_h.RMD", MODEL_PATH, weaponModel);
+                }
+                else
+                {
+                    sprintf(path, "%sweapon/wp%03X_L.RMD", MODEL_PATH, weaponModel);
+                }
+                func_003192a0(mdl, 4, 7, leftModel, path, 0);
+                hasLeft = 1;
+            }
+            else
+            {
+                func_00319490(mdl, 4, 7, leftModel, 0);
+                hasLeft = 1;
+            }
+        }
+        hasMain = 1;
+        break;
+    case 2:
+        func_00319490(mdl, 3, 7, weaponModel, 0);
+        hasMain = 1;
+        break;
+    case 3:
+        if (mdlSearch(7, weaponModel, 0) == 0)
+        {
+            sprintf(path, "%sweapon/wp%03X_R.RMD", MODEL_PATH, weaponModel);
+            func_003192a0(mdl, 3, 7, weaponModel, path, 0);
+        }
+        else
+        {
+            func_00319490(mdl, 3, 7, weaponModel, 0);
+        }
+        rightModel = weaponModel;
+        leftModel = rightModel + 0x3e8;
+        if (mdlSearch(7, leftModel, 0) == 0)
+        {
+            sprintf(path, "%sweapon/wp%03X_L.RMD", MODEL_PATH, weaponModel);
+            func_003192a0(mdl, 4, 7, leftModel, path, 0);
+            hasLeft = 1;
+        }
+        else
+        {
+            func_00319490(mdl, 4, 7, leftModel, 0);
+            hasLeft = 1;
+        }
+        hasMain = 1;
+        break;
+    case 4:
+        func_00319490(mdl, 3, 7, weaponModel, 0);
+        hasMain = 1;
+        break;
+    case 5:
+        func_00319490(mdl, 3, 7, weaponModel, 0);
+        hasMain = 1;
+        break;
+    case 7:
+        if (mdlSearch(7, weaponModel, 0) == 0)
+        {
+            sprintf(path, "%sweapon/wp%03X_R.RMD", MODEL_PATH, weaponModel);
+            func_003192a0(mdl, 3, 7, weaponModel, path, 0);
+        }
+        else
+        {
+            func_00319490(mdl, 3, 7, weaponModel, 0);
+        }
+        rightModel = weaponModel;
+        leftModel = rightModel + 0x3e8;
+        if (mdlSearch(7, leftModel, 0) == 0)
+        {
+            sprintf(path, "%sweapon/wp%03X_L.RMD", MODEL_PATH, weaponModel);
+            func_003192a0(mdl, 4, 7, leftModel, path, 0);
+            hasLeft = 1;
+        }
+        else
+        {
+            func_00319490(mdl, 4, 7, leftModel, 0);
+            hasLeft = 1;
+        }
+        hasMain = 1;
+        break;
+    case 8:
+        func_00319490(mdl, 3, 7, weaponModel, 0);
+        hasMain = 1;
+        break;
+    case 9:
+        if (datGetScenarioMode() != 0)
+        {
+            if (mdlSearch(7, weaponModel, 0) == 0)
+            {
+                sprintf(path, "%sweapon/wp%03X_f.RMD", MODEL_PATH, weaponModel);
+                func_003192a0(mdl, 3, 7, weaponModel, path, 0);
+            }
+            else
+            {
+                func_00319490(mdl, 3, 7, weaponModel, 0);
+            }
+        }
+        else
+        {
+            func_00319490(mdl, 3, 7, weaponModel, 0);
+        }
+        hasMain = 1;
+        break;
+    case 10:
+        func_00319490(mdl, 3, 7, weaponModel, 0);
+        hasMain = 1;
+        break;
+    default:
+        return;
+    }
+    if (hasMain == 1)
+    {
+        mdl003196d0(mdl, 3, 500);
+    }
+    if (hasLeft == 1)
+    {
+        mdl003196d0(mdl, 4, 501);
+    }
+}
+#pragma pop
+
+
+
+
+/* The weapon category of a type 5 model that the model tables do not list: its place in the ten listed ids
+ * (46, 96, 146, 196, 246, 346, 396, 446, 497, 998; 0x0069b190), 9 for the last. Retail expands this into func_0031be80 and walks
+ * twenty entries of the ten. */
+static inline u32 mdlFileFindListedCategory(Model* mdl, s32* category)
+{
+    s32 modelId = mdl->id;
+    u16 ids[10] = { 46, 96, 146, 196, 246, 346, 396, 446, 497, 998 };
+    s32 index;
+
+    if (mdl->type != 5)
+    {
+        return 0;
+    }
+    for (index = 0; index < 20; index++)
+    {
+        if (modelId == ids[index])
+        {
+            if (ids[index] != 0x3e6)
+            {
+                *category = index + 1;
+            }
+            else
+            {
+                *category = 9;
+            }
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// FUN_0031BE80
+u32 func_0031be80(Model* mdl)
+{
+    s32 category;
+    s32 variant;
+
+    category = 0;
+    variant = 0;
+    if (func_0031b680(mdl->type, mdl->id, &category, &variant) == 1)
+    {
+        if (category != 0 && variant != 0)
+        {
+            func_0031b820(mdl, category);
+            return 1;
+        }
+        return 0;
+    }
+    if (mdlFileFindListedCategory(mdl, &category) == 1)
+    {
+        func_0031b820(mdl, category);
+        return 1;
+    }
+    return 0;
+}
+
+
+
+
+// FUN_0031C000
+void func_0031c000(char *dst, u16 id)
+{
+    s32 category;
+    s32 variant;
+    u32 modelId;
+    DatUnit *unit;
+    u8 weaponType;
+
+    modelId = id;
+    category = 0;
+    variant = 0;
+    if (func_0031b680(5, modelId, &category, &variant) == 1) {
+        if (category >= 0xb) {
+            K_Assert("mdlFile.c", 0x1a7);
+        }
+        if (category == 0) {
+            sprintf(dst, "%snpc/kara.RMD", MODEL_PATH);
+            return;
+        }
+        if ((category == 1) && (variant == 2)) {
+            s16 weaponModels[8] = { 1201, 1202, 1203, 1204, 1205, 46, 1206, 46 };
+            unit = datGetUnit(1);
+            weaponType = datCalcGetHeldWeaponType(unit);
+            if (weaponType >= 8) {
+                K_Assert("mdlFile.c", 0x1bc);
+            }
+            if (datGetScenarioMode() != 0) {
+                modelId = 0x91;
+            } else {
+                modelId = (u16)weaponModels[weaponType];
+            }
+            printf("60002 = buki model yomikae modelno=%d\n", modelId);
+        } else if ((category == 9) && (datGetScenarioMode() != 0)) {
+            modelId = 0x3e6;
+        } else {
+            modelId = DAT_0069b0d0[category];
+        }
+    }
+    func_0031b4a0(dst, modelId);
+}
+/* measured: func_0031c1d0 nd 34 -> 0 with opt_common_subs off (retail widens the weapon id for each use in the pair cases; the explicit `rightId`
+ * is the one widened copy retail shares in category 1). */
+#pragma push
+#pragma opt_common_subs off
+// FUN_0031C1D0
+u32 func_0031c1d0(Model* mdl)
+{
+    char path[0x100];
+    u32 leftModel;
+    u16 weaponModel;
+    s32 rightId;
+    u32 weaponType;
+
+    if (mdl->type != MODEL_TYPE_BTLCHAR)
+    {
+        return 0;
+    }
+    weaponModel = datGetEquipmentId(mdl->id, datGetEquipmentIdx(mdl->id, 0));
+    switch (mdl->id)
+    {
+    case 1:
+        weaponType = (u8)datCalcGetHeldWeaponType(datGetUnit(1));
+        if (weaponType != 3 && weaponType != 7)
+        {
+            func_00319490(mdl, 0, 10, weaponModel, 0);
+        }
+        else
+        {
+            if (mdlSearch(10, weaponModel, 0) == 0)
+            {
+                if (weaponType != 7)
+                {
+                    sprintf(path, "%sweapon/wp%03X_R_h.RMD", MODEL_PATH, weaponModel);
+                }
+                else
+                {
+                    sprintf(path, "%sweapon/wp%03X_R.RMD", MODEL_PATH, weaponModel);
+                }
+                func_003192a0(mdl, 0, 10, weaponModel, path, 0);
+            }
+            else
+            {
+                func_00319490(mdl, 0, 10, weaponModel, 0);
+            }
+            rightId = weaponModel;
+            leftModel = rightId + 0x3e8;
+            if (mdlSearch(10, leftModel, 0) == 0)
+            {
+                if (weaponType != 7)
+                {
+                    sprintf(path, "%sweapon/wp%03X_L_h.RMD", MODEL_PATH, rightId);
+                }
+                else
+                {
+                    sprintf(path, "%sweapon/wp%03X_L.RMD", MODEL_PATH, rightId);
+                }
+                func_003192a0(mdl, 1, 10, leftModel, path, 0);
+            }
+            else
+            {
+                func_00319490(mdl, 1, 10, leftModel, 0);
+            }
+        }
+        break;
+    case 2:
+        func_00319490(mdl, 0, 7, weaponModel, 0);
+        break;
+    case 3:
+        if (mdlSearch(7, weaponModel, 0) == 0)
+        {
+            sprintf(path, "%sweapon/wp%03X_R.RMD", MODEL_PATH, weaponModel);
+            func_003192a0(mdl, 0, 7, weaponModel, path, 0);
+        }
+        else
+        {
+            func_00319490(mdl, 0, 7, weaponModel, 0);
+        }
+        leftModel = weaponModel + 0x3e8;
+        if (mdlSearch(7, leftModel, 0) == 0)
+        {
+            sprintf(path, "%sweapon/wp%03X_L.RMD", MODEL_PATH, weaponModel);
+            func_003192a0(mdl, 1, 7, leftModel, path, 0);
+        }
+        else
+        {
+            func_00319490(mdl, 1, 7, leftModel, 0);
+        }
+        break;
+    case 4:
+        func_00319490(mdl, 0, 7, weaponModel, 0);
+        break;
+    case 5:
+        func_00319490(mdl, 0, 7, weaponModel, 0);
+        break;
+    case 7:
+        if (mdlSearch(7, weaponModel, 0) == 0)
+        {
+            sprintf(path, "%sweapon/wp%03X_R.RMD", MODEL_PATH, weaponModel);
+            func_003192a0(mdl, 0, 7, weaponModel, path, 0);
+        }
+        else
+        {
+            func_00319490(mdl, 0, 7, weaponModel, 0);
+        }
+        leftModel = weaponModel + 0x3e8;
+        if (mdlSearch(7, leftModel, 0) == 0)
+        {
+            sprintf(path, "%sweapon/wp%03X_L.RMD", MODEL_PATH, weaponModel);
+            func_003192a0(mdl, 1, 7, leftModel, path, 0);
+        }
+        else
+        {
+            func_00319490(mdl, 1, 7, leftModel, 0);
+        }
+        break;
+    case 8:
+        func_00319490(mdl, 0, 7, weaponModel, 0);
+        break;
+    case 9:
+        if (datGetScenarioMode() != 0)
+        {
+            if (mdlSearch(7, weaponModel, 0) == 0)
+            {
+                sprintf(path, "%sweapon/wp%03X_f.RMD", MODEL_PATH, weaponModel);
+                func_003192a0(mdl, 0, 7, weaponModel, path, 0);
+            }
+            else
+            {
+                func_00319490(mdl, 0, 7, weaponModel, 0);
+            }
+        }
+        else
+        {
+            func_00319490(mdl, 0, 7, weaponModel, 0);
+        }
+        break;
+    case 10:
+        func_00319490(mdl, 0, 7, weaponModel, 0);
+        break;
+    }
+    mdl003196d0(mdl, 0, 500);
+    mdl003196d0(mdl, 1, 501);
+    return 1;
+}
+#pragma pop
+
+/* ---- Recovered range 0x31D600-0x357DC0 (Ghidra reference) ---- */
+
+
+/* Ghidra stack/global temporaries that are referenced before a matching local declaration. */
+
+/* Retail's VU0 colour-modulate kernel (COP2 macro mode + MMI pack).
+   Unpacks two packed RGBA u32s to floats, scales each by DAT_007cae4c
+   (1/255), multiplies, rescales by 255.0f, converts back and packs.
+   VU macro-mode and MMI parallel ops cannot be expressed in C. */
+
+/* The animation kernels spill both packed colours before entering the VU
+   sequence.  Keep the loads inside the asm so those addressable spills are
+   preserved instead of being folded back into integer registers. */
+
+
+/* Some retail paths reserve v0 for the macro-mode sequence and spill its result. */
+
+
+/* The 0x90-byte animation frames interleave their second colour spill with
+   the VU kernel.  Fixed VU/GPR registers are part of the retail macro-mode
+   sequence; the result is written to the caller's contiguous colour stack. */
+
+
+
+
+
+
+
+
+
+#ifndef CONCAT44
+#define CONCAT44(hi, lo) ((((u64)(hi)) << 32) | (u32)(lo))
+#endif
+#ifndef CONCAT11
+#define CONCAT11(hi, lo) ((u16)((((u16)(u8)(hi)) << 8) | (u8)(lo)))
+#endif
+/* mdlEffectUpdateScreenSprite is also called with its first argument passed through. */
+// Typed aliases preserve the floating-point ABI used by the particle update routine.
+
+// FUN_0031C7E0
+u32 func_0031c7e0(Model *model)
+{
+    FUN_0031e4d0(&model->runtimeData.cueState.owner, model->type, model->id);
+    return 1;
+}
+
+
+
+
+typedef struct MdlPathTable
+{
+    const char* const* names;
+    s32 count;
+} MdlPathTable;
+extern MdlPathTable DAT_0069ae80[];
+
+/* Builds the model file path of a model type and id (the battle character files also select the outfit variant from the equipped weapon,
+ * and the scenario mode picks the form without equipment). Types without a case read the name table. */
+// FUN_0031C820
+u32 func_0031c820(u16 type, u16 id, char* dst)
+{
+    s16 pcId;
+    s16 equipment;
+    u8 weaponType;
+
+    switch (type)
+    {
+    case MODEL_TYPE_BTLCHAR:
+        pcId = id;
+        equipment = datGetEquipmentId(pcId, datGetEquipmentIdx(pcId, 1));
+        if (id == 1)
+        {
+            if (datGetScenarioMode() != 0)
+            {
+                switch (equipment)
+                {
+                case 0x43d:
+                    sprintf(dst, "%splayer/bc003_c0a.RMD", MODEL_PATH);
+                    break;
+                case 0x466:
+                    sprintf(dst, "%splayer/bc003_c3a.RMD", MODEL_PATH);
+                    break;
+                case 0x464:
+                    sprintf(dst, "%splayer/bc003_c4a.RMD", MODEL_PATH);
+                    break;
+                default:
+                    if (datGetFlag(0x2f0) == 1)
+                    {
+                        sprintf(dst, "%splayer/bc001f.RMD", MODEL_PATH);
+                    }
+                    else
+                    {
+                        sprintf(dst, "%splayer/bc001f_c9.RMD", MODEL_PATH);
+                    }
+                    break;
+                }
+            }
+            else
+            {
+                weaponType = datCalcGetHeldWeaponType(datGetUnit(1));
+                if (weaponType == 0 && datGetFlag(0x15) == 0 && datGetFlag(0x1310) == 0 && func_0031e420(1, 1) == 0)
+                {
+                    sprintf(dst, "%splayer/bc001_wp0_c9.RMD", MODEL_PATH);
+                }
+                else
+                {
+                    switch (equipment)
+                    {
+                    case 0x439:
+                        sprintf(dst, "%splayer/bc%03X_wp%X_c0.RMD", MODEL_PATH, 1, weaponType);
+                        break;
+                    case 0x452:
+                        sprintf(dst, "%splayer/bc%03X_wp%X_c1.RMD", MODEL_PATH, 1, weaponType);
+                        break;
+                    case 0x453:
+                        sprintf(dst, "%splayer/bc%03X_wp%X_c2.RMD", MODEL_PATH, 1, weaponType);
+                        break;
+                    case 0x45f:
+                        sprintf(dst, "%splayer/bc%03X_wp%X_c4.RMD", MODEL_PATH, 1, weaponType);
+                        break;
+                    case 0x40e:
+                        sprintf(dst, "%splayer/bc%03X_wp%X_c5.RMD", MODEL_PATH, 1, weaponType);
+                        break;
+                    default:
+                        sprintf(dst, "%splayer/bc%03X_wp%X.RMD", MODEL_PATH, 1, weaponType);
+                        break;
+                    }
+                }
+            }
+        }
+        else
+        {
+            switch (id)
+            {
+            case 2:
+                switch (equipment)
+                {
+                case 0x43a:
+                    sprintf(dst, "%splayer/bc002_c0.RMD", MODEL_PATH, id);
+                    break;
+                case 0x458:
+                    sprintf(dst, "%splayer/bc002_c1.RMD", MODEL_PATH, id);
+                    break;
+                case 0x459:
+                    sprintf(dst, "%splayer/bc002_c2.RMD", MODEL_PATH, id);
+                    break;
+                case 0x45d:
+                    sprintf(dst, "%splayer/bc002_c3.RMD", MODEL_PATH, id);
+                    break;
+                case 0x462:
+                    sprintf(dst, "%splayer/bc002_c4.RMD", MODEL_PATH, id);
+                    break;
+                case 0x41e:
+                    sprintf(dst, "%splayer/bc002_c5.RMD", MODEL_PATH, id);
+                    break;
+                default:
+                    if (datGetScenarioMode() != 0)
+                    {
+                        sprintf(dst, "%splayer/bc002f.RMD", MODEL_PATH);
+                    }
+                    else
+                    {
+                        sprintf(dst, "%splayer/bc002.RMD", MODEL_PATH);
+                    }
+                    break;
+                }
+                break;
+            case 3:
+                switch (equipment)
+                {
+                case 0x43d:
+                    sprintf(dst, "%splayer/bc003_c0.RMD", MODEL_PATH, id);
+                    break;
+                case 0x466:
+                    sprintf(dst, "%splayer/bc003_c3.RMD", MODEL_PATH, id);
+                    break;
+                case 0x464:
+                    sprintf(dst, "%splayer/bc003_c4.RMD", MODEL_PATH, id);
+                    break;
+                default:
+                    if (datGetScenarioMode() != 0)
+                    {
+                        sprintf(dst, "%splayer/bc003f.RMD", MODEL_PATH);
+                    }
+                    else
+                    {
+                        sprintf(dst, "%splayer/bc003.RMD", MODEL_PATH);
+                    }
+                    break;
+                }
+                break;
+            case 4:
+                switch (equipment)
+                {
+                case 0x43c:
+                    sprintf(dst, "%splayer/bc004_c0.RMD", MODEL_PATH, id);
+                    break;
+                case 0x45a:
+                    sprintf(dst, "%splayer/bc004_c1.RMD", MODEL_PATH, id);
+                    break;
+                case 0x45b:
+                    sprintf(dst, "%splayer/bc004_c2.RMD", MODEL_PATH, id);
+                    break;
+                case 0x45e:
+                    sprintf(dst, "%splayer/bc004_c3.RMD", MODEL_PATH, id);
+                    break;
+                case 0x463:
+                    sprintf(dst, "%splayer/bc004_c4.RMD", MODEL_PATH, id);
+                    break;
+                case 0x41e:
+                    sprintf(dst, "%splayer/bc004_c5.RMD", MODEL_PATH, id);
+                    break;
+                default:
+                    if (datGetScenarioMode() != 0)
+                    {
+                        sprintf(dst, "%splayer/bc004f.RMD", MODEL_PATH);
+                    }
+                    else
+                    {
+                        sprintf(dst, "%splayer/bc004.RMD", MODEL_PATH);
+                    }
+                    break;
+                }
+                break;
+            case 5:
+                switch (equipment)
+                {
+                case 0x440:
+                    sprintf(dst, "%splayer/bc005_c0.RMD", MODEL_PATH, id);
+                    break;
+                case 0x454:
+                    sprintf(dst, "%splayer/bc005_c1.RMD", MODEL_PATH, id);
+                    break;
+                case 0x455:
+                    sprintf(dst, "%splayer/bc005_c2.RMD", MODEL_PATH, id);
+                    break;
+                case 0x460:
+                    sprintf(dst, "%splayer/bc005_c4.RMD", MODEL_PATH, id);
+                    break;
+                case 0x40e:
+                    sprintf(dst, "%splayer/bc005_c5.RMD", MODEL_PATH, id);
+                    break;
+                default:
+                    if (datGetScenarioMode() != 0)
+                    {
+                        sprintf(dst, "%splayer/bc005f.RMD", MODEL_PATH);
+                    }
+                    else
+                    {
+                        sprintf(dst, "%splayer/bc005.RMD", MODEL_PATH);
+                    }
+                    break;
+                }
+                break;
+            case 7:
+                switch (equipment)
+                {
+                case 0x43b:
+                    sprintf(dst, "%splayer/bc007_c0.RMD", MODEL_PATH, id);
+                    break;
+                case 0x456:
+                    sprintf(dst, "%splayer/bc007_c1.RMD", MODEL_PATH, id);
+                    break;
+                case 0x457:
+                    sprintf(dst, "%splayer/bc007_c2.RMD", MODEL_PATH, id);
+                    break;
+                case 0x461:
+                    sprintf(dst, "%splayer/bc007_c4.RMD", MODEL_PATH, id);
+                    break;
+                case 0x40e:
+                    sprintf(dst, "%splayer/bc007_c5.RMD", MODEL_PATH, id);
+                    break;
+                default:
+                    if (datGetScenarioMode() != 0)
+                    {
+                        sprintf(dst, "%splayer/bc007f.RMD", MODEL_PATH);
+                    }
+                    else
+                    {
+                        sprintf(dst, "%splayer/bc007.RMD", MODEL_PATH);
+                    }
+                    break;
+                }
+                break;
+            case 8:
+                switch (equipment)
+                {
+                case 0x43e:
+                    sprintf(dst, "%splayer/bc008_c1.RMD", MODEL_PATH, id);
+                    break;
+                case 0x45c:
+                    sprintf(dst, "%splayer/bc008_c2.RMD", MODEL_PATH, id);
+                    break;
+                case 0x465:
+                    sprintf(dst, "%splayer/bc008_c4.RMD", MODEL_PATH, id);
+                    break;
+                case 0x40e:
+                    sprintf(dst, "%splayer/bc008_c5.RMD", MODEL_PATH, id);
+                    break;
+                default:
+                    if (datGetScenarioMode() != 0)
+                    {
+                        sprintf(dst, "%splayer/bc008f.RMD", MODEL_PATH);
+                    }
+                    else
+                    {
+                        sprintf(dst, "%splayer/bc008.RMD", MODEL_PATH);
+                    }
+                    break;
+                }
+                break;
+            case 9:
+                if (datGetScenarioMode() != 0)
+                {
+                    sprintf(dst, "%splayer/bc009f.RMD", MODEL_PATH);
+                }
+                else
+                {
+                    switch (equipment)
+                    {
+                    case 0x40e:
+                        sprintf(dst, "%splayer/bc009_c5.RMD", MODEL_PATH);
+                        break;
+                    default:
+                        sprintf(dst, "%splayer/bc009.RMD", MODEL_PATH);
+                        break;
+                    }
+                }
+                break;
+            case 10:
+            default:
+                sprintf(dst, "%splayer/bc%03X.RMD", MODEL_PATH, id);
+                break;
+            }
+        }
+        break;
+    case MODEL_TYPE_ENEMY:
+        sprintf(dst, "%senemy/em%03X.RMD", MODEL_PATH, id);
+        break;
+    case MODEL_TYPE_PERSONA:
+        sprintf(dst, "%spersona/ps%03X.RMD", MODEL_PATH, id);
+        break;
+    case MODEL_TYPE_WEAPONH:
+        sprintf(dst, "%sweapon/wp%03X_h.RMD", MODEL_PATH, id);
+        break;
+    case MODEL_TYPE_WEAPON:
+        sprintf(dst, "%sweapon/wp%03X.RMD", MODEL_PATH, id);
+        break;
+    case MODEL_TYPE_ENEMYSYMBOL:
+        sprintf(dst, "%ssymbol/es%03X.RMD", MODEL_PATH, id);
+        break;
+    case MODEL_TYPE_FLDCHAR:
+        sprintf(dst, "%sfield/fc_%02d_%02d.RMD", MODEL_PATH, (id >> 8) & 0xff, id & 0xff);
+        break;
+    case MODEL_TYPE_NPC:
+        func_0031c000(dst, id);
+        break;
+    case MODEL_TYPE_PERSONAFCL:
+        sprintf(dst, "%sfacilityp/fp%03X.RMD", MODEL_PATH, id);
+        break;
+    default:
+        sprintf(dst, "%s%s", MODEL_PATH, DAT_0069ae80[type].names[id]);
+        break;
+    }
+    return 1;
+}
+
+
+
+
+/* Retail callers also pass the model id, though only type selects the pack format here. */
+// FUN_0031d4f0
+u8 mdlFileIsTypePac(u16 type, u16 id)
+{
+    switch (type)
+    {
+        case MODEL_TYPE_BTLCHAR: // fallthrough
+        case MODEL_TYPE_ENEMY:   return true;
+    }
+
+    return false;
+}
+
+
+
+
+
+// FUN_0031d530
+u32 mdlFileResolvePackPath(u16 type, u16 id, char* dst)
+{
+    char path[0x100];
+    char* name;
+    s32 len;
+    u32 isPac;
+
+    switch (type)
+    {
+        case MODEL_TYPE_BTLCHAR:
+        case MODEL_TYPE_ENEMY:
+            isPac = 1;
+            break;
+        default:
+            isPac = 0;
+            break;
+    }
+
+    if (isPac == 0)
+    {
+        func_0031c820(type, id, dst);
+        /* Retail preserves the resolver's v0 on this early exit. */
+        return;
+    }
+    func_0031c820(type, id, path);
+    len = strlen(path);
+    if (!func_0031e420(type, id))
+    {
+        path[len - 3] = 'p';
+        path[len - 2] = 'a';
+        path[len - 1] = 'c';
+    }
+    else
+    {
+        path[len - 4] = 'a';
+        path[len - 3] = '.';
+        path[len - 2] = 'p';
+        path[len - 1] = 'a';
+        path[len] = 'c';
+        path[len + 1] = '\0';
+        len++; 
+    }
+    while (path[len] != '\\' && path[len] != '/')
+    {
+        len--;
+    }
+    name = path + len;
+    sprintf(dst, "%spack%s", MODEL_PATH, name);
+    return 1;
+}
+
+
+
+
+// FUN_0031D6B0
+u32 func_0031d6b0(void)
+{
+    u32 list;
+
+    list = (u32)RwMalloc(4, 0x40000);
+    mdlFileEffectListClear((u32 *)list);
+    return list;
+}
+
+
+
+
+// FUN_0031D700
+u32 func_0031d700(MdlEffectListNode **source)
+{
+    u32 copy;
+    MdlEffectListNode *node;
+
+    copy = (u32)RwMalloc(4, 0x40000);
+    mdlFileEffectListClear((u32 *)copy);
+    for (node = *source; node != 0; node = node->next) {
+        FUN_0031d900((MdlEffectListNode **)copy, node, node->matrixIndex);
+    }
+    return copy;
+}
+
+
+
+
+// FUN_0031D790
+void mdlEffectListDestroy(u32 *list)
+{
+  mdlEffectListReleaseNodes(list);
+
+  RwFree(list);
+}
+
+
+
+
+// FUN_0031D7D0
+void mdlFileEffectListClear(u32 *list)
+{
+    *list = 0;
+}
+
+/* Preserve the payload length before allocating/copying the node (nd 7 -> 0). */
+#pragma push
+#pragma opt_propagation off
+// FUN_0031D7E0
+MdlEffectListNode* FUN_0031d7e0(MdlEffectListNode** list, const void* source, s32 size,
+                               u16 matrixIndex, u32 flags)
+{
+    MdlEffectListData* data;
+    u32 length;
+    MdlEffectListNode* node;
+
+    length = size;
+    data = RwMalloc(length + sizeof(MdlEffectListData), rwMEMHINTDUR_GLOBAL);
+    data->payload = data + 1;
+    data->handle = 0;
+    data->flags = flags;
+    data->references = 1;
+    memcpy((void*)data->payload, source, length);
+    node = RwMalloc(sizeof(MdlEffectListNode), rwMEMHINTDUR_GLOBAL);
+    memset(node, 0, sizeof(*node));
+    node->previous = 0;
+    if (*list != NULL)
+    {
+        (*list)->previous = node;
+        node->next = *list;
+    }
+    else
+    {
+        node->next = 0;
+    }
+    *list = node;
+    node->data = data;
+    node->matrixIndex = matrixIndex;
+    return node;
+}
+#pragma pop
+
+
+
+
+// FUN_0031D900
+u32 FUN_0031d900(MdlEffectListNode **list, MdlEffectListNode *source, u16 matrixIndex)
+{
+    MdlEffectListNode *node;
+
+    node = (MdlEffectListNode *)RwMalloc(sizeof(MdlEffectListNode), 0x40000);
+    memset(node, 0, sizeof(MdlEffectListNode));
+    node->previous = 0;
+    if (*list != 0) {
+        (*list)->previous = node;
+        node->next = *list;
+    } else {
+        node->next = 0;
+    }
+    *list = node;
+    node->data = source->data;
+    node->matrixIndex = matrixIndex;
+    source->data->references++;
+    return (u32)node;
+}
+
+// FUN_0031D9C0
+void func_0031d9c0(MdlEffectListNode** list, Model* model)
+{
+    MdlEffectListNode* node;
+    RwMatrix matrix;
+    RwMatrix rotated;
+    RtQuat rotation;
+
+    for (node = *list; node != NULL; node = node->next) {
+        if (node->handle == NULL) {
+            break;
+        }
+        if (func_00318d10(model, node->matrixIndex, &matrix) == 0) {
+            matrix = model->mat;
+        }
+        if (model->id == 0xf1 && model->type == 2 &&
+            node->matrixIndex >= 5000 && node->matrixIndex < 5005) {
+            RwMatrixSetIdentity(&rotated);
+            rotated.pos = matrix.pos;
+        } else {
+            f32 length;
+            RtQuatConvertFromMatrix(&rotation, &matrix);
+            length = sqrtf(RtQuatModulusSquaredMacro(&rotation));
+            if (length != 0.0f) {
+                rotation.imag.x /= length;
+                rotation.imag.y /= length;
+                rotation.imag.z /= length;
+                rotation.real /= length;
+            }
+            RtQuatConvertToMatrix(&rotation, &rotated);
+            rotated.pos = matrix.pos;
+        }
+        mdlEffectSetMatrixPose(node->handle, &rotated);
+        FUN_0034fd30(node->handle);
+    }
+}
+
+// FUN_0031DC80
+void func_0031dc80(u8 **list, s32 *color)
+{
+    void *payload;
+    MdlEffectListNode *node;
+
+    node = (MdlEffectListNode *)*list;
+    while (node != NULL) {
+        payload = node->handle;
+        if (payload != 0) {
+            FUN_0034fd70(payload, color);
+        }
+        node = node->next;
+    }
+}
+
+// FUN_0031DCE0
+void mdlEffectListCallFlagged(u32 *list, s16 unusedIndex)
+{
+  MdlEffectListNode *node;
+
+  for (node = (MdlEffectListNode *)*list; node != NULL; node = node->next) {
+
+    if ((node->handle != 0) && ((node->data->flags & 1) != 0)) {
+
+      FUN_0034fd10(node->handle);
+    }
+
+
+  }
+
+  return;
+
+}
+
+// FUN_0031DD40
+void func_0031dd40(u8 **list, s32 *color)
+{
+    void *payload;
+    MdlEffectListNode *node;
+
+    node = (MdlEffectListNode *)*list;
+    while (node != NULL) {
+        payload = node->handle;
+        if (payload != 0) {
+            mdlEffectSetPackedColor(payload, color);
+        }
+        node = node->next;
+    }
+}
+
+
+
+
+// FUN_0031DDA0
+void mdlEffectListSetUniformScale(int *list, float scale[3])
+{
+    MdlEffectListNode *current;
+    float average;
+
+    average = (scale[0] + scale[1] + scale[2]) / 3.0f;
+    for (current = (MdlEffectListNode *)*list; current != 0; current = current->next) {
+        if (current->handle != 0) {
+            FUN_0034ff70(current->handle, average);
+        }
+    }
+}
+
+// FUN_0031DE30
+void mdlEffectListReleaseNodes(u32 *list)
+{
+    MdlEffectListNode *current;
+    MdlEffectListNode *next;
+
+    mdlEffectListReleaseHandles(list);
+    current = (MdlEffectListNode *)*list;
+    while (current != 0) {
+        next = current->next;
+        current->data->references = current->data->references - 1;
+        if (current->data->references == 0) {
+            RwFree(current->data);
+        }
+        RwFree(current);
+        current = next;
+    }
+    *list = 0;
+}
+
+
+
+
+// FUN_0031DED0
+void mdlEffectListRefreshHandles(u32 *list)
+{
+    MdlEffectListNode *node;
+    void *value;
+
+    for (node = (MdlEffectListNode *)*list; node != NULL; node = node->next) {
+        if (node->handle != 0) {
+            if (node->handle == node->data->handle) {
+                node->data->handle = 0;
+            }
+            FUN_0034fcf0(node->handle);
+        }
+        if (node->data->handle == 0) {
+            value = FUN_0034fcd0(node->data->payload);
+            node->handle = value;
+            node->data->handle = value;
+        } else {
+            value = FUN_0034fd50(node->data->handle);
+            node->handle = value;
+        }
+    }
+}
+
+// FUN_0031DF80
+void mdlEffectListReleaseHandles(u32 *list)
+{
+    MdlEffectListNode *node;
+
+    for (node = (MdlEffectListNode *)*list; node != NULL; node = node->next) {
+        if (node->handle != 0) {
+            if (node->handle == node->data->handle) {
+                node->data->handle = 0;
+            }
+            FUN_0034fcf0(node->handle);
+            node->handle = 0;
+        }
+    }
+}
+
+
+
+
+// FUN_0031DFF0
+u32 FUN_0031dff0(const void *source, u32 size)
+{
+    MdlFileSharedResource *block;
+    MdlRefWrapper *wrapper;
+
+    block = (MdlFileSharedResource *)RwMalloc(size + sizeof(MdlFileSharedResource), 0x40000);
+    block->payload = (u8 *)(block + 1);
+    block->references = 1;
+    memcpy(block->payload, source, size);
+    wrapper = (MdlRefWrapper *)RwMalloc(sizeof(MdlRefWrapper), 0x40000);
+    memset(wrapper, 0, sizeof(MdlRefWrapper));
+    wrapper->resource = block;
+    return (u32)wrapper;
+}
+
+
+
+
+// FUN_0031E0B0
+u32 func_0031e0b0(MdlRefWrapper *source)
+{
+    MdlRefWrapper *wrapper;
+
+    wrapper = (MdlRefWrapper *)RwMalloc(sizeof(MdlRefWrapper), 0x40000);
+    memset(wrapper, 0, sizeof(MdlRefWrapper));
+    wrapper->resource = source->resource;
+    wrapper->resource->references++;
+    return (u32)wrapper;
+}
+
+
+
+
+// FUN_0031E130
+void mdlReleaseSharedWrapper(int *wrapper)
+{
+    if (wrapper[1] != 0) {
+        Vpad_Activate(wrapper[1]);
+    }
+    ((MdlFileSharedResource *)*wrapper)->references = ((MdlFileSharedResource *)*wrapper)->references - 1;
+    if (((MdlFileSharedResource *)*wrapper)->references == 0) {
+        RwFree((void *)(*wrapper));
+    }
+    RwFree(wrapper);
+}
+
+
+
+
+// FUN_0031E1B0
+/* All three retail callers pass the owning model, but this updater does not read it. */
+void mdlRefreshSecondaryEffect(u8 *attachment, void *model)
+{
+    u8 *effect;
+
+    effect = (u8 *)((MdlFileAttachment *)attachment)->handle;
+    if (effect != NULL) {
+        Vpad_RefreshSelection(effect);
+    }
+}
+
+
+
+
+// FUN_0031E1E0
+/* All three retail callers pass the owning model, but this updater does not read it. */
+void func_0031e1e0(u8 *attachment, void *model)
+{
+    u8 *effect;
+
+    effect = (u8 *)((MdlFileAttachment *)attachment)->handle;
+    if (effect != NULL) {
+        Vpad_MarkDirty(effect);
+    }
+}
+
+
+
+
+// FUN_0031E210
+/* All three retail callers pass the owning model, but this updater does not read it. */
+void func_0031e210(u8 *attachment, void *model)
+{
+    u8 *effect;
+
+    effect = (u8 *)((MdlFileAttachment *)attachment)->handle;
+    if (effect != NULL) {
+        func_001ee220(effect);
+    }
+}
+
+
+
+
+// FUN_0031E240
+/* All three retail callers pass the owning model, but this updater does not read it. */
+void func_0031e240(u8 *attachment, void *model)
+{
+    u8 *effect;
+
+    effect = (u8 *)((MdlFileAttachment *)attachment)->handle;
+    if (effect != NULL) {
+        Vpad_SetColor(effect);
+    }
+}
+
+
+
+
+// FUN_0031E270
+void mdlSetWrapperValue(int wrapper,u32 value)
+{
+  u32 resource;
+
+  u32 result;
+
+  resource = mdlReadResourceHeaderWord((u32 *)wrapper);
+
+  result = func_001eda00(resource,value);
+
+  ((MdlFileAttachment *)wrapper)->handle = result;
+
+  return;
+
+}
+
+
+
+
+// FUN_0031E2C0
+void mdlClearWrapperHandle(MdlFileAttachment *wrapper)
+{
+    if (wrapper->handle != 0) {
+        Vpad_Activate(wrapper->handle);
+        wrapper->handle = 0;
+    }
+}
+
+
+
+
+/* Dereferences the resource pointer then returns the first word of its payload. */ u32 mdlReadResourceHeaderWord(u32* resource);
+// FUN_0031E300
+/* Dereferences the resource pointer then returns the first word of its payload. */
+u32 mdlReadResourceHeaderWord(u32* resource)
+{
+    return *(u32*)*resource;
+}
+
+
+
+
+/* measured: mdlFileSelectCacheSlot nd 86 -> 18 with opt_loop_invariants on (the slot table base is hoisted in front of
+ * each loop) and 18 -> 0 with opt_lifetimes on (the one counter of the two loops takes a register per loop). */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_0031E310
+int mdlFileSelectCacheSlot(u16 type, u16 id)
+{
+    u16 i;
+    s32 victim;
+    u32 oldest;
+
+    for (i = 0; i < 3U; i++) {
+        if (type == gMdlCueCacheSlots[i].type && id == gMdlCueCacheSlots[i].id) {
+            return i + 3;
+        }
+    }
+    victim = -1;
+    oldest = victim;
+    for (i = 0; i < 3U; i++) {
+        if (gMdlCueCacheSlots[i].lastUse < oldest) {
+            oldest = gMdlCueCacheSlots[i].lastUse;
+            victim = i;
+        }
+    }
+    gMdlCueCacheSlots[victim].lastUse = ++gMdlCueCacheUseCounter;
+    gMdlCueCacheSlots[victim].type = type;
+    gMdlCueCacheSlots[victim].id = id;
+    return victim + 3;
+}
+#pragma pop
+
+
+
+
+// FUN_0031E420
+u32 FUN_0031e420(u16 type, u32 id)
+{
+    u32 available;
+    s32 index;
+
+    if (type != 1) {
+        available = 0;
+    } else {
+        index = (u16)id;
+        if (index < 2) {
+            available = 0;
+        } else if (gMdlVoiceUnlockFlags[index] == -1) {
+            available = 0;
+        } else if (datGetScenarioMode() != 0) {
+            available = 1;
+        } else {
+            available = datGetFlag(gMdlVoiceUnlockFlags[index]);
+        }
+    }
+    return available;
+}
+
+
+
+
+/* Sound cues whose ids are streamed from their own bank and must never be replaced by a memory copy.
+ * Retail inlines this into func_0031e8d0: the switch default and the type != 2 test share one exit that
+ * yields 0, the shape of an inlined function's return paths. FUN_0031e4d0 carries the same id list as a flag. */
+static inline s32 mdlCueIsStreamedOnly(u16 type, u16 id)
+{
+    if (type == 2) {
+        switch (id) {
+        case 0x116:
+        case 0x117:
+        case 0x118:
+        case 0xe2:
+        case 0xe3:
+        case 0xe4:
+        case 0xe5:
+        case 0xe6:
+        case 0xe7:
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* measured: FUN_0031e4d0 nd 29 -> 0 with opt_lifetimes on (callee-saved colouring of the owner/type/id copies) */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_0031E4D0
+void FUN_0031e4d0(MdlCueOwner *owner, u16 type, u16 id)
+{
+    MdlCue *cue;
+    char path[0x100];
+    s32 locked;
+    u32 available;
+    u8 weaponType;
+    s32 index;
+
+    locked = mdlCueIsStreamedOnly(type, id);
+    if (locked == 0) {
+        cue = owner->cue;
+        if (cue == NULL || (cue->flags & 1) == 0) {
+            switch (type) {
+            case 1:
+                if (cue == NULL) {
+                    cue = RwMalloc(0x20, 0x40000);
+                    memset(cue, 0, 0x20);
+                    cue->references = 1;
+                    cue->type = type;
+                    cue->id = id;
+                    cue->mode = 1;
+                    owner->cue = cue;
+                }
+                if (id == 1) {
+                    if (datGetScenarioMode() != 0) {
+                        sprintf(path, "%splayer/bc%03Xf.acx", DAT_007cca10, 1);
+                    } else {
+                        weaponType = datCalcGetHeldWeaponType(datGetUnit(1));
+                        sprintf(path, "%splayer/bc%03X_wp%X.acx", DAT_007cca10, 1, weaponType);
+                    }
+                } else if (datGetScenarioMode() != 0 && id == 9) {
+                    sprintf(path, "%splayer/bc%03Xf.acx", DAT_007cca10, id);
+                } else {
+                    if (type != 1) {
+                        available = 0;
+                    } else {
+                        index = id;
+                        if (index < 2) {
+                            available = 0;
+                        } else if (gMdlVoiceUnlockFlags[index] == -1) {
+                            available = 0;
+                        } else if (datGetScenarioMode() != 0) {
+                            available = 1;
+                        } else {
+                            available = datGetFlag(gMdlVoiceUnlockFlags[index]);
+                        }
+                    }
+                    if (available == 0) {
+                        sprintf(path, "%splayer/bc%03X.acx", DAT_007cca10, id);
+                    } else {
+                        sprintf(path, "%splayer/bc%03Xa.acx", DAT_007cca10, id);
+                    }
+                }
+                owner->cue->request = (u32)H_Cdvd_Request(path, 0);
+                owner->cue->flags |= 2;
+                break;
+            case 2:
+                if (cue == NULL) {
+                    cue = RwMalloc(0x20, 0x40000);
+                    memset(cue, 0, 0x20);
+                    cue->references = 1;
+                    cue->type = type;
+                    cue->id = id;
+                    cue->mode = 2;
+                    owner->cue = cue;
+                }
+                owner->cue->channel = mdlFileSelectCacheSlot(type, id);
+                sprintf(path, "%senemy/em%03X.se", DAT_007cca10, id);
+                owner->cue->request = (u32)H_Cdvd_Request(path, 1);
+                owner->cue->flags |= 2;
+                break;
+            }
+        }
+    }
+}
+#pragma pop
+
+
+
+
+/* 0x100-byte header in front of each of the three sound banks of a streamed cue; the last word is the
+ * size of the bank that follows (banks are aligned to 0x40). */
+typedef struct MdlCueBankHeader {
+    u8 unk_00[0xfc];
+    s32 size; /* +0xfc */
+} MdlCueBankHeader;
+/* measured: func_0031e8d0 nd 38 -> 0 (retail's saved-register colouring of the parameters and the chunk walk) */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_0031E8D0
+void func_0031e8d0(MdlCueOwner *owner, u16 type, u16 id, void *data, u32 size)
+{
+    MdlCue *cue;
+    void *copy;
+    MdlCueBankHeader header;
+    u8 *source;
+    void *chunkData[3];
+    s32 chunkSize[3];
+    s32 chunkIndex;
+    u8 *payload;
+
+    if (!mdlCueIsStreamedOnly(type, id) && (owner->cue == NULL || (owner->cue->flags & 1) == 0)) {
+        switch (type) {
+        case 1:
+            if (owner->cue == NULL) {
+                cue = RwMalloc(0x20, 0x40000);
+                memset(cue, 0, 0x20);
+                cue->references = 1;
+                cue->type = type;
+                cue->id = id;
+                cue->mode = 1;
+                owner->cue = cue;
+            }
+            cue = owner->cue;
+            copy = RwMalloc(size, 0x40000);
+            cue->channel = (s32)copy;
+            memcpy(copy, data, size);
+            owner->cue->flags &= 0xfffd;
+            owner->cue->flags |= 1;
+            break;
+        case 2:
+            if (owner->cue == NULL) {
+                cue = RwMalloc(0x20, 0x40000);
+                memset(cue, 0, 0x20);
+                cue->references = 1;
+                cue->type = type;
+                cue->id = id;
+                cue->mode = 2;
+                owner->cue = cue;
+            }
+            owner->cue->request = 0;
+            owner->cue->channel = mdlFileSelectCacheSlot(type, id);
+            source = data;
+            for (chunkIndex = 0; chunkIndex < 3; chunkIndex++) {
+                memcpy(&header, source, sizeof(header));
+                payload = source + 0x100;
+                chunkData[chunkIndex] = payload;
+                chunkSize[chunkIndex] = header.size;
+                source = payload + ((header.size + 0x3f) / 64) * 0x40;
+            }
+            H_Snd_FUN_00109ae0((s16)owner->cue->channel, chunkData[0], chunkSize[0], chunkData[1], chunkSize[1],
+                               chunkData[2], chunkSize[2]);
+            owner->cue->flags |= 8;
+            owner->cue->flags |= 2;
+            break;
+        }
+    }
+}
+#pragma pop
+
+// FUN_0031EBE0
+u32 func_0031ebe0(MdlCueOwner *owner)
+{
+    MdlCue *cue;
+    MdlCue *loaded;
+    HCdvd *request;
+    void *copy;
+    void *fileData;
+    u32 fileSize;
+    u32 result;
+    u32 size0;
+    u32 size1;
+    u32 size2;
+    void *data0;
+    void *data1;
+    void *data2;
+
+    cue = owner->cue;
+    if (cue == NULL) {
+        result = 1;
+    } else if ((cue->flags & 1) != 0) {
+        result = 1;
+    } else if ((cue->flags & 2) == 0) {
+        result = 1;
+    } else {
+        switch (cue->type) {
+        case 1:
+            if (H_Cdvd_IsFileLoaded((HCdvd *)cue->request) != 0) {
+                loaded = owner->cue;
+                request = (HCdvd *)loaded->request;
+                fileSize = request->fileSize;
+                fileData = request->fileMemory;
+                copy = RwMalloc(fileSize, 0x40000);
+                loaded->channel = (s32)copy;
+                memcpy(copy, fileData, fileSize);
+                if (owner->cue->request != 0) {
+                    H_Cdvd_Destroy((HCdvd *)owner->cue->request);
+                    owner->cue->request = 0;
+                }
+                owner->cue->flags |= 1;
+                owner->cue->flags &= ~2;
+                return 1;
+            }
+            break;
+        case 2:
+            if ((cue->flags & 8) == 0) {
+                if (H_Cdvd_IsFileLoaded((HCdvd *)cue->request) == 0) {
+                    return 0;
+                }
+                data0 = H_Cdvd_ArchiveGetFile((HCdvd *)owner->cue->request, 0, &size0);
+                data1 = H_Cdvd_ArchiveGetFile((HCdvd *)owner->cue->request, 1, &size1);
+                data2 = H_Cdvd_ArchiveGetFile((HCdvd *)owner->cue->request, 2, &size2);
+                H_Snd_FUN_00109ae0((s16)owner->cue->channel, data0, size0, data1, size1, data2, size2);
+                owner->cue->flags |= 8;
+            } else {
+                if (H_Snd_FUN_00109df0((s16)cue->channel) == 0) {
+                    return 0;
+                }
+                if (owner->cue->request != 0) {
+                    H_Cdvd_Destroy((HCdvd *)owner->cue->request);
+                    owner->cue->request = 0;
+                }
+                owner->cue->flags |= 1;
+                owner->cue->flags &= ~2;
+                owner->cue->flags |= 4;
+                owner->cue->flags &= ~8;
+                return 1;
+            }
+            break;
+        default:
+            return 1;
+        }
+        result = 0;
+    }
+    return result;
+}
+
+
+
+
+// FUN_0031EE80
+void func_0031ee80(MdlCue **dst, MdlCue **src)
+{
+    MdlCue *cue;
+
+    cue = *src;
+    if (cue != 0) {
+        cue->references++;
+        *dst = cue;
+    }
+}
+
+
+
+
+// FUN_0031EEB0
+void func_0031eeb0(MdlCueOwner *owner)
+{
+    owner->cue = 0;
+    owner->startDelay = -1;
+    owner->rampDelay = -1;
+    owner->rampActive = -1;
+    owner->flags |= 0x20;
+}
+
+
+
+
+// FUN_0031EEE0
+void func_0031eee0(MdlCue **slot)
+{
+    MdlCue *cue;
+
+    cue = *slot;
+    if (cue != 0) {
+        if (--cue->references == 0) {
+            switch (cue->mode) {
+            case 1:
+                if (cue->channel != 0) {
+                    RwFree((void *)(cue->channel));
+                }
+                break;
+            }
+            RwFree(cue);
+        }
+        *slot = 0;
+    }
+}
+
+
+
+
+
+/* Starts the sound and the ramp of an animation SLOT for the model's cue: the row comes from the weapon table (protagonist), the character table
+ * or the enemy table, and DELAY frames postpone both. */
+/* measured: func_0031ef80 nd 802 -> 0 with opt_loop_invariants on (the -1 compared against the candidate ids stays in a register). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0031EF80
+void func_0031ef80(MdlCueOwner* owner, s16 slot, u16 delay)
+{
+    MdlCue* cue;
+    MdlCueRow* row;
+    s32 open;
+    s32* gate;
+    u16 count;
+    u16 i;
+    u16 j;
+
+    if ((owner->flags & 0x10) && (cue = owner->cue) != NULL && (cue->flags & 1))
+    {
+        switch (cue->mode)
+        {
+        case 1:
+            if (cue->type == 1)
+            {
+                if (cue->id == 1)
+                {
+                    row = &gMdlWeaponCueRows[(u8)datCalcGetHeldWeaponType(datGetUnit(1))][slot];
+                }
+                else
+                {
+                    if (cue->id < 2)
+                    {
+                        open = 0;
+                    }
+                    else if (*(gate = &gMdlVoiceUnlockFlags[cue->id]) == -1)
+                    {
+                        open = 0;
+                    }
+                    else if (datGetScenarioMode() != 0)
+                    {
+                        open = 1;
+                    }
+                    else
+                    {
+                        open = datGetFlag(*gate);
+                    }
+                    if (open == 0)
+                    {
+                        row = &gMdlVoiceCueRows[owner->cue->id - 2][slot];
+                    }
+                    else
+                    {
+                        row = &gMdlVoiceCueRows[owner->cue->id + 7][slot];
+                    }
+                }
+            }
+            if ((owner->flags & 0x20) ? 1 : 0)
+            {
+                count = 0;
+                for (i = 0; i < 3; i++)
+                {
+                    if (row->ids[i] != -1)
+                    {
+                        count++;
+                    }
+                }
+                if (count > 0 && (slot != 2 || owner->slot != slot || func_0010a500(3) == 0))
+                {
+                    owner->startType = 3;
+                    owner->startDelay = row->delay + delay;
+                    owner->startId = row->ids[datCalcRand(count)];
+                    owner->startData = (void*)owner->cue->channel;
+                }
+            }
+            if (row->flags != -1)
+            {
+                owner->rampFrom = !(row->flags & 0x20000000);
+                owner->rampTo = 0xb;
+                owner->rampDelay = row->rampDelay + delay;
+                owner->rampTime = (row->flags >> 16) & 0xfff;
+                owner->rampFlags = row->flags;
+            }
+            else
+            {
+                owner->rampDelay = -2;
+            }
+            owner->slot = slot;
+            return;
+        case 2:
+            if (cue->type == 2)
+            {
+                s16 index = func_002f6c50(cue->id);
+                if (index != -1)
+                {
+                    row = &gMdlEnemyCueRows[index][slot];
+                    if ((owner->flags & 0x20) ? 1 : 0)
+                    {
+                        count = 0;
+                        for (j = 0; j < 3; j++)
+                        {
+                            if (row->ids[j] != -1)
+                            {
+                                count++;
+                            }
+                        }
+                        if (count > 0 && (slot != 2 || owner->slot != slot || func_0010a500(4) == 0))
+                        {
+                            owner->startType = 4;
+                            owner->startDelay = row->delay + delay;
+                            owner->startId = row->ids[datCalcRand(count)];
+                            owner->startData = func_002f8810();
+                        }
+                    }
+                    if (row->flags != -1)
+                    {
+                        if (row->flags & 0x20000000)
+                        {
+                            owner->rampFrom = 0;
+                        }
+                        else if (row->flags & 0x40000000)
+                        {
+                            owner->rampFrom = 1;
+                        }
+                        else if (row->flags & 0x2000)
+                        {
+                            owner->rampFrom = owner->cue->channel;
+                        }
+                        switch (owner->cue->channel)
+                        {
+                        case 3:
+                            owner->rampTo = 1;
+                            break;
+                        case 4:
+                            owner->rampTo = 2;
+                            break;
+                        case 5:
+                            owner->rampTo = 3;
+                            break;
+                        }
+                        owner->rampDelay = row->rampDelay + delay;
+                        owner->rampTime = (row->flags >> 16) & 0xfff;
+                        owner->rampFlags = row->flags;
+                    }
+                    else
+                    {
+                        owner->rampDelay = -2;
+                    }
+                    owner->slot = slot;
+                    return;
+                }
+            }
+            if (slot == 4 || slot == 5)
+            {
+                if (H_Snd_FUN_00109df0((s16)owner->cue->channel) != 0)
+                {
+                    owner->rampFrom = owner->cue->channel;
+                    owner->rampDelay = delay;
+                    owner->rampTime = 0;
+                    owner->rampFlags = slot - 4;
+                    switch (owner->cue->channel)
+                    {
+                    case 3:
+                        owner->rampTo = 1;
+                        break;
+                    case 4:
+                        owner->rampTo = 2;
+                        break;
+                    case 5:
+                        owner->rampTo = 3;
+                        break;
+                    }
+                    owner->slot = slot;
+                }
+            }
+            break;
+        }
+    }
+}
+#pragma pop
+
+/* Preserve the staged ramp arguments before reading rampFrom (nd 8 -> 0). */
+#pragma push
+#pragma opt_propagation off
+// FUN_0031F5C0
+void FUN_0031f5c0(MdlCueOwner *owner)
+{
+    func_0031ebe0(owner);
+    if ((owner->cue != 0) && ((owner->cue->flags & 1) != 0)) {
+        if (owner->startDelay >= 0) {
+            if (owner->startDelay == 0) {
+                func_0010a240(owner->startType, owner->startData, owner->startId);
+                owner->startDelay = -1;
+            } else {
+                owner->startDelay--;
+            }
+        }
+        if (owner->rampDelay >= 0) {
+            if (owner->rampDelay == 0) {
+                s16 rampTo = owner->rampTo;
+                s16 rampTime = owner->rampTime;
+                s16 rampFlags = owner->rampFlags;
+                sdkSndStartStream(owner->rampFrom, rampTo, rampTime, rampFlags);
+                owner->rampActive = owner->rampFrom;
+                owner->rampDelay = -1;
+            } else {
+                owner->rampDelay--;
+            }
+        } else if (owner->rampDelay == -2) {
+            if (owner->rampActive >= 0) {
+                H_Snd_FUN_0010a0e0(owner->rampActive, owner->rampTo);
+                owner->rampActive = -1;
+            }
+            owner->rampDelay = -1;
+        }
+    }
+}
+#pragma pop
+
+
+
+
+// FUN_0031F6D0
+void FUN_0031f6d0(MdlCueOwner *owner, u16 a, u16 b, u16 c)
+{
+    MdlCue *cue;
+
+    cue = owner->cue;
+    if ((cue != 0) && ((cue->flags & 1) != 0) && ((cue->flags & 4) != 0)) {
+        sdkSndStartStream(cue->channel, a, b, c);
+    }
+}
+
+
+
+
+/* measured: mdlSampleTrackScalar 35 edits -> 0 with auto_inline on here: retail's sampler (0x0031F7A0) has this search
+ * expanded in place, and the out-of-line copy stays for the two blend functions, which call it. */
+#pragma push
+#pragma auto_inline on
+// FUN_0031F740
+static s32 mdlFindTrackKeyIndex(MdlFileTrack *track, f32 sampleTime)
+{
+    s32 mid;
+    s32 hi;
+    s32 lo;
+    s32 stride;
+    u8 *base;
+
+    lo = 0;
+    hi = track->count - 1;
+    stride = track->stride;
+    base = track->keys;
+    do {
+        mid = (lo + hi + 1) >> 1;
+        /* Key times use the file-provided byte stride; only the interpolation payload has a fixed key layout. */
+        if (sampleTime < ((MdlFileScalarKey *)(base + stride * mid))->time) {
+            mid = mid - 1;
+            hi = mid;
+        } else {
+            lo = mid;
+        }
+    } while (lo < hi);
+    return mid;
+}
+#pragma pop
+
+/* Samples a scalar track at `time` into gMdlScalarSample0 and returns that pair as an untyped pointer: this is the
+ * `begin` slot of kind 0 in the material-animation dispatch table (row 0 of PTR_LAB_0069bb10 at 0x0069BB10, slot type
+ * MdlMatAnimBeginFn), whose return is the slot's generic work pointer; each kind's blend functions convert it to their
+ * own sample type.
+ * measured: mdlBlendTrackSamples 80 edits -> 0 and mdlBlendTrackWithAlpha 41 -> 0 with auto_inline on and
+ * inline_max_auto_size(16) here: retail expands the sampler in both (twice in the first), each copy calling
+ * mdlFindTrackKeyIndex (jal at 0x0031F884, 0x0031F910 and 0x0031F9E4), and keeps this out-of-line copy;
+ * inline_max_auto_size(14) keeps the calls. */
+#pragma push
+#pragma auto_inline on
+#pragma inline_max_auto_size(16)
+// FUN_0031F7A0
+u8 *mdlSampleTrackScalar(MdlFileTrack *track, f32 time)
+{
+    s32 index;
+    MdlFileScalarKey *base;
+
+    base = (MdlFileScalarKey *)track->keys;
+    index = mdlFindTrackKeyIndex(track, time);
+    if ((u32)index >= (u32)(track->count - 1)) {
+        gMdlScalarSample0.value = base[index].value;
+    } else {
+        MdlFileScalarKey *key;
+        f32 x0;
+        f32 y0;
+        f32 x1;
+        f32 y1;
+        f32 ratio;
+        f32 delta;
+
+        key = base + index;
+        x0 = key[0].time;
+        y0 = key[0].value;
+        ratio = time - x0;
+        x1 = key[1].time;
+        ratio = ratio / (x1 - x0);
+        y1 = key[1].value;
+        delta = y1 - y0;
+        gMdlScalarSample0.value = y0 + delta * ratio;
+    }
+    gMdlScalarSample0.time = time;
+    return (u8 *)&gMdlScalarSample0;
+}
+#pragma pop
+
+/* Blends the samples of two scalar tracks by blendFactor into gMdlScalarSample1. Each sample pair is copied out of the
+ * sampler's untyped result: retail copies it member by member (the value reloaded, then both stores, at 0x0031F8F8 and
+ * 0x0031F984), which is what the copy through the cast gives; a copy of the typed global is ld/sd (11 edits). */
+// FUN_0031F870
+u8 *mdlBlendTrackSamples(MdlFileTrack *track, f32 sampleTime, MdlFileTrack *other, f32 otherTime, f32 blendFactor)
+{
+    MdlScalarSample first;
+    MdlScalarSample second;
+    f32 difference;
+
+    /* kind 0's sample type: the begin slot returns the generic work pointer */
+    first = *(MdlScalarSample *)mdlSampleTrackScalar(track, sampleTime);
+    second = *(MdlScalarSample *)mdlSampleTrackScalar(other, otherTime);
+    difference = second.value - first.value;
+    gMdlScalarSample1.value = first.value + difference * blendFactor;
+    return (u8 *)&gMdlScalarSample1;
+}
+
+/* Samples the scalar track at sampleTime and moves the value toward (1 - byte 3 of other / 255) by
+ * otherTime. Returns the sample pair at gMdlScalarSample0.time. */
+// FUN_0031F9D0
+void *mdlBlendTrackWithAlpha(float sampleTime,MdlFileTrack *track,float otherTime,int *other)
+{
+    MdlScalarSample *out;
+    f32 difference;
+    f32 addend;
+
+    out = (MdlScalarSample *)mdlSampleTrackScalar(track, sampleTime); /* kind 0's sample type */
+    difference = 1.0f - (f32)((u8 *)other)[3] / 255.0f;
+    addend = out->value;
+    difference -= addend;
+    out->value = addend + difference * otherTime;
+    return out;
+}
+
+/* W409 measured FUN_0031faf0: NONMATCHING 204/224 nd74 -> MATCH 216/224 nd0. */
+extern u8 DAT_0069baf0_abs[];
+
+// FUN_0031FAF0
+void mdlApplyMaterialColorRow(void *row,void *material)
+{
+  u32 packedColor;
+  float opacity;
+  u8 rgba[4];
+  u32 alpha;
+
+  packedColor = FUN_001a6400((u32)material,DAT_0069baf0_abs);
+
+  opacity = (1.0f - ((f32 *)row)[1]) * 255.0f;
+
+  alpha = ((u8)(opacity));
+  rgba[2] = (u8)packedColor;
+  rgba[1] = (u8)((u32)packedColor >> 8);
+  rgba[0] = (u8)((u32)packedColor >> 0x10);
+  rgba[3] = (u8)alpha;
+
+  FUN_001b5ae0((u32)material,rgba);
+  return;
+}
+
+/* Result vectors of the track samplers: sample, blend and the third result (0x00957240..0x0095726f). */
+extern Code47Vec4 gMdlTrackSamples[3];
+
+// FUN_0031FBD0
+static u32 *mdlSampleVec4Track(int *table, float t)
+{
+  Code47Vec4 *entry;
+  float fraction;
+  float start;
+  float value;
+  float delta;
+  int hi;
+  int lo;
+  int stride;
+  u8 *keys;
+  Code47Vec4 *points;
+  int mid;
+
+  keys = (u8 *)table[3];
+  points = (Code47Vec4 *)keys;
+  lo = 0;
+  hi = *table - 1;
+  stride = table[2];
+  do {
+    mid = (lo + hi + 1) >> 1;
+    /* Key times use the file-provided byte stride; only the interpolation payload has a fixed key layout. */
+    if (t < ((Code47Vec4 *)(keys + stride * mid))->x) {
+      hi = --mid;
+    }
+    else {
+      lo = mid;
+    }
+  } while (lo < hi);
+  if ((u32)mid >= (u32)(*table - 1)) {
+    gMdlTrackSamples[0].y = points[mid].y;
+    gMdlTrackSamples[0].z = points[mid].z;
+    gMdlTrackSamples[0].w = points[mid].w;
+  }
+  else {
+    entry = points + mid;
+    start = entry[0].x;
+    fraction = t - start;
+    fraction /= entry[1].x - start;
+    value = entry[0].y;
+    delta = entry[1].y - value;
+    gMdlTrackSamples[0].y = fraction * delta + value;
+    value = entry[0].z;
+    delta = entry[1].z - value;
+    gMdlTrackSamples[0].z = fraction * delta + value;
+    value = entry[0].w;
+    delta = entry[1].w - value;
+    gMdlTrackSamples[0].w = fraction * delta + value;
+  }
+  gMdlTrackSamples[0].x = t;
+  return (u32 *)&gMdlTrackSamples[0];
+}
+
+// W420 swapped mixed helper parameter declarations to integer-first order: FUN_0031fd00 nd8 -> MATCH (216/224), no collateral changes.
+// FUN_0031FD00
+
+
+u8 * mdlBlendVec4Tracks(float firstTime, int *track1, float secondTime, int *track2, float blend)
+{
+  struct Float4 { float x, y, z, w; } first;
+  struct Float4 second;
+
+  first = *(struct Float4 *)mdlSampleVec4Track(track1, firstTime);
+  second = *(struct Float4 *)mdlSampleVec4Track(track2, secondTime);
+  gMdlTrackSamples[1].y = blend * (second.y - first.y) + first.y;
+  gMdlTrackSamples[1].z = blend * (second.z - first.z) + first.z;
+  gMdlTrackSamples[1].w = blend * (second.w - first.w) + first.w;
+  return (u8 *)&gMdlTrackSamples[1];
+}
+
+
+
+
+// FUN_0031FDE0
+void *mdlBlendTrackColorBytes(u8 *track, f32 time, u8 *color, f32 weight)
+{
+    f32 *out;
+    f32 second;
+    f32 third;
+    f32 first;
+    f32 addend;
+    f32 difference;
+
+    out = (f32 *)mdlSampleVec4Track((int *)track, time);
+    second = (f32)(u32)color[1] / 255.0f;
+    third = (f32)(u32)color[2] / 255.0f;
+    first = (f32)(u32)color[0] / 255.0f;
+
+    difference = first;
+    addend = out[1];
+    difference -= addend;
+    out[1] = (0.0f + (addend) + (weight) * (difference));
+
+    difference = second;
+    addend = out[2];
+    difference -= addend;
+    out[2] = (0.0f + (addend) + (weight) * (difference));
+
+    difference = third;
+    addend = out[3];
+    difference -= addend;
+    out[3] = (0.0f + (addend) + (weight) * (difference));
+    return out;
+}
+
+
+
+
+void mdlStoreColorBytes(void *sample, void *material);
+// FUN_0031FF40
+void mdlStoreColorBytes(void *sample, void *material)
+{
+    u8 *dst;
+
+    dst = (u8 *)material + 4;
+    dst[0] = (u8)(255.0f * ((f32 *)sample)[1]);
+    dst[1] = (u8)(255.0f * ((f32 *)sample)[2]);
+    dst[2] = (u8)(255.0f * ((f32 *)sample)[3]);
+}
+
+
+
+
+// FUN_00320060
+u32 * FUN_00320060(void)
+{
+  return (u32 *)&gMdlTrackSamples[2];
+}
+
+
+
+
+// FUN_00320070
+void FUN_00320070(void)
+{
+}
+
+
+
+
+// FUN_00320080
+void FUN_00320080(MdlMatAnimNode *node, f32 scale1, MdlMatAnimNode *other, f32 scale2, f32 scale3)
+{
+    MdlMatAnimCollector *collector;
+    MdlMatAnimChannel *channel;
+    MdlMatAnimChannel *otherChannel;
+    MdlFrameDispatch *dispatch;
+    MdlFrameDispatch *entry;
+    u32 channelIndex;
+    u32 entryIndex;
+    u32 entryCount;
+    u8 *blendWork;
+    u8 *createWork;
+
+    collector = (MdlMatAnimCollector *)node->table;
+    if (collector == (MdlMatAnimCollector *)other->table) {
+        entryCount = collector->count;
+        for (channelIndex = 0; channelIndex < 4; channelIndex++) {
+            dispatch = &PTR_LAB_0069bb10[channelIndex];
+            if (dispatch->apply != NULL) {
+                channel = &node->channels[channelIndex];
+                if (channel->data != NULL) {
+                    otherChannel = &other->channels[channelIndex];
+                    if (otherChannel->data != NULL) {
+                        blendWork = dispatch->blend(channel, otherChannel, scale1, scale2, scale3);
+                        entry = &PTR_LAB_0069bb10[channelIndex];
+                        for (entryIndex = 0; entryIndex < entryCount; entryIndex++) {
+                            entry->apply(blendWork, ((RpMaterial **)collector->entries)[entryIndex]);
+                        }
+                    } else {
+                        createWork = dispatch->create(channel, scale1, &node->color, scale3);
+                        entry = &PTR_LAB_0069bb10[channelIndex];
+                        for (entryIndex = 0; entryIndex < entryCount; entryIndex++) {
+                            entry->apply(createWork, ((RpMaterial **)collector->entries)[entryIndex]);
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+
+
+
+// FUN_00320230
+u32 func_00320230(void)
+{
+    u32 *head;
+
+    head = (u32 *)RwMalloc(4, 0x40000);
+    memset(head, 0, sizeof(u32));
+    *head = 0;
+    return (u32)head;
+}
+
+
+
+
+// FUN_00320290
+void mdlMatAnimFreeList(MdlMatAnimNode **list)
+{
+    MdlMatAnimNode *node;
+    MdlMatAnimNode *nextNode;
+    u32 channelIndex;
+    MdlMatAnimChannel *channel;
+
+    node = *list;
+    while (node != NULL) {
+        nextNode = (MdlMatAnimNode *)node->next;
+        for (channelIndex = 0; channelIndex < 4; channelIndex++) {
+            channel = &node->channels[channelIndex];
+            if (channel->data != NULL) {
+                RwFree(channel->data);
+                channel->data = NULL;
+            }
+            channel->count = 0;
+            channel->duration.word = 0;
+            channel->stride = 0;
+        }
+        mdlReleaseU16Ref((u32)node->table);
+        RwFree(node);
+        node = nextNode;
+    }
+    RwFree(list);
+}
+
+
+
+
+
+/* Scaled apply: for each node, initialises each enabled channel with the scale, then applies every table entry to that channel's working object.
+ * The per-entry loop walks its own row pointer, set after the begin call, as the Persona 4 twin (FUN_0047FBF0) does. */
+// FUN_00320380
+void mdlMatAnimApplyScaled(MdlMatAnimNode **list, f32 scale)
+{
+    MdlMatAnimNode *node;
+    MdlMatAnimCollector *collector;
+    MdlMatAnimChannel *channel;
+    MdlFrameDispatch *dispatch;
+    MdlFrameDispatch *entry;
+    u32 channelIndex;
+    u32 entryIndex;
+    u32 entryCount;
+    u8 *work;
+
+    node = *list;
+    while (node != NULL) {
+        collector = (MdlMatAnimCollector *)node->table;
+        entryCount = collector->count;
+        for (channelIndex = 0; channelIndex < 4; channelIndex++) {
+            dispatch = &PTR_LAB_0069bb10[channelIndex];
+            if (dispatch->apply == NULL) {
+                continue;
+            }
+            channel = &node->channels[channelIndex];
+            if (channel->data == NULL) {
+                continue;
+            }
+            work = dispatch->begin(channel, scale);
+            entry = &PTR_LAB_0069bb10[channelIndex];
+            for (entryIndex = 0; entryIndex < entryCount; entryIndex++) {
+                entry->apply(work, ((RpMaterial **)collector->entries)[entryIndex]);
+            }
+        }
+        node = (MdlMatAnimNode *)node->next;
+    }
+}
+/* The first node of the list whose collector is `table`, or NULL. */
+static inline MdlMatAnimNode *mdlMatAnimFindNodeByTable(MdlMatAnimNode **list, MdlMatAnimCollector *table)
+{
+    MdlMatAnimNode *node;
+
+    node = *list;
+    while (node != NULL) {
+        if (node->table == (u8 *)table) {
+            return node;
+        }
+        node = (MdlMatAnimNode *)node->next;
+    }
+    return NULL;
+}
+
+// FUN_003204A0
+void func_003204a0(MdlMatAnimNode **list, f32 scale1, f32 scale2, f32 scale3)
+{
+    MdlMatAnimNode *node;
+    MdlMatAnimNode *other;
+    MdlMatAnimCollector *collector;
+    MdlMatAnimChannel *channel;
+    MdlFrameDispatch *dispatch;
+    u32 channelIndex;
+    u32 entryIndex;
+    u32 entryCount;
+    u8 *work;
+
+    node = *list;
+    while (node != NULL) {
+        collector = (MdlMatAnimCollector *)node->table;
+        other = mdlMatAnimFindNodeByTable(list, collector);
+        if (other != NULL) {
+            FUN_00320080(node, scale1, other, scale2, scale3);
+        } else {
+            entryCount = collector->count;
+            for (channelIndex = 0; channelIndex < 4; channelIndex++) {
+                dispatch = &PTR_LAB_0069bb10[channelIndex];
+                if (dispatch->apply != NULL) {
+                    channel = &node->channels[channelIndex];
+                    if (channel->data != NULL) {
+                        work = dispatch->create(channel, scale1, &node->color, scale3);
+                        for (entryIndex = 0; entryIndex < entryCount; entryIndex++) {
+                            dispatch->apply(work, ((RpMaterial **)collector->entries)[entryIndex]);
+                        }
+                    }
+                }
+            }
+        }
+        node = (MdlMatAnimNode *)node->next;
+    }
+}
+
+
+
+
+/* For each node, applies every enabled channel's init callback with scale1, the node pivot and
+ * scale2, then applies each table entry to the working object. The per-entry loop walks its own
+ * row pointer, set after the create call, as in mdlMatAnimApplyScaled. */
+// FUN_00320640
+void mdlMatAnimApplyWithPivot(MdlMatAnimNode **list, f32 scale1, f32 scale2)
+{
+    MdlMatAnimNode *node;
+    MdlMatAnimCollector *collector;
+    MdlMatAnimChannel *channel;
+    MdlFrameDispatch *dispatch;
+    MdlFrameDispatch *entry;
+    u32 channelIndex;
+    u32 entryIndex;
+    u32 entryCount;
+    u8 *work;
+
+    node = *list;
+    while (node != NULL) {
+        collector = (MdlMatAnimCollector *)node->table;
+        entryCount = collector->count;
+        for (channelIndex = 0; channelIndex < 4; channelIndex++) {
+            dispatch = &PTR_LAB_0069bb10[channelIndex];
+            if (dispatch->apply == NULL) {
+                continue;
+            }
+            channel = &node->channels[channelIndex];
+            if (channel->data == NULL) {
+                continue;
+            }
+            work = dispatch->create(channel, scale1, &node->color, scale2);
+            entry = &PTR_LAB_0069bb10[channelIndex];
+            for (entryIndex = 0; entryIndex < entryCount; entryIndex++) {
+                entry->apply(work, ((RpMaterial **)collector->entries)[entryIndex]);
+            }
+        }
+        node = (MdlMatAnimNode *)node->next;
+    }
+}
+
+
+
+
+// FUN_00320770
+void mdlMatAnimCopyNodeMaterial(MdlMatAnimNode **list)
+{
+    MdlMatAnimNode *node;
+    MdlMatAnimCollector *table;
+    RpMaterial *material;
+    u32 entryCount;
+    u32 entryIndex;
+
+    for (node = *list; node != NULL; node = (MdlMatAnimNode *)node->next) {
+        table = (MdlMatAnimCollector *)node->table;
+        entryCount = table->count;
+        for (entryIndex = 0; entryIndex < entryCount; entryIndex++) {
+            material = ((RpMaterial **)table->entries)[entryIndex];
+            material->color = node->color;
+            material = ((RpMaterial **)table->entries)[entryIndex];
+            material->surfaceProps = node->surface;
+        }
+    }
+}
+
+
+
+
+// FUN_00320810
+f32 mdlMatAnimMaxDuration(u8 **list)
+{
+    f32 maximumDuration;
+    f32 duration;
+    MdlMatAnimNode *node;
+    MdlMatAnimChannel *channel;
+    u32 channelIndex;
+
+    maximumDuration = 0.0f;
+    node = (MdlMatAnimNode *)(*list);
+    while (node != NULL) {
+        channelIndex = 0;
+        while (channelIndex < 4U) {
+            channel = &node->channels[channelIndex];
+            if (channel->data != NULL) {
+                duration = channel->duration.value;
+                if (duration > maximumDuration) {
+                    maximumDuration = duration;
+                }
+            }
+            channelIndex += 1;
+        }
+        node = (MdlMatAnimNode *)node->next;
+    }
+    return maximumDuration;
+}
+
+
+
+
+#pragma optimization_level 2
+
+
+
+
+// FUN_00320880
+u32 func_00320880(RwStream *stream, MdlMatAnimNode **list, s32 chunkTag, void *clump)
+{
+    MdlMatAnimChunkHeader header;
+    MdlMatAnimSearch search;
+    MdlMatAnimNode *node;
+    MdlMatAnimChannel *channel;
+    MdlMatAnimCollector *collector;
+    MdlMatAnimCollector *table;
+    RpMaterial *material;
+    char nameBuffer[0x80];
+    char *name;
+    s32 allocated;
+    u16 matchCount;
+    u32 index;
+    u32 dataSize;
+
+    RwStreamRead(stream, &header, 0x14);
+    if (header.nameLength < 0x80) {
+        name = nameBuffer;
+        allocated = 0;
+    } else {
+        name = RwMalloc(header.nameLength + 1, 0x40000);
+        allocated = 1;
+    }
+    index = header.nameLength;
+    RwStreamRead(stream, name, index);
+    name[header.nameLength] = 0;
+    matchCount = mdlMatAnimCountClumpMatches(clump, (u32)name);
+    search.collector = FUN_00320fb0(matchCount);
+    search.name = name;
+    mdlMatAnimFlagClumpMatches(clump, &search);
+    if (allocated != 0) {
+        RwFree(name);
+    }
+    table = (MdlMatAnimCollector *)search.collector;
+    node = mdlMatAnimFindNodeByTable(list, table);
+    if (node == NULL) {
+        node = RwMalloc(0x58, 0x40000);
+        memset(node, 0, 0x58);
+        for (index = 0; index < 4; index++) {
+            node->channels[index].count = 0;
+            node->channels[index].duration.word = 0;
+            node->channels[index].stride = 0;
+            node->channels[index].data = NULL;
+        }
+        node->next = NULL;
+        node->table = (u8 *)mdlRetainU16Ref((u32)table);
+        collector = (MdlMatAnimCollector *)node->table;
+        material = ((RpMaterial **)collector->entries)[0];
+        node->color = material->color;
+        node->surface = material->surfaceProps;
+        if (*list == NULL) {
+            node->next = NULL;
+            *list = node;
+        } else {
+            node->next = (u8 *)*list;
+            *list = node;
+        }
+    }
+    mdlReleaseU16Ref(search.collector);
+    switch (chunkTag) {
+    case 0xF0F00080:
+        channel = &node->channels[0];
+        break;
+    case 0xF0F00081:
+        channel = &node->channels[1];
+        break;
+    case 0xF0F00082:
+        channel = &node->channels[2];
+        break;
+    case 0xF0F00083:
+        channel = &node->channels[3];
+        break;
+    }
+    dataSize = header.count * header.stride;
+    if (channel->data == NULL) {
+        channel->count = header.count;
+        channel->duration.value = header.duration;
+        channel->stride = header.stride;
+        channel->data = RwMalloc(dataSize, 0x40000);
+        RwStreamRead(stream, channel->data, dataSize);
+    } else {
+        RwStreamSkip(stream, dataSize);
+    }
+    return 1;
+}
+
+
+
+
+
+
+// FUN_00320BA0
+void *mdlMatAnimCollectMaterial(void *material, void *context)
+{
+    MdlU32List **collector = (MdlU32List **)context;
+    s32 arrayCount;
+    s32 dataCount;
+    s32 arrayIndex;
+    s32 dataIndex;
+    RpUserDataArray *userData;
+    char *name;
+    char *data;
+
+    arrayCount = RpMaterialGetUserDataArrayCount(material);
+    arrayIndex = 0;
+    while (arrayIndex < arrayCount) {
+        userData = RpMaterialGetUserDataArray(material, arrayIndex);
+        name = RpUserDataArrayGetName(userData);
+        if (strcmp(name, (char *)&gp0xffff9d30) == 0) {
+            dataCount = func_0048ef30(userData);
+            dataIndex = 0;
+            while (dataIndex < dataCount) {
+                if (RpUserDataArrayGetFormat(userData) == rpSTRINGUSERDATA) {
+                    data = func_0048ef80(userData, dataIndex);
+                    if (strcmp((char *)collector[1], data) == 0) {
+                        mdlAppendU32Entry(collector[0], (u32)material);
+                        return NULL;
+                    }
+                }
+                dataIndex++;
+            }
+        }
+        arrayIndex++;
+    }
+    return material;
+}
+
+
+
+
+// FUN_00320CF0
+void *mdlMatAnimFlagMatchedAtomic(void *atomic, void *context)
+{
+    RpGeometry *geometry;
+    s32 materialCount;
+    s32 materialIndex;
+
+    geometry = ((struct RpAtomic *)atomic)->geometry;
+    materialCount = geometry->matList.numMaterials;
+    for (materialIndex = 0; materialIndex < materialCount; materialIndex++) {
+        if (mdlMatAnimCollectMaterial(geometry->matList.materials[materialIndex], context) == NULL) {
+            geometry->flags |= 0x40;
+            break;
+        }
+    }
+    return atomic;
+}
+
+// FUN_00320DA0
+void *mdlMatAnimFlagClumpMatches(void *clump, void *context)
+{
+    RpClumpForAllAtomics(clump, mdlMatAnimFlagMatchedAtomic, context);
+    return clump;
+}
+
+
+
+
+
+/* W414 probes: declaration/type and geometry-alias variants left FUN_00320de0 at nd17/396/400; reverted. */
+/* Atomic callback: for each material of the atomic, adds one to the counter at +4 of the stack result when a user-data string matches the name; each material counts once. Returns the atomic. */
+// FUN_00320DE0
+void *mdlMatAnimCountAtomicMatch(void *atomic, void *context)
+{
+    s32 arrayCount;
+    s32 dataCount;
+    void *material;
+    RpUserDataArray *userData;
+    s32 materialCount;
+    s32 i;
+    s32 j;
+    s32 k;
+    u8 *list;
+
+    list = (u8 *)((struct RpAtomic *)atomic)->geometry;
+    materialCount = ((struct RpGeometry *)list)->matList.numMaterials;
+    i = 0;
+    while (i < materialCount) {
+        material = (void *)((u32 *)((struct RpGeometry *)list)->matList.materials)[i];
+        arrayCount = RpMaterialGetUserDataArrayCount(material);
+        j = 0;
+        while (j < arrayCount) {
+            userData = RpMaterialGetUserDataArray(material, j);
+            if (strcmp((char *)RpUserDataArrayGetName(userData), (char *)&gp0xffff9d30) == 0) {
+                dataCount = func_0048ef30(userData);
+                k = 0;
+                while (k < dataCount) {
+                    if (RpUserDataArrayGetFormat(userData) == rpSTRINGUSERDATA &&
+                        strcmp((char *)((MdlMatAnimMatchCount *)context)->name,
+                               func_0048ef80(userData, k)) == 0) {
+                        ((MdlMatAnimMatchCount *)context)->count = ((MdlMatAnimMatchCount *)context)->count + 1;
+                        break;
+                    } else {
+                        k++;
+                    }
+                }
+            }
+            j++;
+        }
+        i++;
+    }
+    return atomic;
+}
+
+// FUN_00320F70
+u16 mdlMatAnimCountClumpMatches(void *clump, u32 nameAddress)
+{
+    struct {
+        u32 input;
+        u16 output;
+    } stack;
+
+    stack.input = nameAddress;
+    stack.output = 0;
+    RpClumpForAllAtomics(clump, mdlMatAnimCountAtomicMatch, &stack);
+    return stack.output;
+}
+
+
+
+
+// FUN_00320FB0
+u32 FUN_00320fb0(u16 capacity)
+{
+    MdlU32List *list;
+
+    list = (MdlU32List *)RwMalloc(capacity * sizeof(u32) + sizeof(MdlU32List), 0x40000);
+    list->entries = (u32 *)(list + 1);
+    list->count = 0;
+    list->references = 1;
+    list->capacity = capacity;
+    return (u32)list;
+}
+
+
+
+
+// FUN_00321010
+void mdlReleaseU16Ref(int wrapper)
+{
+    ((MdlFileReference *)wrapper)->references = ((MdlFileReference *)wrapper)->references - 1;
+    if (((MdlFileReference *)wrapper)->references == 0) {
+        RwFree((void *)wrapper);
+    }
+}
+
+// FUN_00321050
+u32 mdlRetainU16Ref(int wrapper)
+{
+    ((MdlFileReference *)wrapper)->references = ((MdlFileReference *)wrapper)->references + 1;
+    return wrapper;
+}
+
+// FUN_00321070
+void mdlAppendU32Entry(MdlU32List *list, u32 value)
+{
+    list->entries[list->count] = value;
+    list->count++;
+}
+
+
+
+
+// FUN_003210A0
+RwTexture *FUN_003210a0(u32 index)
+{
+    return gEffectTextures[(u16)index];
+}
+
+
+
+
+// FUN_003210C0
+RwTexture *FUN_003210c0(const TmxHeader *image)
+{
+    RwTexture *texture;
+    u32 status;
+
+    texture = RwTextureCreate(func_0010e880(image));
+    status = texture->filterAddressing;
+    status = (status & 0xffffff00) | 2;
+    texture->filterAddressing = status;
+    status = (status & 0xffff00ff) | 0x1100;
+    texture->filterAddressing = status;
+    return texture;
+}

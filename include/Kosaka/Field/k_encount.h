@@ -1,0 +1,127 @@
+#ifndef K_ENCOUNT_H
+#define K_ENCOUNT_H
+
+#include "Utils.h"
+
+typedef struct FldUnit FldUnit;
+typedef struct KwlnTask KwlnTask;
+
+// 84 bytes. Task data for a field encounter.
+typedef struct EncounterWork
+{
+    u32 state;                 // 0x00
+    u32 taskSlot;              // 0x04
+    u32 paused;                // 0x08
+    void* effectHandle;        // 0x0c
+    s32 pcCount;               // 0x10
+    s32 ecCount;               // 0x14
+    FldUnit* pc[4];            // 0x18
+    FldUnit* ec[4];            // 0x28
+    s32 progress;              // 0x38
+    s32 duration;              // 0x3c
+    u32 reaperFlag;            // 0x40
+    s32 totalActive;           // 0x44
+    s32 pcTotal;               // 0x48
+    s32 ecTotal;               // 0x4c
+    s32 selectedFlatIndex;     // 0x50
+} EncounterWork;
+typedef char EncounterWorkSizeCheck[(sizeof(EncounterWork) == 0x54) ? 1 : -1];
+
+// 16 bytes. Party members selected for a periodic encounter.
+typedef struct EncounterRecord
+{
+    u32 count;                 // 0x00
+    u32 ids[3];                // 0x04
+} EncounterRecord;
+
+// 336 bytes. Task data for periodic field encounters.
+typedef struct PeriodicWork
+{
+    u32 state;                 // 0x00
+    u32 disabled;              // 0x04
+    u32 initialGate;           // 0x08
+    u32 timestamp;             // 0x0c
+    KwlnTask* scriptTask[16];  // 0x10
+    EncounterRecord records[16]; // 0x50
+} PeriodicWork;
+typedef char PeriodicWorkSizeCheck[(sizeof(PeriodicWork) == 0x150) ? 1 : -1];
+
+// 10 bytes. Per-area encounter table record.
+typedef struct EncounterAreaData
+{
+    u16 groupId;         // 0x00
+    u8 unk_02;           // 0x02
+    u8 unk_03;           // 0x03
+    u8 unk_04;           // 0x04
+    u8 unk_05;           // 0x05
+    u16 unk_06;          // 0x06
+    u8 unk_08;           // 0x08
+    u8 unk_09;           // 0x09
+} EncounterAreaData;
+typedef char EncounterAreaDataSizeCheck[(sizeof(EncounterAreaData) == 10) ? 1 : -1];
+
+// 200 bytes. Per-map encounter table record.
+typedef struct EncounterMapData
+{
+    u8 unk_00[4];
+    u8 unk_04;           // 0x04
+    u8 unk_05;           // 0x05
+    u8 unk_06;           // 0x06
+    u8 unk_07;           // 0x07
+    u8 unk_08[0x0c];
+    u8 unk_14;           // 0x14
+    u8 unk_15;           // 0x15
+    u8 unk_16;           // 0x16
+    u8 unk_17;           // 0x17
+    u8 unk_18[0xc8 - 0x18];
+} EncounterMapData;
+typedef char EncounterMapDataSizeCheck[(sizeof(EncounterMapData) == 0xc8) ? 1 : -1];
+
+// 12 bytes. One weighted entry of an encounter group.
+typedef struct EncounterGroupEntry
+{
+    u16 weight;          // 0x00
+    u16 id;              // 0x02. Zero marks an unused entry
+    u8 unk_04[3];        // 0x04
+    u8 flags;            // 0x07. Bit 0: weight is doubled while the dungeon reports mode 2
+    u8 unk_08[4];        // 0x08
+} EncounterGroupEntry;
+typedef char EncounterGroupEntrySizeCheck[(sizeof(EncounterGroupEntry) == 12) ? 1 : -1];
+
+// 180 bytes. Fifteen weighted entries, selected by the group index of an area record.
+typedef struct EncounterGroup
+{
+    EncounterGroupEntry entries[15];
+} EncounterGroup;
+
+typedef struct EncountTableSlot
+{
+    u16 id;
+    u16 weight;
+} EncountTableSlot;
+
+// One encounter table record (0x7c bytes): three rate buckets, then 30 id/weight slots.
+typedef struct EncountTable
+{
+    u8 rates[3];
+    u8 unk_03;
+    EncountTableSlot slots[30];
+} EncountTable;
+typedef char EncountTableSizeCheck[(sizeof(EncountTable) == 0x7c) ? 1 : -1];
+
+// The three slots of the running encounter tasks (k_battle.c creates them, k_encount.c clears its own on destroy).
+extern KwlnTask* gFldEncounterTasks[3];     // 00875a40
+
+// The four tables the encounter data blob provides; the loader is outside the recovered code.
+extern EncountTable* gFldEncountGroupTables;    // 007ce4ac. Indexed by an area record's groupId
+extern EncounterAreaData* gFldEncountAreas;     // 007ce4b0. Indexed by area id
+extern EncounterMapData* gFldEncountMaps;       // 007ce4b4. 0xc8 bytes per map
+extern EncounterGroup* gFldEncountGroups;       // 007ce4b8. Indexed by an area record's unk_06
+
+u32 K_Encount_001d75f0(u16 mapId, u16 flag, u16 areaId);
+u32 K_Encount_001d76e0(u16 mapId, u16 flag, u16 areaId);
+u8 K_Encount_001d77d0(u32 mapId, u16 flag, u32 areaId);
+u32 K_Encount_001d7300(u32 mapId, u16 flag, u32 areaId);
+EncounterGroupEntry* K_Encount_001d78c0(u32 mapId, u16 flag, u32 areaId);
+
+#endif

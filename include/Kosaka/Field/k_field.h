@@ -1,0 +1,177 @@
+#ifndef K_FIELD_H
+#define K_FIELD_H
+
+#include "Utils.h"
+
+typedef struct KwlnTask KwlnTask;
+typedef struct HCdvd HCdvd;
+typedef struct FldrcRes FldrcRes;
+typedef struct Model Model;
+typedef struct FldModelDescriptor FldModelDescriptor;
+typedef struct FldPackHeader FldPackHeader;
+typedef struct FldPackRecord FldPackRecord;
+
+#define FIELD_RC_QUEUE_MAX 24
+#define FIELD_RC_RES_MAX   9
+
+typedef struct FieldDungeonCell
+{
+    u8 occupied;       // 0x00
+    u8 placed;         // 0x01
+    u8 patternId;      // 0x02
+    u8 unk_03;         // 0x03
+    u16 resourceId;    // 0x04
+    u8 direction;      // 0x06
+    u8 width;          // 0x07
+    u8 height;         // 0x08
+    u8 roomId;         // 0x09
+    s8 elevation;      // 0x0a
+    u8 connections;    // 0x0b
+    u32 markerId;      // 0x0c. Id of the type-18 marker resource of this corner cell (-1: none); func_001bf220 looks it up
+} FieldDungeonCell;
+
+// 4 bytes. Map (major/minor id) waiting to be loaded by k_fldrc
+typedef struct FieldRcQueueEntry
+{
+    u16 majorId; // 0x00
+    u16 minorId; // 0x02
+} FieldRcQueueEntry;
+
+// 32 bytes. Header of a "field/pack" file; the records follow
+struct FldPackHeader
+{
+    u32 recordCount; // 0x00
+    u8 unk_04[0x1c];
+};
+
+// 32 bytes
+struct FldPackRecord
+{
+    u16 majorId; // 0x00. 0xffff for an empty record
+    u16 minorId; // 0x02
+    u16 day;     // 0x04
+    u8 unk_06[2];
+    s32 flagId;  // 0x08. -1: none
+    u32 talkIndex; // 0x0c. Group of NPC talk records (func_001b85a0) that goes with this record
+    u8 unk_10[0x10];
+};
+
+// 44 bytes. One record of the field's hit table ("field/table/nXXX_YYY.bin"); the field hit resources index it
+typedef struct FldHitRecord
+{
+    s32 requiredFlags[3];   // 0x00. Every flag listed must be set for the hit to be active (-1: unused)
+    u8 mode;                // 0x0c. 1: only reacts when the point picked by 'areaPoint' is in view
+    u8 showPrompt;          // 0x0d
+    u16 bgmId;              // 0x0e
+    u16 scriptIndex;        // 0x10. Script procedure to run; 0xffff: play the npc animation instead
+    u16 destMajorId;        // 0x12
+    u16 destMinorId;        // 0x14
+    u16 destEntry;          // 0x16
+    u16 npcResId;           // 0x18. Npc resource whose animation the hit plays
+    u16 npcAnimId;          // 0x1a
+    s32 soundId;            // 0x1c. -1: none
+    s32 areaPoint;          // 0x20. 0: center, 1: vertices 0-1, 2: vertices 0-2, 3: vertices 2-3, 4: vertices 1-3
+    u8 unk_24[0x08];
+} FldHitRecord;
+typedef char FldHitRecordSizeCheck[(sizeof(FldHitRecord) == 0x2c) ? 1 : -1];
+
+// 4636 bytes
+typedef struct Field
+{
+    KwlnTask* rootTask;      // 0x00
+    KwlnTask* cameraCtlTask; // 0x04
+    KwlnTask* eventTask;     // 0x08
+    KwlnTask* playerPadTask; // 0x0c
+    KwlnTask* effectSoundTask; // 0x10. Queues field effect sounds
+    u32 mapObjectsEnabled; // 0x14. Passed as the enable argument for mapTask
+    KwlnTask* mapTask;     // 0x18. Task whose work data is read by the smap/lmap code
+    KwlnTask* unk_1c;       // 0x1c
+    KwlnTask* unk_20;       // 0x20
+    KwlnTask* reaperTask;   // 0x24. Task of the Reaper countdown (K_FldUnit_CreateEnemyPopSchedulerTask)
+    KwlnTask* unk_28;       // 0x28
+    KwlnTask* footstepOwner; // 0x2c. Task updated by the location-label setter (func_0018e5c0)
+    u8 unk_30[0x04];
+    s32 unk_34;             // 0x34
+    u32 flags38;            // 0x38
+    u8 dungeonStartX;       // 0x3c
+    u8 dungeonStartY;       // 0x3d
+    u8 dungeonTargetX;      // 0x3e
+    u8 dungeonTargetY;      // 0x3f
+    u8 dungeonStartDirection;  // 0x40
+    u8 dungeonTargetDirection; // 0x41
+    u8 dungeonMinRooms;     // 0x42
+    u8 dungeonMaxRooms;     // 0x43
+    u16 teleportChance;     // 0x44. Percent chance of a teleport marker on a dungeon floor (100 when func_001a02c0 is 1)
+    u8 unk_46[2];
+    FieldDungeonCell dungeonCells[16][16]; // 0x48
+    void* fieldBuffer;                          // 0x1048. Loaded field archive
+    s32 fieldBufferSize;                        // 0x104c
+    u8 unk_1050[0x04];
+    KwlnTask* bgmStreamTask;                    // 0x1054
+    u32 rcLoadState;                            // 0x1058
+    s32 rcQueueCount;                           // 0x105c
+    FieldRcQueueEntry rcQueue[FIELD_RC_QUEUE_MAX]; // 0x1060
+    u32 modelCount;                             // 0x10c0. Field models being loaded
+    Model** models;                             // 0x10c4
+    FldModelDescriptor* modelMeta;              // 0x10c8
+    HCdvd* dungeonDataRequest;                 // 0x10cc. .MAP, reused for .HBN
+    u8 unk_10d0[4];
+    KwlnTask* unk_10d4[4];                      // 0x10d4
+    KwlnTask* unk_10e4[0x18];                   // 0x10e4
+    s32 tableCount;                             // 0x1144. Number of 0x2c-byte records in 'tableData'
+    FldHitRecord* tableData;                    // 0x1148. "field/table/nXXX_YYY.bin"
+    void* nsScript;                             // 0x114c. "field/script/nsXXX_YYY.bf"
+    s32 nsScriptSize;                           // 0x1150
+    void* nmScript;                             // 0x1154. "field/script/nmXXX_YYY.bmd"
+    FldPackHeader* packData;                    // 0x1158. Loaded "field/pack" file
+    u32 packCount;                              // 0x115c. Number of records in the pack
+    FldPackRecord* packRecords;                 // 0x1160. First record (after the 0x20-byte header)
+    FldPackRecord* packEnd;                     // 0x1164. One past the last record
+    s32 rcResCount;                             // 0x1168
+    FldrcRes* rcRes[FIELD_RC_RES_MAX];          // 0x116c
+    u8 unk_1190[0x5c];
+    Model* dungeonModels[2];                    // 0x11ec. Dungeon model variants
+    KwlnTask* battleEffectTasks[10]; // 0x11f4. DNG_BTL1 through DNG_BTL10
+} Field;
+typedef char FieldSizeCheck[(sizeof(Field) == 0x121c) ? 1 : -1];
+
+// 104 bytes. Task data for "field root" task
+typedef struct FldRootWork
+{
+    u32 state;                    // 0x00
+    u32 unk_04;                   // 0x04
+    u32 shouldShutdown;           // 0x08
+    s32 unk_0c;                   // 0x0c
+    u16 majorId;                  // 0x10
+    u16 minorId;                  // 0x12
+    u16 archiveId;                // 0x14
+    u8 reserved16[2];
+    s16 unk_18;                   // 0x18
+    s16 unk_1a;                   // 0x1a
+    u8 unk_1c[8];
+    u32 tableRequest;             // 0x24. "field/table/hXXX_XXX.bin" request (func_001c7e70), 1 when it is not needed
+    void* scriptRequest;          // 0x28. "field/script/fXXX.bf" request (func_001e7200), 1 when it is not needed
+    HCdvd* blockScriptRequest;    // 0x2c. Dungeon block script (K_FldDungeon_RequestBlockScript)
+    u8 unk_30[8];
+    KwlnTask* sceneResource;      // 0x38. Event reader task (FUN_00397ec0); 0 for a plain field
+    KwlnTask* transitionTask;     // 0x3c
+    KwlnTask* loadRequest;        // 0x40. Script task of the field scripts being loaded
+    KwlnTask* calendarTask;       // 0x44
+    KwlnTask* spawnTask;          // 0x48
+    u16 transitionMajorId;        // 0x4c
+    u16 transitionMinorId;        // 0x4e
+    u16 transitionParam;          // 0x50
+    u16 unk_52;                   // 0x52
+    u16 unk_54;                   // 0x54
+    u8 unk_56[0x12];
+} FldRootWork;
+typedef char FldRootWorkSizeCheck[(sizeof(FldRootWork) == 0x68) ? 1 : -1];
+
+void K_Field_Init();
+Field* K_Field_Get(void);
+
+void K_Field_SetShouldShutdown(KwlnTask* fldRootTask, u32 shouldShutdown);
+u16 K_Field_GetMajorId(KwlnTask* fldRootTask);
+u16 K_Field_GetMinorId(KwlnTask* fldRootTask);
+
+#endif

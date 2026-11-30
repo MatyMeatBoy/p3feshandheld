@@ -1,0 +1,19 @@
+# Reviewed direct-jump gotos that tools/plausibility_audit.py takes off a function's goto count. One line per label:
+#
+#   file | FUN address | label | reason
+#
+# The one-label shared-exit rule (docs/CONTRIBUTING.md) stays the rule; a shared-exit goto needs no entry. An entry here is
+# a reasoned exception granted by review for ONE label of ONE function: retail takes a branch from inside one region
+# straight into another, b210 never threads a jump (tools/jump_thread_lab.py), every structured form was measured and
+# differs, and the function already spends its shared-exit label elsewhere. The goto line itself carries
+# `/* direct jump: retail <from> -> <to>; b210 does not thread (...); structured forms measured: ... */`; without that
+# note, or for any other label, function or file, the gate still fails. Entries are added by a maintainer ruling only,
+# and tests/test_plausibility_audit.py fails on an entry that names no goto in the tree. An entry reviews ONE site: a second
+# `goto L;` to the same listed label counts again.
+src/Kosaka/Field/k_event.c | 001c8620 | swing | the attack test's jump into the swing (retail 0x001C8DCC -> 0x001CA5A8), the second label of K_FldEvent_UpdateFldEventTask beside noFldHit; the facts are in the comment above the function, the measurements on the goto line
+src/Graphics/Model/mdlManager.c | 0031b220 | retry | irreducible loop: entries 0x0031B394 (case 2's jump-table target, inside the loop) and the fall-through from the state-1 test at 0x0031B368; the back edge is retail's b 0x0031B3C0 -> 0x0031B378; b210 does not thread (tools/jump_thread_lab.py); the comment above func_0031b220 states both entries (project ruling: only for a provably irreducible flow graph)
+src/Kosaka/Field/k_unit.c | 001d2a10 | nextUnit | two-level continue out of the unit pass's 3 x 3 footprint scan: retail 0x001D2CE8 -> 0x001D2D1C, the store branches to the unit loop's increment; b210 does not thread (tools/jump_thread_lab.py); a filed flag 49 and break plus re-test 27 edit instructions measured (project ruling, as k_dungeon's blocked)
+src/Kosaka/Field/k_unit.c | 001d2a10 | nextObject | the object pass's twin: retail 0x001D2ED4 -> 0x001D2F14; b210 does not thread (tools/jump_thread_lab.py); break plus re-test 38 edit instructions measured (project ruling)
+
+src/Kosaka/Field/k_dungeon.c | 001bc630 | blocked | occupied cell jumps from the col loop (0x001BC6C8) to the ix tail (0x001BC700), a multi-level continue; b210 does not thread (tools/jump_thread_lab.py); structured forms measured 19 to 43 edits, the goto line carries the numbers
+src/Kosaka/Field/k_dungeon.c | 001bc630 | found | the free area jumps after the row loop (0x001BC6F8) to the check block placed after both search loops (0x001BC73C); b210 does not thread; no shared-exit label in the function

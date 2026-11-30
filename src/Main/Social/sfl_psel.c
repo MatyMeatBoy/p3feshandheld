@@ -1,0 +1,1408 @@
+#include "Kernel/Kwln/kwlnTask.h"
+#include "nmMesWindowRecord.h"
+#include "include_asm.h"
+#include "Kosaka/k_assert.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "Main/Social/sfl_psel.h"
+#include "frFont.h"
+#include "Main/Social/sfl_res.h"
+#include "h_pad.h"
+#include "Main/Battle/Panel/bp_tex.h"
+#include "rw/rwcore.h"
+#include "Main/Battle/Result/bp_ifont.h"
+#include "h_snd.h"
+#include "Main/Battle/Data/datPersonaGetByPcId.h"
+#include "Main/Social/sfl_psel2.h"
+#include "Main/Social/sfl_persona.h"
+#include "nmCmdList.h"
+
+static u32* sSflPsel; // puGpffffb688
+void sflPselDrawFrame();
+extern char D_007cc424[4]; /* "%d"; sized so it is gp-relative small data, as in retail */
+extern void func_0021d8e0(void* destination, const f32* rect);
+extern void func_0021d950(void* destination, const u8* color);
+extern void func_003b0e20(FrFontLineLayout* line, u32 color);
+extern void sprintf(char* destination, const char* format, ...);
+extern s32 func_00524388(const char* text);
+
+
+static inline u8* sflPselAddOffset(u32 offset, u8* base)
+{
+    return base + offset;
+}
+
+static inline void sflPselSetAlpha(void* object, u8 alpha)
+{
+    u8 color[4];
+
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    color[3] = alpha;
+    func_0021d950(object, color);
+}
+
+static inline void sflPselSetColor(u8* color, u8 red, u8 green, u8 blue, f32 alpha)
+{
+    color[0] = red;
+    color[1] = green;
+    color[2] = blue;
+    color[3] = (u8)(alpha * 255.0f);
+}
+
+static void sflPselDraw(void* object)
+{
+    RwIm2DRenderTriangle(object, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(object, 4, 0, 2, 3);
+}
+
+
+
+
+
+
+
+
+extern void FUN_0021d890(void*, const void*);
+
+
+
+
+
+
+
+// FUN_00215A50
+void func_00215a50(u32* work)
+{
+    if (sSflPsel != NULL)
+    {
+        K_ASSERT(0, 0xd1);
+    }
+    work[0] = 0;
+    work[1] = 0;
+    sSflPsel = work;
+}
+
+// FUN_00215AA0
+void func_00215aa0(void)
+{
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    if ((*sSflPsel & 1) != 0)
+    {
+        func_00216800();
+    }
+    sSflPsel = NULL;
+}
+
+extern DatPersonaWork* FUN_001749a0(u16 personaId);
+
+/* Opens the persona selection list: collects the hero's personas except the one equipped, fills each entry's level and arcana,
+ * sets up the header/footer/count/scroll-bar sprites and the cursor, and builds the panels. */
+/* measured: opt_lifetimes off 13 edits -> on 0 (the four loops keep their own counter registers). */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_00215B00
+void func_00215b00(void)
+{
+    SflPselWork* work;
+    DatPersonaWork* equipped;
+    s32 personaCount;
+    s32 i;
+    s32 count;
+    void* sprite;
+    void* frame;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = (SflPselWork*)sSflPsel;
+    sprite = sflResGetPersonaChangeSprite();
+    equipped = datPersonaGetByPcId(1);
+    personaCount = FUN_001756f0();
+    work->totalPersonaCount = FUN_00175410();
+    count = work->entryCount;
+    for (i = 0; i < personaCount; i++) {
+        SflPselEntry* entry = &work->entries[count];
+        DatPersonaWork* persona;
+
+        persona = datPersonaGetHeroPersona(i);
+        entry->flags = 0;
+        entry->id = persona->id;
+        if (persona->id != equipped->id) {
+            count++;
+        }
+    }
+    work->entryCount = count;
+    work->listAlpha = 1.0f;
+    if (work->entryCount > 8) {
+        work->visibleCount = 8;
+    } else {
+        work->visibleCount = work->entryCount;
+    }
+    for (i = 0; i < work->entryCount; i++) {
+        u32* slot = &work->orderIndices[i];
+        *slot = i;
+    }
+    work->activeCount = work->entryCount;
+    for (i = 0; i < work->entryCount; i++) {
+        SflPselEntry* entry = &work->entries[i];
+
+        if ((entry->flags & 2) != 0) {
+            const DatPersonaTableEntry* row = &gPersonaTable[entry->id];
+            entry->level = row->baseLevel;
+        } else {
+            entry->level = FUN_001749a0(entry->id)->level;
+        }
+        entry->arcana = FUN_00173280(entry->id);
+    }
+    func_0021d3b0(&work->header[0], func_0021cca0(sprite, 0x31));
+    func_0021eac0(&work->header[0], func_0021ea00(0x28));
+    func_0021d3b0(&work->header[1], func_0021cca0(sprite, 0x32));
+    func_0021eac0(&work->header[1], func_0021ea00(0x28));
+    func_0021d3b0(&work->footer[0], func_0021cca0(sprite, 0x38));
+    func_0021eac0(&work->footer[0], func_0021ea00(0x28));
+    func_0021d3b0(&work->footer[1], func_0021cca0(sprite, 0x39));
+    func_0021eac0(&work->footer[1], func_0021ea00(0x28));
+    func_0021d3b0(&work->countFrame, func_0021cca0(sprite, 0x33));
+    func_0021eac0(&work->countFrame, func_0021ea00(0x28));
+    work->cursor.flags = 0;
+    work->cursor.selected = 0;
+    work->cursor.scroll = 0;
+    work->cursor.shown = work->visibleCount;
+    work->cursor.total = work->entryCount;
+    work->cursor.flags |= 4;
+    for (i = 0; i < 8; i++) {
+        BpListSound* sound = &work->cursor.sounds[i];
+        sound->bank = 0;
+        sound->cue = 0;
+        sound->variant = 0;
+    }
+    work->cursor.sounds[0].pan = 0;
+    work->cursor.sounds[1].pan = 0;
+    work->cursor.sounds[2].pan = 0;
+    work->cursor.sounds[3].pan = 0;
+    work->cursor.sounds[5].pan = 0;
+    work->cursor.sounds[4].pan = 0;
+    work->cursor.sounds[7].pan = 0;
+    work->cursor.sounds[6].pan = 0;
+    func_002170c0();
+    func_00217610();
+    sflPsel00260a50();
+    func_002187b0();
+    func_0021d3b0(&work->scrollBarThumb, func_0021cca0(sprite, 0x1d));
+    func_0021eac0(&work->scrollBarThumb, func_0021ea00(0x28));
+    frame = func_0021cca0(sprite, 0x1e);
+    func_0021d3b0(&work->scrollBarTop, frame);
+    func_0021eac0(&work->scrollBarTop, func_0021ea00(0x28));
+    func_0021e380(&work->scrollBarMid, frame, 2);
+    func_0021eac0(&work->scrollBarMid, func_0021ea00(0x28));
+    func_0021d3b0(&work->scrollBarBottom, func_0021cca0(sprite, 0x1f));
+    func_0021eac0(&work->scrollBarBottom, func_0021ea00(0x28));
+    work->state = 0;
+    work->subState = 0;
+    work->flags |= 0x20;
+    work->flags |= 1;
+}
+#pragma pop
+
+/* Persona list update: the list and preview fades, then the selection, confirmation and message-window states. */
+// FUN_00215FC0
+void func_00215fc0(void)
+{
+    SflPselWork* work;
+    SflPselEntry* entry;
+    s32 refresh;
+    s32 i;
+    s32 previous;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = (SflPselWork*)sSflPsel;
+    sflPselAdvanceOpenFrames();
+    if ((~work->flags & 1) == 0) {
+        if ((work->flags & 4) != 0) {
+            switch (work->fadeDir) {
+            case 0:
+                work->fadeFrame++;
+                if (work->fadeFrame == 6) {
+                    work->flags &= ~4;
+                }
+                work->listAlpha = 1.0f - (f32)work->fadeFrame / 6.0f;
+                break;
+            case 1:
+                work->fadeFrame++;
+                if (work->fadeFrame == 6) {
+                    work->flags &= ~4;
+                }
+                work->listAlpha = (f32)work->fadeFrame / 6.0f;
+                break;
+            }
+        }
+        if ((work->flags & 0x10) != 0) {
+            switch (work->previewFadeDir) {
+            case 0:
+                work->previewFadeFrame++;
+                if (work->previewFadeFrame == 3) {
+                    func_00219b00();
+                    work->flags &= ~0x10;
+                }
+                work->previewAlpha = 1.0f - (f32)work->previewFadeFrame / 3.0f;
+                break;
+            case 1:
+                work->previewFadeFrame++;
+                if (work->previewFadeFrame == 3) {
+                    work->flags &= ~0x10;
+                }
+                work->previewAlpha = (f32)work->previewFadeFrame / 3.0f;
+                break;
+            }
+        }
+        refresh = 0;
+        switch (work->state) {
+        case 0:
+            switch (work->subState) {
+            case 3:
+                work->subState++;
+                break;
+            case 4:
+                work->subState = 0;
+                break;
+            case 0:
+                if ((work->flags & 0x10) == 0) {
+                    if ((gPads[HPAD_PORT_1].btn[0].justReleased & 0x40) != 0) {
+                        func_00219b90();
+                        break;
+                    }
+                    if ((gPads[HPAD_PORT_1].btn[0].justReleased & 0x80) != 0) {
+                        sdkSndStartStream(0, 0, 0, 1);
+                        entry = &work->entries[work->orderIndices[work->cursor.selected]];
+                        sflPersonaLoad(entry->id);
+                        work->subState = 1;
+                        break;
+                    }
+                }
+                work->cursor.flags &= ~1;
+                func_0024a260(&work->cursor);
+                if ((work->cursor.flags & 1) != 0) {
+                    refresh |= 3;
+                }
+                break;
+            case 1:
+                if (sflPersonaIsLoading() == 0 && sflPersonaIsTransitioning() == 0) {
+                    if ((gPads[HPAD_PORT_1].btn[0].justReleased & 0x40) != 0) {
+                        work->confirmChoice = 0;
+                        sflPersonaStartExitTransition();
+                        work->subState = 2;
+                    } else if ((gPads[HPAD_PORT_1].btn[0].justReleased & 0x20) != 0) {
+                        sdkSndStartStream(0, 0, 0, 2);
+                        work->confirmChoice = 1;
+                        sflPersonaStartExitTransition();
+                        work->subState = 2;
+                    } else if ((gPads[HPAD_PORT_1].btn[0].justReleased & 8) != 0) {
+                        if (work->cursor.selected < work->cursor.total - 1) {
+                            work->cursor.selected++;
+                            if (work->cursor.selected >= work->cursor.scroll + work->cursor.shown - 1 &&
+                                work->cursor.scroll < work->cursor.total - work->cursor.shown) {
+                                work->cursor.scroll++;
+                            }
+                        } else {
+                            work->cursor.selected = 0;
+                            work->cursor.scroll = 0;
+                        }
+                        refresh |= 3;
+                        sdkSndStartStream(0, 0, 0, 0);
+                        entry = &work->entries[work->orderIndices[work->cursor.selected]];
+                        sflPersonaSetPersona(entry->id);
+                    } else if ((gPads[HPAD_PORT_1].btn[0].justReleased & 4) != 0) {
+                        if (work->cursor.selected > 0) {
+                            previous = work->cursor.selected - 1;
+                            work->cursor.selected = previous;
+                            if (previous <= work->cursor.scroll && work->cursor.scroll > 0) {
+                                work->cursor.scroll--;
+                            }
+                        } else {
+                            work->cursor.selected = work->cursor.total - 1;
+                            work->cursor.scroll = work->cursor.total - work->cursor.shown;
+                        }
+                        refresh |= 3;
+                        sdkSndStartStream(0, 0, 0, 0);
+                        entry = &work->entries[work->orderIndices[work->cursor.selected]];
+                        sflPersonaSetPersona(entry->id);
+                    }
+                }
+                break;
+            case 2:
+                if (sflPersonaIsTransitioning() == 0) {
+                    sflPersonaDestroy();
+                    switch (work->confirmChoice) {
+                    case 0:
+                        func_00219b90();
+                        break;
+                    case 1:
+                        work->subState = 3;
+                        break;
+                    }
+                }
+                break;
+            }
+            break;
+        case 1:
+            func_003c7990(0);
+            if (nmMesWindowCurrentOpenState() == 0) {
+                work->state = 2;
+            }
+            break;
+        case 2:
+            if (nmMesWindowLatchAnimAux() == 0) {
+                switch (nmMesWindowCurrentAnimFlag()) {
+                case 0:
+                    nmMesWindowCloseCurrent(0);
+                    entry = &work->entries[work->orderIndices[work->cursor.selected]];
+                    func_002172c0();
+                    for (i = work->cursor.selected; i < work->activeCount - 1; i++) {
+                        u32* slot = &work->orderIndices[i];
+
+                        slot[0] = slot[1];
+                    }
+                    work->activeCount--;
+                    if (work->activeCount > 8) {
+                        work->visibleCount = 8;
+                    } else {
+                        work->visibleCount = work->activeCount;
+                    }
+                    work->cursor.selected = 0;
+                    work->cursor.scroll = 0;
+                    work->cursor.shown = work->visibleCount;
+                    work->cursor.total = work->activeCount;
+                    refresh |= 2;
+                    entry->flags |= 1;
+                    func_002170c0();
+                    nmMesWindowSetCurrentString(0, datPersonaGetRow(entry->id));
+                    FUN_003c7430(0x2f);
+                    work->state = 3;
+                    break;
+                case 1:
+                    nmMesWindowCloseCurrent(1);
+                    func_002187b0();
+                    func_00219ab0();
+                    work->state = 0;
+                    work->subState = 0;
+                    break;
+                }
+            }
+            break;
+        case 3:
+            func_003c7990(1);
+            if (nmMesWindowCurrentOpenState() == 0) {
+                nmMesWindowCloseCurrent(1);
+                if (work->activeCount == work->totalPersonaCount - 1) {
+                    sflPsel00260c70();
+                    work->state = 6;
+                } else {
+                    func_002187b0();
+                    func_00219ab0();
+                    work->state = 0;
+                    work->subState = 0;
+                }
+            }
+            break;
+        case 4:
+            func_003c7990(1);
+            if (nmMesWindowCurrentOpenState() == 0) {
+                nmMesWindowCloseCurrent(1);
+                func_002187b0();
+                func_00219ab0();
+                work->state = 0;
+            }
+            break;
+        case 6:
+            if (sflPsel00260cd0() == 0) {
+                work->state = 5;
+                work->flags &= ~0x20;
+            }
+            break;
+        }
+        if ((refresh & 1) != 0) {
+            func_00217350();
+        }
+        if ((refresh & 2) != 0) {
+            func_00217610();
+        }
+        func_00217780();
+    }
+}
+// FUN_00216800
+void func_00216800(void)
+{
+    u32* work;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = sSflPsel;
+    K_ASSERT((*work & 1) != 0, 0x2af);
+    sflPsel00260bd0();
+    func_002172c0();
+    if ((*work & 8) != 0)
+    {
+        func_00219b00();
+    }
+    *work &= ~1u;
+}
+
+// FUN_002168A0
+u32 func_002168a0(void)
+{
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    return *sSflPsel & 0x20;
+}
+
+/* opt_lifetimes on: func_002168f0 nd777 -> nd716, object 1992 -> 1992/2000; measured W328. */
+// FUN_002168F0
+void func_002168f0(void)
+{
+    SflPselWork* work;
+    void* frame;
+    s32 i;
+    s32 j;
+    SflPselSprite* totalDigit;
+    s32 k;
+    void* sprite;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = (SflPselWork*)sSflPsel;
+    sflPselDrawScreen();
+    if ((~work->flags & 1) == 0) {
+        sprite = sflResGetPersonaChangeSprite();
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, 1);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, NULL);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        for (i = 0; i < work->visibleCount; i++) {
+            u32 listIndex = i + work->cursor.scroll;
+            u32* orderSlot = &work->orderIndices[listIndex];
+            u32 entryIndex = *orderSlot;
+
+            func_00219370(&work->panels[i], &work->entries[entryIndex], (u32)work->cursor.selected == listIndex);
+        }
+        RpSkyRenderStateSet(3, (void*)0x71801);
+        RpSkyRenderStateSet(2, (void*)0x48);
+        frame = func_0021cca0(sprite, 0x31);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        RwIm2DRenderTriangle(work->header[0].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->header[0].vertices, 4, 0, 2, 3);
+        frame = func_0021cca0(sprite, 0x32);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        RwIm2DRenderTriangle(work->header[1].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->header[1].vertices, 4, 0, 2, 3);
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        frame = func_0021cca0(sprite, 0x38);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        RwIm2DRenderTriangle(work->footer[0].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->footer[0].vertices, 4, 0, 2, 3);
+        frame = func_0021cca0(sprite, 0x39);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        RwIm2DRenderTriangle(work->footer[1].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->footer[1].vertices, 4, 0, 2, 3);
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        frame = func_0021cca0(sprite, 0x33);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        RwIm2DRenderTriangle(work->countFrame.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->countFrame.vertices, 4, 0, 2, 3);
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        frame = func_0021cca0(sprite, 0x27);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        for (j = 0; j < 2; j++) {
+            SflPselSprite* digit = &work->activeCountDigits[j];
+
+            RwIm2DRenderTriangle(digit->vertices, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(digit->vertices, 4, 0, 2, 3);
+        }
+        frame = func_0021cca0(sprite, 0x27);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        for (k = 0; k < 2; k++) {
+            totalDigit = &work->totalCountDigits[k];
+            RwIm2DRenderTriangle(totalDigit->vertices, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(totalDigit->vertices, 4, 0, 2, 3);
+        }
+        if ((work->flags & 8) != 0) {
+            func_00219370(&work->previewPanel, &work->entries[work->previewEntryIndex], 0);
+        }
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, 1);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, NULL);
+        RpSkyRenderStateSet(3, (void*)0x71801);
+        RpSkyRenderStateSet(2, (void*)0x48);
+        frame = func_0021cca0(sprite, 0x1e);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        RwIm2DRenderTriangle(work->scrollBarTop.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->scrollBarTop.vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(work->scrollBarMid.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->scrollBarMid.vertices, 4, 0, 2, 3);
+        frame = func_0021cca0(sprite, 0x1f);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        RwIm2DRenderTriangle(work->scrollBarBottom.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->scrollBarBottom.vertices, 4, 0, 2, 3);
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        if (work->activeCount > 8) {
+            frame = func_0021cca0(sprite, 0x1d);
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+            RwIm2DRenderTriangle(work->scrollBarThumb.vertices, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(work->scrollBarThumb.vertices, 4, 0, 2, 3);
+        }
+    }
+}
+
+// FUN_002170C0
+void func_002170c0(void)
+{
+    SflPselWork* work;
+    s32 i;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = (SflPselWork*)sSflPsel;
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    for (i = 0; i < work->visibleCount; i++)
+    {
+        u32 listIndex = i + work->cursor.scroll;
+        /* Lever E.5: materialize element pointer first for base-first addu. */
+        u32* orderSlot = &work->orderIndices[listIndex];
+        u32 entryIndex = *orderSlot;
+        SflPselEntry* entry = &work->entries[entryIndex];
+        SflPselPanel* panel = &work->panels[i];
+        s32 group;
+        FrFontLineLayout* handle;
+
+        if ((u32)work->cursor.selected == listIndex)
+            group = 6;
+        else
+            group = 0;
+        gFrFontWidthScale = 0x78;
+        handle = FUN_003b0970(datPersonaGetRow(entry->id), 1,
+                               (s8)group, 0, NULL);
+        gFrFontWidthScale = 0;
+        frFontSetTextScale(handle, RwIm2DGetNearScreenZ() - func_0021ea00(0x28));
+        panel->fontHandle = handle;
+    }
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+    for (i = 0; i < work->visibleCount; i++)
+    {
+        SflPselPanel* panel = &work->panels[i];
+        FUN_003b0d70(panel->fontHandle, 0x1220,
+                      (s32)(i * 0x21 + 0x5d) * 8);
+        func_003b0e20(
+            panel->fontHandle,
+            (u32)work->cursor.selected == (u32)(i + work->cursor.scroll) ?
+                0xffffffffu : 0x64648cffu);
+    }
+}
+
+// FUN_002172C0
+void func_002172c0(void)
+{
+    SflPselWork* work;
+    s32 i;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = (SflPselWork*)sSflPsel;
+    for (i = 0; i < work->visibleCount; i++)
+    {
+        /* Lever E.5: materialize panel pointer first for base-first addu. */
+        SflPselPanel* panel = &work->panels[i];
+        FUN_003b0170(panel->fontHandle);
+    }
+}
+
+// FUN_00217350
+void func_00217350(void)
+{
+    SflPselWork* work;
+    s32 i;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = (SflPselWork*)sSflPsel;
+    for (i = 0; i < work->visibleCount; i++)
+    {
+        /* Lever E.5: materialize panel pointer first for base-first addu. */
+        SflPselPanel* panel = &work->panels[i];
+        FUN_003b0170(panel->fontHandle);
+    }
+    func_002170c0();
+}
+
+// FUN_00217410
+void func_00217410(u16* ids, s32* count)
+{
+    SflPselWork* work;
+    s32 i;
+    s32 output;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = (SflPselWork*)sSflPsel;
+    output = 0;
+    for (i = 0; i < (s32)work->entryCount; i++)
+    {
+        SflPselEntry* entry = &work->entries[i];
+        u32 flags = entry->flags;
+        if (!(~flags & 2) && !(flags & 1))
+        {
+            ids[output++] = entry->id;
+        }
+    }
+    *count = output;
+}
+
+// FUN_002174D0
+void func_002174d0(u16* ids, s32* count)
+{
+    SflPselWork* work;
+    s32 i;
+    s32 output;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = (SflPselWork*)sSflPsel;
+    output = 0;
+    for (i = 0; i < (s32)work->entryCount; i++)
+    {
+        SflPselEntry* entry = &work->entries[i];
+        u32 flags = entry->flags;
+        if (!(flags & 2) && !(~flags & 1))
+        {
+            ids[output++] = entry->id;
+        }
+    }
+    *count = output;
+}
+
+// FUN_00217590
+void func_00217590(u16 id)
+{
+    SflPselWork* work;
+    SflPselEntry* entry;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = (SflPselWork*)sSflPsel;
+    entry = &work->entries[work->entryCount];
+    entry->flags = 0;
+    entry->id = id;
+    entry->flags |= 2;
+    work->entryCount++;
+}
+
+// FUN_00217610
+void func_00217610(void)
+{
+    SflPselWork* work;
+    s32 i;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = (SflPselWork*)sSflPsel;
+    (void)sflResGetPersonaChangeSprite();
+    for (i = 0; i < work->visibleCount; i++)
+    {
+        u32 listIndex = i + work->cursor.scroll;
+        /* Lever E.5: materialize element pointer first for base-first addu. */
+        u32* orderSlot = &work->orderIndices[listIndex];
+        u32 entryIndex = *orderSlot;
+        func_00218810(&work->panels[i],
+                      &work->entries[entryIndex],
+                      (u32)work->cursor.selected == listIndex);
+    }
+    func_00218250(work->activeCountDigits, 2, work->activeCount + 1);
+    for (i = 0; i < 2; i++)
+    {
+        func_0021eac0(&work->activeCountDigits[i], func_0021ea00(0x28));
+    }
+    func_00218250(work->totalCountDigits, 2, work->totalPersonaCount);
+    for (i = 0; i < 2; i++)
+    {
+        func_0021eac0(&work->totalCountDigits[i], func_0021ea00(0x28));
+    }
+}
+/* Draws the persona list: the visible panels, the header and footer frames, the page counts, the preview panel and the scroll bar. */
+// FUN_00217780
+void func_00217780(void)
+{
+    SflPselWork* work;
+    void* sprite;
+    SflPselSpriteFrame* frame;
+    BpTexGeometry rect;
+    f32 origin[2];
+    u8 color[4];
+    f32 thumbY;
+    s32 i;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = (SflPselWork*)sSflPsel;
+    sprite = sflResGetPersonaChangeSprite();
+    for (i = 0; i < work->visibleCount; i++) {
+        u32 listIndex = i + work->cursor.scroll;
+        u32* orderSlot = &work->orderIndices[listIndex];
+        u32 entryIndex = *orderSlot;
+        SflPselEntry* entry = &work->entries[entryIndex];
+
+        origin[0] = 198.0f;
+        origin[1] = 90.0f + (f32)(i * 0x21);
+        func_00218b20(&work->panels[i], entry,
+                      (u32)work->cursor.selected == listIndex, origin, work->listAlpha);
+    }
+    frame = func_0021cca0(sprite, 0x31);
+    rect[0] = 240.0f;
+    rect[1] = 18.0f;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->header[0], rect);
+    frame = func_0021cca0(sprite, 0x32);
+    rect[0] = 448.0f;
+    rect[1] = 18.0f;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->header[1], rect);
+    sflPselSetColor(color, 0xff, 0xff, 0xff, work->listAlpha);
+    for (i = 0; i < 2; i++) {
+        func_0021d950(&work->header[i], color);
+    }
+    frame = func_0021cca0(sprite, 0x38);
+    rect[0] = 13.0f;
+    rect[1] = 408.0f;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->footer[0], rect);
+    frame = func_0021cca0(sprite, 0x39);
+    rect[0] = 82.0f;
+    rect[1] = 408.0f;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->footer[1], rect);
+    sflPselSetColor(color, 0xff, 0xff, 0xff, work->listAlpha);
+    for (i = 0; i < 2; i++) {
+        func_0021d950(&work->footer[i], color);
+    }
+    frame = func_0021cca0(sprite, 0x33);
+    rect[0] = (f32)0x1a5;
+    rect[1] = (f32)0x17b;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->countFrame, rect);
+    sflPselSetColor(color, 0xff, 0xff, 0xff, work->listAlpha);
+    func_0021d950(&work->countFrame, color);
+    rect[0] = (f32)0x1f7;
+    rect[1] = 384.0f;
+    func_00218370(work->activeCountDigits, 2, work->activeCount + 1, rect);
+    sflPselSetColor(color, 0x71, 0xbf, 0xff, work->listAlpha);
+    for (i = 0; i < 2; i++) {
+        func_0021d950(&work->activeCountDigits[i], color);
+    }
+    rect[0] = (f32)0x22f;
+    rect[1] = 404.0f;
+    func_00218570(work->totalCountDigits, 2, work->totalPersonaCount, rect);
+    sflPselSetColor(color, 4, 0x29, 0x46, work->listAlpha);
+    for (i = 0; i < 2; i++) {
+        func_0021d950(&work->totalCountDigits[i], color);
+    }
+    if ((work->flags & 8) != 0) {
+        origin[0] = 198.0f;
+        origin[1] = 123.0f;
+        func_00218b20(&work->previewPanel, &work->entries[work->previewEntryIndex], 0, origin, work->previewAlpha);
+    }
+    if (work->activeCount < 9) {
+        thumbY = 0.0f;
+    } else {
+        f32 travel = (f32)work->cursor.scroll;
+
+        travel *= 214.0f;
+        thumbY = 89.0f + travel / (f32)(work->activeCount - 8);
+    }
+    frame = func_0021cca0(sprite, 0x1d);
+    rect[0] = (f32)0x23d;
+    rect[1] = thumbY;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->scrollBarThumb, rect);
+    sflPselSetColor(color, 0xff, 0xff, 0xff, work->listAlpha);
+    func_0021d950(&work->scrollBarThumb, color);
+    frame = func_0021cca0(sprite, 0x1e);
+    rect[0] = (f32)0x23d;
+    rect[1] = 85.0f;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->scrollBarTop, rect);
+    rect[0] = (f32)0x23d;
+    rect[1] = 85.0f + (f32)frame->height;
+    rect[2] = (f32)frame->width;
+    rect[3] = 244.0f;
+    func_0021d8e0(&work->scrollBarMid, rect);
+    frame = func_0021cca0(sprite, 0x1f);
+    rect[0] = (f32)0x23d;
+    rect[1] = 344.0f;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->scrollBarBottom, rect);
+    sflPselSetColor(color, 0xff, 0xff, 0xff, work->listAlpha);
+    func_0021d950(&work->scrollBarTop, color);
+    func_0021d950(&work->scrollBarMid, color);
+    func_0021d950(&work->scrollBarBottom, color);
+}
+
+// FUN_002180B0
+void* func_002180b0(u32 value)
+{
+    void* texture;
+    u32 frame;
+
+    texture = sflResGetPersonaChangeSprite();
+    switch (value)
+    {
+    case 1: frame = 10; break;
+    case 2: frame = 0xb; break;
+    case 3: frame = 0xc; break;
+    case 4: frame = 0xd; break;
+    case 5: frame = 0xe; break;
+    case 6: frame = 0xf; break;
+    case 7: frame = 0x10; break;
+    case 8: frame = 0x11; break;
+    case 9: frame = 0x12; break;
+    case 10: frame = 0x13; break;
+    case 0xb: frame = 0x14; break;
+    case 0xc: frame = 0x15; break;
+    case 0xd: frame = 0; break;
+    case 0xe: frame = 1; break;
+    case 0xf: frame = 2; break;
+    case 0x10: frame = 3; break;
+    case 0x11: frame = 4; break;
+    case 0x12: frame = 5; break;
+    case 0x13: frame = 6; break;
+    case 0x14: frame = 7; break;
+    case 0x15: frame = 8; break;
+    case 0x16: frame = 9; break;
+    default:
+        K_Assert("sfl_psel.c", 0x604);
+        break;
+    }
+    return func_0021cca0(texture, frame);
+}
+
+// FUN_00218250
+void func_00218250(void* glyphs, s32 capacity, u32 value)
+{
+    SflPselSprite* sprites = (SflPselSprite*)glyphs;
+    char text[256];
+    s32 length;
+    s32 i;
+
+    sprintf(text, D_007cc424);
+    length = func_00524388(text);
+    if (capacity < length)
+    {
+        K_ASSERT(0, 0x612);
+    }
+    for (i = 0; i < length; i++)
+    {
+        func_00218310(&sprites[i], (s8)text[length - 1 - i] - 0x30);
+    }
+}
+
+// FUN_00218310
+void func_00218310(void* glyph, s32 digit)
+{
+    func_0021d3b0(glyph, func_0021cca0(sflResGetPersonaChangeSprite(), digit + 0x27));
+}
+
+// FUN_00218370
+void func_00218370(void* glyphs, s32 capacity, u32 value, const f32* origin)
+{
+    SflPselSprite* sprites = (SflPselSprite*)glyphs;
+    s32 i;
+    s32 length;
+    s32 halfCapacity;
+    s32 halfLength;
+    f32 rect[4];
+    char text[256];
+    void* texture;
+
+    texture = sflResGetPersonaChangeSprite();
+    sprintf(text, D_007cc424, value);
+    length = func_00524388(text);
+    if (capacity < length)
+    {
+        K_ASSERT(0, 0x62c);
+    }
+    i = 0;
+    halfCapacity = (capacity * 0x1b) / 2;
+    halfLength = (length * 0x1b) / 2;
+    for (; i < length; i++)
+    {
+        SflPselSpriteFrame* frame = func_0021cca0(texture, 0x27);
+        rect[0] = origin[0] + (f32)((length - 1 - i) * 0x1b) +
+                  (f32)halfCapacity - (f32)halfLength;
+        rect[1] = origin[1];
+        rect[2] = (f32)frame->width;
+        rect[3] = (f32)frame->height;
+        func_0021d8e0(&sprites[i], rect);
+    }
+    for (; length < capacity; length++)
+    {
+        rect[0] = origin[0];
+        rect[1] = origin[1];
+        rect[2] = 0.0f;
+        rect[3] = 0.0f;
+        func_0021d8e0(&sprites[length], rect);
+    }
+}
+
+// FUN_00218570
+void func_00218570(void* glyphs, s32 capacity, u32 value, const f32* origin)
+{
+    SflPselSprite* sprites = (SflPselSprite*)glyphs;
+    s32 i;
+    s32 length;
+    s32 halfCapacity;
+    s32 halfLength;
+    f32 rect[4];
+    char text[256];
+    SflPselSpriteFrame* frame;
+    void* texture;
+
+    texture = sflResGetPersonaChangeSprite();
+    sprintf(text, D_007cc424, value);
+    length = func_00524388(text);
+    if (capacity < length)
+    {
+        K_ASSERT(0, 0x64d);
+    }
+    i = 0;
+    halfCapacity = (capacity * 0x13) / 2;
+    halfLength = (length * 0x13) / 2;
+    for (; i < length; i++)
+    {
+        frame = func_0021cca0(texture, 0x27);
+        rect[0] = origin[0] + (f32)((length - 1 - i) * 0x13) +
+                  (f32)halfCapacity - (f32)halfLength;
+        rect[1] = origin[1];
+        rect[2] = (f32)((frame->width * 0x49) / 100);
+        rect[3] = (f32)((frame->height * 0x49) / 100);
+        func_0021d8e0(&sprites[i], rect);
+    }
+    for (; length < capacity; length++)
+    {
+        rect[0] = origin[0];
+        rect[1] = origin[1];
+        rect[2] = 0.0f;
+        rect[3] = 0.0f;
+        func_0021d8e0(&sprites[length], rect);
+    }
+}
+
+// FUN_002187B0
+void func_002187b0(void)
+{
+    SflPselWork* work;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = (SflPselWork*)sSflPsel;
+    work->fadeFrame = 0;
+    work->fadeDir = 1;
+    work->flags |= 4;
+}
+
+// FUN_00218810
+void func_00218810(void* panel, const SflPselEntry* entry, s32 selected)
+{
+    u8* destination;
+    void* texture;
+    u32 frameIndex;
+    void* frame;
+    u32 value;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    destination = (u8*)panel;
+    texture = sflResGetPersonaChangeSprite();
+    if (selected != 0)
+    {
+        frameIndex = 0x1b;
+        value = 0x1c;
+    }
+    else if ((entry->flags & 2) != 0)
+    {
+        frameIndex = 0x23;
+        value = 0x24;
+    }
+    else
+    {
+        frameIndex = 0x21;
+        value = 0x22;
+    }
+    frame = func_0021cca0(texture, frameIndex);
+    func_0021d3b0(destination, frame);
+    func_0021eac0(destination, func_0021ea00(0x28));
+    func_0021e380(destination + 0x100, frame, 1);
+    func_0021eac0(destination + 0x100, func_0021ea00(0x28));
+    func_0021d3b0(destination + 0x200, func_0021cca0(texture, value));
+    func_0021eac0(destination + 0x200, func_0021ea00(0x28));
+    if (selected != 0)
+    {
+        if ((entry->flags & 2) != 0)
+            frameIndex = 0x3b;
+        else
+            frameIndex = 0x18;
+    }
+    else
+    {
+        frameIndex = 0x17;
+    }
+    func_0021d3b0(destination + 0x300, func_0021cca0(texture, frameIndex));
+    func_0021eac0(destination + 0x300, func_0021ea00(0x28));
+    func_0021d3b0(destination + 0x400, func_002180b0(entry->arcana));
+    func_0021eac0(destination + 0x400, func_0021ea00(0x28));
+    if ((entry->flags & 2) != 0)
+    {
+        func_0021d3b0(destination + 0x500, func_0021cca0(texture, 0x25));
+        func_0021eac0(destination + 0x500, func_0021ea00(0x28));
+    }
+    frameIndex = selected != 0 ? 0x1a : 0x19;
+    func_0021d3b0(destination + 0x600, func_0021cca0(texture, frameIndex));
+    func_0021eac0(destination + 0x600, func_0021ea00(0x28));
+    bpIFont00238980(destination + 0x700, 2, entry->level, selected != 0 ? 1 : 2);
+    func_0021eac0(destination + 0x700, func_0021ea00(0x28));
+    func_0021eac0(destination + 0x800, func_0021ea00(0x28));
+}
+
+#pragma optimization_level 2
+// FUN_00218B20
+void func_00218b20(void* panel, const SflPselEntry* entry, s32 selected,
+                   const f32* origin, f32 alpha)
+{
+    SflPselPanel* destination;
+    const SflPselEntry* item;
+    void* texture;
+    BpTexGeometry rect;
+    u8 color[4];
+    f32 x;
+    f32 y;
+    u8 alphaByte;
+    SflPselSpriteFrame* frame;
+    u32 colorValue;
+    s32 i;
+    s32 j;
+    u32 alphaValueSelected;
+    u32 alphaValueUnselected;
+    s32 frameId;
+    s32 mode;
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    destination = (SflPselPanel*)panel;
+    item = entry;
+    texture = sflResGetPersonaChangeSprite();
+    x = origin[0] - 198.0f;
+    y = origin[1] - 90.0f;
+    frame = func_0021cca0(texture, 0x21);
+    rect[0] = x + 198.0f;
+    rect[1] = y + 90.0f;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&destination->bg[0], rect);
+    rect[0] = x + 198.0f + (f32)frame->width;
+    rect[1] = y + 90.0f;
+    rect[2] = 349.0f;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&destination->bg[1], rect);
+    frame = func_0021cca0(texture, 0x22);
+    rect[0] = x + 557.0f;
+    rect[1] = y + 90.0f;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&destination->bg[2], rect);
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    alphaByte = (u8)(alpha * 255.0f);
+    color[3] = alphaByte;
+    for (i = 0; i < 3; i++) {
+        func_0021d950(&destination->bg[i], color);
+    }
+    frame = func_0021cca0(texture, 0x17);
+    rect[0] = x + 202.0f;
+    rect[1] = y + 93.0f;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&destination->arcanaBg, rect);
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    color[3] = (u8)(alpha * 255.0f);
+    func_0021d950(&destination->arcanaBg, color);
+    frame = func_002180b0(item->arcana);
+    rect[0] = x + 202.0f;
+    rect[1] = y + 93.0f;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&destination->arcanaIcon, rect);
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    color[3] = (u8)(alpha * 255.0f);
+    func_0021d950(&destination->arcanaIcon, color);
+    if (selected != 0)
+    {
+        color[0] = 4;
+        color[1] = 0x29;
+        color[2] = 0x46;
+    }
+    else if ((item->flags & 2) != 0)
+    {
+        color[0] = 0xff;
+        color[1] = 0xfe;
+        color[2] = 0xbb;
+    }
+    else
+    {
+        color[0] = 0x71;
+        color[1] = 0xbf;
+        color[2] = 0xff;
+    }
+    color[3] = (u8)(alpha * 255.0f);
+    func_0021d950(&destination->arcanaIcon, color);
+    if ((item->flags & 2) != 0)
+    {
+        frame = func_0021cca0(texture, 0x25);
+        rect[0] = x + 148.0f;
+        rect[1] = y + 108.0f;
+        rect[2] = (f32)frame->width;
+        rect[3] = (f32)frame->height;
+        func_0021d8e0(&destination->equipIcon, rect);
+        color[0] = 0xff;
+        color[1] = 0xff;
+        color[2] = 0xff;
+        color[3] = (u8)(alpha * 255.0f);
+        func_0021d950(&destination->equipIcon, color);
+    }
+    if (selected != 0)
+    {
+        frameId = 0x1a;
+    }
+    else
+    {
+        frameId = 0x19;
+    }
+    frame = func_0021cca0(texture, frameId);
+    rect[0] = x + 482.0f;
+    rect[1] = y + 105.0f;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&destination->lvLabel, rect);
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    color[3] = (u8)(alpha * 255.0f);
+    func_0021d950(&destination->lvLabel, color);
+    if (selected != 0)
+    {
+        mode = 1;
+    }
+    else
+    {
+        mode = 2;
+    }
+    rect[0] = x + 514.0f;
+    rect[1] = y + 105.0f;
+    bpIFont00238dc0(destination->levelDigits, 2, item->level, mode, rect);
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    color[3] = (u8)(alpha * 255.0f);
+    for (j = 0; j < 2; j++) {
+        func_0021d950(&destination->levelDigits[j], color);
+    }
+    rect[0] = x + 290.0f;
+    rect[1] = y + 93.0f;
+    FUN_003b0d70(destination->fontHandle,
+                  (s32)rect[0] << 4, (s32)rect[1] << 3);
+    if (selected != 0)
+    {
+        alphaValueSelected = (u32)(alpha * 255.0f);
+        colorValue = alphaValueSelected | 0xffffff00u;
+    }
+    else
+    {
+        alphaValueUnselected = (u32)(alpha * 255.0f);
+        colorValue = alphaValueUnselected | 0x64648c00u;
+    }
+    func_003b0e20(destination->fontHandle, colorValue);
+}
+/* SocialA W417 negatives: callback declaration permutations were byte-identical (nd 688, object 1520/1536); direct callback-global forms failed MWCC type checking. */
+/* Draws one list panel: its background strips, arcana icons, level label and digits. */
+// FUN_00219370
+void func_00219370(SflPselPanel* panel, const SflPselEntry* entry, s32 selected)
+{
+    void* sprite;
+    void* frame;
+    s32 frameId;
+    s32 labelFrame;
+    s32 i;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    sprite = sflResGetPersonaChangeSprite();
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, 1);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, NULL);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+    RpSkyRenderStateSet(3, (void*)0x717fb);
+    RpSkyRenderStateSet(2, (void*)0x44);
+    if (selected != 0) {
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        frameId = 0x1b;
+        labelFrame = 0x1c;
+    } else if ((entry->flags & 2) != 0) {
+        RpSkyRenderStateSet(3, (void*)0x71801);
+        RpSkyRenderStateSet(2, (void*)0x48);
+        frameId = 0x23;
+        labelFrame = 0x24;
+    } else {
+        RpSkyRenderStateSet(3, (void*)0x71801);
+        RpSkyRenderStateSet(2, (void*)0x48);
+        frameId = 0x21;
+        labelFrame = 0x22;
+    }
+    frame = func_0021cca0(sprite, frameId);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+    RwIm2DRenderTriangle(panel->bg[0].vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(panel->bg[0].vertices, 4, 0, 2, 3);
+    RwIm2DRenderTriangle(panel->bg[1].vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(panel->bg[1].vertices, 4, 0, 2, 3);
+    frame = func_0021cca0(sprite, labelFrame);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+    RwIm2DRenderTriangle(panel->bg[2].vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(panel->bg[2].vertices, 4, 0, 2, 3);
+    RpSkyRenderStateSet(3, (void*)0x717fb);
+    RpSkyRenderStateSet(2, (void*)0x44);
+    if (selected != 0) {
+        if ((entry->flags & 2) != 0) {
+            frameId = 0x3b;
+        } else {
+            frameId = 0x18;
+        }
+    } else {
+        frameId = 0x17;
+    }
+    frame = func_0021cca0(sprite, frameId);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+    RwIm2DRenderTriangle(panel->arcanaBg.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(panel->arcanaBg.vertices, 4, 0, 2, 3);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(func_002180b0(entry->arcana)));
+    RwIm2DRenderTriangle(panel->arcanaIcon.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(panel->arcanaIcon.vertices, 4, 0, 2, 3);
+    if (selected != 0) {
+        frameId = 0x1a;
+    } else {
+        frameId = 0x19;
+    }
+    frame = func_0021cca0(sprite, frameId);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+    RwIm2DRenderTriangle(panel->lvLabel.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(panel->lvLabel.vertices, 4, 0, 2, 3);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_00239140(selected != 0 ? 1 : 2));
+    for (i = 0; i < 2; i++) {
+        SflPselSprite* digit = &panel->levelDigits[i];
+
+        RwIm2DRenderTriangle(digit->vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(digit->vertices, 4, 0, 2, 3);
+    }
+    if ((entry->flags & 2) != 0) {
+        RpSkyRenderStateSet(3, (void*)0x71801);
+        RpSkyRenderStateSet(2, (void*)0x48);
+        frame = func_0021cca0(sprite, 0x25);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        RwIm2DRenderTriangle(panel->equipIcon.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(panel->equipIcon.vertices, 4, 0, 2, 3);
+    }
+    FUN_003b1360(panel->fontHandle, 1, 0);
+}
+
+// FUN_00219970
+void func_00219970(void)
+{
+    SflPselWork* work;
+    u32 listIndex;
+    SflPselEntry* entry;
+    FrFontLineLayout* handle;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = (SflPselWork*)sSflPsel;
+    listIndex = work->cursor.selected;
+    work->previewEntryIndex = work->orderIndices[listIndex];
+    entry = &work->entries[work->previewEntryIndex];
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    gFrFontWidthScale = 0x78;
+    handle = FUN_003b0970(
+        datPersonaGetRow(entry->id),
+        1, 0, 0, 0);
+    gFrFontWidthScale = 0;
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+    frFontSetTextScale(handle, RwIm2DGetNearScreenZ() - func_0021ea00(0x28));
+    work->previewPanel.fontHandle = handle;
+    func_00218810(&work->previewPanel,
+                  &work->entries[work->previewEntryIndex], 0);
+    work->previewFadeFrame = 0;
+    work->previewFadeDir = 1;
+    work->flags |= 0x10;
+    work->flags |= 8;
+}
+
+// FUN_00219AB0
+void func_00219ab0(void)
+{
+    SflPselWork* work;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = (SflPselWork*)sSflPsel;
+    work->previewFadeFrame = 0;
+    work->previewFadeDir = 0;
+    work->flags |= 0x10;
+}
+
+// FUN_00219B00
+void func_00219b00(void)
+{
+    SflPselWork* work;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = (SflPselWork*)sSflPsel;
+    K_ASSERT((work->flags & 8) != 0, 0x81b);
+    FUN_003b0170(work->previewPanel.fontHandle);
+    work->flags &= ~8u;
+}
+
+// FUN_00219B90
+void func_00219b90(void)
+{
+    SflPselWork* work;
+    u32 listIndex;
+    SflPselEntry* entry;
+    SflPselWork* resetWork;
+
+    K_ASSERT(sSflPsel != NULL, 0xcb);
+    work = (SflPselWork*)sSflPsel;
+    listIndex = work->cursor.selected;
+    entry = &work->entries[work->orderIndices[listIndex]];
+    if ((entry->flags & 4) != 0)
+    {
+        FUN_003c7430(0x31);
+        work->state = 4;
+    }
+    else
+    {
+        FUN_003c7430(0x2e);
+        FUN_003c74e0(0x30);
+        K_ASSERT(sSflPsel != NULL, 0xcb);
+        resetWork = (SflPselWork*)sSflPsel;
+        resetWork->fadeFrame = 0;
+        resetWork->fadeDir = 0;
+        resetWork->flags |= 4;
+        func_00219970();
+        work->state = 1;
+    }
+    sdkSndStartStream(0, 0, 0, 1);
+}

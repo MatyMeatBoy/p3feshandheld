@@ -1,0 +1,1375 @@
+#include "Kernel/Kwln/kwlnTask.h"
+#include "include_asm.h"
+#include "temporary.h"
+#include "Kosaka/k_assert.h"
+#include "Script/scrComuCommand.h"
+#include "comuEventTypes.h"
+#include "Event/mt_evtNode.h"
+#include "Script/scrTraceCode.h"
+#include "g_flags.h"
+#include "Event/Comu/comuFunction.h"
+#include "Main/Battle/Data/datCalc.h"
+#include "Main/Battle/Data/datPersonaTypes.h"
+#include "Event/mt_evtMisc.h"
+#include "datCalendar.h"
+#include "Main/admini.h"
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+u32 scrComuGetCommunityId(void);
+
+
+void func_00171110(short, short);
+void datPersonaAddToNaturalStatHeroPersona(u16, u16, char);
+void datPersonaAddToBonusStatByPcId(int pcId, int statId, int amount);
+
+int FUN_003bded0(int param_1);
+u32 datPersonaGetRow(u16);
+void FUN_003a4220(int param_1, ...);
+void FUN_00171c40(s32 socialLink, s32 enabled);
+void FUN_00172200(s32 socialLink, s32 enabled);
+short FUN_00175360();
+u32 FUN_003c3f40(u32 param_1);
+int FUN_00173780(u16, u16);
+extern ComuSasoiCandidate DAT_00958400;
+extern u8 DAT_0095841e[];
+
+int adminiGetNowSeqId();
+int adminiGetNextSeqId();
+int FUN_003bffa0(u32 *param_1, u32 *param_2, u32 *param_3);
+short datGetAcademicPoint(short);
+short datGetCharmPoint(short);
+short datGetCouragePoint(short);
+short datGetAcademicLevel(short);
+short datGetCharmLevel(short);
+short datGetCourageLevel(short);
+void datSetAcademicPoint(short, short);
+void datSetCharmPoint(short, short);
+void datSetCouragePoint(short, short);
+const char* h_camp_getAcademicLevelString(short);
+const char* h_camp_getCharmLevelString(short);
+const char* h_camp_getCourageLevelString(short);
+void FUN_003a4270(int param_1, ...);
+void FUN_003a4010(int param_1, ...);
+int FUN_003beab0(u32 param_1, u32 param_2, int *param_3);
+ComuDayEvent* FUN_003beb10(int eventId);
+u32 ComuData_FUN_003c4210(s32 idx);
+u32 FUN_003c43f0();
+void func_00176fb0(u16, u16*, int*);
+u32 FUN_0030bbb0(u8);
+u32 FUN_003c3f80(s32 socialLink);
+int FUN_003beca0(void* param_1);
+u16* FUN_003bee80(int param_1, int *param_2);
+u32 comuTimerCreateRevMailSeqTask(int param_1, int param_2);
+u32 evtCustomEventCreateHanDenwaTask(int param_1, int param_2);
+void mtMiscStopSoundChannel(int param_1, int param_2);
+void FUN_003952d0(int param_1, int param_2, int param_3);
+u16 FUN_001752b0();
+void func_0016e2b0(short, int);
+/* Old-style on purpose: the retail call in scrComuSetDayEventValue evaluates its arguments in K&R order (the two gp loads, then the
+ * values[slot] load before the slot move); the prototype in datSocialLink.h reorders them (nd 17). */
+void FUN_00172e50();
+void* memset(void* dst, u8 value, u32 size);
+
+extern s16 DAT_007cca60;
+extern s16 DAT_007cca62;
+extern s16 DAT_007cca64;
+extern s16 DAT_007cca66;
+
+static int sDat007ce5ac;   // DAT_007ce5ac
+static int sDat007ce5b0;   // DAT_007ce5b0
+static u32 sDat007ce5b4;   // DAT_007ce5b4
+static ComuDayEvent* sDat007ce5b8;   // DAT_007ce5b8
+static KwlnTask* sRankUpMessageTask; // 007ce5bc
+static u32 sDat007ce5c0;   // uGpffffb8d0
+static u32 sDat007ce5c4;   // uGpffffb8d4
+static int sEntryListIndex;   // iGpffffb8d8. Next entry the persona-skills command reads
+static u16* sEntryList;   // iGpffffb8dc. Persona ids of the entry list scrComuStartEntryList opened
+static int sEntryListCount;   // iGpffffb8e0. Entries in that list
+static u32 sDat007ce5d4; // DAT_007ce5d4
+
+
+typedef struct
+{
+    s16 ids[6];
+} ScrComuLinkIds;
+static const s16 sReverseLinkIds[6] = { 6, 7, 8, 9, 10, 11 }; // DAT_0069d518
+typedef int code(...);
+typedef struct {
+  u64 xy;
+  f32 z;
+} EvtPosition65430;
+typedef u8 bool;
+extern void FUN_00393e30_evt_main(u32 param_1,u32 param_2,u32 param_3,u32 param_4,u32 param_5,code *(*param_6)(int));
+extern u32 FUN_0039f710_evt_main(int *param_1);
+extern void FUN_003bb010_evt_main(u16 param_1,u8 param_2);
+typedef struct {
+  u8 pad_00[0x80];
+  s32 count;
+  int *head;
+  int *tail;
+} MtEvtNodeList;
+extern void mtEvtInsertPriorityNode(int *node, MtEvtNodeList *list);
+extern void mtEvtCreateMainTask(u64 taskArg,u32 mode);
+extern u8 *PTR_s_SAVE_PROJ_;
+extern u8 gp0xffff9d98;
+extern u8 gp0xffff9db8;
+extern u8 gp0xffff9dd0;
+extern u8 gp0xffff9dd8;
+extern u8 gp0xffff9df8;
+extern u8 gp0xffff9e48;
+extern u8 gp0xffff9e58;
+extern u8 gp0xffff9e60;
+extern u8 gp0xffff9e98;
+extern u8 gp0xffff9ea8;
+extern u8 gp0xffff9ec0;
+extern u8 gp0xffff9ed8;
+extern u8 gp0xffff9ee0;
+extern u8 gp0xffff9ef8;
+extern u8 gp0xffff9f00;
+extern u8 gp0xffff9f08;
+extern u8 gp0xffff9f10;
+extern u8 gp0xffff9f20;
+extern u8 gp0xffff9f30;
+extern u8 gp0xffff9f58;
+extern u8 gp0xffffa050;
+extern u8 gp0xffffa058;
+extern u8 gp0xffffa060;
+extern u8 gp0xffffa068;
+extern u8 gp0xffffa070;
+extern u8 gp0xffffa0b8;
+extern u8 gp0xffffa130;
+extern u8 gp0xffffa134;
+extern u8 gp0xffffa138;
+extern u8 gp0xffffa140;
+extern u8 gp0xffffa148;
+extern u8 gp0xffffa150;
+extern u8 gp0xffffa350;
+extern u8 gp0xffffa3b8;
+extern u8 gp0xffffa460;
+extern u8 gp0xffffa498;
+extern u8 gp0xffffa4a0;
+extern u8 gp0xffffa4a8;
+extern u8 gp0xffffa4b0;
+extern u8 gp0xffffa4c0;
+extern u8 gp0xffffa4c8;
+extern u8 gp0xffffa4d0;
+extern u8 gp0xffffa4d8;
+extern u8 gp0xffffa4e8;
+extern u8 gp0xffffa4f0;
+extern u8 gp0xffffa4f8;
+extern u8 gp0xffffa500;
+extern u8 gp0xffffa508;
+extern u8 gp0xffffa510;
+extern u8 gp0xffffa518;
+extern u8 gp0xffffa630;
+extern u8 gp0xffffa638;
+extern u8 gp0xffffa640;
+extern u8 gp0xffffa648;
+extern u8 gp0xffffa688;
+extern u8 gp0xffffa690;
+extern u8 gp0xffffa698;
+extern u8 gp0xffffa6a0;
+float FUN_0038a220(int param_1);
+float evtCommandParamF32(int param_1);
+u32 MT_Scene_BeginResPathAnimById(f32 param_1, u16 param_2, char *param_3, u32 param_4);
+int FUN_00361830(int param_1);
+int FUN_0037d5d0(u64 param_1,u64 param_2,u64 param_3);
+extern u32 FUN_00386ae0_evt(u32 param_1,u32 param_2);
+long FUN_00386ae0(u64 param_1,u64 param_2);
+extern u32 FUN_00360ed0_evt(u32 param_1);
+extern void FUN_003b9550_evt(u32 param_1,u32 param_2);
+u32 FUN_003952d0_y2(u64 param_1,int param_2,s16 param_3);
+u32 FUN_00397870(int param_1,long param_2,u32 *param_3,u32 *param_4,u32 *param_5,u32 *param_6);
+void func_00396f50(int param_1);
+long FUN_0038ab00(int param_1,u64 param_2);
+u16 * FUN_00366540(u32 param_1,int param_2,int param_3,int param_4);
+u32 FUN_00386e10(int param_1);
+u32 FUN_00386e30(int param_1);
+u32 FUN_0036f500_y2(long param_1);
+u64 FUN_00386430(int param_1,short param_2,u32 param_3);
+void FUN_00361050(EvtEventWork* work,u32 value);
+
+void FUN_00361070(EvtEventWork* work);
+void FUN_00361b60(int *param_1,int param_2);
+void FUN_00361c30(int param_1,int param_2);
+void FUN_00362240(int param_1);
+void FUN_0036f680(long param_1,long param_2,int param_3,int param_4,u32 param_5, u16 param_6,u16 param_7);
+void FUN_0036f900(u64 param_1,int param_2,int param_3,int param_4,int param_5, u64 param_6,u64 param_7,long param_8,code *param_9);
+void FUN_00386110(u32 *param_1,u32 *param_2);
+void FUN_00386210(u32 *param_1,u32 *param_2);
+void FUN_00386390(u32 *param_1,u32 *param_2,u32 *param_3,u32 *param_4);
+void evtMenuClearSlots(void);
+extern void FUN_005225a8_evt_main(void *param_1);
+void FUN_00386c40(int param_1,int param_2);
+void FUN_00386d50(int param_1);
+void FUN_00386f70(float param_1,float *param_2,float *param_3,u8 *param_4);
+void FUN_00388a40(float param_1,float *param_2,float *param_3,u8 *param_4);
+extern void FUN_001a4580(int param_1,float param_2);
+void FUN_0038a260(u32 param_1,int param_2,int param_3,int param_4,u32 param_5, u64 param_6,u64 param_7,u64 param_8,u64 param_9);
+void FUN_0038a590(int param_1,long param_2);
+void FUN_0038b140(long param_1);
+void FUN_0038b550(long param_1,u64 param_2,u64 param_3,u64 param_4);
+void FUN_0038ca80(u64 param_1);
+void FUN_0038cc10(int param_1,u16 *param_2,long param_3);
+void sceneLightSlotSet(long param_1,long param_2,u32 param_3,u32 *param_4, u32 *param_5,u32 *param_6);
+void FUN_0038d6b0(long param_1,u32 param_2);
+void FUN_0038dad0(u32 param_1,long param_2,u64 param_3);
+
+// FUN_0035f1b0
+u32 scrComuIsSocialLinkOpen(void)
+{
+    int socialLink;
+    int isOpen;
+
+    socialLink = scrGetIntPara(0);
+    isOpen = datSocialLinkLevelIsNotZero(socialLink);
+    if (isOpen == 1) {
+        scrSetIntReturnVal(1);
+    } else {
+        scrSetIntReturnVal(0);
+    }
+    return 1;
+}
+
+// FUN_0035f210
+u32 scrComuFindBestReverseLink(void)
+{
+    s16 links[6];
+    int i;
+    int bestIdx;
+    int best;
+    int linkId;
+    int isOpen;
+
+    *(ScrComuLinkIds*)links = *(ScrComuLinkIds*)sReverseLinkIds;
+    bestIdx = -1;
+    best = bestIdx;
+    for (i = 0; i < 6; i++) {
+        linkId = links[i];
+        isOpen = datSocialLinkLevelIsNotZero(linkId);
+        if (isOpen != 0 && FUN_001717c0(linkId) != 1 && FUN_00172160(linkId) != 1 &&
+            best < datGetSocialLinkLevel(linkId)) {
+            bestIdx = i;
+            best = datGetSocialLinkLevel(linkId);
+        }
+    }
+    if (bestIdx == -1) {
+        scrSetIntReturnVal(0);
+    } else {
+        scrSetIntReturnVal(bestIdx + 1);
+    }
+    return 1;
+}
+
+/* measured: scrComuFindBestForwardLink nd 16 -> 0 */
+#pragma optimization_level 1
+// FUN_0035f360
+u32 scrComuFindBestForwardLink(void)
+{
+    s16 links[4];
+    int i;
+    int bestIdx;
+    int best;
+    int linkId;
+    int isOpen;
+    s16 link0;
+    s16 link1;
+    s16 link2;
+    s16 link3;
+
+    link0 = DAT_007cca60;
+    link1 = DAT_007cca62;
+    link2 = DAT_007cca64;
+    link3 = DAT_007cca66;
+    links[0] = link0;
+    links[1] = link1;
+    links[2] = link2;
+    links[3] = link3;
+    bestIdx = -1;
+    best = bestIdx;
+    for (i = 0; i < 4; i++) {
+        linkId = links[i];
+        isOpen = datSocialLinkLevelIsNotZero(linkId);
+        if (isOpen != 0 && FUN_001717c0(linkId) != 1 && FUN_00172160(linkId) != 1 &&
+            best < datGetSocialLinkLevel(linkId)) {
+            bestIdx = i;
+            best = datGetSocialLinkLevel(linkId);
+        }
+    }
+    if (bestIdx == -1) {
+        scrSetIntReturnVal(0);
+    } else {
+        scrSetIntReturnVal(bestIdx + 1);
+    }
+    return 1;
+}
+#pragma optimization_level 2
+#pragma optimization_level 2
+
+// FUN_0035f4a0
+u32 scrComuStartEventSequence(int* startedFlag)
+{
+    ComuSasoiCandidate* state;
+    ComuSasoiPrompt* entry;
+    int result;
+    int force;
+    int idx;
+    ScrComuEventReq req;
+
+    idx = 0;
+    force = 0;
+    state = FUN_00172990();
+    if (*startedFlag == 1 && adminiGetNowSeqId() == 0 && adminiGetNextSeqId() == -1) {
+        force = 1;
+        *startedFlag = 0;
+    }
+    result = FUN_003c33c0(state, &idx, force);
+    if (result == 1) {
+        if (idx != 0) {
+            entry = &state->prompts[idx - 1];
+            req.eventId = entry->eventId;
+            req.unk_10 = entry->arg;
+            req.unk_14 = entry->flag;
+            *startedFlag = 1;
+            adminiChangeSeq(3, &req, 0x1c, 0);
+        }
+    } else {
+        return 0;
+    }
+    return 1;
+}
+
+// FUN_0035f5b0
+u32 scrComuStartLinkEvent(void)
+{
+    int socialLink;
+    int result;
+    ComuSasoiCandidate buf;
+
+    socialLink = scrGetIntPara(0);
+    result = datSocialLinkLevelIsNotZero(socialLink);
+    if (result == 0) {
+        return 1;
+    }
+    if (scrGetCmdTimer() == 0) {
+        sDat007ce5ac = 0;
+        result = FUN_003be8e0(socialLink, &buf);
+        K_ASSERT(result != 0, 0xbf);
+        FUN_001728d0(&buf);
+    } else {
+        if (scrComuStartEventSequence(&sDat007ce5ac) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// FUN_0035f680
+u32 scrComu0035f680(void)
+{
+    int socialLink;
+    int result;
+
+    socialLink = scrGetIntPara(0);
+    result = FUN_003be8e0(socialLink, &DAT_00958400);
+    K_ASSERT(result != 0, 0xd7);
+    datSetActiveSocialLink(socialLink);
+    result = scrGetMesHandleIdx();
+    if (result >= 0) {
+        FUN_003a4220(result, 0, FUN_003c3f40(DAT_0095841e[0]));
+    }
+    return 1;
+}
+
+// FUN_0035f730
+u32 scrComuContinueEventSequence(void)
+{
+    if (scrGetCmdTimer() == 0) {
+        sDat007ce5b0 = 0;
+        FUN_001728d0(&DAT_00958400);
+    } else {
+        if (scrComuStartEventSequence(&sDat007ce5b0) == 0) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// FUN_0035f7a0
+u32 scrComuEndActiveLink(void)
+{
+    int result;
+    ScrComuEventReq req;
+    u32 c;
+    u32 b;
+    u32 a;
+
+    c = 0;
+    b = 0;
+    a = 0;
+    if (scrGetCmdTimer() == 0) {
+        result = FUN_003bffa0(&c, &b, &a);
+        if (result == 0) {
+            return 1;
+        } else {
+            datSetActiveSocialLink(0xff);
+            req.eventId = c;
+            req.unk_10 = b;
+            req.unk_14 = a;
+            adminiChangeSeq(3, &req, 0x1c, 0);
+        }
+    } else {
+        if (adminiGetNowSeqId() == 0 && adminiGetNextSeqId() == -1) {
+            return 1;
+        } else {
+            return 0;
+        }
+    }
+    return 0;
+}
+
+// FUN_0035f880
+u32 scrComuAddSocialStatPoints(void)
+{
+    int oldLevel;
+    int newLevel;
+    const char* oldStr;
+    const char* newStr;
+    int statType;
+    int points;
+    int handle;
+
+    oldLevel = 0;
+    newLevel = 0;
+    oldStr = NULL;
+    newStr = NULL;
+    handle = scrGetMesHandleIdx();
+    if (handle < 0) {
+        return 1;
+    }
+    statType = scrGetIntPara(0);
+    K_ASSERT(statType < 3, 0x139);
+    points = scrGetIntPara(1);
+    switch (statType) {
+    case 2:
+        oldLevel = datGetCourageLevel(datGetCouragePoint(1));
+        points += datGetCouragePoint(1);
+        if (points > 999) {
+            points = 999;
+        }
+        newLevel = datGetCourageLevel(points);
+        datSetCouragePoint(1, points);
+        break;
+    case 0:
+        oldLevel = datGetAcademicLevel(datGetAcademicPoint(1));
+        points += datGetAcademicPoint(1);
+        if (points > 999) {
+            points = 999;
+        }
+        newLevel = datGetAcademicLevel(points);
+        datSetAcademicPoint(1, points);
+        break;
+    case 1:
+        oldLevel = datGetCharmLevel(datGetCharmPoint(1));
+        points += datGetCharmPoint(1);
+        if (points > 999) {
+            points = 999;
+        }
+        newLevel = datGetCharmLevel(points);
+        datSetCharmPoint(1, points);
+        break;
+    }
+    if (oldLevel != newLevel) {
+        switch (statType) {
+        case 2:
+            oldStr = h_camp_getCourageLevelString(oldLevel);
+            newStr = h_camp_getCourageLevelString(newLevel);
+            break;
+        case 0:
+            oldStr = h_camp_getAcademicLevelString(oldLevel);
+            newStr = h_camp_getAcademicLevelString(newLevel);
+            break;
+        case 1:
+            oldStr = h_camp_getCharmLevelString(oldLevel);
+            newStr = h_camp_getCharmLevelString(newLevel);
+            break;
+        }
+        FUN_003a4220
+(handle, 0, oldStr);
+        FUN_003a4220(handle, 1, newStr);
+        scrSetIntReturnVal(1);
+    } else {
+        scrSetIntReturnVal(0);
+    }
+    return 1;
+}
+
+// FUN_0035fbd0
+u32 scrComu0035fbd0(void)
+{
+    int amount;
+    short personaId;
+    int statId;
+
+    statId = scrGetIntPara(0);
+    K_ASSERT(statId < 5, 0x186);
+    amount = scrGetIntPara(1);
+    personaId = FUN_00175360();
+    datPersonaAddToNaturalStatHeroPersona(personaId, statId & 0xffff, amount);
+    return 1;
+}
+
+// FUN_0035fc70
+u32 scrComu0035fc70(void)
+{
+    int pcId;
+    int statId;
+    int amount;
+
+    pcId = scrGetIntPara(0);
+    statId = scrGetIntPara(1);
+    K_ASSERT(statId < 5, 0x19a);
+    amount = scrGetIntPara(2);
+    datPersonaAddToBonusStatByPcId(pcId & 0xffff, statId & 0xffff, amount);
+    return 1;
+}
+
+// FUN_0035fd00
+u32 scrComu0035fd00(void)
+{
+    short personaId;
+    int statId;
+
+    statId = scrGetIntPara(0);
+    K_ASSERT(statId < 5, 0x1af);
+    personaId = FUN_00175360();
+    scrSetIntReturnVal(FUN_00173780(personaId, statId & 0xffff) & 0xff);
+    return 1;
+}
+
+// FUN_0035FD80
+u32 scrComuGetCommunityId(void)
+{
+    u16 communityId;
+
+    communityId = FUN_001752b0();
+    scrSetIntReturnVal(communityId);
+    return 1;
+}
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_0035fdb0
+u32 scrComuStartDayEventForLink(void)
+{
+    int linkId;
+    ComuDayEvent* event;
+    int found;
+    int i;
+    int handle;
+    int id;
+    s16* linkSlot;
+    u32* valueSlot;
+    u8* rankSlot;
+
+    handle = scrGetMesHandleIdx();
+    K_ASSERT(handle >= 0, 0x1d3);
+    found = FUN_003beab0(clndGetCurrentMonth(), clndGetCurrentDay(), &id);
+    if (found == 1) {
+        event = FUN_003beb10(id);
+        sDat007ce5b4 = id;
+        sDat007ce5b8 = event;
+        for (i = 0; i < 4; i++) {
+            linkSlot = &event->entryIds[i];
+            linkId = (u16)*linkSlot;
+            func_00171110((s16)linkId, 2);
+            FUN_003a4270(handle, i, linkId);
+            FUN_003a4270(handle, i + 0xd, 2);
+        }
+        FUN_003a4220(handle, 4, ComuData_FUN_003c4210(event->nameIdx));
+        for (i = 0; i < 3; i++) {
+            valueSlot = &event->values[i];
+            FUN_003a4010(handle, i + 5, *valueSlot, 0);
+        }
+        for (i = 0; i < 3; i++) {
+            rankSlot = &event->entryValues[i];
+            FUN_003a4010(handle, i + 9, *rankSlot, 0);
+        }
+        scrSetIntReturnVal(1);
+    } else {
+        scrSetIntReturnVal(0);
+    }
+    return 1;
+}
+
+
+// FUN_0035ff80
+u32 scrComuGetDayEventValue(void)
+{
+    int slot;
+    ComuDayEvent* event;
+
+    K_ASSERT(sDat007ce5b8 != 0, 0x210);
+    slot = scrGetIntPara(0);
+    K_ASSERT(slot >= 0 && slot < 3, 0x215);
+    event = sDat007ce5b8;
+    scrSetIntReturnVal(event->values[slot]);
+    return 1;
+}
+
+// 12 bytes. Wrapped so the table init compiles as mwcc's inline block copy
+
+
+// FUN_00360020
+u32 scrComuSetDayEventValue(void)
+{
+    int slot;
+    ComuDayEvent* event;
+
+    K_ASSERT(sDat007ce5b8 != 0, 0x223);
+    slot = scrGetIntPara(0);
+    event = sDat007ce5b8;
+    FUN_00172e50(sDat007ce5b4, slot, event->values[slot]);
+    return 1;
+}
+#pragma optimization_level 2
+
+/* Removing this loses scrComuFindBestForwardLink (MATCH nd0 -> MISMATCH nd16) - measured W161. */
+// FUN_00360090
+u32 scrComu00360090(void)
+{
+    int result;
+    int slot;
+
+    result = scrGetMesHandleIdx();
+    K_ASSERT(result >= 0, 0x23d);
+    result = FUN_00172f70(&slot);
+    if (result == 1) {
+        sDat007ce5d4 = slot;
+        scrSetIntReturnVal(1);
+    } else {
+        scrSetIntReturnVal(0);
+    }
+    return 1;
+}
+
+
+// 28 bytes. Payload for adminiChangeSeq(ADMINI_SEQ_COMU_EVENT?)
+
+
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_00360110
+u32 scrComuGetLinkProgressCount(void)
+{
+    int i;
+    int progress;
+    int handle;
+    int rank;
+    int linkId;
+    int eventId;
+    DatSocialLinkBlock* linkBlock;
+    ComuDayEvent* event;
+    s16* linkSlot;
+    u8* rankSlot;
+
+    linkBlock = datGetActiveSocialLinkPtr();
+    eventId = sDat007ce5d4;
+    event = FUN_003beb10(eventId);
+    handle = scrGetMesHandleIdx();
+    K_ASSERT(handle >= 0, 0x25e);
+    progress = linkBlock->eventProgress[eventId];
+    for (i = 0; i < progress + 2; i++) {
+        linkSlot = &event->entryIds[i];
+        linkId = *linkSlot;
+        rankSlot = &event->entryValues[i];
+        rank = *rankSlot;
+
+        func_00171110(linkId, 2);
+        FUN_003a4270(handle, i * 2, (short)linkId);
+        FUN_003a4010(handle, i * 2 + 1, rank, 0);
+        FUN_003a4270(handle, i + 0xd, 2);
+    }
+    scrSetIntReturnVal(progress + 2);
+    return 1;
+}
+
+// FUN_00360250
+u32 scrComuRestartLinkEvent(void)
+{
+    datGetActiveSocialLinkPtr();
+    FUN_00173040(sDat007ce5d4);
+    return 1;
+}
+
+// FUN_00360280
+u32 scrComu00360280(void)
+{
+    char level;
+    int socialLink;
+    int valid;
+
+    socialLink = scrGetIntPara(0);
+    valid = func_0016dce0(socialLink);
+    K_ASSERT(valid != 0, 0x293);
+    level = datGetSocialLinkLevel(socialLink);
+    scrSetIntReturnVal(level);
+    return 1;
+}
+
+// FUN_00360300
+u32 scrComu00360300(void)
+{
+    int socialLink;
+    int result;
+
+    socialLink = scrGetIntPara(0);
+    result = func_0016dce0(socialLink);
+    K_ASSERT(result != 0, 0x2a1);
+    result = datSocialLinkLevelIsNotZero(socialLink);
+    if (result == 0) {
+        scrSetIntReturnVal(0);
+        return 1;
+    }
+    result = FUN_001717c0(socialLink);
+    if (result == 1) {
+        scrSetIntReturnVal(1);
+    } else {
+        scrSetIntReturnVal(0);
+    }
+    return 1;
+}
+
+// FUN_003603d0
+u32 scrComu003603d0(void)
+{
+    int socialLink;
+    int result;
+
+    socialLink = scrGetIntPara(0);
+    result = func_0016dce0(socialLink);
+    K_ASSERT(result != 0, 0x2b9);
+    result = datSocialLinkLevelIsNotZero(socialLink);
+    if (result == 0) {
+        scrSetIntReturnVal(0);
+        return 1;
+    }
+    result = FUN_00172160(socialLink);
+    if (result == 1) {
+        scrSetIntReturnVal(1);
+    } else {
+        scrSetIntReturnVal(0);
+    }
+    return 1;
+}
+
+// FUN_003604a0
+u32 scrComu003604a0(void)
+{
+    int socialLink;
+    int value;
+    int isOpen;
+
+    socialLink = scrGetIntPara(0);
+    value = func_0016dce0(socialLink);
+    K_ASSERT(value != 0, 0x2d2);
+    value = scrGetIntPara(1);
+    K_ASSERT(value >= 0, 0x2d6);
+    isOpen = datSocialLinkLevelIsNotZero(socialLink);
+    if (isOpen == 0) {
+        return 1;
+    }
+    func_0016e2b0(socialLink, value);
+    return 1;
+}
+
+// FUN_00360570
+u32 scrComu00360570(void)
+{
+    char level;
+    int socialLink;
+    int result;
+
+    socialLink = scrGetIntPara(0);
+    result = func_0016dce0(socialLink);
+    K_ASSERT(result != 0, 0x2ea);
+    result = datSocialLinkLevelIsNotZero(socialLink);
+    if (result == 0) {
+        return 1;
+    }
+    level = datGetSocialLinkLevel(socialLink);
+    if (level > 0 && level < 10) {
+        func_0016e410(socialLink, level + 1);
+    }
+    return 1;
+}
+
+/* Removing this loses scrComuGetDayEventValue (MATCH nd0 -> MISMATCH nd7); loses scrComuSetDayEventValue (MATCH nd0 -> MISMATCH nd7) - measured W161. */
+// FUN_00360640
+u32 scrComu00360640(void)
+{
+    int socialLink;
+    int enabled;
+    int result;
+
+    socialLink = scrGetIntPara(0);
+    enabled = scrGetIntPara(1);
+    result = func_0016dce0(socialLink);
+    K_ASSERT(result != 0, 0x306);
+    result = datSocialLinkLevelIsNotZero(socialLink);
+    if (result == 0) {
+        return 1;
+    }
+    FUN_00171c40(socialLink, enabled != 0);
+    return 1;
+}
+
+// FUN_003606f0
+u32 scrComu003606f0(void)
+{
+    int socialLink;
+    int enabled;
+    int result;
+
+    socialLink = scrGetIntPara(0);
+    enabled = scrGetIntPara(1);
+    result = func_0016dce0(socialLink);
+    K_ASSERT(result != 0, 0x321);
+    result = datSocialLinkLevelIsNotZero(socialLink);
+    if (result == 0) {
+        return 1;
+    }
+    FUN_00172200(socialLink, enabled != 0);
+    return 1;
+}
+// FUN_003607a0
+u32 scrComuGetLinkArcana(void)
+{
+    int socialLink;
+    int handle;
+    int level;
+    char arcana;
+    int valid;
+
+    socialLink = scrGetIntPara(0);
+    level = 0;
+    valid = func_0016dce0(socialLink);
+    K_ASSERT(valid != 0, 0x33d);
+    handle = scrGetMesHandleIdx();
+    K_ASSERT(handle >= 0, 0x343);
+    if (datSocialLinkLevelIsNotZero(socialLink) == 1) {
+        level = datGetSocialLinkLevel(socialLink);
+    }
+    FUN_003a4220(handle, 0, FUN_003c3f80(socialLink));
+    arcana = func_0016df30(socialLink);
+    FUN_003a4220(handle, 1, FUN_0030bbb0(arcana));
+    FUN_003a4010(handle, 2, level, 0);
+    return 1;
+}
+
+// FUN_003608e0
+u32 scrComu003608e0(void)
+{
+    int socialLink;
+    int result;
+
+    socialLink = scrGetIntPara(0);
+    result = func_0016dce0(socialLink);
+    K_ASSERT(result != 0, 0x367);
+    result = datSocialLinkLevelIsNotZero(socialLink);
+    K_ASSERT(result != 0, 0x36a);
+    scrSetIntReturnVal(FUN_003bded0(socialLink));
+    return 1;
+}
+
+// FUN_00360990
+u32 scrComuAdvanceRankUpSequence(void)
+{
+    int para0;
+    int para1;
+
+    para0 = scrGetIntPara(0);
+    para1 = scrGetIntPara(1);
+    if (scrGetCmdTimer() == 0) {
+        sRankUpMessageTask = FUN_003a2090(NULL, para0, para1, 0x400);
+    } else {
+        if (kwlnTaskExists(sRankUpMessageTask) == 0) {
+            sRankUpMessageTask = NULL;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// FUN_00360a40
+u32 scrComuCreateMessageWindow(void)
+{
+    if (scrGetCmdTimer() == 0) {
+        sDat007ce5c0 = comuTimerCreateRevMailSeqTask(0, 0xc00);
+    } else {
+        if (kwlnTaskExists((KwlnTask*)sDat007ce5c0) == 0) {
+            sDat007ce5c0 = 0;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// FUN_00360ab0
+u32 scrComuReadNameResult(void)
+{
+    int result;
+    u8 buf[128];
+
+    result = FUN_003beca0(buf);
+    if (result == 0) {
+        scrSetIntReturnVal(0);
+    } else {
+        scrSetIntReturnVal(1);
+    }
+    return 1;
+}
+
+// FUN_00360b00
+u32 scrComuCreateSecondWindow(void)
+{
+    if (scrGetCmdTimer() == 0) {
+        sDat007ce5c4 = evtCustomEventCreateHanDenwaTask(0, 0xc00);
+    } else {
+        if (kwlnTaskExists((KwlnTask*)sDat007ce5c4) == 0) {
+            sDat007ce5c4 = 0;
+            return 1;
+        }
+    }
+    return 0;
+}
+
+// FUN_00360b70
+u32 scrComu00360b70(void)
+{
+    int socialLink;
+    int handle;
+    int found;
+    u32 personaId;
+
+    socialLink = scrGetIntPara(0);
+    handle = func_0016dce0(socialLink);
+    K_ASSERT(handle != 0, 0x3d9);
+    handle = scrGetMesHandleIdx();
+    found = func_0016dbc0(socialLink, &personaId);
+    if (found == 1) {
+        if (handle >= 0) {
+            FUN_003a4220(handle, 0, datPersonaGetRow((u16)personaId));
+        }
+        scrSetIntReturnVal(personaId);
+    } else {
+        scrSetIntReturnVal(0);
+    }
+    return 1;
+}
+
+// FUN_00360c50
+u32 scrComuPlayCue(void)
+{
+    int op;
+    int channel;
+    int soundId;
+
+    op = scrGetIntPara(0);
+    channel = scrGetIntPara(1);
+    soundId = scrGetIntPara(2);
+    switch (op) {
+    case 0:
+        FUN_003952d0(0, soundId, channel + 3);
+        break;
+    case 1:
+        mtMiscStopSoundChannel(channel + 3, 0);
+        break;
+    }
+    return 1;
+}
+
+// FUN_00360cf0
+u32 scrComuStartEntryList(void)
+{
+    int listId;
+
+    listId = scrGetIntPara(0);
+    sEntryListIndex = 0;
+    sEntryList = FUN_003bee80(listId, &sEntryListCount);
+    scrSetIntReturnVal(sEntryListCount);
+    return 1;
+}
+
+// FUN_00360d40
+u32 scrComuGetPersonaSkills(void)
+{
+    int personaId;
+    int blankSkillIdx;
+    int handle;
+    u16 skills[14];
+    int skillCount;
+    int learnedSkillIdx;
+
+    personaId = sEntryList[sEntryListIndex];
+    handle = scrGetMesHandleIdx();
+    K_ASSERT(handle >= 0, 0x424);
+    K_ASSERT(sEntryListCount > sEntryListIndex, 0x427);
+    FUN_003a4010(handle, 0, gPersonaTable[personaId].baseLevel, 0);
+    FUN_003a4220(handle, 1, datPersonaGetRow(personaId));
+    for (blankSkillIdx = 0; blankSkillIdx < 3; blankSkillIdx++) {
+        FUN_003a4220(handle, blankSkillIdx + 2, FUN_003c43f0());
+    }
+    func_00176fb0(personaId, skills, &skillCount);
+    for (learnedSkillIdx = 0; learnedSkillIdx < skillCount; learnedSkillIdx++) {
+        FUN_003a4220(handle, learnedSkillIdx + 2, FUN_0030bb40(skills[learnedSkillIdx]));
+    }
+    sEntryListIndex++;
+    return 1;
+}
+
+extern u32 FUN_0036f500(s32 kind);
+
+// FUN_00360ed0
+s32 FUN_00360ed0(EvtChildNode* child)
+{
+    s32 bankOffset;
+
+    bankOffset = 0;
+    if (FUN_0036f500(child->kind) == 0) {
+        return 1;
+    }
+    switch (child->area.source) {
+    case 0:
+        return 1;
+    case 1:
+        return child->area.expected == FUN_0038d6f0(child->area.key);
+    case 2:
+        if (child->area.bank >= 3) {
+            return 0;
+        }
+        switch (child->area.bank) {
+        case 0:
+            bankOffset = 0;
+            break;
+        case 1:
+            bankOffset = 0x400;
+            break;
+        case 2:
+            bankOffset = 0x1000;
+            break;
+        }
+        if (child->area.expected == 0) {
+            return datIsFlagSet(child->area.key + bankOffset) == 0;
+        }
+        if (datIsFlagSet(child->area.key + bankOffset) == 1) {
+            return 1;
+        }
+        return 0;
+    default:
+        printf("ASSERT!! Comp flag Invalid Value!! objtype =%d\n", child->kind);
+        memset(&child->area, 0, sizeof(child->area));
+        return 1;
+    }
+}
+
+
+
+
+ 
+ 
+ 
+ 
+
+
+// FUN_00361050
+void FUN_00361050(EvtEventWork* work, u32 value)
+{
+    work->value28 = value;
+    work->flag24 = 1;
+}
+
+// FUN_00361070
+void FUN_00361070(EvtEventWork* work)
+{
+    u32 type;
+    EvtWorkSlots slots;
+
+    type = work->type;
+    slots = work->slots;
+    memset(work, 0, sizeof(EvtEventWork));
+    work->type = type;
+    work->slots = slots;
+    evtMenuClearSlots();
+    work->flags |= 1;
+    work->limit = 0x21c;
+    work->limitMax = work->limit - 1;
+    work->paused = 1;
+}
+
+
+
+
+
+
+
+
+
+// Transferred the matched node-walk shape: hoist the bound once, then advance
+// the link before incrementing the counter. This improves nd216 -> nd189 at
+// unchanged size 480/480; hidden-argument probes reached 504/480 and were reverted.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* W367 pragma probe: opt_loop_invariants on nd 61 -> 36; off nd 61; object 116/128. */
+
+
+// Two honest branch-layout attempts were measured and reverted: an early return
+// from the search loop regressed nd108 -> nd173/size260 -> 264; inverting the
+// call test plus an early post-loop return regressed to nd118/size272.
+#pragma opt_loop_invariants reset
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* W367 pragma probe: opt_propagation off nd 1120 -> 1076; on nd 1120; object 1504/1584. */
+
+
+#pragma opt_propagation reset
+
+
+
+
+
+
+/* W367 pragma probe: opt_dead_assignments off nd 1471 -> 1426; on nd 1471; object 2220/2224. Stacked loop invariants exceeded the window (nd 1465, object 2228/2224). */
+
+
+#pragma opt_dead_assignments reset
+/* W367 pragma probe: opt_lifetimes on nd 1957 -> 1953; off nd 1957; object 2828/2960. */
+
+
+// b210 floor: the only residual is call-argument setup order. At +0xc8/+0xcc,
+// retail loads a2 before a0; at +0xec..+0x100, retail loads v0/addiu/andi,
+// a3/t0 before a0, while b210 emits the independent a0 load first.
+#pragma opt_lifetimes reset
+
+// W295: the "call-argument setup order" here was fixable: retail loads the lh
+// (arg3) before the stack fills and the lhu (arg1) last - two volatile-ordered
+// temps reproduce it (same lever as FUN_00364470).
+
+
+/* W367 pragma probe: opt_common_subs off nd 296 -> 280; on nd 296; object 512/528. */
+
+
+#pragma opt_common_subs reset
+
+
+
+
+
+
+
+
+
+// The first divergence suggests a 0x000ffc00 mask, but that informed spelling
+// regressed nd219 -> nd224 and size392 -> 396, so it was reverted.
+/* W367 pragma probe: opt_common_subs off nd 239 -> 170; on nd 239; object 400/400. */
+
+
+// Corrected the case-0 byte contract to u8 (retail lbu). The seven remaining
+// differing words are b210 call-argument setup order at +0x8c/+0x90 and
+// +0xc8/+0xcc: retail materializes a1 before the independent a0 load.
+#pragma opt_common_subs reset
+
+
+
+
+// Caller-specific absolute BYTE-base loads reproduce retail's shared DAT offsets.
+// A typed aggregate assignment and early stack-pointer local now reproduce
+// retail's load/store staging; five reloc-masked words remain as b210 choices:
+// a1 setup, v0/v1 load coloring, and independent store/call setup.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* W367 pragma probe: opt_loop_invariants on nd 103 -> 91; off nd 103; object 288/288. */
+
+
+#pragma opt_loop_invariants reset
+
+
+
+
+
+
+/* W367 pragma probe: opt_lifetimes on nd 404 -> 301; off nd 404; object 780/784. */
+
+
+#pragma opt_lifetimes reset
+/* W367 pragma probe: opt_lifetimes on nd 135 -> 125; off nd 135; object 300/336. */
+
+
+#pragma opt_lifetimes reset
+/* W367 stacked probe: opt_loop_invariants + opt_lifetimes nd 451 -> 431; singles 447/436; object 984/992. */
+
+
+#pragma opt_lifetimes reset
+#pragma opt_loop_invariants reset
+
+
+
+// Removed an invented cast-only base local so the function uses param_3 directly.
+// This improves nd245 -> nd244 at unchanged size348/352; the remaining first
+// divergence is saved-register coloring and load/branch scheduling.
+/* W367 pragma probe: opt_common_subs off nd 244 -> 212; on nd 244; object 348/352. */
+
+
+#pragma opt_common_subs reset
+
+
+
+
+
+
+
+
+
+
+/* W367 pragma probe: opt_common_subs off nd 836 -> 766; on nd 836; object 1388/1392. */
+
+
+#pragma opt_common_subs reset
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* W367 pragma probe: opt_loop_invariants on nd 296 -> 275; off nd 296; object 996/1024. */
+
+
+#pragma opt_loop_invariants reset
+/* W367 pragma probe: opt_loop_invariants on nd 886 -> 879; off nd 886; object 1396/1408. */
+
+
+// Removing the decompiler's apparent t0 call-output assignment regressed
+// nd224 -> nd234 at unchanged size376/384, so the assignment was restored.
+#pragma opt_loop_invariants reset
+
+
+
+
+
+
+
+
+
+
+/* W367 pragma probe: opt_common_subs off nd 72 -> 61; on nd 72; object 744/752. */
+
+
+#pragma opt_common_subs reset
+
+
+
+
+
+
+
+
+// b210 floor after an informed type attempt regressed and was reverted: all 22
+// remaining words are cyclic saved-register coloring (ours s1/s0/s3/s2 versus
+// retail s3/s2/s1/s0), including the dependent moves/sign extensions/branches.
+
+
+/* W367 pragma probe: opt_common_subs off nd 977 -> 927; on nd 977; object 1564/1568. */
+
+
+#pragma opt_common_subs reset
+
+
+
+
+
+
+/* W367 pragma probe: opt_propagation off nd 1100 -> 1093; on nd 1100; object 1688/1696. */
+
+
+#pragma opt_propagation reset

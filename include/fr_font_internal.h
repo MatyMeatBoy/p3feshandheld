@@ -1,0 +1,207 @@
+#ifndef FR_FONT_INTERNAL_H
+#define FR_FONT_INTERNAL_H
+
+#include "Utils.h"
+
+/* Cached glyph raster entry. The constructor allocates a 0x18-byte header followed by 0x21C-byte
+ * entries; each entry ends with its 0x200-byte packed glyph bitmap. */
+typedef struct FrFontRasterEntry FrFontRasterEntry;
+struct FrFontRasterEntry {
+  u32 flags;                 /* 0x00 bit 0: entry in use */
+  u32 key;                   /* 0x04 glyph index */
+  s16 palette;               /* 0x08 */
+  s16 age;                   /* 0x0a */
+  u8* bitmap;                 /* 0x0c points at pixels */
+  struct FrFontRasterRef *references; /* 0x10 */
+  u32 texture;               /* 0x14 value for the texture-raster render state */
+  FrFontRasterEntry *next;   /* 0x18 */
+  u8 pixels[0x200];          /* 0x1c */
+};
+
+/* Raster cache of a font slot: the constructor allocates a 0x18-byte header followed
+ * by 0x21C-byte entries. Two lists: entries in use and entries free for reuse. */
+typedef struct FrFontRasterCache
+{
+  s32 count;                        /* 0x00 */
+  FrFontRasterEntry *entries;       /* 0x04. First of the entry block */
+  FrFontRasterEntry *activeHead;    /* 0x08 */
+  FrFontRasterEntry *activeTail;    /* 0x0c */
+  FrFontRasterEntry *freeHead;      /* 0x10 */
+  FrFontRasterEntry *freeTail;      /* 0x14 */
+} FrFontRasterCache;
+
+/* Reference record linking a glyph node to its cached raster entry. */
+typedef struct FrFontRasterRef {
+  u16 character;             /* 0x00 */
+  u8 unk02[2];               /* 0x02 */
+  u16 refCount;              /* 0x04 */
+  u8 unk06[2];               /* 0x06 */
+  u32 slotId;                /* 0x08 passed to FUN_003b4580 when released */
+  FrFontRasterEntry *entry;  /* 0x0c */
+} FrFontRasterRef;
+
+/* Glyph node of the font manager (0x2c bytes). */
+typedef struct FrFontGlyphData {
+  u16 character;   /* 0x00 */
+  u16 frame;       /* 0x02 */
+  s32 x;           /* 0x04 */
+  s32 y;           /* 0x08 */
+  s32 advance;     /* 0x0c */
+  s32 color;       /* 0x10 */
+  u8 palette;      /* 0x14 */
+  u8 slot;         /* 0x15 */
+  u8 effect;       /* 0x16 */
+  u8 flags;        /* 0x17 */
+  u8 width;        /* 0x18 glyph bitmap width */
+  u8 height;       /* 0x19 glyph bitmap height */
+  u8 pad1a[2];
+  FrFontRasterRef *raster; /* 0x1c */
+  u32 unk20;       /* 0x20 */
+  struct FrFontGlyphData *previous; /* 0x24 */
+  struct FrFontGlyphData *next;     /* 0x28 */
+} FrFontGlyphData;
+
+/* Cache-list node returned by FUN_003b4520 (0x20 bytes). */
+typedef struct FrFontCacheNode {
+  u32 unk00[5];                 /* 0x00 */
+  FrFontRasterRef *ref;         /* 0x14 */
+  struct FrFontCacheNode *prev; /* 0x18 */
+  struct FrFontCacheNode *next; /* 0x1c */
+} FrFontCacheNode;
+
+/* Layout glyph node view matching FrFontGlyphData's width and list link. */
+typedef struct FrFontGlyphLayout {
+  u8 pad0[0xc];                   /* 0x00 */
+  int width;                      /* 0x0c */
+  u8 pad10[0x18];                 /* 0x10 */
+  struct FrFontGlyphLayout *next; /* 0x28 */
+} FrFontGlyphLayout;
+
+/* Line/box layout node of the font manager (0x44 bytes).  One object, four views in the tree's
+ * history (FrFontNode/FrFontGlyph, and itfMesManager's ItfMesFontLine mirror, now retired); this is the one the font manager uses.
+ *
+ * The two links are both walked forward in retail, from different ends:
+ *   0x24 - from a line back towards the head of its list.  FUN_003b0bb0 (mode) and
+ *          FUN_003b0c70 (enabled/mode) start at the newest line and each step is a retail
+ *          `lw 0x24`; frFontListRelease (0x003b0114) frees the chain the same way.
+ *   0x28 - from the list anchor `line` (0x2c) towards the newest line.  The layout walkers
+ *          FUN_003b1a90/1b00/1bc0/1c40/1c90 all do `lw 0x2c` then step `lw 0x28`.
+ * frFontAppendList links destination->next (0x28) to the newer head and head->prev (0x24) to
+ * the older tail, so a setter called with the newest line follows `prev` back to the head. */
+typedef struct FrFontLineLayout {
+  u16 unk00;                      /* 0x00 */
+  u8 mode;                        /* 0x02 */
+  s8 spacing;                     /* 0x03 per-glyph spacing (FrFontNode called it line_height) */
+  s32 x;                          /* 0x04 */
+  s32 y;                          /* 0x08 */
+  s32 width;                      /* 0x0c */
+  u16 glyphWidth;                 /* 0x10 width of the glyph that opened the line */
+  s16 glyphHeight;                /* 0x12 height of the glyph that opened the line (read with lh by itfMesManager) */
+  union {
+    f32 scale;                    /* 0x14 float view: frFontSetTextScale (0x003b2c60) stores
+                                     the text scale here (retail `swc1`). */
+    u32 scaleFixed;               /* 0x14 integer view: the layout builder FUN_003b2430 stores
+                                     width>>4 here (retail `sw` at 0x003b2894). */
+  };
+  u32 glyphCount;                 /* 0x18 glyphs appended to the line */
+  FrFontGlyphData *glyphs;        /* 0x1c first glyph */
+  FrFontGlyphData *lastGlyph;     /* 0x20 glyph the next one is chained onto */
+  struct FrFontLineLayout *prev;  /* 0x24 */
+  struct FrFontLineLayout *next;  /* 0x28 */
+  struct FrFontLineLayout *line;  /* 0x2c */
+  u32 commandOwner;               /* 0x30 caller that issued the text command */
+  s32 commandPending;             /* 0x34 pending text command */
+  s32 commandChanged;             /* 0x38 a pending command was overridden */
+  s32 commandValue;               /* 0x3c value supplied by the text command */
+  s32 enabled;                    /* 0x40 */
+} FrFontLineLayout;
+
+/* Header of a loaded font binary (.fnt / resource container). */
+typedef struct FrFontFileHeader {
+  u32 dataOffset;  /* 0x00 */
+  u8 unk04[6];     /* 0x04 */
+  u8 entryCount;   /* 0x0a */
+  u8 unk0b[3];     /* 0x0b */
+  u16 glyphCount;  /* 0x0e */
+  u8 unk10[6];     /* 0x10 */
+  u8 hasBlocks;    /* 0x16 */
+} FrFontFileHeader;
+
+/* Loaded font slot entry (0x20 bytes). */
+typedef struct FrFontSlot {
+  void *resource;   /* 0x00 */
+  void *font_data;  /* 0x04 */
+  s32 block0_size;  /* 0x08 */
+  u32 block1_size;  /* 0x0c */
+  void *block0;     /* 0x10 */
+  void *block1;     /* 0x14 */
+  u32 flags;        /* 0x18 */
+  void *object;     /* 0x1c */
+} FrFontSlot;
+
+/* Global font manager state: 9 font slots, the glyph cache counters and pools, and allocations. */
+typedef struct FrFontManagerData {
+  FrFontSlot slots[9];  /* 0x000 */
+  u32 rasterCount;      /* 0x120 */
+  u32 glyphCount;       /* 0x124 */
+  u32 lineCount;        /* 0x128 */
+  struct FmGslContPool *glyphPool; /* 0x12c */
+  struct FmGslContPool *linePool;  /* 0x130 */
+  u8 unknown_134[8];    /* 0x134 */
+  u32 cacheSize;        /* 0x13c. Raster cache bytes per entry */
+  u32 cacheShift;       /* 0x140. log2 of cacheSize */
+  u32 cacheStride;      /* 0x144 */
+  u32 cacheStrideShift; /* 0x148. log2 of cacheStride */
+  u32 cacheBlock;       /* 0x14c. First argument of the raster cache set-up FUN_003b41a0 */
+  u32 cacheRows;        /* 0x150. cacheSize / 64 */
+  u8 unknown_154[0x1c]; /* 0x154 */
+  FrFontLineLayout *lineHeads[2]; /* 0x170 */
+  u8 unknown_178[0xc];  /* 0x178 */
+  void *allocations[9]; /* 0x184 */
+} FrFontManagerData;
+typedef char FrFontManagerData_size_must_be_0x1a8[sizeof(FrFontManagerData) == 0x1a8 ? 1 : -1];
+
+/* Request record passed to FUN_003b2430 / FUN_003b2a30 (0x20 bytes). */
+typedef struct FrFontDrawParams {
+  u32 x;          /* 0x00 */
+  u32 y;          /* 0x04 */
+  u32 width;      /* 0x08 */
+  u8 slot;        /* 0x0c */
+  u8 unk0d;       /* 0x0d */
+  u8 unk0e;       /* 0x0e */
+  u8 alpha;       /* 0x0f */
+  u8 *text;       /* 0x10 encoded text stream */
+  FrFontLineLayout *layout; /* 0x14 line list built so far */
+  u32 cursor;     /* 0x18 read position in text */
+  u8 unk1c;       /* 0x1c */
+  u8 unk1d;       /* 0x1d */
+  u16 flags;      /* 0x1e */
+} FrFontDrawParams;
+
+extern const void* gFrFontTextSlots[32]; /* Text-command slots hold encoded text or a word token. */
+void FUN_003b2a10(s32 index, const void* entry);
+
+FrFontLineLayout* frFontListRelease(FrFontLineLayout* line);
+void frFontLoadSystemSlot(u32 fontDataAddress);
+FrFontLineLayout* frFontBuildTextSimple(u32 x, u32 y, u8 style, u8 palette, u8 effect, u8 intensity,
+                          u32 text, FrFontLineLayout* list);
+FrFontRasterRef *FUN_003b0430(FrFontGlyphData *glyph, u32 glyphIndex);
+s32 FUN_003b4580(int slotId);
+/* Draws one text string with its tag layout; defined in _frFontEx.c. `text` is the encoded string handed to FUN_003b0970. */
+int FUN_003b2cb0(s32 x, s32 y, f32 scale, u32 color, u32 character, u32 fontId, const char* text, u32 flags, u32 unused);
+/* Draws one text string with an explicit glyph spacing; defined in _frFontEx.c. */
+int FUN_003b2f90(s32 x, s32 y, f32 scale, u32 color, u32 character, u32 fontId, u8* text, u32 flags, s32 spacing);
+/* Height in pixels of a text line of the font slot (the index is narrowed to a byte); defined in _frFontEx.c. */
+s32 frFontGetHeight(u32 index);
+
+// Glyph-quad draw for one font record. Defined in frFontRaster.c, called from frFont.c.
+u32 FUN_003b38f0(int xFixed, int yFixed, float depthBias, FrFontGlyphData *glyph, int palette, u32 width, u32 height, s32 colour);
+
+#endif
+
+/* fmGslCont.c free-list helpers used by the font slot pool. */
+typedef struct FmGslContNode FmGslContNode;
+typedef struct FmGslContPool FmGslContPool;
+
+u32 fmGslContPushNode(void* payload, FmGslContPool* pool);
+void* fmGslContPopNode(FmGslContPool* pool);

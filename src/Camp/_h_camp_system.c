@@ -1,0 +1,5901 @@
+#include "include_asm.h"
+/*
+ * _h_camp_system.c: part of the h_camp.c translation unit, included by it (docs/tu_split.md).
+ * One compile unit with one pooled-literal set: retail's pool holds one `__FILE__` literal per part,
+ * and this part starts at or before the first user of its own. Cut at the function at
+ * 0x14f680, the first function of the part; moving the cut moves text between two files.
+ */
+
+
+// FUN_0014F680
+u32 h_campIsSocialLinkAvailable(s32 first, s32 second)
+{
+    DatSocialLinkAvailability* entry;
+    const DatSocialLinkDate* socialEntry;
+    DatSocialLinkAvailability* table;
+    s32 index1;
+    s32 index2;
+
+    table = gDatSocialLinkAvailability;
+    for (index1 = 0; index1 < 9999; index1++) {
+        entry = table + index1;
+        if (entry->first == 0) {
+            break;
+        }
+        if ((first == entry->first) && (second == entry->second)) {
+            if (entry->flag == 0) {
+                return 1;
+            }
+            if (datGetFlag(entry->flag) != 0) {
+                return 1;
+            }
+            table = gDatSocialLinkAvailability;
+            entry = table + index1;
+            if ((entry->first == 3) && (entry->type == 0x13)) {
+                return 1;
+            }
+        }
+    }
+    for (index2 = 0; index2 < 0x100; index2++) {
+        socialEntry = FUN_0017ae30(index2);
+        if (socialEntry->month == 0) {
+            break;
+        }
+        if ((socialEntry->month == first) && (socialEntry->day == second)) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+extern void func_001ba8d0(void);
+extern u32 func_0017f990(void);
+/* nmCmdList.h also retypes 003c7e20, which changes the equipment-panel callers. */
+extern u32 FUN_003c74e0(s32 string);
+u32 FUN_00154F70(GsTransition* transitions, MaestroBlobNode** resources, RwTexture* texture,
+                 s32 selectedRow);
+u32 FUN_00155710(CampMenuDrawItem* items, MaestroBlobNode** resources, const s32* unlockedItems,
+                 s32 count, s32 page, s32 selected);
+u32 FUN_00156140(CampMenuDrawItem* items, MaestroBlobNode** resources, s32 count, const s32* enabled);
+u32 FUN_00156E80(CampMenuDrawItem* items, MaestroBlobNode** resources, s32 scroll, s32 cursor);
+u32 FUN_00159900(CampMenuDrawItem* items, MaestroBlobNode** resources, s32 count);
+
+/* Root, page entry/exit and input phases share the same transition records. */
+enum CampSystemMenuState
+{
+    CAMP_SYSTEM_REQUEST = 0,
+    CAMP_SYSTEM_WAIT_DISC = 1,
+    CAMP_SYSTEM_WAIT_MAESTRO = 2,
+    CAMP_SYSTEM_ROOT = 3,
+    CAMP_SYSTEM_CLOSE_ROOT = 4,
+    CAMP_SYSTEM_WAIT_CLOSE_ROOT = 5,
+    CAMP_SYSTEM_ENTER_OPTIONS = 6,
+    CAMP_SYSTEM_WAIT_OPTIONS = 7,
+    CAMP_SYSTEM_OPTIONS = 8,
+    CAMP_SYSTEM_LEAVE_OPTIONS = 9,
+    CAMP_SYSTEM_WAIT_LEAVE_OPTIONS = 10,
+    CAMP_SYSTEM_ENTER_UNLOCKED = 11,
+    CAMP_SYSTEM_WAIT_UNLOCKED = 12,
+    CAMP_SYSTEM_UNLOCKED = 13,
+    CAMP_SYSTEM_LEAVE_UNLOCKED = 14,
+    CAMP_SYSTEM_WAIT_LEAVE_UNLOCKED = 15,
+    CAMP_SYSTEM_ENTER_PERSONAS = 16,
+    CAMP_SYSTEM_WAIT_PERSONAS = 17,
+    CAMP_SYSTEM_PERSONAS = 18,
+    CAMP_SYSTEM_LEAVE_PERSONAS = 19,
+    CAMP_SYSTEM_WAIT_LEAVE_PERSONAS = 20,
+    CAMP_SYSTEM_ENTER_RECORDS = 21,
+    CAMP_SYSTEM_WAIT_RECORDS = 22,
+    CAMP_SYSTEM_RECORDS = 23,
+    CAMP_SYSTEM_LEAVE_RECORDS = 24,
+    CAMP_SYSTEM_WAIT_LEAVE_RECORDS = 25,
+    CAMP_SYSTEM_ENTER_CALENDAR = 26,
+    CAMP_SYSTEM_WAIT_CALENDAR = 27,
+    CAMP_SYSTEM_CALENDAR = 28,
+    CAMP_SYSTEM_LEAVE_CALENDAR = 29,
+    CAMP_SYSTEM_WAIT_LEAVE_CALENDAR = 30,
+    CAMP_SYSTEM_WAIT_CONFIRM = 31,
+    CAMP_SYSTEM_START_FADE = 32,
+    CAMP_SYSTEM_FADE = 33,
+};
+
+/* D-pad repeat events can come from either the raw or the virtual pad. */
+static inline s32 campDirectionRepeat(u16 buttons)
+{
+    return (gPads[HPAD_PORT_1].btn[0].justReleased & buttons) != 0 ||
+           (gPads[HPAD_PORT_1].btn[1].justReleased & buttons) != 0;
+}
+
+/* First-press checks use the matching edge for each input source. */
+static inline s32 campDirectionFirstPress(u16 buttons)
+{
+    return (gPads[HPAD_PORT_1].btn[0].justPressed & buttons) != 0 ||
+           (gPads[HPAD_PORT_1].btn[1].released & buttons) != 0;
+}
+
+/* Measured: 0014f7d0 nd 27 -> 0 with loop hoisting for the calendar and options. */
+#pragma push
+#pragma opt_propagation on
+#pragma opt_lifetimes on
+#pragma opt_loop_invariants on
+// FUN_0014F7D0
+void* h_campUpdateSystemMenuTask_148(KwlnTask* task)
+{
+    u32 complete;
+    s32 index;
+    s32 status;
+    u32 daysSinceApr5;
+    s32 cell;
+    s32 row;
+    s32 slot;
+    f32 cursorX;
+    CampPair shifted;
+    CampPair target;
+    CampPair startPosition;
+    u32 fileSize;
+    u32 ready;
+    CampSystemMenuWork* work = task->workData;
+    switch (work->state) {
+    case CAMP_SYSTEM_REQUEST:
+        status = h_campRequestRootMenuTransition(sCampMenuTask, 6);
+        if (status == 0) {
+            return NULL;
+        }
+        status = datGetScenarioMode();
+        if (status != 0) {
+            work->textureRequest = func_0010c1a0(0, D_005DB050, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL,
+                                                 "_h_camp_system.c", 0x1b3);
+        } else {
+            work->textureRequest = func_0010c1a0(0, D_005DB0A0, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL,
+                                                 "_h_camp_system.c", 0x1b5);
+        }
+        work->transitions = func_0018b6d0(10);
+        work->entries = func_0018b6d0(100);
+        work->disc[CAMP_SYSTEM_DISC_MENU] = H_Cdvd_Request(D_005DBCA0, 0);
+        work->disc[CAMP_SYSTEM_DISC_STATUS] = H_Cdvd_Request(D_005DBCC0, 0);
+        work->disc[CAMP_SYSTEM_DISC_DRAW] = H_Cdvd_Request(D_005DBCE0, 1);
+        work->state = CAMP_SYSTEM_WAIT_DISC;
+        break;
+    case CAMP_SYSTEM_WAIT_DISC:
+        if (work->texture == NULL) {
+            work->texture = func_0010c3a0(work->textureRequest, &ready, NULL);
+            if (ready == 0) {
+                work->texture = NULL;
+                return NULL;
+            }
+        }
+        if (H_Cdvd_IsFileLoaded(work->disc[CAMP_SYSTEM_DISC_MENU]) != 0 &&
+            H_Cdvd_IsFileLoaded(work->disc[CAMP_SYSTEM_DISC_STATUS]) != 0 &&
+            H_Cdvd_IsFileLoaded(work->disc[CAMP_SYSTEM_DISC_DRAW]) != 0) {
+            nmMesWindowInstallHandle(0xc, work->disc[CAMP_SYSTEM_DISC_MENU]->fileMemory);
+            nmMesWindowInstallHandle(8, work->disc[CAMP_SYSTEM_DISC_STATUS]->fileMemory);
+            work->drawResources[0] =
+                func_00112420(H_Cdvd_ArchiveGetFile(work->disc[CAMP_SYSTEM_DISC_DRAW], 0, &fileSize));
+            work->drawResources[1] =
+                func_00112420(H_Cdvd_ArchiveGetFile(work->disc[CAMP_SYSTEM_DISC_DRAW], 1, &fileSize));
+            work->state = CAMP_SYSTEM_WAIT_MAESTRO;
+        }
+        break;
+    case CAMP_SYSTEM_WAIT_MAESTRO:
+        if (H_Maestro_00111f30(&work->drawResources[0]->state) != 0 &&
+            H_Maestro_00111f30(&work->drawResources[1]->state) != 0) {
+            h_campDrawItemFrame(work);
+            target.x = 47.0f;
+            target.y = -14.0f;
+            func_0018bc10(&work->transitions[0], 0, 2, 1, target, target, 0, 0, 100.0f, 5, 5);
+            work->state = CAMP_SYSTEM_ROOT;
+        }
+        break;
+    case CAMP_SYSTEM_ROOT:
+        if (work->entriesReady != 0) {
+            if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CROSS) != 0) {
+                sdkSndStartStream(0, 0, 0, 1);
+                switch (work->selectedRow) {
+                case 0:
+                    work->state = CAMP_SYSTEM_ENTER_CALENDAR;
+                    break;
+                case 1:
+                    work->state = CAMP_SYSTEM_ENTER_RECORDS;
+                    break;
+                case 2:
+                    work->state = CAMP_SYSTEM_ENTER_PERSONAS;
+                    break;
+                case 3:
+                    work->state = CAMP_SYSTEM_ENTER_UNLOCKED;
+                    break;
+                case 4:
+                    work->state = CAMP_SYSTEM_ENTER_OPTIONS;
+                    break;
+                case 5:
+                    FUN_003c7430(7);
+                    FUN_003c74e0(0);
+                    nmMesWindowSetCurrentFlag(1);
+                    work->state = CAMP_SYSTEM_WAIT_CONFIRM;
+                }
+            } else {
+                if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) != 0) {
+                    sdkSndStartStream(0, 0, 0, 2);
+                    work->state = CAMP_SYSTEM_CLOSE_ROOT;
+                } else {
+                    if (campDirectionRepeat(HPAD_BTN_UP)) {
+                        if (datGetScenarioMode() != 0) {
+                            if (work->selectedRow != 4) {
+                                sdkSndStartStream(0, 0, 0, 0);
+                                work->selectedRow--;
+                            } else if (campDirectionFirstPress(HPAD_BTN_UP)) {
+                                sdkSndStartStream(0, 0, 0, 0);
+                                work->selectedRow = 5;
+                            }
+                        } else {
+                            if (work->selectedRow != 0) {
+                                sdkSndStartStream(0, 0, 0, 0);
+                                work->selectedRow--;
+                            } else if (campDirectionFirstPress(HPAD_BTN_UP)) {
+                                sdkSndStartStream(0, 0, 0, 0);
+                                work->selectedRow = 5;
+                            }
+                        }
+                    } else if (campDirectionRepeat(HPAD_BTN_DOWN)) {
+                        if (datGetScenarioMode() != 0) {
+                            if (work->selectedRow != 5) {
+                                sdkSndStartStream(0, 0, 0, 0);
+                                work->selectedRow++;
+                            } else if (campDirectionFirstPress(HPAD_BTN_DOWN)) {
+                                sdkSndStartStream(0, 0, 0, 0);
+                                work->selectedRow = 4;
+                            }
+                        } else {
+                            if (work->selectedRow != 5) {
+                                sdkSndStartStream(0, 0, 0, 0);
+                                work->selectedRow++;
+                            } else if (campDirectionFirstPress(HPAD_BTN_DOWN)) {
+                                sdkSndStartStream(0, 0, 0, 0);
+                                work->selectedRow = 0;
+                            }
+                        }
+                    }
+                }
+            }
+            cell = 590;
+            target.x = (f32)cell;
+            target.y = 124.0f + (f32)(work->selectedRow * 0x21);
+            startPosition = target;
+            startPosition.y -= 300.0f;
+            func_0018bc10(&work->transitions[2], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 0);
+        }
+        complete =
+            FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        work->entriesReady = complete;
+        break;
+    case CAMP_SYSTEM_WAIT_CONFIRM:
+        FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        status = nmMesWindowCurrentOpenState();
+        if (status == 0) {
+            s32 choice = nmMesWindowCurrentAnimFlag();
+            switch (choice) {
+            case 0:
+                work->state = CAMP_SYSTEM_START_FADE;
+                break;
+            default:
+                work->state = CAMP_SYSTEM_ROOT;
+                break;
+            }
+            nmMesWindowReleaseCurrent();
+        }
+        break;
+    case CAMP_SYSTEM_START_FADE:
+        FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        work->fadeStep = 0;
+        datSetFlag(0x141d, 1);
+        work->state = CAMP_SYSTEM_FADE;
+        break;
+    case CAMP_SYSTEM_FADE:
+        FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        {
+            u32 fill = (work->fadeStep * 0xff) / 10;
+            fill |= 0x0f1f2800;
+            func_00113a30(0.0f, fill, 0.0f, 0.0f, 640, 448);
+        }
+        if (++work->fadeStep >= 10) {
+            work->fadeStep = 10;
+            func_0017f990();
+            func_001ba8d0();
+        }
+        break;
+    case CAMP_SYSTEM_CLOSE_ROOT:
+        target = work->transitions[0].endPos;
+        func_0018bc10(&work->transitions[0], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 590.0f;
+        target.y = (f32)(work->selectedRow * 0x21) + 124.0f;
+        func_0018bc10(&work->transitions[2], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 394.0f;
+        target.y = 125.0f;
+        startPosition = target;
+        func_0018bc10(&work->transitions[1], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 402.0f;
+        target.y = 126.0f;
+        startPosition = target;
+        func_0018bc10(&work->transitions[3], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 321.0f;
+        target.y = 15.0f;
+        startPosition = target;
+        work->transitions[4].alpha = 0;
+        func_0018bc10(&work->transitions[4], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 355.0f;
+        target.y = 124.0f;
+        startPosition = target;
+        work->transitions[5].alpha = 0;
+        func_0018bc10(&work->transitions[5], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 47.0f;
+        target.y = 385.0f;
+        startPosition = target;
+        work->transitions[5].alpha = 0;
+        func_0018bc10(&work->transitions[6], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 392.0f;
+        target.y = 385.0f;
+        startPosition = target;
+        work->transitions[5].alpha = 0;
+        func_0018bc10(&work->transitions[7], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        work->state = CAMP_SYSTEM_WAIT_CLOSE_ROOT;
+        break;
+    case CAMP_SYSTEM_WAIT_CLOSE_ROOT:
+        status = FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        if (status != 0) {
+            return (void*)-1;
+        }
+        work->transitions[0].startPos = work->transitions[0].endPos;
+        break;
+    case CAMP_SYSTEM_ENTER_OPTIONS:
+        work->selectedPanel = 0;
+        FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        h_campDrawItemFrameSelected(work);
+        target.x = 21.0f;
+        target.y = 215.0f;
+        startPosition = target;
+        startPosition.y -= 600.0f;
+        func_0018bc10(&work->entries[0], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 51.0f;
+        target.y = 262.0f;
+        startPosition = target;
+        startPosition.y -= 600.0f;
+        func_0018bc10(&work->entries[1], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 87.0f;
+        target.y = 92.0f;
+        startPosition = target;
+        func_0018bc10(&work->entries[2], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 87.0f;
+        target.y = 92.0f;
+        startPosition = target;
+        startPosition.y -= 600.0f;
+        func_0018bc10(&work->entries[3], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 388.0f;
+        target.y = 92.0f;
+        func_0018bc10(&work->entries[4], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 388.0f;
+        target.y = 92.0f;
+        startPosition = target;
+        startPosition.y -= 600.0f;
+        func_0018bc10(&work->entries[5], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 95.0f;
+        target.y = 93.0f;
+        startPosition = target;
+        startPosition.x += 200.0f;
+        func_0018bc10(&work->entries[6], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        for (index = 0; index < 7; index = index + 1) {
+            complete = datGetFlag(index + 0x183);
+            work->panelFlags[index] = complete;
+        }
+        target.x = 392.0f;
+        target.y = 385.0f;
+        func_0018bc10(&work->entries[99], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        work->entriesReady = 0;
+        work->state = CAMP_SYSTEM_WAIT_OPTIONS;
+        break;
+    case CAMP_SYSTEM_WAIT_OPTIONS:
+        status = FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        if (status != 0) {
+            work->state = CAMP_SYSTEM_OPTIONS;
+        }
+        FUN_00156140(work->entries, work->drawResources, work->selectedPanel, work->panelFlags);
+        break;
+    case CAMP_SYSTEM_OPTIONS:
+        if (work->entriesReady != 0) {
+            if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CROSS) != 0) {
+                if (work->selectedPanel == 7) {
+                    sdkSndStartStream(0, 0, 0, 1);
+                    for (index = 0; index < 7; index = index + 1) {
+                        if (index == 2) {
+                            if (work->panelFlags[1] == 0) {
+                                datSetFlag(index + 0x183, 0);
+                            } else {
+                                datSetFlag(index + 0x183, work->panelFlags[index]);
+                            }
+                        } else {
+                            datSetFlag(index + 0x183, work->panelFlags[index]);
+                        }
+                    }
+                    status = datGetFlag(0x183);
+                    if (status == 0) {
+                        H_Pad_StopRumble();
+                    }
+                    work->state = CAMP_SYSTEM_LEAVE_OPTIONS;
+                }
+            } else {
+                if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) != 0) {
+                    sdkSndStartStream(0, 0, 0, 2);
+                    work->state = CAMP_SYSTEM_LEAVE_OPTIONS;
+                } else {
+                    if (campDirectionRepeat(HPAD_BTN_UP)) {
+                        if (work->selectedPanel != 0) {
+                            sdkSndStartStream(0, 0, 0, 0);
+                            work->selectedPanel = work->selectedPanel - 1;
+                        } else {
+                            if (campDirectionFirstPress(HPAD_BTN_UP)) {
+                                sdkSndStartStream(0, 0, 0, 0);
+                                work->selectedPanel = 7;
+                            }
+                        }
+                    } else if (campDirectionRepeat(HPAD_BTN_DOWN)) {
+                        if (work->selectedPanel != 7) {
+                            sdkSndStartStream(0, 0, 0, 0);
+                            work->selectedPanel++;
+                        } else if (campDirectionFirstPress(HPAD_BTN_DOWN)) {
+                            sdkSndStartStream(0, 0, 0, 0);
+                            work->selectedPanel = 0;
+                        }
+                    } else if (campDirectionFirstPress(HPAD_BTN_RIGHT)) {
+                        if (work->selectedPanel != 7 && work->panelFlags[work->selectedPanel] != 0) {
+                            sdkSndStartStream(0, 0, 0, 5);
+                            work->panelFlags[work->selectedPanel] = 0;
+                        }
+                    } else if (campDirectionFirstPress(HPAD_BTN_LEFT)) {
+                        if (work->selectedPanel != 7) {
+                            if (work->panelFlags[work->selectedPanel] == 0) {
+                                sdkSndStartStream(0, 0, 0, 5);
+                            }
+                            if (work->selectedPanel == 0 && work->panelFlags[0] == 0) {
+                                H_Pad_StartRumblePattern(10, 0x96, 10, 0);
+                            }
+                            work->panelFlags[work->selectedPanel] = 1;
+                        }
+                    }
+                }
+            }
+        }
+        complete =
+        FUN_00156140(work->entries, work->drawResources, work->selectedPanel, work->panelFlags);
+        work->entriesReady = complete;
+        break;
+    case CAMP_SYSTEM_LEAVE_OPTIONS:
+        FUN_00156140(work->entries, work->drawResources, work->selectedPanel, work->panelFlags);
+        h_campDrawItemFrame(work);
+        target.x = 21.0f;
+        target.y = 215.0f;
+        startPosition = target;
+        target.y += 600.0f;
+        func_0018bc10(&work->entries[0], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 51.0f;
+        target.y = 262.0f;
+        startPosition = target;
+        target.y += 600.0f;
+        func_0018bc10(&work->entries[1], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 87.0f;
+        target.y = 92.0f;
+        func_0018bc10(&work->entries[2], 0, 2, 2, target, target, 0,
+                      0, 100.0f, 0, 10);
+        target.x = 87.0f;
+        target.y = 92.0f;
+        startPosition = target;
+        target.y += 600.0f;
+        func_0018bc10(&work->entries[3], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 388.0f;
+        target.y = 92.0f;
+        func_0018bc10(&work->entries[4], 0, 2, 2, target, target,
+                      0, 0, 100.0f, 0, 10);
+        target.x = 388.0f;
+        target.y = 92.0f;
+        startPosition = target;
+        target.y += 600.0f;
+        func_0018bc10(&work->entries[5], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 95.0f;
+        target.y = 93.0f;
+        func_0018bc10(&work->entries[6], 0, 2, 2, target, target, 0,
+                      0, 100.0f, 0, 10);
+        work->state = CAMP_SYSTEM_WAIT_LEAVE_OPTIONS;
+        target.x = 392.0f;
+        target.y = 385.0f;
+        func_0018bc10(&work->entries[99], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        break;
+    case CAMP_SYSTEM_WAIT_LEAVE_OPTIONS:
+        status = FUN_00156140(work->entries, work->drawResources, work->selectedPanel, work->panelFlags);
+        if (status != 0) {
+            work->state = CAMP_SYSTEM_ROOT;
+        }
+        FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        break;
+    case CAMP_SYSTEM_ENTER_UNLOCKED:
+        FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        h_campDrawItemFrameSelected(work);
+        work->unlockedCursor = 0;
+        work->unlockedScroll = 0;
+        row = 0;
+        for (index = 0; index < 0x40; index = index + 1) {
+            status = datGetFlag(index + 0x290);
+            if (status != 0) {
+                work->unlockedItems[row] = index;
+                row = row + 1;
+            }
+        }
+        work->unlockedCount = row;
+        work->unlockedCursor = 0;
+        target.x = 21.0f;
+        target.y = 66.0f;
+        startPosition = target;
+        startPosition.x += 100.0f;
+        func_0018bc10(&work->entries[0], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 36.0f;
+        target.y = 96.0f;
+        func_0018bc10(&work->entries[1], 0, 2, 1, target, target, 0,
+                      0, 100.0f, 0, 10);
+        target.x = 33.0f;
+        target.y = 134.0f;
+        func_0018bc10(&work->entries[2], 0, 2, 1, target, target,
+                      0, 0, 100.0f, 0, 10);
+        target.x = 305.0f;
+        target.y = 341.0f;
+        startPosition = target;
+        startPosition.y -= 600.0f;
+        func_0018bc10(&work->entries[3], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        cursorX = (f32)(work->unlockedCursor * 0x23) + 599.0f;
+        target.x = cursorX;
+        target.y = 87.0f;
+        startPosition = target;
+        startPosition.y -= 600.0f;
+        func_0018bc10(&work->entries[4], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 355.0f;
+        target.y = 95.0f;
+        startPosition = target;
+        startPosition.x += 600.0f;
+        func_0018bc10(&work->entries[5], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 612.0f;
+        target.y = 262.0f;
+        func_0018bc10(&work->entries[6], 0, 2, 1, target, target,
+                      0, 0, 100.0f, 0, 10);
+        target.x = 31.0f;
+        target.y = 385.0f;
+        func_0018bc10(&work->entries[99], 0, 2, 1, target, target,
+                      0, 0, 100.0f, 0, 10);
+        work->state = CAMP_SYSTEM_WAIT_UNLOCKED;
+        break;
+    case CAMP_SYSTEM_WAIT_UNLOCKED:
+        status = FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        if (status != 0) {
+            work->state = CAMP_SYSTEM_UNLOCKED;
+        }
+        FUN_00155710(work->entries, work->drawResources, work->unlockedItems, work->unlockedCount,
+                     work->unlockedScroll, work->unlockedCursor);
+        work->entriesReady = 0;
+        break;
+    case CAMP_SYSTEM_UNLOCKED:
+        if (work->entriesReady != 0) {
+            if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) != 0) {
+                sdkSndStartStream(0, 0, 0, 2);
+                work->state = CAMP_SYSTEM_LEAVE_UNLOCKED;
+            } else {
+                if (campDirectionRepeat(HPAD_BTN_UP)) {
+                    index = work->unlockedCursor;
+                    if ((index == 0) && (work->unlockedScroll == 0)) {
+                        if ((campDirectionFirstPress(HPAD_BTN_UP)) &&
+                            (work->unlockedCount != 0)) {
+                            if (work->unlockedCount < 8) {
+                                sdkSndStartStream(0, 0, 0, 0);
+                                work->unlockedCursor = work->unlockedCount - 1;
+                                work->unlockedScroll = 0;
+                            } else {
+                                sdkSndStartStream(0, 0, 0, 0);
+                                work->unlockedCursor = 7;
+                                work->unlockedScroll = work->unlockedCount - 8;
+                            }
+                        }
+                    } else if ((index == 1) && (work->unlockedScroll != 0)) {
+                        sdkSndStartStream(0, 0, 0, 0);
+                        work->unlockedScroll = work->unlockedScroll - 1;
+                    } else if (index != 0) {
+                        sdkSndStartStream(0, 0, 0, 0);
+                        work->unlockedCursor = work->unlockedCursor - 1;
+                    }
+                } else if (campDirectionRepeat(HPAD_BTN_DOWN)) {
+                    s32 cursor = work->unlockedCursor;
+                    s32 firstVisible = work->unlockedScroll;
+                    row = work->unlockedCount;
+                    if (firstVisible + cursor + 1 == row) {
+                        if (campDirectionFirstPress(HPAD_BTN_DOWN)) {
+                            sdkSndStartStream(0, 0, 0, 0);
+                            work->unlockedCursor = 0;
+                            work->unlockedScroll = 0;
+                        }
+                    } else if ((cursor == 6) && (row - 1 > firstVisible + 7)) {
+                        sdkSndStartStream(0, 0, 0, 0);
+                        work->unlockedScroll = work->unlockedScroll + 1;
+                    } else if ((cursor != 7) && (cursor < row - 1)) {
+                        sdkSndStartStream(0, 0, 0, 0);
+                        work->unlockedCursor = work->unlockedCursor + 1;
+                    }
+                }
+            }
+        }
+        complete = FUN_00155710(work->entries, work->drawResources, work->unlockedItems,
+                                work->unlockedCount, work->unlockedScroll, work->unlockedCursor);
+        work->entriesReady = complete;
+        break;
+    case CAMP_SYSTEM_LEAVE_UNLOCKED:
+        FUN_00155710(work->entries, work->drawResources, work->unlockedItems, work->unlockedCount,
+                     work->unlockedScroll, work->unlockedCursor);
+        h_campDrawItemFrame(work);
+        target.x = 21.0f;
+        target.y = 66.0f;
+        func_0018bc10(&work->entries[0], 0, 2, 2, target, target, 0,
+                      0, 100.0f, 0, 10);
+        target.x = 36.0f;
+        target.y = 96.0f;
+        func_0018bc10(&work->entries[1], 0, 2, 2, target, target, 0,
+                      0, 100.0f, 0, 10);
+        target.x = 33.0f;
+        target.y = 134.0f;
+        func_0018bc10(&work->entries[2], 0, 2, 2, target, target,
+                      0, 0, 100.0f, 0, 10);
+        target.x = 305.0f;
+        target.y = 341.0f;
+        startPosition = target;
+        target.y += 600.0f;
+        func_0018bc10(&work->entries[3], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = (f32)(work->unlockedCursor * 0x23) + 599.0f;
+        target.y = 87.0f;
+        func_0018bc10(&work->entries[4], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 355.0f;
+        target.y = 95.0f;
+        func_0018bc10(&work->entries[5], 0, 2, 2, target, target,
+                      0, 0, 100.0f, 0, 10);
+        target.x = 612.0f;
+        target.y = 262.0f;
+        func_0018bc10(&work->entries[6], 0, 2, 2, target, target,
+                      0, 0, 100.0f, 0, 10);
+        target.x = 31.0f;
+        target.y = 385.0f;
+        func_0018bc10(&work->entries[99], 0, 2, 2, target, target,
+                      0, 0, 100.0f, 0, 10);
+        work->state = CAMP_SYSTEM_WAIT_LEAVE_UNLOCKED;
+        break;
+    case CAMP_SYSTEM_WAIT_LEAVE_UNLOCKED:
+        status = FUN_00155710(work->entries, work->drawResources, work->unlockedItems,
+                              work->unlockedCount, work->unlockedScroll, work->unlockedCursor);
+        if (status != 0) {
+            work->entriesReady = 0;
+            work->state = CAMP_SYSTEM_ROOT;
+        }
+        FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        break;
+    case CAMP_SYSTEM_ENTER_PERSONAS:
+        FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        h_campDrawItemFrameSelected(work);
+        target.x = 21.0f;
+        target.y = 66.0f;
+        startPosition = target;
+        startPosition.x += 200.0f;
+        func_0018bc10(&work->entries[0], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 33.0f;
+        target.y = 90.0f;
+        func_0018bc10(&work->entries[1], 0, 2, 1, target, target, 0,
+                      0, 100.0f, 0, 10);
+        target.x = 33.0f;
+        target.y = 187.0f;
+        func_0018bc10(&work->entries[2], 0, 2, 1, target, target,
+                      0, 0, 100.0f, 0, 10);
+        target.x = 308.0f;
+        target.y = 368.0f;
+        startPosition = target;
+        startPosition.y -= 600.0f;
+        func_0018bc10(&work->entries[3], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 341.0f;
+        target.y = 87.0f;
+        func_0018bc10(&work->entries[4], 0, 2, 1, target, target,
+                      0, 0, 100.0f, 0, 10);
+        target.x = 599.0f;
+        target.y = 87.0f;
+        startPosition = target;
+        startPosition.y -= 600.0f;
+        func_0018bc10(&work->entries[5], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 352.0f;
+        target.y = 86.0f;
+        startPosition = target;
+        startPosition.x += 200.0f;
+        func_0018bc10(&work->entries[6], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 31.0f;
+        target.y = 385.0f;
+        func_0018bc10(&work->entries[99], 0, 2, 1, target, target,
+                      0, 0, 100.0f, 0, 10);
+        work->state = CAMP_SYSTEM_WAIT_PERSONAS;
+        break;
+    case CAMP_SYSTEM_WAIT_PERSONAS:
+        status = FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        if (status != 0) {
+            work->state = CAMP_SYSTEM_PERSONAS;
+        }
+        FUN_00156E80(work->entries, work->drawResources, work->personaListScroll,
+                     work->personaListCursor);
+        work->entriesReady = 0;
+        break;
+    case CAMP_SYSTEM_PERSONAS:
+        if (work->entriesReady != 0) {
+            if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) != 0) {
+                sdkSndStartStream(0, 0, 0, 2);
+                work->state = CAMP_SYSTEM_LEAVE_PERSONAS;
+            } else {
+                if (campDirectionRepeat(HPAD_BTN_UP)) {
+                    if (work->personaListScroll != 0 && work->personaListCursor == 1) {
+                        sdkSndStartStream(0, 0, 0, 0);
+                        work->personaListScroll = work->personaListScroll - 1;
+                    } else {
+                        if (work->personaListCursor != 0) {
+                            sdkSndStartStream(0, 0, 0, 0);
+                            work->personaListCursor = work->personaListCursor - 1;
+                        } else {
+                            if (campDirectionFirstPress(HPAD_BTN_UP)) {
+                                sdkSndStartStream(0, 0, 0, 0);
+                                work->personaListCursor = 7;
+                                work->personaListScroll = 10;
+                            }
+                        }
+                    }
+                } else if (campDirectionRepeat(HPAD_BTN_DOWN)) {
+                    if (work->personaListScroll != 10 && work->personaListCursor == 6) {
+                        sdkSndStartStream(0, 0, 0, 0);
+                        work->personaListScroll = work->personaListScroll + 1;
+                    } else {
+                        if (work->personaListCursor != 7) {
+                            sdkSndStartStream(0, 0, 0, 0);
+                            work->personaListCursor = work->personaListCursor + 1;
+                        } else {
+                            if (campDirectionFirstPress(HPAD_BTN_DOWN)) {
+                                sdkSndStartStream(0, 0, 0, 0);
+                                work->personaListScroll = 0;
+                                work->personaListCursor = 0;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        complete = FUN_00156E80(work->entries, work->drawResources, work->personaListScroll,
+                                work->personaListCursor);
+        work->entriesReady = complete;
+        break;
+    case CAMP_SYSTEM_LEAVE_PERSONAS:
+        FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        FUN_00156E80(work->entries, work->drawResources, work->personaListScroll,
+                     work->personaListCursor);
+        h_campDrawItemFrame(work);
+        target.x = 21.0f;
+        target.y = 66.0f;
+        func_0018bc10(&work->entries[0], 0, 2, 2, target, target, 0,
+                      0, 100.0f, 0, 10);
+        target.x = 33.0f;
+        target.y = 90.0f;
+        func_0018bc10(&work->entries[1], 0, 2, 2, target, target, 0,
+                      0, 100.0f, 0, 10);
+        target.x = 33.0f;
+        target.y = 187.0f;
+        func_0018bc10(&work->entries[2], 0, 2, 2, target, target,
+                      0, 0, 100.0f, 0, 10);
+        target.x = 308.0f;
+        target.y = 368.0f;
+        startPosition = target;
+        target.y += 600.0f;
+        func_0018bc10(&work->entries[3], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 341.0f;
+        target.y = 87.0f;
+        func_0018bc10(&work->entries[4], 0, 2, 2, target, target,
+                      0, 0, 100.0f, 0, 10);
+        target.x = 599.0f;
+        target.y = 87.0f;
+        func_0018bc10(&work->entries[5], 0, 2, 2, target, target,
+                      0, 0, 100.0f, 0, 10);
+        target.x = 352.0f;
+        target.y = 86.0f;
+        func_0018bc10(&work->entries[6], 0, 2, 2, target, target,
+                      0, 0, 100.0f, 0, 10);
+        target.x = 31.0f;
+        target.y = 385.0f;
+        func_0018bc10(&work->entries[99], 0, 2, 2, target, target,
+                      0, 0, 100.0f, 0, 10);
+        work->state = CAMP_SYSTEM_WAIT_LEAVE_PERSONAS;
+        break;
+    case CAMP_SYSTEM_WAIT_LEAVE_PERSONAS:
+        FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        status = FUN_00156E80(work->entries, work->drawResources, work->personaListScroll,
+                              work->personaListCursor);
+        if (status != 0) {
+            work->entriesReady = 0;
+            work->state = CAMP_SYSTEM_ROOT;
+        }
+        break;
+    case CAMP_SYSTEM_ENTER_RECORDS:
+        FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        work->recordsPage = 0;
+        h_campDrawItemFrameSelected(work);
+        target.x = 22.0f;
+        target.y = 198.0f;
+        startPosition = target;
+        startPosition.y -= 300.0f;
+        func_0018bc10(&work->entries[0], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 25.0f;
+        cell = 0x171;
+        target.y = (f32)cell;
+        startPosition = target;
+        startPosition.y -= 300.0f;
+        func_0018bc10(&work->entries[1], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 0.0f;
+        target.y = 49.0f;
+        func_0018bc10(&work->entries[2], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 3);
+        target.x = 61.0f;
+        target.y = 41.0f;
+        startPosition = target;
+        startPosition.x += 300.0f;
+        func_0018bc10(&work->entries[3], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 272.0f;
+        target.y = 41.0f;
+        startPosition = target;
+        startPosition.x += 300.0f;
+        func_0018bc10(&work->entries[4], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 2, 12);
+        cell = 0x229;
+        target.x = (f32)cell;
+        target.y = 41.0f;
+        startPosition = target;
+        startPosition.x += 300.0f;
+        func_0018bc10(&work->entries[5], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 4, 14);
+        target.x = 50.0f;
+        target.y = 93.0f;
+        func_0018bc10(&work->entries[6], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 51.0f;
+        target.y = 93.0f;
+        startPosition = target;
+        startPosition.y -= 300.0f;
+        func_0018bc10(&work->entries[7], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 60.0f;
+        target.y = 108.0f;
+        startPosition = target;
+        startPosition.x += 200.0f;
+        func_0018bc10(&work->entries[8], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 5, 10);
+        target.x = 50.0f;
+        target.y = 249.0f;
+        func_0018bc10(&work->entries[9], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 65.0f;
+        target.y = 256.0f;
+        func_0018bc10(&work->entries[10], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 619.0f;
+        cell = 329;
+        target.y = (f32)cell;
+        startPosition = target;
+        startPosition.y -= 300.0f;
+        func_0018bc10(&work->entries[11], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 59.0f;
+        target.y = 340.0f;
+        func_0018bc10(&work->entries[12], 0, 2, 1, target, target, 0, 0, 100.0f, 10, 15);
+        target.x = 119.0f;
+        target.y = 333.0f;
+        func_0018bc10(&work->entries[13], 0, 2, 1, target, target, 0, 0, 100.0f, 13, 17);
+        target.x = 31.0f;
+        cell = 0x181;
+        target.y = (f32)cell;
+        func_0018bc10(&work->entries[99], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        work->state = CAMP_SYSTEM_WAIT_RECORDS;
+        break;
+    case CAMP_SYSTEM_WAIT_RECORDS:
+        FUN_00159900(work->entries, work->drawResources, work->recordsPage);
+        status = FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        if (status != 0) {
+            work->entriesReady = 0;
+            work->state = CAMP_SYSTEM_RECORDS;
+        }
+        break;
+    case CAMP_SYSTEM_RECORDS:
+        if (work->entriesReady != 0) {
+            if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) != 0) {
+                sdkSndStartStream(0, 0, 0, 2);
+                work->state = CAMP_SYSTEM_LEAVE_RECORDS;
+            } else {
+                if (campDirectionRepeat(HPAD_BTN_UP)) {
+                    if (work->recordsPage == 0) {
+                        if (campDirectionFirstPress(HPAD_BTN_UP)) {
+                            sdkSndStartStream(0, 0, 0, 0);
+                            work->recordsPage = 2;
+                        }
+                    } else {
+                        sdkSndStartStream(0, 0, 0, 0);
+                        work->recordsPage--;
+                    }
+                } else if (campDirectionRepeat(HPAD_BTN_DOWN)) {
+                    if (work->recordsPage == 2) {
+                        if (campDirectionFirstPress(HPAD_BTN_DOWN)) {
+                            sdkSndStartStream(0, 0, 0, 0);
+                            work->recordsPage = 0;
+                        }
+                    } else {
+                        sdkSndStartStream(0, 0, 0, 0);
+                        work->recordsPage++;
+                    }
+                }
+            }
+        }
+        complete = FUN_00159900(work->entries, work->drawResources, work->recordsPage);
+        work->entriesReady = complete;
+        break;
+    case CAMP_SYSTEM_LEAVE_RECORDS:
+        FUN_00159900(work->entries, work->drawResources, work->recordsPage);
+        h_campDrawItemFrame(work);
+        target.x = 22.0f;
+        target.y = 198.0f;
+        startPosition = target;
+        target.y += 300.0f;
+        func_0018bc10(&work->entries[0], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 25.0f;
+        cell = 0x171;
+        target.y = (f32)cell;
+        startPosition = target;
+        target.y += 300.0f;
+        func_0018bc10(&work->entries[1], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 0.0f;
+        target.y = 49.0f;
+        func_0018bc10(&work->entries[2], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 3);
+        target.x = 61.0f;
+        target.y = 41.0f;
+        func_0018bc10(&work->entries[3], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 272.0f;
+        target.y = 41.0f;
+        func_0018bc10(&work->entries[4], 0, 2, 2, target, target, 0, 0, 100.0f, 2, 12);
+        cell = 0x229;
+        target.x = (f32)cell;
+        target.y = 41.0f;
+        func_0018bc10(&work->entries[5], 0, 2, 2, target, target, 0, 0, 100.0f, 4, 14);
+        target.x = 50.0f;
+        target.y = 93.0f;
+        func_0018bc10(&work->entries[6], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 51.0f;
+        target.y = 93.0f;
+        startPosition = target;
+        target.y += 300.0f;
+        func_0018bc10(&work->entries[7], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 60.0f;
+        target.y = 108.0f;
+        func_0018bc10(&work->entries[8], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 50.0f;
+        target.y = 249.0f;
+        func_0018bc10(&work->entries[9], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 65.0f;
+        target.y = 256.0f;
+        func_0018bc10(&work->entries[10], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        cell = 0x26b;
+        target.x = (f32)cell;
+        cell = 0x149;
+        target.y = (f32)cell;
+        startPosition = target;
+        target.y += 300.0f;
+        func_0018bc10(&work->entries[11], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 59.0f;
+        cell = 340;
+        target.y = (f32)cell;
+        startPosition = target;
+        target.y += 300.0f;
+        func_0018bc10(&work->entries[12], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 119.0f;
+        cell = 333;
+        target.y = (f32)cell;
+        startPosition = target;
+        target.y += 300.0f;
+        func_0018bc10(&work->entries[13], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 31.0f;
+        cell = 0x181;
+        target.y = (f32)cell;
+        func_0018bc10(&work->entries[99], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        work->state = CAMP_SYSTEM_WAIT_LEAVE_RECORDS;
+        break;
+    case CAMP_SYSTEM_WAIT_LEAVE_RECORDS:
+        FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        status = FUN_00159900(work->entries, work->drawResources, work->recordsPage);
+        if (status != 0) {
+            work->entriesReady = 0;
+            work->state = CAMP_SYSTEM_ROOT;
+        }
+        break;
+    case CAMP_SYSTEM_ENTER_CALENDAR:
+        complete = clndGetCurrentMonth();
+        work->calendarMonth = complete;
+        complete = clndGetCurrentDay();
+        work->calendarDay = complete;
+        FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        h_campDrawItemFrameSelected(work);
+        target.x = 291.0f;
+        target.y = 324.0f;
+        startPosition = target;
+        startPosition.y -= 300.0f;
+        func_0018bc10(&work->entries[0], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 19.0f;
+        target.y = 65.0f;
+        startPosition = target;
+        startPosition.x += 200.0f;
+        func_0018bc10(&work->entries[1], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 19.0f;
+        target.y = 120.0f;
+        func_0018bc10(&work->entries[2], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 36.0f;
+        target.y = 98.0f;
+        startPosition = target;
+        startPosition.x += 100.0f;
+        func_0018bc10(&work->entries[3], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 42.0f;
+        target.y = 125.0f;
+        startPosition = target;
+        startPosition.x += 100.0f;
+        func_0018bc10(&work->entries[4], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 325.0f;
+        target.y = 50.0f;
+        func_0018bc10(&work->entries[5], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 394.0f;
+        target.y = 51.0f;
+        startPosition = target;
+        startPosition.x += 100.0f;
+        func_0018bc10(&work->entries[6], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 326.0f;
+        target.y = 85.0f;
+        func_0018bc10(&work->entries[7], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        for (index = 0; index < 7; index = index + 1) {
+            cursorX = (f32)(index * 0x29) + 335.0f;
+            target.x = cursorX;
+            target.y = 80.0f;
+            startPosition = target;
+            startPosition.x += 100.0f;
+            func_0018bc10(&work->entries[index + 8], 0, 2, 1, startPosition, target, 0, 0, 100.0f, index * 2 + 10,
+                          index * 2 + 15);
+        }
+        target.x = 326.0f;
+        target.y = 102.0f;
+        func_0018bc10(&work->entries[15], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 327.0f;
+        target.y = 103.0f;
+        func_0018bc10(&work->entries[16], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 327.0f;
+        target.y = 103.0f;
+        func_0018bc10(&work->entries[17], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 327.0f;
+        target.y = 103.0f;
+        startPosition = target;
+        startPosition.y -= 300.0f;
+        func_0018bc10(&work->entries[18], 0, 2, 1, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 336.0f;
+        target.y = 106.0f;
+        func_0018bc10(&work->entries[19], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 336.0f;
+        target.y = 116.0f;
+        func_0018bc10(&work->entries[20], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 31.0f;
+        target.y = 385.0f;
+        func_0018bc10(&work->entries[99], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        daysSinceApr5 = clndGetDaysSinceStartFromDate(work->calendarMonth, 1);
+        index = clndGetWeekDay(daysSinceApr5);
+        slot = 0;
+        for (row = 1; row < gNumOfDaysInMonths[work->calendarMonth - 1] + 1; row = row + 1) {
+            status = h_campIsSocialLinkAvailable(work->calendarMonth, row);
+            if (status != 0) {
+                cell = index + row - 1;
+                shifted.x = (f32)((cell % 7) * 0x29 + 0x147);
+                shifted.y = (f32)((cell / 7) * 0x2c + 0x67);
+                func_0018bc10(&work->entries[slot + 0x15], 0, 2, 1, shifted, shifted, 0, 0, 100.0f, slot + 10,
+                              slot + 15);
+                slot = slot + 1;
+            }
+        }
+        work->state = CAMP_SYSTEM_WAIT_CALENDAR;
+        break;
+    case CAMP_SYSTEM_WAIT_CALENDAR:
+        {
+            CampSystemMenuWork* view = work;
+            FUN_0015B330(view->entries, view->drawResources, view->calendarMonth, view->calendarDay);
+        }
+        status = FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        if (status != 0) {
+            work->entriesReady = 0;
+            work->state = CAMP_SYSTEM_CALENDAR;
+        }
+        break;
+    case CAMP_SYSTEM_CALENDAR:
+        if (work->entriesReady != 0) {
+            row = clndGetDaysSinceStartFromDate(work->calendarMonth, work->calendarDay);
+            index = work->calendarMonth;
+            if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) != 0) {
+                sdkSndStartStream(0, 0, 0, 2);
+                work->state = CAMP_SYSTEM_LEAVE_CALENDAR;
+            } else {
+                if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_R1) != 0) {
+                    if (index != 3) {
+                        sdkSndStartStream(0, 0, 0, 0);
+                        row = work->calendarMonth;
+                        work->calendarMonth = row + 1;
+                        if (row + 1 == 0xd) {
+                            work->calendarMonth = 1;
+                        }
+                        if ((s32)gNumOfDaysInMonths[work->calendarMonth - 1] < work->calendarDay) {
+                            work->calendarDay = (s32)gNumOfDaysInMonths[work->calendarMonth - 1];
+                        }
+                        if ((work->calendarMonth == 4) && (work->calendarDay < 7)) {
+                            work->calendarDay = 7;
+                        }
+                    }
+                } else {
+                    if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_L1) != 0) {
+                        if (index != 4) {
+                            sdkSndStartStream(0, 0, 0, 0);
+                            row = work->calendarMonth;
+                            work->calendarMonth = row - 1;
+                            if (row - 1 == 0) {
+                                work->calendarMonth = 0xc;
+                            }
+                            if ((s32)gNumOfDaysInMonths[work->calendarMonth - 1] < work->calendarDay) {
+                                work->calendarDay = (s32)gNumOfDaysInMonths[work->calendarMonth - 1];
+                            }
+                            if ((work->calendarMonth == 4) && (work->calendarDay < 7)) {
+                                work->calendarDay = 7;
+                            }
+                        }
+                    } else {
+                        if (campDirectionRepeat(HPAD_BTN_UP)) {
+                            if (row < 7) {
+                                if (row != 2) {
+                                    sdkSndStartStream(0, 0, 0, 0);
+                                    row = 2;
+                                }
+                            } else {
+                                sdkSndStartStream(0, 0, 0, 0);
+                                row = row - 7;
+                                if (row < 2) {
+                                    row = 2;
+                                }
+                            }
+                            complete = clndGetMonthFromDaysSinceApr5(row);
+                            work->calendarMonth = complete;
+                            complete = clndGetDayOfMonthFromDaysSinceApr5(row);
+                            work->calendarDay = complete;
+                        } else {
+                            if (campDirectionRepeat(HPAD_BTN_DOWN)) {
+                                clndGetMonthFromDaysSinceApr5(row);
+                                slot = clndGetDaysSinceStartFromDate(
+                                    3, gNumOfDaysInMonths[CALENDAR_MONTH_MARCH - 1]);
+                                if (slot < row + 7) {
+                                    if (slot != row) {
+                                        sdkSndStartStream(0, 0, 0, 0);
+                                        row = slot;
+                                    }
+                                } else {
+                                    sdkSndStartStream(0, 0, 0, 0);
+                                    row += 7;
+                                }
+                                complete = clndGetMonthFromDaysSinceApr5(row);
+                                work->calendarMonth = complete;
+                                complete = clndGetDayOfMonthFromDaysSinceApr5(row);
+                                work->calendarDay = complete;
+                            } else {
+                                if (campDirectionRepeat(HPAD_BTN_LEFT)) {
+                                    if (row != 2) {
+                                        sdkSndStartStream(0, 0, 0, 0);
+                                        row = row - 1;
+                                    }
+                                    complete = clndGetMonthFromDaysSinceApr5(row);
+                                    work->calendarMonth = complete;
+                                    complete = clndGetDayOfMonthFromDaysSinceApr5(row);
+                                    work->calendarDay = complete;
+                                } else {
+                                    if (campDirectionRepeat(HPAD_BTN_RIGHT)) {
+                                        clndGetMonthFromDaysSinceApr5(row);
+                                        slot = clndGetDaysSinceStartFromDate(
+                                            3, gNumOfDaysInMonths[CALENDAR_MONTH_MARCH - 1]);
+                                        if (row != slot) {
+                                            sdkSndStartStream(0, 0, 0, 0);
+                                            row = row + 1;
+                                        }
+                                        complete = clndGetMonthFromDaysSinceApr5(row);
+                                        work->calendarMonth = complete;
+                                        complete = clndGetDayOfMonthFromDaysSinceApr5(row);
+                                        work->calendarDay = complete;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (index != work->calendarMonth) {
+                for (index = 0x15; index < 0x35; index = index + 1) {
+                    work->entries[index].active = 0;
+                }
+                daysSinceApr5 = clndGetDaysSinceStartFromDate(work->calendarMonth, 1);
+                index = clndGetWeekDay(daysSinceApr5);
+                row = 0;
+                for (slot = 1; slot < gNumOfDaysInMonths[work->calendarMonth - 1] + 1; slot = slot + 1) {
+                    status = h_campIsSocialLinkAvailable(work->calendarMonth, slot);
+                    if (status != 0) {
+                        cell = index + slot - 1;
+                        shifted.x = (f32)((cell % 7) * 0x29 + 0x147);
+                        shifted.y = (f32)((cell / 7) * 0x2c + 0x67);
+                        func_0018bc10(&work->entries[row + 0x15], 0, 2, 1, shifted, shifted, 0, 0,
+                            100.0f, 1, 1);
+                        row = row + 1;
+                    }
+                }
+            }
+        }
+        {
+            CampSystemMenuWork* view = work;
+            complete = FUN_0015B330(view->entries, view->drawResources, view->calendarMonth, view->calendarDay);
+        }
+        work->entriesReady = complete;
+        break;
+    case CAMP_SYSTEM_LEAVE_CALENDAR:
+        h_campDrawItemFrame(work);
+        {
+            CampSystemMenuWork* view = work;
+            FUN_0015B330(view->entries, view->drawResources, view->calendarMonth, view->calendarDay);
+        }
+        target.x = 291.0f;
+        target.y = 324.0f;
+        startPosition = target;
+        target.y += 300.0f;
+        func_0018bc10(&work->entries[0], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 19.0f;
+        target.y = 65.0f;
+        func_0018bc10(&work->entries[1], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 19.0f;
+        target.y = 120.0f;
+        func_0018bc10(&work->entries[2], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 36.0f;
+        target.y = 98.0f;
+        func_0018bc10(&work->entries[3], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 42.0f;
+        target.y = 125.0f;
+        func_0018bc10(&work->entries[4], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 325.0f;
+        target.y = 50.0f;
+        func_0018bc10(&work->entries[5], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 394.0f;
+        target.y = 51.0f;
+        func_0018bc10(&work->entries[6], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 326.0f;
+        target.y = 85.0f;
+        func_0018bc10(&work->entries[7], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        for (index = 0; index < 7; index = index + 1) {
+            target.x = (f32)(index * 0x29) + 335.0f;
+            target.y = 80.0f;
+            func_0018bc10(&work->entries[index + 8], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        }
+        target.x = 326.0f;
+        target.y = 102.0f;
+        func_0018bc10(&work->entries[15], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 327.0f;
+        target.y = 103.0f;
+        func_0018bc10(&work->entries[16], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 327.0f;
+        target.y = 103.0f;
+        func_0018bc10(&work->entries[17], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 327.0f;
+        target.y = 103.0f;
+        startPosition = target;
+        target.y += 300.0f;
+        func_0018bc10(&work->entries[18], 0, 2, 2, startPosition, target, 0, 0, 100.0f, 0, 10);
+        target.x = 336.0f;
+        target.y = 106.0f;
+        func_0018bc10(&work->entries[19], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 336.0f;
+        target.y = 116.0f;
+        func_0018bc10(&work->entries[20], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 31.0f;
+        target.y = 385.0f;
+        func_0018bc10(&work->entries[99], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        daysSinceApr5 = clndGetDaysSinceStartFromDate(work->calendarMonth, 1);
+        index = clndGetWeekDay(daysSinceApr5);
+        row = 0;
+        for (slot = 1; slot < gNumOfDaysInMonths[work->calendarMonth - 1] + 1; slot = slot + 1) {
+            status = h_campIsSocialLinkAvailable(work->calendarMonth, slot);
+            if (status != 0) {
+                cell = index + slot - 1;
+                shifted.x = (f32)((cell % 7) * 0x29 + 0x147);
+                shifted.y = (f32)((cell / 7) * 0x2c + 0x67);
+                func_0018bc10(&work->entries[row + 0x15], 0, 2, 2, shifted, shifted, 0, 0, 100.0f, 0,
+                    10);
+                row = row + 1;
+            }
+        }
+        work->state = CAMP_SYSTEM_WAIT_LEAVE_CALENDAR;
+        break;
+    case CAMP_SYSTEM_WAIT_LEAVE_CALENDAR:
+        FUN_00154F70(work->transitions, work->drawResources, work->texture, work->selectedRow);
+        {
+            CampSystemMenuWork* view = work;
+            status = FUN_0015B330(view->entries, view->drawResources, view->calendarMonth, view->calendarDay);
+        }
+        if (status != 0) {
+            work->entriesReady = 0;
+            work->state = CAMP_SYSTEM_ROOT;
+        }
+        break;
+    }
+    return NULL;
+}
+#pragma pop
+
+#undef campDrawEquipmentDetailListAlt
+#undef FUN_0013cc90
+#undef h_campUpdateSystemMenuTask
+// FUN_00154770. Destroy callback of the "H_CampSystemMenuDraw" task
+void h_campSystemDestroyMenuDrawTask(KwlnTask* task)
+{
+    CampSystemMenuWork* work;
+    HCdvd** slot;
+    s32 i;
+
+    work = task->workData;
+    if (work->texture != NULL) {
+        RwTextureDestroy(work->texture);
+    }
+    if (work->drawResources[0] != NULL) {
+        func_001124b0(work->drawResources[0]);
+    }
+    work->drawResources[0] = NULL;
+    if (work->drawResources[1] != NULL) {
+        func_001124b0(work->drawResources[1]);
+    }
+    work->drawResources[1] = NULL;
+    if (work->transitions != NULL) {
+        RwFree(work->transitions);
+    }
+    work->transitions = NULL;
+    if (work->entries != NULL) {
+        RwFree(work->entries);
+    }
+    work->entries = NULL;
+    nmMesWindowReleaseHandle(8);
+    nmMesWindowReleaseHandle(0xc);
+    for (i = 0; i < CAMP_SYSTEM_DISC_COUNT; i++) {
+        slot = &work->disc[i];
+        if (*slot != NULL) {
+            H_Cdvd_Destroy(*slot);
+        }
+        *slot = NULL;
+    }
+    RwFree(work);
+}
+
+// FUN_001548A0
+KwlnTask *h_campSystemCreateMenuDrawTask(KwlnTask *parent, u32 priority)
+{
+    KwlnTask *task;
+    CampSystemMenuWork *work;
+
+    work = (CampSystemMenuWork*)RwCalloc(1, 0x17c, 0x40000);
+    if (work == NULL) {
+        return NULL;
+    }
+
+    task = kwlnTaskCreate(parent, D_005DBD00, priority,
+                        h_campUpdateSystemMenuTask_148,
+                        h_campSystemDestroyMenuDrawTask, work);
+    if (task == NULL) {
+        return NULL;
+    }
+
+    if (datGetScenarioMode() != 0) {
+        work->selectedRow = 4;
+    }
+
+    return task;
+}
+
+
+#define campDrawEquipmentDetailListAlt campDrawEquipmentDetailListAlt_148
+#define FUN_0013cc90 FUN_0013cc90_148
+#define h_campUpdateSystemMenuTask h_campUpdateSystemMenuTask_148
+
+extern s32 FUN_0012df50(u32 mask);
+/* Typed ABI aliases keep the scale in f12 instead of treating it as a ninth integer argument. */
+
+static inline f32 campDrawX(const CampMenuDrawItem* item)
+{
+    return item->x;
+}
+
+static inline f32 campDrawY(const CampMenuDrawItem* item)
+{
+    return item->y;
+}
+
+static inline u32 campDrawAlpha(const CampMenuDrawItem* item)
+{
+    return (0xffU - item->alpha) | 0xffffff00U;
+}
+static inline void campSprite(const CampMenuDrawItem* item, f32 x, f32 y)
+{
+    func_001159f0(0, NULL, 0, x, y, (u8)item->alpha, item->scale);
+}
+
+static inline void campText(const CampMenuDrawItem* item, f32 x, f32 y,
+                            const char* text, s32 font, s32 width)
+{
+    frFontDrawTextEffect( (s32)x, (s32)y,item->scale, campDrawAlpha(item), font, 1,
+                 text, 0x10, width);
+}
+
+static inline void campDrawPanel(const CampMenuDrawItem* item)
+{
+    campSprite(item, campDrawX(item), campDrawY(item));
+}
+
+static inline void campDrawRows(const CampMenuDrawItem* item, s32 count, f32 spacing)
+{
+    s32 i;
+    for (i = 0; i < count; i++) {
+        campSprite(item, campDrawX(item), campDrawY(item) + (f32)i * spacing);
+    }
+}
+
+/* The first callback is a small jump-table dispatcher in retail.  Keeping the
+ * cases explicit makes the mode contract visible while preserving the same
+ * draw helpers used by the screen callbacks below. */
+/* measured: opt_lifetimes 135 aligned edits -> 0 (retail colours the sprite parent first and the texture copy last). */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_00154970
+void FUN_00154970(GsTransition* item, MaestroBlobNode** resources, s32 mode, RwTexture* texture, s32 selectedRow)
+{
+    /* Retail passes the unset s0 as the sprite parent, which the draw API ignores; cases 4 and 5 build their sprite in it. */
+    MaestroRenderNode* inheritedParent;
+
+    switch (mode) {
+    case 0: {
+        u32 color = (0xff - item->alpha) | 0xffffff00u;
+        func_001140d0(item->depth, color, item->position.valueF[0] - 50.0f, item->position.valueF[1], 0x1cc, 0x399,
+                      texture);
+        func_001140d0(item->depth, color, item->position.valueF[0] - 50.0f, 1000.0f + item->position.valueF[1],
+                      0x1cc, 0x399, texture);
+        item->endPos.y -= 1.0f;
+        if (item->endPos.y < -1000.0f) {
+            item->endPos.y += 1000.0f;
+        }
+        break;
+    }
+    case 2:
+        func_001159f0(inheritedParent, resources[0], 0xd, item->position.valueF[0], item->position.valueF[1],
+                      item->alpha, item->depth);
+        break;
+    case 1: {
+        s32 row;
+
+        for (row = 0; row < 6; row++) {
+            func_001159f0(inheritedParent, resources[0], 0xe, item->position.valueF[0],
+                          item->position.valueF[1] + (f32)(row * 33), item->alpha, item->depth);
+        }
+        break;
+    }
+    case 3: {
+        s32 row;
+
+        if (datGetScenarioMode() != 0) {
+            for (row = 0; row < 6; row++) {
+                if (selectedRow == row) {
+                    func_001159f0(inheritedParent, resources[0], row, item->position.valueF[0],
+                                  item->position.valueF[1] + (f32)(row * 33), item->alpha, item->depth);
+                } else if ((u32)row < 4) {
+                    func_00115ad0(inheritedParent, resources[0], row + 6, item->position.valueF[0],
+                                  item->position.valueF[1] + (f32)(row * 33), 0x80, item->alpha, item->depth);
+                } else {
+                    func_001159f0(inheritedParent, resources[0], row + 6, item->position.valueF[0],
+                                  item->position.valueF[1] + (f32)(row * 33), item->alpha, item->depth);
+                }
+            }
+        } else {
+            for (row = 0; row < 6; row++) {
+                if (selectedRow == row) {
+                    func_001159f0(inheritedParent, resources[0], row, item->position.valueF[0],
+                                  item->position.valueF[1] + (f32)(row * 33), item->alpha, item->depth);
+                } else {
+                    func_001159f0(inheritedParent, resources[0], row + 6, item->position.valueF[0],
+                                  item->position.valueF[1] + (f32)(row * 33), item->alpha, item->depth);
+                }
+            }
+        }
+        break;
+    }
+    case 4:
+        inheritedParent = campD8MakeSprite(NULL, resources[0], 0x19);
+        inheritedParent->depth = item->depth;
+        inheritedParent->x = item->position.valueF[0];
+        inheritedParent->y = 200.0f + item->position.valueF[1];
+        inheritedParent->alphaCutoff = (u8)item->alpha;
+        inheritedParent->angle = -90.0f;
+        campD8SetSprite(inheritedParent, 1);
+        campD8SubmitSprite(inheritedParent);
+        break;
+    case 5:
+        inheritedParent = campD8MakeSprite(NULL, resources[0], 0xf);
+        inheritedParent->depth = item->depth;
+        inheritedParent->x = item->position.valueF[0];
+        inheritedParent->y = 200.0f + item->position.valueF[1];
+        inheritedParent->alphaCutoff = (u8)item->alpha;
+        inheritedParent->angle = -90.0f;
+        campD8SetSprite(inheritedParent, 1);
+        campD8SubmitSprite(inheritedParent);
+        break;
+    case 6:
+        func_001159f0(inheritedParent, resources[1], selectedRow + 2, item->position.valueF[0],
+                      item->position.valueF[1], item->alpha, item->depth);
+        break;
+    case 7:
+        func_001159f0(inheritedParent, resources[1], 0, item->position.valueF[0], item->position.valueF[1],
+                      item->alpha, item->depth);
+        func_001159f0(inheritedParent, resources[1], 1, 408.0f + item->position.valueF[0] - 392.0f,
+                      (f32)0x181 + item->position.valueF[1] - (f32)0x181, item->alpha, item->depth);
+        func_001159f0(inheritedParent, gCampResources[12], 0, 102.0f + item->position.valueF[0],
+                      (f32)0x19f + item->position.valueF[1] - (f32)0x181, item->alpha, item->depth);
+        func_001159f0(inheritedParent, gCampResources[12], 1, (f32)0x231 + item->position.valueF[0] - 392.0f,
+                      (f32)0x19f + item->position.valueF[1] - (f32)0x181, item->alpha, item->depth);
+        break;
+    }
+}
+#pragma pop
+
+/* Re-form the transition address for each read after drawing. */
+static inline GsTransition* campSystemTransitionAt(GsTransition* transitions, s32 index)
+{
+    return &transitions[index];
+}
+
+// FUN_00154F70
+u32 FUN_00154F70(GsTransition* items, MaestroBlobNode** resources, RwTexture* texture,
+                 s32 selectedRow)
+{
+    s32 i;
+    u32 complete = 1;
+    for (i = 0; i < 10; i++) {
+        GsTransition* item = campSystemTransitionAt(items, i);
+        if (item->enabled != 0) {
+            if (func_0018b700(item) != 0) {
+                FUN_00154970(item, resources, i, texture, selectedRow);
+            }
+            if (campSystemTransitionAt(items, i)->elapsed != campSystemTransitionAt(items, i)->end) {
+                complete = 0;
+            }
+        }
+    }
+    return complete;
+}
+
+/* The Old Documents found in Tartarus: a title and six text lines each. */
+typedef struct CampOldDocument
+{
+    const char* title;
+    const char* lines[6];
+} CampOldDocument;
+extern const CampOldDocument gCampOldDocuments[];
+
+/* measured: FUN_00155070 nd 923 -> 0 with opt_loop_invariants on (the reader's document row and text colour are
+ * hoisted out of the line loops, after the counter is cleared). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00155070
+void FUN_00155070(CampMenuDrawItem* item, MaestroBlobNode** resources, s32 mode, const s32* unlockedItems, s32 count, s32 page, s32 selected)
+{
+    /* Retail passes the unset s0 as the sprite parent, which the draw API ignores; case 3 builds its sprite in it. */
+    MaestroRenderNode* inheritedParent;
+    s32 i;
+
+    switch (mode) {
+    case 0:
+        func_001159f0(inheritedParent, resources[0], 0x1b, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 1:
+        func_001159f0(inheritedParent, resources[0], 0x28, 236.0f + item->x, -9.0f + item->y, item->alpha,
+                      item->scale);
+        if (page + selected < count) {
+            u32 color = 0xff - item->alpha;
+            color |= 0xffffff00u;
+            frFontDrawTextEffect((s32)item->x, (s32)item->y + 2, item->scale, color, 6, 1,
+                                 gCampOldDocuments[unlockedItems[page + selected]].title, 0x10, 0x76);
+        }
+        break;
+    case 2:
+        if (page + selected < count) {
+            u32 color = 0xff - item->alpha;
+            for (i = 0; i < 6; i++) {
+                frFontDrawTextEffect((s32)item->x, (s32)(5.0f + (f32)((s32)item->y + i * 24) - 5.0f - 4.0f),
+                                     item->scale, color | 0xffffff00u, 10, 1,
+                                     gCampOldDocuments[unlockedItems[page + selected]].lines[i], 0x10, 0x78);
+            }
+        }
+        break;
+    case 3:
+        inheritedParent = campD8MakeSprite(NULL, resources[0], 0x11);
+        inheritedParent->depth = item->scale;
+        inheritedParent->x = item->x;
+        inheritedParent->y = item->y;
+        inheritedParent->alphaCutoff = (u8)item->alpha;
+        inheritedParent->angle = -90.0f;
+        campD8SetSprite(inheritedParent, 1);
+        campD8SubmitSprite(inheritedParent);
+        break;
+    case 4:
+        for (i = 0; i < 8; i++) {
+            func_001159f0(inheritedParent, resources[0], 0x29, (f32)0x155, (f32)(i * 35 + 0x57), item->alpha,
+                          item->scale);
+        }
+        func_001159f0(inheritedParent, resources[0], 0x20, item->x, item->y + (f32)(selected * 35), item->alpha,
+                      item->scale);
+        break;
+    case 5: {
+        u32 color = 0xff - item->alpha;
+        s32 row;
+        for (row = 0; row < 8; row++) {
+            if (page + row < count) {
+                if (row == selected) {
+                    frFontDrawTextEffect((s32)item->x, (s32)item->y + row * 35 + 3, item->scale, color | 0xffffff00u, 6, 1,
+                                         gCampOldDocuments[unlockedItems[page + row]].title, 0x10, 0x78);
+                } else {
+                    frFontDrawTextEffect((s32)item->x, (s32)item->y + row * 35 + 3, item->scale, color | 0xffffff00u, 10, 1,
+                                         gCampOldDocuments[unlockedItems[page + row]].title, 0x10, 0x78);
+                }
+            }
+        }
+        break;
+    }
+    case 6: {
+        s32 overflow;
+        s32 thumbY;
+        func_001159f0(inheritedParent, resources[0], 0x21, item->x, item->y, item->alpha, item->scale);
+        overflow = count - 8;
+        if (overflow > 0) {
+            thumbY = (page << 6) / overflow;
+        } else {
+            thumbY = 0;
+        }
+        func_001159f0(inheritedParent, resources[0], 0x22, item->x, 4.0f + item->y + (f32)thumbY, item->alpha,
+                      item->scale);
+        break;
+    }
+    case 99:
+        func_001159f0(inheritedParent, resources[1], 0, item->x, item->y, item->alpha, item->scale);
+        func_001159f0(inheritedParent, resources[1], 0xc, item->x + 47.0f - 31.0f, item->y, item->alpha,
+                      item->scale);
+        func_001159f0(inheritedParent, gCampResources[12], 1, (f32)0x231 + item->x - 31.0f,
+                      item->y + (f32)0x19f - (f32)0x181, item->alpha, item->scale);
+        break;
+    }
+}
+#pragma pop
+
+// FUN_00155710
+u32 FUN_00155710(CampMenuDrawItem* items, MaestroBlobNode** resources, const s32* unlockedItems, s32 count,
+                 s32 page, s32 selected)
+{
+    s32 i;
+    u32 complete = 1;
+    for (i = 0; i < 100; i++) {
+        CampMenuDrawItem* item = campMenuItemAt(items, i);
+        if (item->active != 0) {
+            if (func_0018b700(item) != 0) {
+                FUN_00155070(item, resources, i, unlockedItems, count, page, selected);
+            }
+            if (campMenuItemAt(items, i)->current != campMenuItemAt(items, i)->target) {
+                complete = 0;
+            }
+        }
+    }
+    return complete;
+}
+
+// FUN_00155830
+void func_00155830(CampMenuDrawItem* item, MaestroBlobNode** resources, s32 mode, s32 selected, const s32* enabled)
+{
+    /* Retail passes the unset s0 as the sprite parent, which the draw API ignores; cases 0 and 1 build their sprite in it. */
+    MaestroRenderNode* inheritedParent;
+
+    switch (mode) {
+    case 0:
+        inheritedParent = campD8MakeSprite(NULL, resources[0], 0x1e);
+        inheritedParent->depth = item->scale;
+        inheritedParent->x = item->x;
+        inheritedParent->y = item->y;
+        inheritedParent->alphaCutoff = (u8)item->alpha;
+        inheritedParent->angle = -90.0f;
+        campD8SetSprite(inheritedParent, 1);
+        campD8SubmitSprite(inheritedParent);
+        break;
+    case 1:
+        inheritedParent = campD8MakeSprite(NULL, resources[0], 0x14);
+        inheritedParent->depth = item->scale;
+        inheritedParent->x = item->x;
+        inheritedParent->y = item->y;
+        inheritedParent->alphaCutoff = (u8)item->alpha;
+        inheritedParent->angle = -90.0f;
+        campD8SetSprite(inheritedParent, 1);
+        campD8SubmitSprite(inheritedParent);
+        break;
+    case 2: {
+        s32 row;
+
+        for (row = 0; row < 8; row++) {
+            func_001159f0(inheritedParent, resources[0], 0xe, item->x, item->y + (f32)(row * 33), item->alpha,
+                          item->scale);
+            func_001159f0(inheritedParent, resources[0], 0xe, (f32)0x17b + item->x - 87.0f, item->y + (f32)(row * 33),
+                          item->alpha, item->scale);
+        }
+        break;
+    }
+    case 3:
+        func_001159f0(inheritedParent, resources[0], 0x99, item->x, item->y + (f32)(selected * 33), item->alpha,
+                      item->scale);
+        break;
+    case 4: {
+        s32 row;
+
+        for (row = 0; row < 7; row++) {
+            if (row == 2) {
+                if (enabled[1] == 0) {
+                    func_001159f0(inheritedParent, resources[0], 0x9b, item->x, item->y + (f32)(row * 33), item->alpha,
+                                  item->scale);
+                } else {
+                    func_001159f0(inheritedParent, resources[0], 0x9a, item->x, item->y + (f32)(row * 33), item->alpha,
+                                  item->scale);
+                }
+            } else {
+                func_001159f0(inheritedParent, resources[0], 0x9a, item->x, item->y + (f32)(row * 33), item->alpha,
+                              item->scale);
+            }
+        }
+        break;
+    }
+    case 5: {
+        s32 row;
+
+        for (row = 0; row < 7; row++) {
+            if (row != 2 || enabled[1] != 0) {
+                if (enabled[row] == 1) {
+                    func_001159f0(inheritedParent, resources[0], 0x9c, item->x, item->y + (f32)(row * 33), item->alpha,
+                                  item->scale);
+                } else {
+                    func_001159f0(inheritedParent, resources[0], 0x9d, 432.0f + item->x - 388.0f,
+                                  item->y + (f32)(row * 33), item->alpha, item->scale);
+                }
+            }
+        }
+        if (selected != 7) {
+            func_001159f0(inheritedParent, resources[0], 0xa5, item->x, 231.0f + item->y, item->alpha, item->scale);
+        } else {
+            func_001159f0(inheritedParent, resources[0], 0xa6, item->x, 231.0f + item->y, item->alpha, item->scale);
+        }
+        break;
+    }
+    case 6: {
+        s32 row;
+
+        for (row = 0; row < 8; row++) {
+            if (selected == row) {
+                if (row == 5) {
+                    func_001159f0(inheritedParent, resources[0], 0x95, item->x, item->y + (f32)(row * 33), item->alpha,
+                                  item->scale);
+                    func_001159f0(inheritedParent, resources[0], 0x96, 230.0f + item->x - 95.0f,
+                                  item->y + (f32)(row * 33), item->alpha, item->scale);
+                } else if (row > 5) {
+                    func_001159f0(inheritedParent, resources[0], row + 0x91, item->x, item->y + (f32)(row * 33),
+                                  item->alpha, item->scale);
+                } else {
+                    func_001159f0(inheritedParent, resources[0], row + 0x90, item->x, item->y + (f32)(row * 33),
+                                  item->alpha, item->scale);
+                }
+            } else if (row == 5) {
+                func_001159f0(inheritedParent, resources[0], 0x8c, item->x, item->y + (f32)(row * 33), item->alpha,
+                              item->scale);
+                func_001159f0(inheritedParent, resources[0], 0x8d, 230.0f + item->x - 95.0f, item->y + (f32)(row * 33),
+                              item->alpha, item->scale);
+            } else if (row > 5) {
+                func_001159f0(inheritedParent, resources[0], row + 0x88, item->x, item->y + (f32)(row * 33), item->alpha,
+                              item->scale);
+            } else {
+                func_001159f0(inheritedParent, resources[0], row + 0x87, item->x, item->y + (f32)(row * 33), item->alpha,
+                              item->scale);
+            }
+        }
+        break;
+    }
+    case 99:
+        func_001159f0(inheritedParent, resources[1], 0, item->x, item->y, item->alpha, item->scale);
+        func_001159f0(inheritedParent, resources[1], 0xd, 408.0f + item->x - 392.0f, item->y, item->alpha,
+                      item->scale);
+        func_001159f0(inheritedParent, resources[1], selected + 0xf, 47.0f + item->x - 392.0f, item->y, item->alpha,
+                      item->scale);
+        func_001159f0(inheritedParent, gCampResources[12], 0, 102.0f + item->x, (f32)0x19f + item->y - (f32)0x181,
+                      item->alpha, item->scale);
+        func_001159f0(inheritedParent, gCampResources[12], 1, (f32)0x231 + item->x - 392.0f,
+                      (f32)0x19f + item->y - (f32)0x181, item->alpha, item->scale);
+        break;
+    }
+}
+
+// FUN_00156140
+u32 FUN_00156140(CampMenuDrawItem* items, MaestroBlobNode** resources, s32 count,
+                 const s32* enabled)
+{
+    s32 i;
+    u32 complete = 1;
+    for (i = 0; i < 100; i++) {
+        CampMenuDrawItem* item = campMenuItemAt(items, i);
+        if (item->active != 0) {
+            if (func_0018b700(item) != 0) {
+                func_00155830(item, resources, i, count, enabled);
+            }
+            if (campMenuItemAt(items, i)->current != campMenuItemAt(items, i)->target) {
+                complete = 0;
+            }
+        }
+    }
+    return complete;
+}
+
+/* Fusion-spell list draw callback (one mode per draw record: recipe panel, flag-gated list rows, scroll bar, cursor). scroll is
+ * the first visible spell, cursor the row under it; spell n's unlock flag is 0x13d0 + n and its recipe row FUN_0030c220.
+ * measured: scoped opt_lifetimes 3 edits -> 0 (case 3's sprite shares the cursor's register as in retail). */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_00156240
+void FUN_00156240(CampMenuDrawItem* item, MaestroBlobNode** resources, s32 mode, s32 scroll, s32 cursor)
+{
+    /* Retail passes the unset s5 as the sprite parent, which the draw API ignores; case 3 builds its sprites in it. */
+    MaestroRenderNode* inheritedParent;
+    s32 i;
+    char text[256];
+
+    switch (mode) {
+    case 0:
+        func_001159f0(inheritedParent, resources[0], 0x1b, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 1:
+        for (i = 0; i < 2; i++) {
+            func_001159f0(inheritedParent, resources[0], 0x2a, 23.0f + item->x - 33.0f,
+                          117.0f + item->y + (f32)(i * 29) - 87.0f, item->alpha, item->scale);
+        }
+        func_001159f0(inheritedParent, resources[0], 0x28, 272.0f + item->x - 33.0f, 87.0f + item->y - 87.0f,
+                      item->alpha, item->scale);
+        if (datGetFlag(0x13d0 + cursor + scroll) != 0) {
+            u32 shade;
+            u32 color;
+            s32 spell;
+            const DatCalcRecipeRow* recipe;
+            func_001159f0(inheritedParent, gCampResources[0], 0x1f, item->x, item->y, item->alpha, item->scale);
+            shade = 0xff - item->alpha;
+            spell = 0x110 + scroll + cursor;
+            sprintf(text, sCampHpNameFormat, gSkillNameTable[spell]);
+            color = shade | 0xffffff00u;
+            FUN_003b2cb0((s32)(68.0f + item->x - 33.0f), (s32)(2.0f + (96.0f + item->y - 87.0f)), item->scale, color, 6,
+                         1, text, 0x10, 0);
+            recipe = FUN_0030c220((u16)spell);
+            sprintf(text, sCampHpNameFormat, datPersonaGetRow(recipe->first));
+            FUN_003b2cb0((s32)(68.0f + item->x - 33.0f), (s32)(3.0f + (122.0f + item->y - 87.0f)), item->scale, color,
+                         10, 1, text, 0x10, 0);
+            sprintf(text, sCampHpNameFormat, datPersonaGetRow(recipe->second));
+            FUN_003b2cb0((s32)(68.0f + item->x - 33.0f), (s32)(3.0f + (29.0f + (122.0f + item->y - 87.0f))),
+                         item->scale, color, 10, 1, text, 0x10, 0);
+        } else {
+            func_001159f0(inheritedParent, resources[0], 0x1c, 127.0f + item->x - 33.0f, 127.0f + item->y - 87.0f,
+                          item->alpha, item->scale);
+            func_001159f0(inheritedParent, resources[0], 0x1c, 127.0f + item->x - 33.0f,
+                          28.0f + (127.0f + item->y - 87.0f), item->alpha, item->scale);
+        }
+        break;
+    case 2: {
+        u32 color = 0xff - item->alpha;
+        if (datGetFlag(0x13d0 + cursor + scroll) != 0) {
+            FUN_003c7e20((s32)item->x, (s32)item->y, item->scale, color | 0xffffff00u, 1, 10, 8, cursor + scroll);
+        }
+        break;
+    }
+    case 3:
+        inheritedParent = campD8MakeSprite(NULL, resources[0], 0x12);
+        inheritedParent->depth = item->scale;
+        inheritedParent->x = item->x;
+        inheritedParent->y = item->y;
+        inheritedParent->alphaCutoff = (u8)item->alpha;
+        inheritedParent->angle = -90.0f;
+        campD8SetSprite(inheritedParent, 1);
+        campD8SubmitSprite(inheritedParent);
+        inheritedParent = campD8MakeSprite(NULL, resources[0], 0xa8);
+        inheritedParent->depth = item->scale;
+        inheritedParent->x = item->x;
+        inheritedParent->y = item->y - 235.0f;
+        inheritedParent->alphaCutoff = (u8)item->alpha;
+        inheritedParent->angle = -90.0f;
+        campD8SetSprite(inheritedParent, 1);
+        campD8SubmitSprite(inheritedParent);
+        break;
+    case 4: {
+        s32 row;
+        for (row = 0; row < 8; row++) {
+            func_001159f0(inheritedParent, resources[0], 0x29, item->x, item->y + (f32)(row * 35), item->alpha,
+                          item->scale);
+        }
+        func_001159f0(inheritedParent, resources[0], 0x21, (f32)0x10f + item->x, 175.0f + item->y, item->alpha,
+                      item->scale);
+        /* the scroll position becomes the thumb offset (64 px over the 10 scroll steps) */
+        scroll = (scroll << 6) / 10;
+        func_001159f0(inheritedParent, resources[0], 0x22, (f32)0x10f + item->x,
+                      179.0f + item->y + (f32)scroll, item->alpha, item->scale);
+        break;
+    }
+    case 5:
+        func_001159f0(inheritedParent, resources[0], 0x20, item->x, item->y + (f32)(cursor * 35), item->alpha,
+                      item->scale);
+        break;
+    case 6:
+        for (i = 0; i < 8; i++) {
+            if (datGetFlag(0x13d0 + i + scroll) != 0) {
+                s32 rowY;
+                u32 color;
+                if (cursor == i) {
+                    rowY = i * 35;
+                    func_00115bc0(inheritedParent, gCampResources[0], 0x1f, item->x, 1.0f + (item->y + (f32)rowY),
+                                  item->alpha, 0xff, 0xbe, 0x5f, item->scale);
+                } else {
+                    rowY = i * 35;
+                    func_00115bc0(inheritedParent, gCampResources[0], 0x1e, item->x, 1.0f + (item->y + (f32)rowY),
+                                  item->alpha, 0x20, 0x43, 0x78, item->scale);
+                }
+                color = 0xff - item->alpha;
+                sprintf(text, sCampHpNameFormat, gSkillNameTable[0x110 + scroll + i]);
+                if (cursor == i) {
+                    FUN_003b2cb0((s32)(35.0f + item->x), (s32)(8.0f + (9.0f + item->y + (f32)rowY) - 3.0f - 2.0f),
+                                 item->scale, color | 0xffffff00u, 6, 1, text, 0x10, 0);
+                } else {
+                    FUN_003b2cb0((s32)(35.0f + item->x), (s32)(8.0f + (9.0f + item->y + (f32)rowY) - 3.0f - 2.0f),
+                                 item->scale, color | 0xffffff00u, 10, 1, text, 0x10, 0);
+                }
+            } else if (cursor == i) {
+                func_001159f0(inheritedParent, resources[0], 0x15, 99.0f + item->x, 15.0f + item->y + (f32)(i * 35),
+                              item->alpha, item->scale);
+            } else {
+                func_001159f0(inheritedParent, resources[0], 0x1c, 99.0f + item->x, 15.0f + item->y + (f32)(i * 35),
+                              item->alpha, item->scale);
+            }
+        }
+        break;
+    case 99:
+        func_001159f0(inheritedParent, resources[1], 0, item->x, item->y, item->alpha, item->scale);
+        func_001159f0(inheritedParent, resources[1], 0xb, 47.0f + item->x - 31.0f, item->y, item->alpha,
+                      item->scale);
+        func_001159f0(inheritedParent, gCampResources[12], 1, (f32)0x231 + item->x - 31.0f,
+                      (f32)0x19f + item->y - (f32)0x181, item->alpha, item->scale);
+        break;
+    }
+}
+#pragma pop
+
+// FUN_00156E80
+u32 FUN_00156E80(CampMenuDrawItem* items, MaestroBlobNode** resources, s32 scroll,
+                 s32 cursor)
+{
+    s32 i;
+    u32 complete = 1;
+    for (i = 0; i < 100; i++) {
+        CampMenuDrawItem* item = campMenuItemAt(items, i);
+        if (item->active != 0) {
+            if (func_0018b700(item) != 0) {
+                FUN_00156240(item, resources, i, scroll, cursor);
+            }
+            if (campMenuItemAt(items, i)->current != campMenuItemAt(items, i)->target) {
+                complete = 0;
+            }
+        }
+    }
+    return complete;
+}
+
+#include "Event/Fcl/fclPublic.h"
+#include "Event/Fcl/fclShopTypes.h"
+
+extern s16* FUN_0017c670(s32 index);
+extern int sprintf(char* dest, const char* format, ...);
+
+/* Keep the three quest rows and the two reward-icon paths in retail order.
+ * Mode 8 retains its branch-specific digit fades, and mode 13 draws blank
+ * and earned progress separately.
+ * measured: FUN_00156F80 nd 4,904 -> 0 (opt_loop_invariants), nd 99 -> 0 (opt_lifetimes).
+ */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_00156F80
+void FUN_00156F80(CampMenuDrawItem* item, MaestroBlobNode** resources, s32 mode, s32 selected)
+{
+    /* Retail passes saved s5 unchanged at 00157140 through 00157160. The
+     * draw APIs ignore this context argument. */
+    MaestroRenderNode* inheritedParent;
+    s32 row;
+    s32 width;
+    s32 value;
+    s32 spriteFrame;
+    s16 requiredLevel;
+    s16 requiredCount;
+    s16 ownedCount;
+    u32 textShade;
+    const s16* slot;
+    char text[256];
+    switch (mode) {
+    case 0: {
+        inheritedParent = campD8MakeSprite(NULL, resources[0], 0x13);
+        inheritedParent->depth = item->scale;
+        inheritedParent->x = item->x;
+        inheritedParent->y = item->y;
+        inheritedParent->alphaCutoff = (u8)item->alpha;
+        inheritedParent->angle = -90.0f;
+        campD8SetSprite(inheritedParent, 1);
+        campD8SubmitSprite(inheritedParent);
+        break;
+    }
+    case 1: {
+        inheritedParent = campD8MakeSprite(NULL, resources[0], 0x1b);
+        inheritedParent->depth = item->scale;
+        inheritedParent->x = item->x;
+        inheritedParent->y = item->y;
+        inheritedParent->alphaCutoff = (u8)item->alpha;
+        inheritedParent->angle = -90.0f;
+        campD8SetSprite(inheritedParent, 1);
+        campD8SubmitSprite(inheritedParent);
+        break;
+    }
+    case 2:
+        func_001159f0(inheritedParent, resources[0], 0x31, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 3:
+        func_001159f0(inheritedParent, resources[0], 0x2e, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 4:
+        func_001159f0(inheritedParent, resources[0], 0x2f, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 5:
+        func_001159f0(inheritedParent, resources[0], 0x30, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 6:
+        for (row = 0; row < 3; row++) {
+            func_001159f0(inheritedParent, resources[0], 0x36, item->x, item->y + (f32)(row * 35),
+                          item->alpha, item->scale);
+            func_001159f0(inheritedParent, resources[0], 0x37, 107.0f + item->x - 50.0f,
+                          item->y + (f32)(row * 35), item->alpha, item->scale);
+            func_001159f0(inheritedParent, resources[0], 0x37, 533.0f + item->x - 50.0f,
+                          item->y + (f32)(row * 35), item->alpha, item->scale);
+            func_001159f0(inheritedParent, resources[0], 0x0e, 620.0f + item->x - 50.0f,
+                          item->y + (f32)(row * 35) + 1.0f, item->alpha, item->scale);
+        }
+        break;
+    case 7:
+        func_001159f0(inheritedParent, resources[0], 0x25, item->x, item->y + (f32)(selected * 0x23),
+                      item->alpha, item->scale);
+        func_001159f0(inheritedParent, resources[0], 0x26, 108.0f + item->x - 51.0f,
+                      item->y + (f32)(selected * 0x23), item->alpha, item->scale);
+        func_001159f0(inheritedParent, resources[0], 0x27, 534.0f + item->x - 51.0f,
+                      item->y + (f32)(selected * 0x23), item->alpha, item->scale);
+        break;
+    case 8: {
+        u32 rowTextShade = 0xffU - item->alpha;
+        row = 0;
+        rowTextShade |= 0xffffff00U;
+        for (; row < 3; row++) {
+            f32 textX = (120.0f + item->x) - 60.0f;
+            f32 textY = ((102.0f + item->y) - 108.0f) + (f32)row * 35.0f - 3.0f;
+            slot = FUN_0017c670(row);
+            if (slot != NULL) {
+                if (selected == row) {
+                    if (FUN_00403380(*slot) == 2) {
+                        func_001159f0(inheritedParent, resources[0], 0xa3, 540.0f + item->x - 60.0f,
+                                      101.0f + item->y + (f32)(row * 35) - 108.0f, item->alpha, item->scale);
+                    } else {
+                        requiredCount = (s16)FUN_00403800(*slot);
+                        if (requiredCount != 0) {
+                            if (requiredCount >= 10) {
+                                func_00115bc0(inheritedParent, H_Maestro_001120a0(1),
+                                              requiredCount / 10 + 0xb, 544.0f + item->x - 60.0f,
+                                              item->y + (f32)(row * 35), item->alpha, 0xff, 0xbe, 0x5f,
+                                              item->scale);
+                            }
+                            func_00115bc0(inheritedParent, H_Maestro_001120a0(1), requiredCount % 10 + 0xb,
+                                          16.0f + (544.0f + item->x - 60.0f), item->y + (f32)(row * 35),
+                                          item->alpha, 0xff, 0xbe, 0x5f, item->scale);
+                            func_00115bc0(inheritedParent, resources[0], 0x24, (f32)575 + item->x - 60.0f,
+                                          item->y + (f32)(row * 35), item->alpha, 0xff, 0xbe, 0x5f,
+                                          item->scale);
+                            ownedCount = (s16)FUN_00403830(*slot);
+                            if (ownedCount >= 10) {
+                                func_00115bc0(inheritedParent, H_Maestro_001120a0(1), ownedCount / 10 + 0xb,
+                                              (f32)586 + item->x - 60.0f, item->y + (f32)(row * 35),
+                                              item->alpha, 0xff, 0xbe, 0x5f, item->scale);
+                                func_00115bc0(inheritedParent, H_Maestro_001120a0(1), ownedCount % 10 + 0xb,
+                                              16.0f + ((f32)586 + item->x - 60.0f), item->y + (f32)(row * 35),
+                                              item->alpha, 0xff, 0xbe, 0x5f, item->scale);
+                            } else {
+                                func_00115bc0(inheritedParent, H_Maestro_001120a0(1), (ownedCount % 10) + 0xb,
+                                              (f32)586 + item->x - 60.0f, item->y + (f32)(row * 35),
+                                              item->alpha, 0xff, 0xbe, 0x5f, item->scale);
+                            }
+                        } else {
+                            func_001159f0(inheritedParent, resources[0], 0xa7, 540.0f + item->x - 60.0f,
+                                          101.0f + item->y + (f32)(row * 35) - 108.0f, item->alpha,
+                                          item->scale);
+                        }
+                    }
+                    requiredLevel = FUN_00403740(*slot);
+                    if (requiredLevel >= 100) {
+                        s32 levelRemainder;
+                        func_00115bc0(inheritedParent, H_Maestro_001120a0(1), requiredLevel / 100 + 0xb,
+                                      item->x, item->y + (f32)(row * 35), item->alpha, 0xff, 0xbe, 0x5f,
+                                      item->scale);
+                        levelRemainder = requiredLevel % 100;
+                        func_00115bc0(inheritedParent, H_Maestro_001120a0(1), levelRemainder / 10 + 0xb,
+                                      16.0f + item->x, item->y + (f32)(row * 35), item->alpha, 0xff, 0xbe,
+                                      0x5f, item->scale);
+                        func_00115bc0(inheritedParent, H_Maestro_001120a0(1), levelRemainder % 10 + 0xb,
+                                      32.0f + item->x, item->y + (f32)(row * 35), item->alpha, 0xff, 0xbe,
+                                      0x5f, item->scale);
+                    } else if (requiredLevel >= 10) {
+                        func_00115bc0(inheritedParent, H_Maestro_001120a0(1), requiredLevel / 10 + 0xb,
+                                      7.0f + item->x, item->y + (f32)(row * 35), item->alpha, 0xff, 0xbe, 0x5f,
+                                      item->scale);
+                        func_00115bc0(inheritedParent, H_Maestro_001120a0(1), requiredLevel % 10 + 0xb,
+                                      16.0f + (7.0f + item->x), item->y + (f32)(row * 35), item->alpha, 0xff,
+                                      0xbe, 0x5f, item->scale);
+                    } else {
+                        func_00115bc0(inheritedParent, H_Maestro_001120a0(1), requiredLevel + 0xb,
+                                      14.0f + item->x, item->y + (f32)(row * 35), item->alpha, 0xff, 0xbe,
+                                      0x5f, item->scale);
+                    }
+                    {
+                        s32 slotId = *slot;
+                        dat0017c6c0((s32)textX, (s32)(textY - 2.0f), (s32)item->scale,
+                                    rowTextShade, 1, 6, slotId);
+                    }
+                } else {
+                    if (FUN_00403380(*slot) == 2) {
+                        func_001159f0(inheritedParent, resources[0], 0xa3, 540.0f + item->x - 60.0f,
+                                      101.0f + item->y + (f32)(row * 35) - 108.0f, item->alpha, item->scale);
+                    } else {
+                        requiredCount = (s16)FUN_00403800(*slot);
+                        if (requiredCount != 0) {
+                            if (requiredCount >= 10) {
+                                func_001159f0(inheritedParent, H_Maestro_001120a0(2),
+                                              requiredCount / 10 + 0xb, 544.0f + item->x - 60.0f,
+                                              item->y + (f32)(row * 35),
+                                              (u8)(255.0f - 0.6f * (f32)(s32)(0xffU - item->alpha)), item->scale);
+                            }
+                            func_001159f0(inheritedParent, H_Maestro_001120a0(2), requiredCount % 10 + 0xb,
+                                          16.0f + (544.0f + item->x - 60.0f), item->y + (f32)(row * 35),
+                                          (u8)(255.0f - 0.6f * (f32)(s32)(0xffU - item->alpha)), item->scale);
+                            func_001159f0(inheritedParent, resources[0], 0x23, (f32)575 + item->x - 60.0f,
+                                          item->y + (f32)(row * 35), item->alpha, item->scale);
+                            ownedCount = (s16)FUN_00403830(*slot);
+                            if (ownedCount >= 10) {
+                                func_001159f0(inheritedParent, H_Maestro_001120a0(2), ownedCount / 10 + 0xb,
+                                              (f32)586 + item->x - 60.0f, item->y + (f32)(row * 35),
+                                              (u8)(255.0f - 0.6f * (f32)(s32)(0xffU - item->alpha)),
+                                              item->scale);
+                                func_001159f0(inheritedParent, H_Maestro_001120a0(2), ownedCount % 10 + 0xb,
+                                              16.0f + ((f32)586 + item->x - 60.0f), item->y + (f32)(row * 35),
+                                              (u8)(255.0f - 0.6f * (f32)(s32)(0xffU - item->alpha)),
+                                              item->scale);
+                            } else {
+                                func_001159f0(inheritedParent, H_Maestro_001120a0(2), (ownedCount % 10) + 0xb,
+                                              (f32)586 + item->x - 60.0f, item->y + (f32)(row * 35),
+                                              (u8)(255.0f - 0.6f * (f32)(s32)(0xffU - item->alpha)),
+                                              item->scale);
+                            }
+                        } else {
+                            func_001159f0(inheritedParent, resources[0], 0xa7, 540.0f + item->x - 60.0f,
+                                          101.0f + item->y + (f32)(row * 35) - 108.0f, item->alpha,
+                                          item->scale);
+                        }
+                    }
+                    requiredLevel = FUN_00403740(*slot);
+                    if (requiredLevel >= 100) {
+                        s32 levelRemainder;
+                        func_001159f0(inheritedParent, H_Maestro_001120a0(2), requiredLevel / 100 + 0xb,
+                                      item->x, item->y + (f32)(row * 35),
+                                      (u8)(255.0f - 0.6f * (f32)(s32)(0xffU - item->alpha)), item->scale);
+                        levelRemainder = requiredLevel % 100;
+                        func_001159f0(inheritedParent, H_Maestro_001120a0(2), levelRemainder / 10 + 0xb,
+                                      16.0f + item->x, item->y + (f32)(row * 35),
+                                      (u8)(255.0f - 0.6f * (f32)(s32)(0xffU - item->alpha)), item->scale);
+                        func_001159f0(inheritedParent, H_Maestro_001120a0(2), levelRemainder % 10 + 0xb,
+                                      32.0f + item->x, item->y + (f32)(row * 35),
+                                      (u8)(255.0f - 0.6f * (f32)(s32)(0xffU - item->alpha)), item->scale);
+                    } else if (requiredLevel >= 10) {
+                        func_001159f0(inheritedParent, H_Maestro_001120a0(2), requiredLevel / 10 + 0xb,
+                                      7.0f + item->x, item->y + (f32)(row * 35),
+                                      (u8)(255.0f - 0.6f * (f32)(s32)(0xffU - item->alpha)), item->scale);
+                        func_001159f0(inheritedParent, H_Maestro_001120a0(2), requiredLevel % 10 + 0xb,
+                                      16.0f + (7.0f + item->x), item->y + (f32)(row * 35),
+                                      (u8)(255.0f - 0.6f * (f32)(s32)(0xffU - item->alpha)),
+                                      item->scale);
+                    } else {
+                        func_001159f0(inheritedParent, H_Maestro_001120a0(2), requiredLevel + 0xb,
+                                      14.0f + item->x, item->y + (f32)(row * 35),
+                                      (u8)(255.0f - 0.6f * (f32)(s32)(0xffU - item->alpha)), item->scale);
+                    }
+                    {
+                        s32 slotId = *slot;
+                        dat0017c6c0((s32)textX, (s32)(textY - 2.0f), (s32)item->scale,
+                                     rowTextShade, 1, 10, slotId);
+                    }
+                }
+            } else if (selected == row) {
+                func_001159f0(inheritedParent, resources[0], 0xa4, 384.0f + item->x - 60.0f,
+                              (109.0f + item->y) - 108.0f + (f32)(row * 35), item->alpha,
+                              item->scale);
+            } else {
+                func_001159f0(inheritedParent, resources[0], 0x1d, 384.0f + item->x - 60.0f,
+                              (109.0f + item->y) - 108.0f + (f32)(row * 35), item->alpha,
+                              item->scale);
+            }
+        }
+        break;
+    }
+    case 9:
+        func_001159f0(inheritedParent, resources[0], 0x2d, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 10:
+        textShade = 0xffU - item->alpha;
+        slot = FUN_0017c670(selected);
+        if (slot != NULL) {
+            s32 slotId = *slot;
+            dat0017c6e0((s32)item->x, (s32)(item->y - 2.0f - 3.0f), (s32)item->scale,
+                        textShade | 0xffffff00U, 1, 10, slotId);
+        }
+        break;
+    case 11:
+        func_001159f0(inheritedParent, resources[0], 0x2c, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 12:
+        func_001159f0(inheritedParent, resources[0], 0x32, item->x, item->y, item->alpha, item->scale);
+        func_001159f0(inheritedParent, resources[0], 0xa0, 424.0f + item->x - 59.0f, item->y, item->alpha,
+                      item->scale);
+        break;
+    case 13: {
+        s32 progress;
+        const FclShopReward* reward;
+        s16 rewardId;
+        s16 rewardCategory;
+
+        textShade = 255 - item->alpha;
+        slot = FUN_0017c670(selected);
+        if (slot == NULL) {
+            progress = 0;
+            for (row = 0; row < 5; row++) {
+                if (progress >= row + 1) {
+                    func_001159f0(inheritedParent, resources[0], 0xa1,
+                                  item->x + 499.0f - 119.0f + (f32)(row * 23), item->y + 340.0f - 333.0f,
+                                  item->alpha, item->scale);
+                } else {
+                    func_001159f0(inheritedParent, resources[0], 0xa2,
+                                  item->x + 499.0f - 119.0f + (f32)(row * 23), item->y + 340.0f - 333.0f,
+                                  item->alpha, item->scale);
+                }
+            }
+            break;
+        } else {
+            reward = FUN_00403880(*slot);
+            switch (reward->kind) {
+            case 0: {
+                switch (func_00171250(reward->value.item.id)) {
+                case 4:
+                    spriteFrame = 0x1b;
+                    func_001159f0(inheritedParent, gCampResources[0], spriteFrame, item->x, item->y,
+                                  item->alpha, item->scale);
+                    rewardCategory = reward->value.item.category;
+                    rewardId = (s16)reward->value.item.id;
+                    sprintf(text, sCampHpNameFormat, func_00171110(rewardId, rewardCategory));
+                    width = FUN_003b2cb0((s32)(154.0f + item->x - 119.0f), (s32)(2.0f + (9.0f + item->y)),
+                                         item->scale, textShade | 0xffffff00u, 6, 1, text,
+                                         0x11, 0);
+                    func_001159f0(inheritedParent, resources[0], 0x33,
+                                  6.0f + (154.0f + item->x - 119.0f + (f32)width), 7.0f + item->y,
+                                  item->alpha, item->scale);
+                    value = reward->count;
+                    if (value >= 10) {
+                        func_001159f0(
+                            inheritedParent, H_Maestro_001120a0(1), value / 10 + 0xb,
+                            10.0f + (5.0f + (16.0f + (6.0f + (154.0f + item->x - 119.0f + (f32)width)))),
+                            13.0f + item->y - 1.0f, item->alpha, item->scale);
+                        func_001159f0(inheritedParent, H_Maestro_001120a0(1), reward->count % 10 + 0xb,
+                                      10.0f + (5.0f + (16.0f + (16.0f + (6.0f + (154.0f + item->x -
+                                                                                 119.0f + (f32)width))))),
+                                      13.0f + item->y - 1.0f, item->alpha, item->scale);
+                    } else {
+                        func_001159f0(
+                            inheritedParent, H_Maestro_001120a0(1), value % 10 + 0xb,
+                            10.0f + (5.0f + (16.0f + (6.0f + (154.0f + item->x - 119.0f + (f32)width)))),
+                            13.0f + item->y - 1.0f, item->alpha, item->scale);
+                    }
+                    break;
+                default: {
+                    s32 itemCategory;
+                    const void* data = func_00170ed0(reward->value.item.id, &itemCategory);
+                    u32 itemType = 0;
+                    switch (itemCategory) {
+                    case 0:
+                        itemType = ((const DatResource0*)data)->type;
+                        break;
+                    case 1:
+                        itemType = ((const DatResource1*)data)->type;
+                        break;
+                    case 2:
+                        itemType = ((const DatResource2*)data)->type;
+                        break;
+                    case 3:
+                        itemType = ((const DatResource3*)data)->type;
+                        break;
+                    }
+                    spriteFrame = FUN_0012df50(itemType) * 2 + 1;
+                    func_001159f0(inheritedParent, gCampResources[0], spriteFrame, item->x, item->y,
+                                  item->alpha, item->scale);
+                    rewardCategory = reward->value.item.category;
+                    rewardId = (s16)reward->value.item.id;
+                    sprintf(text, sCampHpNameFormat, func_00171110(rewardId, rewardCategory));
+                    width = FUN_003b2cb0((s32)(154.0f + item->x - 119.0f), (s32)(2.0f + (9.0f + item->y)),
+                                         item->scale, textShade | 0xffffff00u, 6, 1, text,
+                                         0x11, 0);
+                    func_001159f0(inheritedParent, resources[0], 0x33,
+                                  6.0f + (154.0f + item->x - 119.0f + (f32)width), 7.0f + item->y,
+                                  item->alpha, item->scale);
+                    value = reward->count;
+                    if (value >= 10) {
+                        func_001159f0(
+                            inheritedParent, H_Maestro_001120a0(1), value / 10 + 0xb,
+                            10.0f + (5.0f + (16.0f + (6.0f + (154.0f + item->x - 119.0f + (f32)width)))),
+                            13.0f + item->y - 1.0f, item->alpha, item->scale);
+                        func_001159f0(inheritedParent, H_Maestro_001120a0(1), reward->count % 10 + 0xb,
+                                      10.0f + (5.0f + (16.0f + (16.0f + (6.0f + (154.0f + item->x -
+                                                                                 119.0f + (f32)width))))),
+                                      13.0f + item->y - 1.0f, item->alpha, item->scale);
+                    } else {
+                        func_001159f0(
+                            inheritedParent, H_Maestro_001120a0(1), value % 10 + 0xb,
+                            10.0f + (5.0f + (16.0f + (6.0f + (154.0f + item->x - 119.0f + (f32)width)))),
+                            13.0f + item->y - 1.0f, item->alpha, item->scale);
+                    }
+                    break;
+                }
+                }
+                break;
+            }
+            case 3: {
+                f32 x;
+                f32 y;
+                value = reward->value.word;
+                x = (119.0f + item->x) - 119.0f;
+                y = (346.0f + item->y) - 333.0f;
+                sprintf(text, "%7d", value);
+                width = FUN_0040eb50((s32)x, (s32)y, item->scale, (u8)(255 - item->alpha), 3, text, 8);
+                func_001159f0(inheritedParent, resources[0], 0x35, 3.0f + (x + (f32)width),
+                              340.0f + item->y - 333.0f, item->alpha, item->scale);
+                break;
+            }
+            }
+            progress = FUN_00403900(*slot);
+        }
+        for (row = 0; row < 5; row++) {
+            if (progress >= row + 1) {
+                func_001159f0(inheritedParent, resources[0], 0xa1,
+                              item->x + 499.0f - 119.0f + (f32)(row * 23), item->y + 340.0f - 333.0f,
+                              item->alpha, item->scale);
+            } else {
+                func_001159f0(inheritedParent, resources[0], 0xa2,
+                              item->x + 499.0f - 119.0f + (f32)(row * 23), item->y + 340.0f - 333.0f,
+                              item->alpha, item->scale);
+            }
+        }
+        break;
+    }
+    case 99:
+        func_001159f0(inheritedParent, resources[1], 0, item->x, item->y, item->alpha, item->scale);
+        func_001159f0(inheritedParent, resources[1], 0xa, item->x + 47.0f - 31.0f, item->y, item->alpha,
+                      item->scale);
+        func_001159f0(inheritedParent, gCampResources[12], 1, (f32)0x231 + item->x - 31.0f,
+                      item->y + (f32)0x19f - (f32)0x181, item->alpha, item->scale);
+    default:
+        break;
+    }
+}
+#pragma pop
+
+// FUN_00159900
+u32 FUN_00159900(CampMenuDrawItem* items, MaestroBlobNode** resources, s32 count)
+{
+    s32 i;
+    u32 complete = 1;
+    for (i = 0; i < 100; i++) {
+        CampMenuDrawItem* item = campMenuItemAt(items, i);
+        if (item->active != 0) {
+            if (func_0018b700(item) != 0) {
+                FUN_00156F80(item, resources, i, count);
+            }
+            if (campMenuItemAt(items, i)->current != campMenuItemAt(items, i)->target) {
+                complete = 0;
+            }
+        }
+    }
+    return complete;
+}
+
+
+
+extern u8* FUN_003c3fe0(s32 socialLink);
+extern u32 func_0017db40(s16 daysSinceApr5);
+extern char* strcpy(char* dest, const char* source);
+extern char* strcat(char* dest, const char* source);
+static const char* sCampCalendarMeetPrefix = "Go out w/";
+
+/* measured: scoped invariants and lifetimes retain the calendar row and sprite
+ * temporaries across calls (neither nd 435; invariants only 71; both 0). */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_001599F0
+void func_001599f0(CampMenuDrawItem* item, MaestroBlobNode** resources, s32 mode, s32 month, s32 day)
+{
+    /* The sprite routines ignore the parent, which retail leaves in s5 (00159ac0). */
+    MaestroRenderNode* parent;
+    s32 i;
+    char text[0x100];
+
+    switch (mode) {
+    case 0: {
+        parent = campD8MakeSprite(NULL, resources[0], 0x10);
+        parent->depth = item->scale;
+        parent->x = item->x;
+        parent->y = item->y;
+        parent->alphaCutoff = item->alpha;
+        parent->angle = -90.0f;
+        campD8SetSprite(parent, 1);
+        campD8SubmitSprite(parent);
+        break;
+    }
+    case 1:
+        func_001159f0(parent, resources[0], 0x1a, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 2:
+        func_001159f0(parent, resources[0], 0x2a, item->x, item->y, item->alpha, item->scale);
+        func_001159f0(parent, resources[0], 0x2a, item->x, item->y + 28.0f, item->alpha, item->scale);
+        func_001159f0(parent, resources[0], 0x2a, item->x, item->y + 56.0f, item->alpha, item->scale);
+        func_001159f0(parent, resources[0], 0x2a, item->x, item->y + 84.0f, item->alpha, item->scale);
+        func_001159f0(parent, resources[0], 0x2a, item->x, item->y + 112.0f, item->alpha, item->scale);
+        break;
+    case 3:
+        func_001159f0(parent, resources[0], 0x39, (f32)0x116 + item->x - 36.0f, item->y + (f32)0x57 - 98.0f,
+                      item->alpha, item->scale);
+        if (month >= 10) {
+            func_001159f0(parent, H_Maestro_001120a0(1), month / 10 + 0xb, item->x, item->y, item->alpha,
+                          item->scale);
+            func_001159f0(parent, H_Maestro_001120a0(1), month % 10 + 0xb, item->x + 16.0f, item->y,
+                          item->alpha, item->scale);
+        } else {
+            func_001159f0(parent, H_Maestro_001120a0(1), month + 0xb, item->x + 16.0f, item->y, item->alpha,
+                          item->scale);
+        }
+        func_001159f0(parent, resources[0], 0x44, 10.0f + (60.0f + item->x - 36.0f), item->y + (f32)0x60 - 98.0f,
+                      item->alpha, item->scale);
+        if (day >= 10) {
+            func_001159f0(parent, H_Maestro_001120a0(1), day / 10 + 0xb, (f32)0x58 + item->x - 36.0f,
+                          item->y, item->alpha, item->scale);
+            func_001159f0(parent, H_Maestro_001120a0(1), day % 10 + 0xb,
+                          item->x + (f32)0x58 - 36.0f + 16.0f, item->y, item->alpha, item->scale);
+        } else {
+            func_001159f0(parent, H_Maestro_001120a0(1), day + 0xb, (f32)0x58 + item->x - 36.0f, item->y,
+                          item->alpha, item->scale);
+        }
+        func_001159f0(parent, resources[0], 0x42, (f32)0x93 + item->x - 36.0f - 18.0f,
+                      item->y + (f32)0x60 - 98.0f, item->alpha, item->scale);
+        {
+            s32 weekday = clndGetWeekDay(clndGetDaysSinceStartFromDate(month, day));
+            s32 spriteType;
+            /* Valid calendar dates yield [0, 6]; retail has no default sprite (0015a040-0015a120). */
+            switch (weekday) {
+            case 0: spriteType = 0x41; break;
+            case 1: spriteType = 0x3b; break;
+            case 2: spriteType = 0x3c; break;
+            case 3: spriteType = 0x3d; break;
+            case 4: spriteType = 0x3e; break;
+            case 5: spriteType = 0x3f; break;
+            case 6: spriteType = 0x40; break;
+            }
+            func_001159f0(parent, resources[0], spriteType, (f32)0x9e + item->x - 36.0f - 18.0f,
+                          item->y + (f32)0x60 - 98.0f, item->alpha, item->scale);
+            func_001159f0(parent, resources[0], 0x43, 2.0f + (180.0f + item->x - 36.0f) - 18.0f, item->y + (f32)0x60 - 98.0f,
+                          item->alpha, item->scale);
+        }
+        break;
+    case 4: {
+        u32 alpha = 255 - item->alpha;
+        s32 j;
+        s32 row;
+        row = 0;
+        j = 0;
+        alpha |= 0xffffff00u;
+        for (; j < 9999; j++) {
+            s32 available = false;
+            DatSocialLinkAvailability* event = gDatSocialLinkAvailability;
+            event += j;
+            if (event->first == 0) {
+                break;
+            }
+            if (month != event->first || day != event->second) {
+                continue;
+            }
+            if (event->flag == 0) {
+                available = true;
+            } else if (datGetFlag(event->flag) != 0) {
+                available = true;
+            }
+            event = gDatSocialLinkAvailability;
+            event += j;
+            if (event->first == 3 && event->type == 0x13) {
+                available = true;
+            }
+            if (available) {
+                sprintf(text, sCampHpNameFormat, gDatCalendarEventNames[event->type]->text);
+                FUN_003b2cb0((s32)item->x, (s32)(2.0f + (item->y + (f32)(row * 28))),
+                             0.0f, alpha, 10, 1, text, 0x10, 0);
+                row++;
+            }
+        }
+        for (j = 0; j < 0x100; j++) {
+            const DatSocialLinkDate* event = FUN_0017ae30(j);
+            if (event->month == 0) {
+                break;
+            }
+            if (event->month == month && event->day == day) {
+                const char* linkName;
+                strcpy(text, sCampCalendarMeetPrefix);
+                linkName = (const char*)FUN_003c3fe0(event->linkId);
+                strcat(text, linkName);
+                FUN_003b2cb0((s32)item->x, (s32)(2.0f + (item->y + (f32)(row * 28))),
+                             0.0f, alpha, 10, 1, text, 0x10, 0);
+                row++;
+            }
+        }
+        break;
+    }
+    case 5:
+        func_001159f0(parent, resources[0], 0x4a, item->x, item->y, item->alpha, item->scale);
+        func_001159f0(parent, resources[0], 0x4b, (f32)0x23e + item->x - (f32)0x145, item->y, item->alpha,
+                      item->scale);
+        break;
+    case 6: {
+        f32 monthX;
+        f32 monthY;
+        s32 monthFrame;
+        if (month < 4) {
+            sprintf(text, "2010");
+        } else {
+            sprintf(text, "2009");
+        }
+        {
+            f32 digitX = 65.0f + item->x;
+            f32 digitY = item->y;
+            for (i = 0; i < 4; i++) {
+                s32 digit = -1;
+                /* Retail forms the indexed character address before looking at its value. */
+                const char* cell = &text[i];
+                if (*cell == '0') digit = 0;
+                if (*cell == '1') digit = 1;
+                if (*cell == '2') digit = 2;
+                if (*cell == '3') digit = 3;
+                if (*cell == '4') digit = 4;
+                if (*cell == '5') digit = 5;
+                if (*cell == '6') digit = 6;
+                if (*cell == '7') digit = 7;
+                if (*cell == '8') digit = 8;
+                if (*cell == '9') digit = 9;
+                if (digit != -1) {
+                    func_00115bc0(parent, resources[0], digit + 0x7c, digitX, digitY - 1.0f,
+                                  item->alpha, 0xdc, 0xf3, 0xff, item->scale);
+                }
+                digitX += 17.0f;
+            }
+        }
+        func_001159f0(parent, resources[0], 0x4c, 40.0f + item->x,
+                      49.0f + item->y - 51.0f - 1.0f, item->alpha, item->scale);
+        if (month >= 10) {
+            monthX = item->x;
+            monthY = item->y - 1.0f;
+            monthFrame = month / 10 + 0x7c;
+            func_001159f0(parent, resources[0], monthFrame, monthX, monthY, item->alpha, item->scale);
+            func_001159f0(parent, resources[0], month % 10 + 0x7c, 17.0f + monthX, monthY, item->alpha, item->scale);
+        } else {
+            monthX = 17.0f + item->x;
+            monthY = item->y - 1.0f;
+            monthFrame = month % 10 + 0x7c;
+            func_001159f0(parent, resources[0], monthFrame, monthX, monthY, item->alpha, item->scale);
+        }
+        break;
+    }
+    case 7:
+        func_001159f0(parent, resources[0], 0x55, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 8:
+        func_001159f0(parent, resources[0], 0x54, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 9:
+        func_001159f0(parent, resources[0], 0x4e, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 10:
+        func_001159f0(parent, resources[0], 0x4f, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 11:
+        func_001159f0(parent, resources[0], 0x50, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 12:
+        func_001159f0(parent, resources[0], 0x51, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 13:
+        func_001159f0(parent, resources[0], 0x52, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 14:
+        func_001159f0(parent, resources[0], 0x53, item->x, item->y, item->alpha, item->scale);
+        break;
+    case 15:
+        for (i = 0; i < 6; i++) {
+            func_001159f0(parent, resources[0], 0x56, item->x, item->y + (f32)(i * 0x2c), item->alpha,
+                          item->scale);
+            func_001159f0(parent, resources[0], 0x56, item->x + (f32)0x265 - 326.0f, item->y + (f32)(i * 0x2c),
+                          item->alpha, item->scale);
+        }
+        for (i = 1; i < 0x2b; i++) {
+            func_001159f0(parent, resources[0], 0x58,
+                          item->x + (f32)(((i - 1) % 7) * 0x29) + (f32)0x147 - 326.0f,
+                          item->y + (f32)(((i - 1) / 7) * 0x2c) + 103.0f - 102.0f, item->alpha, item->scale);
+        }
+        break;
+    case 16: {
+        s32 first = clndGetWeekDay(clndGetDaysSinceStartFromDate(month, 1));
+        const s16* days;
+        i = 1;
+        /* Month is one-based. */
+        days = gNumOfDaysInMonths + month;
+        for (; i < days[-1] + 2; i++) {
+            s32 cell = first + i - 1;
+            f32 x = item->x + (f32)((cell % 7) * 41);
+            f32 y = item->y + (f32)((cell / 7) * 44);
+            if (i == days[-1] + 1) {
+                func_001159f0(parent, resources[0], 0x56, x - 1.0f, y - 1.0f, item->alpha, item->scale);
+            } else {
+                func_001159f0(parent, resources[0], 0x59, x, y, item->alpha, item->scale);
+            }
+        }
+        break;
+    }
+    case 17:
+        if (month == clndGetCurrentMonth()) {
+            s32 first = clndGetWeekDay(clndGetDaysSinceStartFromDate(month, 1));
+            s32 cell = first + clndGetCurrentDay() - 1;
+            func_001159f0(parent, resources[0], 0x5a, item->x + (f32)((cell % 7) * 41),
+                          item->y + (f32)((cell / 7) * 44), item->alpha, item->scale);
+        }
+        break;
+    case 18: {
+        s32 first = clndGetWeekDay(clndGetDaysSinceStartFromDate(month, 1));
+        s32 cell = first + day - 1;
+        func_001159f0(parent, resources[0], 0x49, item->x + (f32)((cell % 7) * 41),
+                      item->y + (f32)((cell / 7) * 44), item->alpha, item->scale);
+        break;
+    }
+    case 19: {
+        s32 first = clndGetWeekDay(clndGetDaysSinceStartFromDate(month, 1));
+        const s16* days;
+        i = 1;
+        /* Month is one-based. */
+        days = gNumOfDaysInMonths + month;
+        for (; i < days[-1] + 1; i++) {
+            s32 cell = first + i - 1;
+            f32 x = item->x + (f32)((cell % 7) * 41);
+            f32 y = item->y + (f32)((cell / 7) * 44);
+            s32 red;
+            s32 green;
+            s32 blue;
+            if (clndGetWeekDay(clndGetDaysSinceStartFromDate(month, i)) == 0) {
+                red = 148;
+                green = 69;
+                blue = 93;
+                if (day == i) {
+                    red += 100;
+                    green += 100;
+                    blue += 100;
+                }
+            } else if (func_0017db40(clndGetDaysSinceStartFromDate(month, i)) != 0) {
+                red = 148;
+                green = 69;
+                blue = 93;
+                if (day == i) {
+                    red += 100;
+                    green += 100;
+                    blue += 100;
+                }
+            } else if (clndGetWeekDay(clndGetDaysSinceStartFromDate(month, i)) == 6) {
+                red = 64;
+                green = 110;
+                blue = 255;
+                if (day == i) {
+                    red += 90;
+                    green += 90;
+                    blue += 100;
+                }
+            } else {
+                red = 104;
+                green = 113;
+                blue = 119;
+                if (day == i) {
+                    red += 120;
+                    green += 120;
+                    blue += 120;
+                }
+            }
+            if (red > 255) {
+                red = 255;
+            }
+            if (green > 255) {
+                green = 255;
+            }
+            if (blue > 255) {
+                blue = 255;
+            }
+            if (i >= 10) {
+                func_00115bc0(parent, resources[0], i / 10 + 0x5b, x, y,
+                              item->alpha, red, green, blue, item->scale);
+                func_00115bc0(parent, resources[0], i % 10 + 0x5b, 16.0f + x, y,
+                              item->alpha, red, green, blue, item->scale);
+            } else {
+                func_00115bc0(parent, resources[0], i + 0x5b, 16.0f + x, y,
+                              item->alpha, red, green, blue, item->scale);
+            }
+        }
+        break;
+    }
+    case 20: {
+        s32 first = clndGetWeekDay(clndGetDaysSinceStartFromDate(month, 1));
+        const s16* days;
+        i = 1;
+        /* Month is one-based. */
+        days = gNumOfDaysInMonths + month;
+        for (; i < days[-1] + 1; i++) {
+            s32 cell = first + i - 1;
+            f32 x = item->x + (f32)((cell % 7) * 41);
+            f32 y = item->y + (f32)((cell / 7) * 44);
+            if (clndGetMoonPhase(clndGetDaysSinceStartFromDate(month, i)) == 0x1d) {
+                func_001159f0(parent, resources[0], 0x48, x, y, item->alpha, item->scale);
+            } else if (clndGetMoonPhase(clndGetDaysSinceStartFromDate(month, i)) == 6) {
+                func_001159f0(parent, resources[0], 0x46, x, y, item->alpha, item->scale);
+            } else if (clndGetMoonPhase(clndGetDaysSinceStartFromDate(month, i)) == 0x0e) {
+                func_001159f0(parent, resources[0], 0x45, x, y, item->alpha, item->scale);
+            } else if (clndGetMoonPhase(clndGetDaysSinceStartFromDate(month, i)) == 0x16) {
+                func_001159f0(parent, resources[0], 0x47, x, y, item->alpha, item->scale);
+            }
+        }
+        break;
+    }
+    case 99:
+        func_001159f0(parent, resources[1], 0, item->x, item->y, item->alpha, item->scale);
+        func_001159f0(parent, resources[1], 9, (f32)0x2f + item->x - (f32)0x1f, item->y, item->alpha,
+                      item->scale);
+        func_001159f0(parent, gCampResources[12], 1, (f32)0x231 + item->x - (f32)0x1f,
+                      item->y + (f32)0x19f - (f32)0x181, item->alpha, item->scale);
+        break;
+    default:
+        if (mode >= 21) {
+            if (mode < 53) {
+                func_001159f0(parent, resources[0], 0x57, item->x, item->y, item->alpha, item->scale);
+            }
+        }
+        break;
+    }
+}
+#pragma pop
+
+#undef campDrawEquipmentDetailListAlt
+#undef FUN_0013cc90
+#undef h_campUpdateSystemMenuTask
+#define CAMP_MENU_ENTRY_COUNT 100
+static inline CampSystemMenuWork *camp_menu_work(KwlnTask *task)
+{
+    return (CampSystemMenuWork *)task->workData;
+}
+static inline u32 camp_menu_address(const void *pointer)
+{
+    return (u32)(uintptr_t)pointer;
+}
+
+/* Item-list work used by FUN_0015C520/FUN_0015C840/FUN_0015CE50. */
+static inline uintptr_t camp_list_base_address(u32 base)
+{
+}
+static inline u32 camp_list_load_u32(uintptr_t base, size_t offset)
+{
+    return *(const u32 *)(base + offset);
+}
+static inline s32 camp_list_load_s32(uintptr_t base, size_t offset)
+{
+    return *(const s32 *)(base + offset);
+}
+static inline u16 camp_list_load_u16(uintptr_t base, size_t offset)
+{
+    return *(const u16 *)(base + offset);
+}
+static inline void camp_list_store_u32(uintptr_t base, size_t offset, u32 value)
+{
+    *(u32 *)(base + offset) = value;
+}
+#define CAMP_LIST_CONST_PTR(address) ((const char *)(uintptr_t)(address))
+
+/* Camp draw/animation work used by FUN_0015E150..h_campSystemUpdateNewCampSkillDrawTask. */
+typedef struct CampSystemPosition
+{
+    f32 x;
+    f32 y;
+} CampSystemPosition;
+typedef struct CampDrawRecord
+{
+    u32 unknown00;
+    u32 active;
+    u32 unknown08;
+    u32 unknown0c;
+    u32 unknown10;
+    u32 unknown14;
+    s32 progress;
+    s32 unknown1c;
+    s32 target;
+    f32 depth;
+    u32 unknown28;
+    u32 unknown2c;
+    u32 unknown30;
+    u32 unknown34;
+    CampSystemPosition position; /* 0x38: passed whole to the list and footer draws */
+    u32 alpha;
+} CampDrawRecord;
+typedef struct CampSkillEntry
+{
+    s32 skillId;
+    u32 personaId;
+    u32 personaIndex;
+    s32 spCost;
+    s32 hpCost;
+} CampSkillEntry;
+
+typedef struct CampSkillEntryPool
+{
+    u8 reserved00[0x0c];
+    CampSkillEntry items[100];
+    s32 itemCount;
+    s32 selectedItem;
+    s32 firstVisibleItem;
+    u8 reserved7e8[8];
+} CampSkillEntryPool;
+
+typedef struct CampSystemDrawWork
+{
+    u32 state;
+    u8 reserved04[8];
+    s32 frame;
+    u8 reserved10[8];
+    s32 cursor;
+    MaestroBlobNode* archives[3];
+    CampSkillEntryPool* entryPool;
+    u16 selectedKind;
+    u16 reserved2e;
+    HCdvd* cdvd;
+    u32 reserved34;
+    CampDrawRecord* records;
+    s32 partyIds[4];
+    s32 partyCount;
+} CampSystemDrawWork;
+/* Record i of the skill screen's draw records: the settle checks re-form the address through this accessor after the draw callback, as
+ * campMenuItemAt does for the menu items (retail adds the base before the scaled index, docs/matching-levers.md E.5). */
+static inline CampDrawRecord* campDrawRecordAt(CampDrawRecord* records, s32 index)
+{
+    return &records[index];
+}
+typedef char CampSkillEntryPoolSizeCheck[sizeof(CampSkillEntryPool) == 0x7f0 ? 1 : -1];
+typedef struct CampDrawSprite { u8 bytes[0x30]; } CampDrawSprite;
+typedef char CampDrawRecordSizeCheck[(sizeof(CampDrawRecord) == 0x44) ? 1 : -1];
+typedef char CampDrawWorkSizeCheck[(sizeof(CampSystemDrawWork) == 0x50) ? 1 : -1];
+/* Skill cost / type lookups of g_data_2.c (y_stparts.c declares the same u16 view): FUN_0015C840 passes persona skill ids. */
+extern s32 FUN_0017b500(s16 pcId, u16 skillId);
+extern s32 FUN_0017b5b0(s16 pcId, u16 skillId);
+
+/* Retail globals shared by these translated slices. */
+extern u32 uGpffffb288;
+extern KwlnTask *iGpffffb270_sys;
+extern void *uGpffffb260_sys;
+extern s32 DAT_007cdf8c;
+
+/* Explicit unresolved retail API declarations. */
+/* FUN_00115AD0's value-glyph entry point uses the integer style and alpha
+ * arguments after the first three integer parameters. */
+extern void campCE50DrawValue(f32 scale, s32 x, s32 y, u32 color,
+                              u32 font, u32 alignment, u32 style,
+                              u32 value);
+
+void *h_campSystemUpdateConfigMenuDrawTask(KwlnTask *task);
+void FUN_0015D8E0(CampSystemPosition position, f32 drawContext, u32 alpha);
+
+
+// FUN_0015B330
+u32 FUN_0015B330(CampMenuDrawItem* entries, MaestroBlobNode** resources, s32 month, s32 day)
+{
+    CampMenuDrawItem *menuEntries = entries;
+    s32 index;
+    u32 allReady = 1;
+
+    for (index = 0; index < CAMP_MENU_ENTRY_COUNT; index++) {
+        CampMenuDrawItem *entry = campMenuItemAt(menuEntries, index);
+        if (entry->active != 0) {
+            if (func_0018b700(entry) != 0) {
+                func_001599f0(entry, resources, index, month, day);
+            }
+            if (campMenuItemAt(menuEntries, index)->current != campMenuItemAt(menuEntries, index)->target) {
+                allReady = 0;
+            }
+        }
+    }
+    return allReady;
+}
+
+/* measured: loop-invariant hoisting closes nd 6 -> 0 at 4,140 produced bytes. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0015B430
+void* h_campSystemUpdateConfigMenuDrawTask(KwlnTask* task)
+{
+    CampSystemMenuWork* work = task->workData;
+    s32 status;
+    s32 index;
+    u32 fileSize;
+    u32 ready;
+    CampPair target;
+    CampPair headingIn;
+    CampPair rightPanelOut;
+    CampPair leftPanelOut;
+    CampPair introOut;
+    CampPair headingOut;
+    CampPair hintIn;
+    CampPair rightPanelIn;
+    CampPair leftPanelIn;
+    CampPair introIn;
+    u32 color = (work->optionsFadeStep * 0xff) / 10;
+
+    color |= 0x72b5ff00u;
+    func_00113a30(100.0f, color, 0.0f, 20.0f, 640, 410);
+    switch (work->state) {
+    case CAMP_SYSTEM_REQUEST:
+        if (gCampSpriteSetupTask == NULL) {
+            status = -1;
+        } else {
+            CampSpriteSetupWork* setup = gCampSpriteSetupTask->workData;
+            if (setup->state == 3) {
+                status = 1;
+            } else {
+                status = 0;
+            }
+        }
+        if (status != 1) {
+            return KWLNTASK_CONTINUE;
+        }
+        status = datGetScenarioMode();
+        if (status != 0) {
+            work->textureRequest = func_0010c1a0(0, D_005DB050, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL,
+                                                 "_h_camp_system.c", 0xef9);
+        } else {
+            work->textureRequest = func_0010c1a0(0, D_005DB0A0, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL,
+                                                 "_h_camp_system.c", 0xefb);
+        }
+        work->transitions = func_0018b6d0(10);
+        work->entries = func_0018b6d0(100);
+        work->disc[CAMP_SYSTEM_DISC_MENU] = H_Cdvd_Request(D_005DBCA0, 0);
+        work->disc[CAMP_SYSTEM_DISC_STATUS] = H_Cdvd_Request(D_005DBCC0, 0);
+        work->disc[CAMP_SYSTEM_DISC_DRAW] = H_Cdvd_Request(D_005DBCE0, 1);
+        work->state = CAMP_SYSTEM_WAIT_DISC;
+        break;
+    case CAMP_SYSTEM_WAIT_DISC:
+        if (work->texture == NULL) {
+            work->texture = func_0010c3a0(work->textureRequest, &ready, NULL);
+            if (ready == 0) {
+                work->texture = NULL;
+                return KWLNTASK_CONTINUE;
+            }
+        }
+        if (H_Cdvd_IsFileLoaded(work->disc[CAMP_SYSTEM_DISC_MENU]) != 0 &&
+            H_Cdvd_IsFileLoaded(work->disc[CAMP_SYSTEM_DISC_STATUS]) != 0 &&
+            H_Cdvd_IsFileLoaded(work->disc[CAMP_SYSTEM_DISC_DRAW]) != 0) {
+            nmMesWindowInstallHandle(0xc, work->disc[CAMP_SYSTEM_DISC_MENU]->fileMemory);
+            nmMesWindowInstallHandle(8, work->disc[CAMP_SYSTEM_DISC_STATUS]->fileMemory);
+            work->drawResources[0] =
+                func_00112420(H_Cdvd_ArchiveGetFile(work->disc[CAMP_SYSTEM_DISC_DRAW], 0, &fileSize));
+            work->drawResources[1] =
+                func_00112420(H_Cdvd_ArchiveGetFile(work->disc[CAMP_SYSTEM_DISC_DRAW], 1, &fileSize));
+            work->state = CAMP_SYSTEM_WAIT_MAESTRO;
+        }
+        break;
+    case CAMP_SYSTEM_WAIT_MAESTRO:
+        if (H_Maestro_00111f30(&work->drawResources[0]->state) != 0 &&
+            H_Maestro_00111f30(&work->drawResources[1]->state) != 0) {
+            work->state = CAMP_SYSTEM_ENTER_OPTIONS;
+        }
+        break;
+    case CAMP_SYSTEM_ENTER_OPTIONS:
+        work->selectedPanel = 0;
+        target.x = 21.0f;
+        target.y = 215.0f;
+        headingIn = target;
+        headingIn.y -= 600.0f;
+        func_0018bc10(&work->entries[0], 0, 2, 1, headingIn, target, 0, 0, 100.0f, 0, 10);
+        target.x = 51.0f;
+        target.y = 262.0f;
+        introIn = target;
+        introIn.y -= 600.0f;
+        func_0018bc10(&work->entries[1], 0, 2, 1, introIn, target, 0, 0, 100.0f, 0, 10);
+        target.x = 87.0f;
+        target.y = 92.0f;
+        func_0018bc10(&work->entries[2], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 87.0f;
+        target.y = 92.0f;
+        leftPanelIn = target;
+        leftPanelIn.y -= 600.0f;
+        func_0018bc10(&work->entries[3], 0, 2, 1, leftPanelIn, target, 0, 0, 100.0f, 0, 10);
+        target.x = 388.0f;
+        target.y = 92.0f;
+        func_0018bc10(&work->entries[4], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        target.x = 388.0f;
+        target.y = 92.0f;
+        rightPanelIn = target;
+        rightPanelIn.y -= 600.0f;
+        func_0018bc10(&work->entries[5], 0, 2, 1, rightPanelIn, target, 0, 0, 100.0f, 0, 10);
+        target.x = 95.0f;
+        target.y = 93.0f;
+        hintIn = target;
+        hintIn.x += 200.0f;
+        func_0018bc10(&work->entries[6], 0, 2, 1, hintIn, target, 0, 0, 100.0f, 0, 10);
+        for (index = 0; index < 7; index = index + 1) {
+            work->panelFlags[index] = datGetFlag(index + 0x183);
+        }
+        target.x = 392.0f;
+        target.y = 385.0f;
+        func_0018bc10(&work->entries[99], 0, 2, 1, target, target, 0, 0, 100.0f, 0, 10);
+        work->entriesReady = 0;
+        work->state = CAMP_SYSTEM_WAIT_OPTIONS;
+        break;
+    case CAMP_SYSTEM_WAIT_OPTIONS:
+        work->state = CAMP_SYSTEM_OPTIONS;
+        {
+            s32 selected = work->selectedPanel;
+            CampMenuDrawItem* entries = work->entries;
+            s32 row;
+            for (row = 0; row < CAMP_MENU_ENTRY_COUNT; row++) {
+                CampMenuDrawItem* item = &entries[row];
+                if (item->active != 0) {
+                    if (func_0018b700(item) != 0) {
+                        func_00155830(item, work->drawResources, row, selected, work->panelFlags);
+                    }
+                }
+            }
+        }
+        break;
+    case CAMP_SYSTEM_OPTIONS:
+        if (++work->optionsFadeStep > 10) {
+            work->optionsFadeStep = 10;
+        }
+        if (work->entriesReady != 0) {
+            if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CROSS) != 0) {
+                if (work->selectedPanel == 7) {
+                    sdkSndStartStream(0, 0, 0, 1);
+                    for (index = 0; index < 7; index = index + 1) {
+                        if (index == 2) {
+                            if (work->panelFlags[1] == 0) {
+                                datSetFlag(index + 0x183, 0);
+                            } else {
+                                datSetFlag(index + 0x183, work->panelFlags[index]);
+                            }
+                        } else {
+                            datSetFlag(index + 0x183, work->panelFlags[index]);
+                        }
+                    }
+                    if (datGetFlag(0x183) == 0) {
+                        H_Pad_StopRumble();
+                    }
+                    uGpffffb288 = 1;
+                    work->state = CAMP_SYSTEM_LEAVE_OPTIONS;
+                }
+            } else {
+                if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) != 0) {
+                    sdkSndStartStream(0, 0, 0, 2);
+                    work->state = CAMP_SYSTEM_LEAVE_OPTIONS;
+                } else {
+                    if (campDirectionRepeat(HPAD_BTN_UP)) {
+                        if (work->selectedPanel != 0) {
+                            sdkSndStartStream(0, 0, 0, 0);
+                            work->selectedPanel = work->selectedPanel - 1;
+                        } else {
+                            if (campDirectionFirstPress(HPAD_BTN_UP)) {
+                                sdkSndStartStream(0, 0, 0, 0);
+                                work->selectedPanel = 7;
+                            }
+                        }
+                    } else if (campDirectionRepeat(HPAD_BTN_DOWN)) {
+                        if (work->selectedPanel != 7) {
+                            sdkSndStartStream(0, 0, 0, 0);
+                            work->selectedPanel++;
+                        } else if (campDirectionFirstPress(HPAD_BTN_DOWN)) {
+                            sdkSndStartStream(0, 0, 0, 0);
+                            work->selectedPanel = 0;
+                        }
+                    } else if (campDirectionFirstPress(HPAD_BTN_RIGHT)) {
+                        if (work->selectedPanel != 7 && work->panelFlags[work->selectedPanel] != 0) {
+                            sdkSndStartStream(0, 0, 0, 5);
+                            work->panelFlags[work->selectedPanel] = 0;
+                        }
+                    } else if (campDirectionFirstPress(HPAD_BTN_LEFT)) {
+                        if (work->selectedPanel != 7) {
+                            if (work->panelFlags[work->selectedPanel] == 0) {
+                                sdkSndStartStream(0, 0, 0, 5);
+                            }
+                            if (work->selectedPanel == 0 && work->panelFlags[0] == 0) {
+                                H_Pad_StartRumblePattern(10, 0x96, 10, 0);
+                            }
+                            work->panelFlags[work->selectedPanel] = 1;
+                        }
+                    }
+                }
+            }
+        }
+        {
+            s32 selected = work->selectedPanel;
+            CampMenuDrawItem* entries = work->entries;
+            s32 row;
+            u32 allReady = 1;
+            for (row = 0; row < CAMP_MENU_ENTRY_COUNT; row++) {
+                CampMenuDrawItem* item = &entries[row];
+                if (item->active != 0) {
+                    if (func_0018b700(item) != 0) {
+                        func_00155830(item, work->drawResources, row, selected, work->panelFlags);
+                    }
+                    if (campMenuItemAt(entries, row)->current != campMenuItemAt(entries, row)->target) {
+                        allReady = 0;
+                    }
+                }
+            }
+            work->entriesReady = allReady;
+        }
+        break;
+    case CAMP_SYSTEM_LEAVE_OPTIONS:
+        {
+            s32 selected = work->selectedPanel;
+            CampMenuDrawItem* entries = work->entries;
+            s32 row;
+            for (row = 0; row < CAMP_MENU_ENTRY_COUNT; row++) {
+                CampMenuDrawItem* item = &entries[row];
+                if (item->active != 0) {
+                    if (func_0018b700(item) != 0) {
+                        func_00155830(item, work->drawResources, row, selected, work->panelFlags);
+                    }
+                }
+            }
+        }
+        target.x = 21.0f;
+        target.y = 215.0f;
+        headingOut = target;
+        target.y += 600.0f;
+        func_0018bc10(&work->entries[0], 0, 2, 2, headingOut, target, 0, 0, 100.0f, 0, 10);
+        target.x = 51.0f;
+        target.y = 262.0f;
+        introOut = target;
+        target.y += 600.0f;
+        func_0018bc10(&work->entries[1], 0, 2, 2, introOut, target, 0, 0, 100.0f, 0, 10);
+        target.x = 87.0f;
+        target.y = 92.0f;
+        func_0018bc10(&work->entries[2], 0, 2, 2, target, target, 0,
+                      0, 100.0f, 0, 10);
+        target.x = 87.0f;
+        target.y = 92.0f;
+        leftPanelOut = target;
+        target.y += 600.0f;
+        func_0018bc10(&work->entries[3], 0, 2, 2, leftPanelOut, target, 0, 0, 100.0f, 0, 10);
+        target.x = 388.0f;
+        target.y = 92.0f;
+        func_0018bc10(&work->entries[4], 0, 2, 2, target, target,
+                      0, 0, 100.0f, 0, 10);
+        target.x = 388.0f;
+        target.y = 92.0f;
+        rightPanelOut = target;
+        target.y += 600.0f;
+        func_0018bc10(&work->entries[5], 0, 2, 2, rightPanelOut, target, 0, 0, 100.0f, 0, 10);
+        target.x = 95.0f;
+        target.y = 93.0f;
+        func_0018bc10(&work->entries[6], 0, 2, 2, target, target, 0,
+                      0, 100.0f, 0, 10);
+        work->state = CAMP_SYSTEM_WAIT_LEAVE_OPTIONS;
+        target.x = 392.0f;
+        target.y = 385.0f;
+        func_0018bc10(&work->entries[99], 0, 2, 2, target, target, 0, 0, 100.0f, 0, 10);
+        break;
+    case CAMP_SYSTEM_WAIT_LEAVE_OPTIONS:
+        if (--work->optionsFadeStep < 0) {
+            work->optionsFadeStep = 0;
+        }
+        {
+            s32 selected = work->selectedPanel;
+            CampMenuDrawItem* entries = work->entries;
+            s32 row;
+            u32 allReady = 1;
+            for (row = 0; row < CAMP_MENU_ENTRY_COUNT; row++) {
+                CampMenuDrawItem* item = &entries[row];
+                if (item->active != 0) {
+                    if (func_0018b700(item) != 0) {
+                        func_00155830(item, work->drawResources, row, selected, work->panelFlags);
+                    }
+                    if (campMenuItemAt(entries, row)->current != campMenuItemAt(entries, row)->target) {
+                        allReady = 0;
+                    }
+                }
+            }
+            if (allReady != 0) {
+                return KWLNTASK_STOP;
+            }
+        }
+        break;
+    }
+    return KWLNTASK_CONTINUE;
+}
+#pragma pop
+
+// FUN_0015C460
+KwlnTask *h_campSystemCreateConfigMenuDrawTask(KwlnTask *parent)
+{
+    KwlnTask *task;
+    CampSystemMenuWork *work;
+    KwlnTask *value;
+    task = parent;
+    work = (CampSystemMenuWork *)RwCalloc(1, sizeof(CampSystemMenuWork), 0x40000);
+    if (work == NULL) {
+        return 0;
+    }
+    task = kwlnTaskCreate(parent, "H_ConfigMenuDraw", 0x18be,
+                        (KwlnTaskUpdateFunc)h_campSystemUpdateConfigMenuDrawTask,
+                        (KwlnTaskDestroyFunc)h_campSystemDestroyMenuDrawTask,
+                        work);
+    if (task == NULL) {
+        return 0;
+    }
+    value = h_perefect2CreateCampSprSetupFileTask(task, 1);
+    work->taskHandle = value;
+    return task;
+}
+
+// FUN_0015C520 NONMATCHING
+void FUN_0015C520(CampSkillEntryPool* pool, s32 target)
+{
+    // Residual (7 edit instructions): retail narrows the skill id at every FUN_0017b860 / FUN_0017bc20 call (`andi $a2, $s0, 0xFFFF` into the
+    // argument register each time); these (u16) casts compute it once into a saved register. With the u16 parameter form of both functions (Main/datSkill.h)
+    // this body is exact (0 edits), but _h_camp_comu.c's FUN_0013BE50, in the same unit, only matches with the wide form (see the block after
+    // Main/g_data.h in h_camp.c).
+
+    s32 index;
+    u32 skillId;
+    s16 priorPersona;
+    s32 counted;
+    s32 slot;
+
+    index = pool->selectedItem + pool->firstVisibleItem;
+    skillId = pool->items[index].skillId;
+    priorPersona = gGlobalWork.heroPersona.equippedPersona;
+    FUN_00175200((s16)pool->items[index].personaIndex);
+    if (FUN_0017b660(1, skillId) == 0) {
+        if (target == -2) {
+            FUN_0017b860(1, 1, (u16)skillId, 0);
+            for (slot = 0; slot < 3; slot++) {
+                if (datGetPartyId(slot) != 0 && K_FldEvent_IsCharNearHeroBeforeBtl(datGetPartyId(slot)) != 0 &&
+                    FUN_0017bc20(1, datGetPartyId(slot), (u16)skillId, 0) == 0) {
+                    FUN_0017b860(1, datGetPartyId(slot), (u16)skillId, 0);
+                }
+            }
+        } else if (target == 0) {
+            if (K_FldEvent_IsCharNearHeroBeforeBtl(1) != 0 && FUN_0017bc20(1, 1, (u16)skillId, 0) == 0) {
+                FUN_0017b860(1, 1, (u16)skillId, 0);
+            }
+        } else {
+            counted = 0;
+            for (slot = 0; slot < 3; slot++) {
+                if (datGetPartyId(slot) != 0) {
+                    counted++;
+                    if (target == counted) {
+                        if (K_FldEvent_IsCharNearHeroBeforeBtl(datGetPartyId(slot)) != 0 &&
+                            FUN_0017bc20(1, datGetPartyId(slot), (u16)skillId, 0) == 0) {
+                            FUN_0017b860(1, datGetPartyId(slot), (u16)skillId, 0);
+                        }
+                        break;
+                    }
+                }
+            }
+        }
+        datSetHp(1, datGetHp(1) - pool->items[index].hpCost);
+        datSetSp(1, datGetSp(1) - pool->items[index].spCost);
+    }
+    FUN_00175200(priorPersona);
+}
+
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_0015C840
+void FUN_0015C840(CampSkillEntryPool* pool)
+{
+    s16 priorPersona;
+    s32 slot;
+    s32 count;
+    s32 index;
+    s32 personaIndex;
+    DatPersonaWork* other;
+    DatPersonaWork* persona;
+    s32 found;
+    CampSkillEntry candidate;
+    CampSkillEntry current;
+
+    count = 0;
+    priorPersona = gGlobalWork.heroPersona.equippedPersona;
+    for (personaIndex = 0; personaIndex < 12; personaIndex++) {
+        if (datPersonaHeroPersonaValid(personaIndex) != 0) {
+            persona = datPersonaGetHeroPersona(personaIndex);
+            FUN_00175200(personaIndex);
+            for (slot = 0; slot < 8; slot++) {
+                if (persona->skills[slot] != 0) {
+                    found = 0;
+                    for (index = 0; index < count; index++) {
+                        if (pool->items[index].skillId == persona->skills[slot]) {
+                            other = datPersonaGetHeroPersona(pool->items[index].personaIndex);
+                            if ((FUN_00173660(persona, 1) & 0xff) > (FUN_00173660(other, 1) & 0xff)) {
+                                pool->items[index].skillId = persona->skills[slot];
+                                pool->items[index].personaIndex = personaIndex;
+                                pool->items[index].personaId = persona->id;
+                                if (FUN_0017b480(persona->skills[slot]) != 2) {
+                                    switch (FUN_0017b500(1, persona->skills[slot]) & 0xffff) {
+                                    case 1:
+                                        pool->items[index].spCost = 0;
+                                        pool->items[index].hpCost = FUN_0017b5b0(1, persona->skills[slot]);
+                                        break;
+                                    case 2:
+                                        pool->items[index].spCost = FUN_0017b5b0(1, persona->skills[slot]);
+                                        pool->items[index].hpCost = 0;
+                                        break;
+                                    }
+                                } else {
+                                    pool->items[index].spCost = 0;
+                                    pool->items[index].hpCost = 0;
+                                }
+                            }
+                            found = 1;
+                            break;
+                        }
+                    }
+                    if (found == 0) {
+                        pool->items[count].skillId = persona->skills[slot];
+                        pool->items[count].personaIndex = personaIndex;
+                        pool->items[count].personaId = persona->id;
+                        if (FUN_0017b480(persona->skills[slot]) != 2) {
+                            switch (FUN_0017b500(1, persona->skills[slot]) & 0xffff) {
+                            case 1:
+                                pool->items[index].spCost = 0;
+                                pool->items[index].hpCost = FUN_0017b5b0(1, persona->skills[slot]);
+                                break;
+                            case 2:
+                                pool->items[index].spCost = FUN_0017b5b0(1, persona->skills[slot]);
+                                pool->items[index].hpCost = 0;
+                                break;
+                            }
+                        } else {
+                            pool->items[index].spCost = 0;
+                            pool->items[index].hpCost = 0;
+                        }
+                        count++;
+                    }
+                }
+            }
+        }
+    }
+    pool->itemCount = count;
+    for (index = 0; index < pool->itemCount; index++) {
+        current = pool->items[index];
+        for (slot = index + 1; slot < pool->itemCount; slot++) {
+            candidate = pool->items[slot];
+            if (candidate.skillId >= 0xc0 && candidate.skillId < 0x100) {
+                if (current.skillId >= 0xc0 && current.skillId < 0x100) {
+                    if (candidate.skillId < current.skillId) {
+                        pool->items[index] = candidate;
+                        pool->items[slot] = current;
+                        current = candidate;
+                    }
+                } else {
+                    pool->items[index] = candidate;
+                    pool->items[slot] = current;
+                    current = candidate;
+                }
+            } else if ((current.skillId < 0xc0 || current.skillId > 0xff) && current.skillId > candidate.skillId) {
+                pool->items[index] = candidate;
+                pool->items[slot] = current;
+                current = candidate;
+            }
+        }
+    }
+    FUN_00175200(priorPersona);
+}
+#pragma pop
+
+/* Skill list draw (record 4 of the party status page): the cursor bar, five visible skills with their type icon, name and HP/SP
+ * cost (the selected row in the bright font), the selected skill's description and the scroll bar. */
+/* measured: opt_loop_invariants hoists the row positions as retail (721 -> 672 words, 489 -> 165 edits); opt_lifetimes 165 -> 51
+ * (-> 0 with the cursor block reading through the position pointer). */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_0015CE50
+void FUN_0015CE50(CampSystemPosition position, f32 depth, CampSkillEntryPool* pool, u32 alpha)
+{
+    /* Retail passes the unset s5 as the sprite parent, which the draw API ignores. */
+    MaestroRenderNode* inheritedParent;
+    char text[256];
+    u32 shade;
+    s32 row;
+
+    shade = 0xff - alpha;
+    if (pool->itemCount != 0) {
+        /* position is address-taken: retail stores the a0 pair to its home slot and reloads it here and after the loop rather
+         * than reusing the entry value (direct reads let b210 load position.y once for the cursor block and the loop). */
+        const CampSystemPosition* origin = &position;
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 6, 2.0f + origin->x,
+                      6.0f + origin->y + (f32)(pool->selectedItem * 26), alpha, depth);
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 7, (f32)0x13d + origin->x,
+                      6.0f + origin->y + (f32)(pool->selectedItem * 26), alpha, depth);
+    }
+    for (row = 0; row < 5; row++) {
+        s32 item = row + pool->firstVisibleItem;
+        s32 rowY;
+        s32 cost;
+        s32 drewHundreds;
+        MaestroBlobNode* atlas;
+
+        if (item >= pool->itemCount) {
+            break;
+        }
+        if (row == pool->selectedItem) {
+            atlas = gCampResources[0];
+            rowY = row * 26;
+            func_001159f0(inheritedParent, atlas, FUN_0017d2e0((u16)pool->items[item].skillId) + 0x20,
+                          15.0f + position.x, 2.0f + position.y + (f32)rowY, alpha, depth);
+            sprintf(text, sCampHpNameFormat, FUN_0030bb40(pool->items[pool->firstVisibleItem + row].skillId));
+            frFontDrawTextEffect((s32)(55.0f + (s32)position.x), (s32)(14.0f + (1.0f + (s32)position.y + rowY)), depth,
+                                 shade | 0xffffff00u, 6, 1, text, 0x10, 0x78);
+            cost = pool->items[pool->firstVisibleItem + row].spCost;
+            if (cost == 0) {
+                cost = pool->items[pool->firstVisibleItem + row].hpCost;
+            }
+            if (cost == 0) {
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x11, 249.0f + position.x, 19.0f + position.y + (f32)rowY,
+                              alpha, depth);
+            } else {
+                drewHundreds = 0;
+                if (cost >= 100) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), cost / 100 + 11, 240.0f + position.x,
+                                  16.0f + position.y + (f32)rowY, alpha, depth);
+                    drewHundreds = 1;
+                    cost %= 100;
+                }
+                if (cost >= 10 || drewHundreds != 0) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(1), cost / 10 + 11, 256.0f + position.x,
+                                  16.0f + position.y + (f32)rowY, alpha, depth);
+                    cost %= 10;
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(1), cost + 11, 272.0f + position.x,
+                              16.0f + position.y + (f32)rowY, alpha, depth);
+                if (pool->items[pool->firstVisibleItem + row].spCost != 0) {
+                    func_001159f0(inheritedParent, gCampScreenSprites[0], 4, 288.0f + position.x,
+                                  17.0f + position.y + (f32)rowY, alpha, depth);
+                } else if (pool->items[pool->firstVisibleItem + row].hpCost != 0) {
+                    func_001159f0(inheritedParent, gCampScreenSprites[0], 2, 288.0f + position.x,
+                                  17.0f + position.y + (f32)rowY, alpha, depth);
+                }
+            }
+        } else {
+            atlas = gCampResources[0];
+            rowY = row * 26;
+            func_00115bc0(inheritedParent, atlas, FUN_0017d2e0((u16)pool->items[item].skillId) + 0x2f,
+                          15.0f + position.x, 2.0f + position.y + (f32)rowY, alpha, 0x20, 0x43, 0x78, depth);
+            sprintf(text, sCampHpNameFormat, FUN_0030bb40(pool->items[pool->firstVisibleItem + row].skillId));
+            frFontDrawTextEffect((s32)(55.0f + (s32)position.x), (s32)(14.0f + (1.0f + (s32)position.y + rowY)), depth,
+                                 shade | 0xffffff00u, 10, 1, text, 0x10, 0x78);
+            cost = pool->items[pool->firstVisibleItem + row].spCost;
+            if (cost == 0) {
+                cost = pool->items[pool->firstVisibleItem + row].hpCost;
+            }
+            if (cost == 0) {
+                func_001159f0(inheritedParent, gCampScreenSprites[0], 0x10, 249.0f + position.x, 19.0f + position.y + (f32)rowY,
+                              alpha, depth);
+            } else {
+                drewHundreds = 0;
+                if (cost >= 100) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), cost / 100 + 11, 240.0f + position.x,
+                                  16.0f + position.y + (f32)rowY, alpha, depth);
+                    drewHundreds = 1;
+                    cost %= 100;
+                }
+                if (cost >= 10 || drewHundreds != 0) {
+                    func_001159f0(inheritedParent, H_Maestro_001120a0(2), cost / 10 + 11, 256.0f + position.x,
+                                  16.0f + position.y + (f32)rowY, alpha, depth);
+                    cost %= 10;
+                }
+                func_001159f0(inheritedParent, H_Maestro_001120a0(2), cost + 11, 272.0f + position.x,
+                              16.0f + position.y + (f32)rowY, alpha, depth);
+                if (pool->items[pool->firstVisibleItem + row].spCost != 0) {
+                    func_001159f0(inheritedParent, gCampScreenSprites[0], 5, 288.0f + position.x,
+                                  17.0f + position.y + (f32)rowY, alpha, depth);
+                } else if (pool->items[pool->firstVisibleItem + row].hpCost != 0) {
+                    func_001159f0(inheritedParent, gCampScreenSprites[0], 3, 288.0f + position.x,
+                                  17.0f + position.y + (f32)rowY, alpha, depth);
+                }
+            }
+        }
+    }
+    if (pool->items[pool->firstVisibleItem + pool->selectedItem].skillId != 0) {
+        FUN_003c7e20((s32)(54.0f + position.x), (s32)(((210.0f + position.y) - 30.0f) - 20.0f), depth, 0xffffffffu, 1,
+                     10, 3, pool->items[pool->firstVisibleItem + pool->selectedItem].skillId);
+    }
+    if (pool->itemCount != 0) {
+        f32 barX = (588.0f + position.x) - 247.0f;
+        s32 hidden;
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 8, barX, (30.0f + position.y) - 24.0f, alpha, depth);
+        hidden = pool->itemCount - 5;
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0xd, barX,
+                      (34.0f + position.y + (f32)(hidden > 0 ? pool->firstVisibleItem * 89 / hidden : 0)) - 24.0f,
+                      alpha, depth);
+    }
+}
+#pragma pop
+
+// FUN_0015D8E0
+void FUN_0015D8E0(CampSystemPosition position, f32 drawContext, u32 alpha)
+{
+    MaestroRenderNode *object;
+    f32 x;
+    f32 y;
+    f32 yBase;
+
+    yBase = position.y;
+    object = campD8MakeSprite(NULL, gCampScreenSprites[0], 0x0c);
+    object->depth = drawContext;
+    x = 218.0f + position.x;
+    object->x = x + (f32)DAT_007cdf8c;
+    y = 382.0f;
+    y = y + yBase;
+    object->y = y;
+    object->alphaCutoff = alpha;
+    campD8SetSprite(object, 1);
+    campD8SubmitSprite(object);
+
+    if (DAT_007cdf8c < -200) {
+        object = campD8MakeSprite(NULL, gCampScreenSprites[0], 0x0c);
+        object->depth = drawContext;
+        object->x = x + (f32)DAT_007cdf8c + 640.0f;
+        object->y = y;
+        object->alphaCutoff = alpha;
+        campD8SetSprite(object, 1);
+        campD8SubmitSprite(object);
+    }
+
+    DAT_007cdf8c = DAT_007cdf8c - 1;
+    if ((f32)DAT_007cdf8c < -640.0f) {
+        DAT_007cdf8c += 640.0f;
+    }
+}
+// FUN_0015DA70
+void FUN_0015DA70(CampSystemDrawWork* work)
+{
+    enum { RECORDS_PER_ROW = 10 };
+    CampPair titleStart;
+    CampPair position;
+    CampPair rightArrowStart;
+    CampPair leftArrowStart;
+    CampPair rowLabelStart;
+    CampPair fourthDetailStart;
+    CampPair thirdDetailStart;
+    CampPair secondDetailStart;
+    CampPair firstDetailStart;
+    CampPair captionStart;
+    CampPair keyHelpStart;
+    CampDrawRecord* rowItems;
+    s32 row;
+    s32 index;
+    f32 rowY;
+
+    position.x = 29.0f;
+    position.y = 22.0f;
+    titleStart = position;
+    titleStart.x += 50.0f;
+    func_0018bc10(&work->records[1], 0, 2, 1, titleStart, position, 0, 0, 100.0f, 6, 13);
+    position.x = 0.0f;
+    position.y = 0.0f;
+    func_0018bc10(&work->records[0], 0, 2, 1, position, position, 0, 0, 100.0f, 6, 13);
+    work->records[2].active = 0;
+    position.x = (f32)0x1bf;
+    position.y = (f32)0x19b;
+    keyHelpStart = position;
+    keyHelpStart.x += 50.0f;
+    func_0018bc10(&work->records[3], 0, 2, 1, keyHelpStart, position, 0, 0, 100.0f, 6, 13);
+    position.x = 247.0f;
+    position.y = 24.0f;
+    captionStart = position;
+    captionStart.x -= 50.0f;
+    func_0018bc10(&work->records[4], 0, 2, 1, captionStart, position, 0, 0, 100.0f, 8, 13);
+    for (row = 0; row < 4; row++) {
+        if (row < work->partyCount) {
+            rowY = 42.0f + (f32)(row * 85);
+            position.x = 65.0f;
+            position.y = 8.0f + rowY;
+            firstDetailStart = position;
+            firstDetailStart.x -= 50.0f;
+            func_0018bc10(&work->records[(row + 1) * RECORDS_PER_ROW], 0, 2, 1, firstDetailStart, position, 0, 0, 100.0f, 6, 13);
+            position.x = 65.0f;
+            position.y = 31.0f + rowY;
+            secondDetailStart = position;
+            secondDetailStart.x -= 50.0f;
+            index = row * RECORDS_PER_ROW;
+            func_0018bc10(&work->records[index + 11], 0, 2, 1, secondDetailStart, position, 0, 0, 100.0f, 6, 13);
+            position.x = 65.0f;
+            position.y = 45.0f + rowY;
+            thirdDetailStart = position;
+            thirdDetailStart.x -= 50.0f;
+            func_0018bc10(&work->records[index + 12], 0, 2, 1, thirdDetailStart, position, 0, 0, 100.0f, 6, 13);
+            position.x = 65.0f;
+            position.y = 64.0f + rowY;
+            fourthDetailStart = position;
+            fourthDetailStart.x -= 50.0f;
+            func_0018bc10(&work->records[index + 13], 0, 2, 1, fourthDetailStart, position, 0, 0, 100.0f, 6, 13);
+            position.x = 14.0f;
+            position.y = 2.0f + rowY;
+            rowLabelStart = position;
+            rowLabelStart.x -= 50.0f;
+            func_0018bc10(&work->records[index + 14], 0, 2, 1, rowLabelStart, position, 0, 0, 100.0f, 3, 10);
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[15].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[16].active = 0;
+        } else {
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[10].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[11].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[12].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[13].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[14].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[15].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[16].active = 0;
+        }
+    }
+    position.x = 17.0f;
+    position.y = (f32)0x19f;
+    leftArrowStart = position;
+    leftArrowStart.x -= 50.0f;
+    func_0018bc10(&work->records[50], 0, 2, 1, leftArrowStart, position, 0, 0, 100.0f, 8, 13);
+    work->records[51].active = 0;
+    position.x = 488.0f;
+    position.y = (f32)0x19f;
+    rightArrowStart = position;
+    rightArrowStart.x -= 50.0f;
+    func_0018bc10(&work->records[52], 0, 2, 1, rightArrowStart, position, 0, 0, 100.0f, 8, 13);
+}
+
+// FUN_0015E150
+void FUN_0015E150(CampSystemDrawWork* work)
+{
+    enum { RECORDS_PER_ROW = 10 };
+    CampDrawRecord* rowItems;
+    CampPair start;
+    CampPair position;
+    s32 row;
+    s32 index;
+    f32 rowY;
+
+    position.x = 29.0f;
+    position.y = 22.0f;
+    func_0018bc10(&work->records[1], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 0.0f;
+    position.y = 0.0f;
+    func_0018bc10(&work->records[0], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    work->records[2].active = 0;
+    position.x = 447.0f;
+    position.y = 411.0f;
+    func_0018bc10(&work->records[3], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 247.0f;
+    position.y = 24.0f;
+    func_0018bc10(&work->records[4], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    for (row = 0; row < 4; row++) {
+        if (row < work->partyCount) {
+            rowY = 42.0f + (f32)(row * 85);
+            position.x = 65.0f;
+            position.y = 8.0f + rowY;
+            func_0018bc10(&work->records[(row + 1) * RECORDS_PER_ROW], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 31.0f + rowY;
+            index = row * RECORDS_PER_ROW;
+            func_0018bc10(&work->records[index + 11], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 45.0f + rowY;
+            func_0018bc10(&work->records[index + 12], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 64.0f + rowY;
+            func_0018bc10(&work->records[index + 13], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+            position.x = 14.0f;
+            position.y = 2.0f + rowY;
+            func_0018bc10(&work->records[index + 14], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+            /* Re-form the row address for each active flag, as at 0015e550. */
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[15].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[16].active = 0;
+        } else {
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[10].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[11].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[12].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[13].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[14].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[15].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[16].active = 0;
+        }
+    }
+    position.x = 17.0f;
+    position.y = 415.0f;
+    func_0018bc10(&work->records[50], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    work->records[51].active = 0;
+    position.x = 488.0f;
+    position.y = 415.0f;
+    start = position;
+    position.x += 50.0f;
+    func_0018bc10(&work->records[52], 0, 2, 2, start, position, 0, 0, 100.0f, 0, 10);
+}
+
+// FUN_0015E6E0
+void FUN_0015E6E0(CampSystemDrawWork* work)
+{
+    enum { RECORDS_PER_ROW = 10, SELECT_ALL_PARTY = -2 };
+    CampPair titleStart;
+    CampPair position;
+    CampPair rowLabelStart;
+    CampPair fourthDetailStart;
+    CampPair thirdDetailStart;
+    CampPair secondDetailStart;
+    CampPair firstDetailStart;
+    CampPair selectionStart;
+    CampPair start;
+    CampDrawRecord* rowItems;
+    s32 row;
+    s32 index;
+    f32 rowY;
+    f32 slide;
+
+    position.x = 29.0f;
+    position.y = 22.0f;
+    titleStart = position;
+    position.x += 50.0f;
+    func_0018bc10(&work->records[1], 0, 2, 2, titleStart, position, 0, 0, 100.0f, 3, 10);
+    position.x = 77.0f;
+    position.y = 22.0f;
+    start = position;
+    start.x -= 50.0f;
+    func_0018bc10(&work->records[2], 0, 2, 1, start, position, 0, 0, 100.0f, 3, 10);
+    start.x = 447.0f;
+    start.y = 411.0f;
+    position.x = 504.0f;
+    position.y = 402.0f;
+    func_0018bc10(&work->records[3], 0, 2, 0, start, position, 0, 0, 100.0f, 3, 7);
+    start.x = 247.0f;
+    start.y = 24.0f;
+    position = start;
+    position.x += 33.0f;
+    func_0018bc10(&work->records[4], 0, 2, 0, start, position, 0, 0, 100.0f, 0, 10);
+    for (row = 0; row < 4; row++) {
+        if (row < work->partyCount) {
+            rowY = 42.0f + (f32)(row * 85);
+            if (row == work->cursor || work->cursor == SELECT_ALL_PARTY) {
+                slide = 48.0f;
+                position.x = 14.0f;
+                position.y = 2.0f + rowY;
+                selectionStart = position;
+                position.x += slide;
+                func_0018bc10(&work->records[row * RECORDS_PER_ROW + 16], 0, 2, 1, selectionStart, position, 0, 0, 100.0f, 0, 10);
+            } else {
+                slide = 27.0f;
+                rowItems = work->records + row * RECORDS_PER_ROW;
+                rowItems[16].active = 0;
+            }
+            position.x = 65.0f;
+            position.y = 8.0f + rowY;
+            firstDetailStart = position;
+            position.x += slide;
+            func_0018bc10(&work->records[(row + 1) * RECORDS_PER_ROW], 0, 2, 0, firstDetailStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 31.0f + rowY;
+            secondDetailStart = position;
+            position.x += slide;
+            index = row * RECORDS_PER_ROW;
+            func_0018bc10(&work->records[index + 11], 0, 2, 0, secondDetailStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 45.0f + rowY;
+            thirdDetailStart = position;
+            position.x += slide;
+            func_0018bc10(&work->records[index + 12], 0, 2, 0, thirdDetailStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 64.0f + rowY;
+            fourthDetailStart = position;
+            position.x += slide;
+            func_0018bc10(&work->records[index + 13], 0, 2, 0, fourthDetailStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 14.0f;
+            position.y = 2.0f + rowY;
+            rowLabelStart = position;
+            position.x += slide;
+            func_0018bc10(&work->records[index + 14], 0, 2, 0, rowLabelStart, position, 0, 0, 100.0f, 0, 10);
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[15].active = 0;
+        } else {
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[10].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[11].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[12].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[13].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[14].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[15].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[16].active = 0;
+        }
+    }
+    position.x = 17.0f;
+    position.y = 415.0f;
+    func_0018bc10(&work->records[50], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 17.0f;
+    position.y = 415.0f;
+    func_0018bc10(&work->records[51], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 488.0f;
+    position.y = 415.0f;
+    func_0018bc10(&work->records[52], 0, 2, 0, position, position, 0, 0, 100.0f, 0, 10);
+}
+
+/* Snapshot the current title and detail positions and retain draw depth at each call. */
+#pragma push
+#pragma opt_propagation off
+#pragma opt_pulloutconstants off
+// FUN_0015EE40
+void FUN_0015EE40(CampSystemDrawWork* work, s32 targetSlot)
+{
+    enum { ROW_STRIDE = 10, FIRST_DETAIL_SLOT = 10, TITLE_SLOT = 16 };
+    s32 row;
+    f32 rowY;
+    f32 slideX;
+    f32 titleY;
+    CampPair fromTitle;
+    CampPair to;
+    CampPair fromFifth;
+    CampPair fromFourth;
+    CampPair fromThird;
+    CampPair fromSecond;
+    CampPair fromFirst;
+    CampPair fromLabel;
+    CampDrawRecord* drawItems;
+    CampDrawRecord* slot;
+    CampDrawRecord* rowItems;
+
+    for (row = 0; row < 4; row++) {
+        if (row < work->partyCount) {
+            rowY = 42.0f + (f32)(row * 85);
+            if (row == work->cursor) {
+                slideX = 48.0f;
+                to.x = 14.0f;
+                titleY = 2.0f + rowY;
+                to.y = titleY;
+                fromTitle = to;
+                fromTitle.x += 27.0f;
+                to.x += slideX;
+                func_0018bc10(&work->records[row * ROW_STRIDE + TITLE_SLOT], 0, 2, 1, fromTitle, to, 0, 0, 100.0f, 0, 2);
+            } else if (row == targetSlot) {
+                slideX = 27.0f;
+                drawItems = work->records;
+                rowItems = &drawItems[row * ROW_STRIDE];
+                slot = &rowItems[TITLE_SLOT];
+                {
+                    f32 x = slot->position.x;
+                    f32 y = slot->position.y;
+                    fromLabel.x = x;
+                    fromLabel.y = y;
+                }
+                to.x = 14.0f;
+                titleY = 2.0f + rowY;
+                to.y = titleY;
+                to.x += slideX;
+                func_0018bc10(&drawItems[row * ROW_STRIDE + TITLE_SLOT], 0, 2, 2, fromLabel, to, 0, 0, 100.0f, 0, 2);
+            } else {
+                continue;
+            }
+
+            drawItems = work->records;
+            rowItems = &drawItems[row * ROW_STRIDE];
+            slot = &rowItems[FIRST_DETAIL_SLOT];
+            {
+                f32 x = slot->position.x;
+                f32 y = slot->position.y;
+                fromFirst.x = x;
+                fromFirst.y = y;
+            }
+            to.x = 65.0f;
+            to.y = 8.0f + rowY;
+            to.x += slideX;
+            func_0018bc10(&drawItems[row * ROW_STRIDE + FIRST_DETAIL_SLOT], 0, 2, 0, fromFirst, to, 0, 0, 100.0f, 0, 2);
+            drawItems = work->records;
+            rowItems = &drawItems[row * ROW_STRIDE];
+            slot = &rowItems[11];
+            {
+                f32 x = slot->position.x;
+                f32 y = slot->position.y;
+                fromSecond.x = x;
+                fromSecond.y = y;
+            }
+            to.x = 65.0f;
+            to.y = 31.0f + rowY;
+            to.x += slideX;
+            func_0018bc10(&drawItems[row * ROW_STRIDE + 11], 0, 2, 0, fromSecond, to, 0, 0, 100.0f, 0, 2);
+            drawItems = work->records;
+            rowItems = &drawItems[row * ROW_STRIDE];
+            slot = &rowItems[12];
+            {
+                f32 x = slot->position.x;
+                f32 y = slot->position.y;
+                fromThird.x = x;
+                fromThird.y = y;
+            }
+            to.x = 65.0f;
+            to.y = 45.0f + rowY;
+            to.x += slideX;
+            func_0018bc10(&drawItems[row * ROW_STRIDE + 12], 0, 2, 0, fromThird, to, 0, 0, 100.0f, 0, 2);
+            drawItems = work->records;
+            rowItems = &drawItems[row * ROW_STRIDE];
+            slot = &rowItems[13];
+            {
+                f32 x = slot->position.x;
+                f32 y = slot->position.y;
+                fromFourth.x = x;
+                fromFourth.y = y;
+            }
+            to.x = 65.0f;
+            to.y = 64.0f + rowY;
+            to.x += slideX;
+            func_0018bc10(&drawItems[row * ROW_STRIDE + 13], 0, 2, 0, fromFourth, to, 0, 0, 100.0f, 0, 2);
+            drawItems = work->records;
+            rowItems = &drawItems[row * ROW_STRIDE];
+            slot = &rowItems[14];
+            {
+                f32 x = slot->position.x;
+                f32 y = slot->position.y;
+                fromFifth.x = x;
+                fromFifth.y = y;
+            }
+            to.x = 14.0f;
+            to.y = titleY;
+            to.x += slideX;
+            func_0018bc10(&drawItems[row * ROW_STRIDE + 14], 0, 2, 0, fromFifth, to, 0, 0, 100.0f, 0, 2);
+        }
+    }
+}
+#pragma pop
+
+// FUN_0015F320
+void FUN_0015F320(CampSystemDrawWork* work)
+{
+    enum { RECORDS_PER_ROW = 10, SELECT_ALL_PARTY = -2 };
+    CampPair titleStart;
+    CampPair position;
+    CampPair rowLabelStart;
+    CampPair fourthDetailStart;
+    CampPair thirdDetailStart;
+    CampPair secondDetailStart;
+    CampPair firstDetailStart;
+    CampPair selectionStart;
+    CampPair start;
+    CampDrawRecord* rowItems;
+    s32 row;
+    s32 index;
+    f32 rowY;
+    f32 slide;
+
+    position.x = 29.0f;
+    position.y = 22.0f;
+    titleStart = position;
+    titleStart.x += 50.0f;
+    func_0018bc10(&work->records[1], 0, 2, 1, titleStart, position, 0, 0, 100.0f, 0, 10);
+    position.x = 77.0f;
+    position.y = 22.0f;
+    start = position;
+    position.x -= 50.0f;
+    func_0018bc10(&work->records[2], 0, 2, 2, start, position, 0, 0, 100.0f, 0, 10);
+    position.x = 447.0f;
+    position.y = 411.0f;
+    start.x = 504.0f;
+    start.y = 402.0f;
+    func_0018bc10(&work->records[3], 0, 2, 0, start, position, 0, 0, 100.0f, 3, 7);
+    start.x = 280.0f;
+    start.y = 24.0f;
+    position = start;
+    position.x -= 33.0f;
+    func_0018bc10(&work->records[4], 0, 2, 0, start, position, 0, 0, 100.0f, 0, 10);
+    for (row = 0; row < 4; row++) {
+        if (row < work->partyCount) {
+            rowY = 42.0f + (f32)(row * 85);
+            if (row == work->cursor || work->cursor == SELECT_ALL_PARTY) {
+                slide = 48.0f;
+                position.x = 14.0f;
+                position.y = 2.0f + rowY;
+                selectionStart = position;
+                selectionStart.x += slide;
+                func_0018bc10(&work->records[row * RECORDS_PER_ROW + 16], 0, 2, 2, selectionStart, position, 0, 0, 100.0f, 0, 10);
+            } else {
+                slide = 27.0f;
+                rowItems = work->records + row * RECORDS_PER_ROW;
+                rowItems[16].active = 0;
+            }
+            position.x = 65.0f;
+            position.y = 8.0f + rowY;
+            firstDetailStart = position;
+            firstDetailStart.x += slide;
+            func_0018bc10(&work->records[(row + 1) * RECORDS_PER_ROW], 0, 2, 0, firstDetailStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 31.0f + rowY;
+            secondDetailStart = position;
+            secondDetailStart.x += slide;
+            index = row * RECORDS_PER_ROW;
+            func_0018bc10(&work->records[index + 11], 0, 2, 0, secondDetailStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 45.0f + rowY;
+            thirdDetailStart = position;
+            thirdDetailStart.x += slide;
+            func_0018bc10(&work->records[index + 12], 0, 2, 0, thirdDetailStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 65.0f;
+            position.y = 64.0f + rowY;
+            fourthDetailStart = position;
+            fourthDetailStart.x += slide;
+            func_0018bc10(&work->records[index + 13], 0, 2, 0, fourthDetailStart, position, 0, 0, 100.0f, 0, 10);
+            position.x = 14.0f;
+            position.y = 2.0f + rowY;
+            rowLabelStart = position;
+            rowLabelStart.x += slide;
+            func_0018bc10(&work->records[index + 14], 0, 2, 0, rowLabelStart, position, 0, 0, 100.0f, 0, 10);
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[15].active = 0;
+        } else {
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[10].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[11].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[12].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[13].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[14].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[15].active = 0;
+            rowItems = work->records + row * RECORDS_PER_ROW;
+            rowItems[16].active = 0;
+        }
+    }
+    position.x = 17.0f;
+    position.y = 415.0f;
+    func_0018bc10(&work->records[50], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 17.0f;
+    position.y = 415.0f;
+    func_0018bc10(&work->records[51], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
+    position.x = 488.0f;
+    position.y = 415.0f;
+    func_0018bc10(&work->records[52], 0, 2, 0, position, position, 0, 0, 100.0f, 0, 10);
+}
+
+/* Party status draw callback: records 0-4 frame the skill list, records 10..46 are four columns of member name, HP, SP,
+ * level and status icon (the tens digit minus one picks the party slot), 50..52 the footer hints. */
+// FUN_0015FA90
+void FUN_0015FA90(CampDrawRecord* record, s32 index, CampSystemDrawWork* work)
+{
+    /* Retail passes the unset s0 as the sprite parent, which the draw API ignores; case 3 builds its sprite in it. */
+    MaestroRenderNode* inheritedParent;
+    char text[256];
+
+    switch (index) {
+    case 1:
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0, record->position.x, record->position.y, record->alpha, record->depth);
+        break;
+    case 2:
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 1, record->position.x, record->position.y, record->alpha, record->depth);
+        break;
+    case 3:
+        inheritedParent = campD8MakeSprite(NULL, gCampScreenSprites[0], 0xe);
+        inheritedParent->depth = record->depth;
+        inheritedParent->x = record->position.x;
+        inheritedParent->y = record->position.y;
+        inheritedParent->alphaCutoff = record->alpha;
+        inheritedParent->angle = -45.0f;
+        campD8SetSprite(inheritedParent, 1);
+        campD8SubmitSprite(inheritedParent);
+        break;
+    case 4:
+        FUN_0015CE50(record->position, record->depth, work->entryPool, record->alpha);
+        break;
+    case 0:
+        FUN_0015D8E0(record->position, record->depth, record->alpha);
+        break;
+    case 10:
+    case 20:
+    case 30:
+    case 40: {
+        s32 inverse = 0xff - record->alpha;
+        sprintf(text, sCampHpNameFormat, func_00177790(work->partyIds[(index - 10) / 10]));
+        frFontDrawTextEffect((s32)record->position.x, (s32)(3.0f + (s32)record->position.y), record->depth, inverse | 0xffffff00U, 10, 1,
+                             text, 0x10, 0x78);
+        break;
+    }
+    case 11:
+    case 21:
+    case 31:
+    case 41: {
+        s32 slot = (index - 11) / 10;
+        s32 remaining;
+        s32 drewHundreds;
+        s32 pcId;
+        s32 fill;
+
+        remaining = datGetHp(work->partyIds[slot]);
+        drewHundreds = 0;
+        if (remaining >= 100) {
+            drewHundreds = 1;
+            func_00115ad0(inheritedParent, H_Maestro_001120a0(2), remaining / 100 + 11, record->position.x, record->position.y, 0x27,
+                          record->alpha, record->depth);
+            remaining %= 100;
+        }
+        if (remaining >= 10 || drewHundreds != 0) {
+            func_00115ad0(inheritedParent, H_Maestro_001120a0(2), remaining / 10 + 11, 16.0f + record->position.x, record->position.y,
+                          0x27, record->alpha, record->depth);
+            remaining %= 10;
+        }
+        func_00115ad0(inheritedParent, H_Maestro_001120a0(2), remaining % 10 + 11, 32.0f + record->position.x, record->position.y, 0x27,
+                      record->alpha, record->depth);
+        pcId = work->partyIds[slot];
+        fill = 76 - datGetHp(pcId) * 76 / datGetMaxHp(pcId);
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 0xd, 50.0f + record->position.x, 2.0f + record->position.y, record->alpha,
+                      record->depth);
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 0xb, 55.0f + record->position.x, (2.0f + record->position.y) - 1.0f,
+                      record->alpha, record->depth);
+        if (fill != 0) {
+            f32 gaugeX = (56.0f + record->position.x) + (f32)(76 - fill);
+            func_00113a30(record->depth - 1.0f, 0xffffff00U, gaugeX, (2.0f + record->position.y) - 1.0f, fill, 10);
+        }
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 9, 55.0f + record->position.x, (2.0f + record->position.y) - 1.0f,
+                      record->alpha, record->depth);
+        break;
+    }
+    case 12:
+    case 22:
+    case 32:
+    case 42: {
+        s32 slot = (index - 12) / 10;
+        s32 drewHundreds;
+        s32 remaining;
+        s32 pcId;
+        s32 fill;
+
+        remaining = datGetSp(work->partyIds[slot]);
+        drewHundreds = 0;
+        if (remaining >= 100) {
+            drewHundreds = 1;
+            func_00115ad0(inheritedParent, H_Maestro_001120a0(2), remaining / 100 + 11, record->position.x, record->position.y, 0x27,
+                          record->alpha, record->depth);
+            remaining %= 100;
+        }
+        if (remaining >= 10 || drewHundreds != 0) {
+            func_00115ad0(inheritedParent, H_Maestro_001120a0(2), remaining / 10 + 11, 16.0f + record->position.x, record->position.y,
+                          0x27, record->alpha, record->depth);
+            remaining %= 10;
+        }
+        func_00115ad0(inheritedParent, H_Maestro_001120a0(2), remaining % 10 + 11, 32.0f + record->position.x, record->position.y, 0x27,
+                      record->alpha, record->depth);
+        pcId = work->partyIds[slot];
+        fill = 76 - datGetSp(pcId) * 76 / func_0016c670(pcId);
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 0xd, 50.0f + record->position.x, 2.0f + record->position.y, record->alpha,
+                      record->depth);
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 0xc, 55.0f + record->position.x, (2.0f + record->position.y) - 1.0f,
+                      record->alpha, record->depth);
+        if (fill != 0) {
+            f32 gaugeX = (56.0f + record->position.x) + (f32)(76 - fill);
+            func_00113a30(record->depth - 1.0f, 0xffffff00U, gaugeX, (2.0f + record->position.y) - 1.0f, fill, 10);
+        }
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 0xa, 55.0f + record->position.x, (2.0f + record->position.y) - 1.0f,
+                      record->alpha, record->depth);
+        break;
+    }
+    case 13:
+    case 23:
+    case 33:
+    case 43: {
+        /* retail takes the level column from index - 12 (same slot for 13/23/33/43) */
+        s32 slot = (index - 12) / 10;
+        s32 remaining;
+        s32 frame;
+
+        remaining = datGetLevel(work->partyIds[slot]);
+        if (remaining >= 10) {
+            func_00115ad0(inheritedParent, H_Maestro_001120a0(2), remaining / 10 + 11, record->position.x, record->position.y, 0x27,
+                          record->alpha, record->depth);
+            remaining %= 10;
+        }
+        func_00115ad0(inheritedParent, H_Maestro_001120a0(2), remaining % 10 + 11, 16.0f + record->position.x, record->position.y, 0x27,
+                      record->alpha, record->depth);
+        if (datGetBadStatusNoDown(work->partyIds[slot]) & 0x80000) {
+            frame = 0xe;
+        } else if (datGetBadStatusNoDown(work->partyIds[slot]) & 0x80) {
+            frame = 0xf;
+        } else {
+            switch (datGetPhysicalCondition(work->partyIds[slot])) {
+            case 3:
+                frame = 2;
+                break;
+            case 4:
+                frame = 0;
+                break;
+            case 5:
+                frame = 1;
+                break;
+            default:
+                frame = -1;
+                break;
+            }
+        }
+        if (frame != -1) {
+            func_001159f0(inheritedParent, gCampScreenSprites[1], frame, 44.0f + record->position.x, record->position.y - 6.0f, record->alpha,
+                          record->depth);
+        }
+        break;
+    }
+    case 14:
+    case 24:
+    case 34:
+    case 44:
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 3, record->position.x, record->position.y, record->alpha, record->depth);
+        break;
+    case 15:
+    case 25:
+    case 35:
+    case 45:
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 3, record->position.x, record->position.y, record->alpha, record->depth);
+        break;
+    case 16:
+    case 26:
+    case 36:
+    case 46:
+        func_001159f0(inheritedParent, gCampScreenSprites[1], 4, record->position.x, record->position.y, record->alpha, record->depth);
+        break;
+    case 50:
+        func_001159f0(inheritedParent, gCampScreenSprites[2], 0, record->position.x, record->position.y, record->alpha, record->depth);
+        func_001159f0(inheritedParent, gCampScreenSprites[2], 1, 16.0f + record->position.x, record->position.y, record->alpha, record->depth);
+        break;
+    case 51:
+        func_001159f0(inheritedParent, gCampScreenSprites[2], 0, record->position.x, record->position.y, record->alpha, record->depth);
+        func_001159f0(inheritedParent, gCampScreenSprites[2], 2, 16.0f + record->position.x, record->position.y, record->alpha, record->depth);
+        break;
+    case 52:
+        func_001159f0(inheritedParent, gCampResources[12], 3, record->position.x, record->position.y, record->alpha, record->depth);
+        func_001159f0(inheritedParent, gCampResources[12], 1, 73.0f + record->position.x, record->position.y, record->alpha,
+                      record->depth);
+        break;
+    }
+}
+
+void FUN_0015C520(CampSkillEntryPool* pool, s32 target);
+void FUN_0015C840(CampSkillEntryPool* pool);
+void FUN_0015DA70(CampSystemDrawWork* work);
+void FUN_0015FA90(CampDrawRecord* record, s32 index, CampSystemDrawWork* work);
+extern u32 K_FldEvent_IsCharNearHeroBeforeBtl(u32 charId);
+
+void* h_campSystemUpdateNewCampSkillDrawTask(KwlnTask* task);
+
+#ifdef NON_MATCHING
+/* The panel-slide overlay, slid in over frames 3..8 (state 1). Retail inlines it: the s16 parameter stays unextended in its register
+ * and is sign-extended at each of its three uses, which is why `fade` is passed in as a wide local, not kept as an s16 variable. */
+static inline void campSkillOverlayDraw(s16 fade, f32 x, f32 y)
+{
+    const RwTexture* texture;
+    MaestroRenderNode* sprite;
+
+    if (sCampPersonaControlTask == NULL) {
+        texture = NULL;
+    } else {
+        CampPersonaTextureControlWork* textureWork = sCampPersonaControlTask->workData;
+        if (textureWork->state == 3) {
+            texture = textureWork->archive;
+        } else {
+            texture = NULL;
+        }
+    }
+    if (texture != NULL) {
+        u32 opacity = 0xffU - fade;
+        u32 glow = opacity;
+        if (opacity >= 25) {
+            glow = 25;
+        }
+        func_00114450(102.0f, opacity | 0xffffff00u, glow | 0x4fa4ff00u,
+                      x, -87.0f + y, 640, 640, texture);
+    }
+    h_campNoopRootDrawCallback(0.0f, 0.0f, 102.0f, fade, 0);
+    sprite = campD8MakeSprite(NULL, gCampResources[2], 0);
+    sprite->depth = 101.0f;
+    sprite->x = 428.0f + x;
+    sprite->y = 27.0f + y;
+    sprite->alphaCutoff = fade;
+    sprite->xScale = 0;
+    sprite->yScale = 0;
+    campD8SetSprite(sprite, 1);
+    campD8SubmitSprite(sprite);
+}
+
+#endif
+
+#pragma push
+/* measured: edits 119 -> 41 against retail with propagation off (draw-loop addressing, per-call skill-id staging). */
+#pragma opt_propagation off
+// FUN_00160800
+void* h_campSystemUpdateNewCampSkillDrawTask(KwlnTask* task)
+{
+    CampSystemDrawWork* work = task->workData;
+    s32 frame;
+    u32 fileSize;
+
+    switch (work->state) {
+    case 0: {
+        s32 member;
+        const RwTexture* texture;
+        MaestroRenderNode* sprite;
+
+        DAT_007cdf8c = 0;
+        if (sCampPersonaControlTask == NULL) {
+            texture = NULL;
+        } else {
+            CampPersonaTextureControlWork* textureWork = sCampPersonaControlTask->workData;
+            if (textureWork->state == 3) {
+                texture = textureWork->archive;
+            } else {
+                texture = NULL;
+            }
+        }
+        if (texture != NULL) {
+            func_00114450(102.0f, 0xffffffffu, 0x4fa4ff19u, 0.0f, -87.0f, 640, 640, texture);
+        }
+        h_campNoopRootDrawCallback(0.0f, 0.0f, 102.0f, 0, 0);
+        sprite = campD8MakeSprite(NULL, gCampResources[2], 0);
+        sprite->depth = 101.0f;
+        sprite->x = 428.0f;
+        sprite->y = 27.0f;
+        sprite->alphaCutoff = 0;
+        sprite->xScale = 0;
+        sprite->yScale = 0;
+        campD8SetSprite(sprite, 1);
+        campD8SubmitSprite(sprite);
+        work->records = func_0018b6d0(60);
+        work->state = 1;
+        work->partyIds[0] = 1;
+        work->partyCount = 1;
+        for (member = 0; member < 3; member++) {
+            s32* idSlot;
+            s32 id;
+
+            if (datGetPartyId(member) == 0) {
+                break;
+            }
+            id = datGetPartyId(member);
+            idSlot = &work->partyIds[work->partyCount];
+            *idSlot = id;
+            work->partyCount++;
+        }
+        work->frame = 0;
+        break;
+    }
+    case 1:
+        frame = work->frame;
+        if (frame == 10) {
+            work->state = 2;
+        } else {
+            if (frame < 9) {
+                f32 x;
+                f32 y;
+                s32 fade;
+
+                if (frame < 3) {
+                    x = 0.0f;
+                    y = x;
+                    fade = 0;
+                } else {
+                    s32 elapsed = frame - 3;
+                    x = (f32)((elapsed * 400) / 5);
+                    y = 0.0f;
+                    fade = (elapsed * 255) / 5;
+                }
+                campSkillOverlayDraw(fade, x, y);
+                if (work->frame == 0) {
+                    CampRootDrawWork* root = sCampRootDrawTask->workData;
+                    h_campDrawRootMenuEntriesFadeOut(root, 100.0f);
+                    root->state = 9;
+                    root->frame = 0;
+                }
+                if (work->frame == 4) {
+                    h_campRequestMenuTransition(sCampPanelTransitionTask, 13);
+                    FUN_00122710(sCampKaniControlTask, 13);
+                }
+            }
+            work->frame++;
+        }
+        break;
+    case 2:
+        if (H_Cdvd_IsFileLoaded(work->cdvd) != 0) {
+            CampSkillEntryPool* pool;
+            s32 i;
+
+            work->archives[0] = func_00112420(H_Cdvd_ArchiveGetFile(work->cdvd, 0, &fileSize));
+            work->archives[1] = func_00112420(H_Cdvd_ArchiveGetFile(work->cdvd, 1, &fileSize));
+            work->archives[2] = func_00112420(H_Cdvd_ArchiveGetFile(work->cdvd, 2, &fileSize));
+            pool = RwCalloc(1, sizeof(*pool), 0x40000);
+            for (i = 0; i < 100; i++) {
+                CampSkillEntry* entry = &pool->items[i];
+                entry->skillId = 0;
+                entry->personaId = 0;
+            }
+            work->entryPool = pool;
+            FUN_0015C840(pool);
+            gCampScreenSprites[0] = work->archives[0];
+            gCampScreenSprites[1] = work->archives[1];
+            gCampScreenSprites[2] = work->archives[2];
+            work->state = 3;
+        }
+        break;
+    case 3:
+        if (H_Maestro_00111f30(&work->archives[0]->state) != 0 &&
+            H_Maestro_00111f30(&work->archives[1]->state) != 0 &&
+            H_Maestro_00111f30(&work->archives[2]->state) != 0) {
+            work->state = 4;
+        }
+        break;
+    case 4:
+        if (h_campRequestRootMenuTransition(sCampMenuTask, 13) != 0) {
+            FUN_0015DA70(work);
+            work->state = 5;
+        }
+        break;
+    case 5: {
+        s32 index;
+        s32 settled = 1;
+        for (index = 0; index < 60; index++) {
+            CampDrawRecord* records = work->records;
+            CampDrawRecord* item = &records[index];
+            if (item->active != 0) {
+                if (func_0018b700(item) != 0) {
+                    FUN_0015FA90(&work->records[index], index, work);
+                }
+                if (campDrawRecordAt(work->records, index)->progress != campDrawRecordAt(work->records, index)->target) {
+                    settled = 0;
+                }
+            }
+        }
+        if (settled != 0) {
+            work->state = 6;
+        }
+        break;
+    }
+    case 6: {
+        s32 index;
+        s32 settled = 1;
+        for (index = 0; index < 60; index++) {
+            CampDrawRecord* records = work->records;
+            CampDrawRecord* item = &records[index];
+            if (item->active != 0) {
+                if (func_0018b700(item) != 0) {
+                    FUN_0015FA90(&work->records[index], index, work);
+                }
+                if (campDrawRecordAt(work->records, index)->progress != campDrawRecordAt(work->records, index)->target) {
+                    settled = 0;
+                }
+            }
+        }
+        if (settled != 0) {
+            if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) != 0) {
+                sdkSndStartStream(0, 0, 0, 2);
+                FUN_0015E150(work);
+                work->state = 7;
+            } else if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CROSS) != 0) {
+                CampSkillEntryPool* pool = work->entryPool;
+                s32 selected = pool->selectedItem;
+                if (selected < pool->itemCount) {
+                    s32 index = selected + pool->firstVisibleItem;
+                    u32 skillId = pool->items[index].skillId;
+                    s16 priorPersona = gGlobalWork.heroPersona.equippedPersona;
+                    FUN_00175200((s16)pool->items[index].personaIndex);
+                    if (FUN_0017b480(skillId) != 2 && FUN_0017b660(1, skillId) == 0 &&
+                        dat0017b4e0(skillId) == 1) {
+                        sdkSndStartStream(0, 0, 0, 1);
+                        work->selectedKind = FUN_0017bb40(skillId);
+                        if (work->selectedKind != 3) {
+                            if (work->selectedKind == 0) {
+                                work->cursor = 0;
+                            } else {
+                                work->cursor = -2;
+                            }
+                            work->state = 8;
+                        }
+                    } else {
+                        sdkSndStartStream(0, 0, 0, 8);
+                    }
+                    FUN_00175200(priorPersona);
+                }
+            } else {
+                CampSkillEntryPool* pool = work->entryPool;
+                h_campUpdatePagedCursor(pool->itemCount, 5, &pool->firstVisibleItem, &pool->selectedItem);
+            }
+        }
+        break;
+    }
+    case 7: {
+        s32 index;
+        s32 settled = 1;
+        for (index = 0; index < 60; index++) {
+            CampDrawRecord* records = work->records;
+            CampDrawRecord* item = &records[index];
+            if (item->active != 0) {
+                if (func_0018b700(item) != 0) {
+                    FUN_0015FA90(&work->records[index], index, work);
+                }
+                if (campDrawRecordAt(work->records, index)->progress != campDrawRecordAt(work->records, index)->target) {
+                    settled = 0;
+                }
+            }
+        }
+        if (settled != 0) {
+            return KWLNTASK_STOP;
+        }
+        break;
+    }
+    case 8: {
+        s32 index;
+        for (index = 0; index < 60; index++) {
+            CampDrawRecord* records = work->records;
+            CampDrawRecord* item = &records[index];
+            if (item->active != 0) {
+                if (func_0018b700(item) != 0) {
+                    FUN_0015FA90(&work->records[index], index, work);
+                }
+            }
+        }
+        if (h_campRequestRootMenuTransition(sCampMenuTask, 14) != 0) {
+            FUN_0015E6E0(work);
+            work->state = 9;
+        }
+        break;
+    }
+    case 9: {
+        s32 index;
+        s32 settled = 1;
+        for (index = 0; index < 60; index++) {
+            CampDrawRecord* records = work->records;
+            CampDrawRecord* item = &records[index];
+            if (item->active != 0) {
+                if (func_0018b700(item) != 0) {
+                    FUN_0015FA90(&work->records[index], index, work);
+                }
+                if (campDrawRecordAt(work->records, index)->progress != campDrawRecordAt(work->records, index)->target) {
+                    settled = 0;
+                }
+            }
+        }
+        if (settled != 0) {
+            s32 available;
+            s32 oldCursor = work->cursor;
+            if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) != 0) {
+                sdkSndStartStream(0, 0, 0, 2);
+                work->state = 10;
+            } else if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CROSS) != 0) {
+                CampSkillEntryPool* pool = work->entryPool;
+                u32 skillId = pool->items[pool->selectedItem + pool->firstVisibleItem].skillId;
+                if (work->selectedKind == 0) {
+                    s32 member = work->partyIds[oldCursor];
+                    if (K_FldEvent_IsCharNearHeroBeforeBtl(member) != 0 &&
+                        FUN_0017bc20(1, member, (u16)skillId, 0) == 0) {
+                        sdkSndStartStream(1, 0, 3, 1);
+                        FUN_0015C520(work->entryPool, work->cursor);
+                        work->state = 10;
+                    } else {
+                        sdkSndStartStream(0, 0, 0, 8);
+                    }
+                } else {
+                    s32 memberIndex;
+
+                    available = 0;
+                    for (memberIndex = 0; memberIndex < work->partyCount; memberIndex++) {
+                        s32* idSlot = &work->partyIds[memberIndex];
+                        s32 member = *idSlot;
+                        if (K_FldEvent_IsCharNearHeroBeforeBtl(member) != 0 &&
+                            FUN_0017bc20(1, member, (u16)skillId, 0) == 0) {
+                            available = 1;
+                        }
+                    }
+                    if (available != 0) {
+                        sdkSndStartStream(1, 0, 3, 1);
+                        FUN_0015C520(work->entryPool, -2);
+                        work->state = 10;
+                    } else {
+                        sdkSndStartStream(0, 0, 0, 8);
+                    }
+                }
+            } else if (campDirectionRepeat(HPAD_BTN_UP)) {
+                if (oldCursor != -2) {
+                    if (oldCursor != 0) {
+                        sdkSndStartStream(0, 0, 0, 0);
+                        work->cursor--;
+                    } else if (campDirectionFirstPress(HPAD_BTN_UP)) {
+                        sdkSndStartStream(0, 0, 0, 0);
+                        work->cursor = work->partyCount - 1;
+                    }
+                }
+            } else if (campDirectionRepeat(HPAD_BTN_DOWN) && oldCursor != -2) {
+                if (oldCursor != work->partyCount - 1) {
+                    sdkSndStartStream(0, 0, 0, 0);
+                    work->cursor++;
+                } else if (campDirectionFirstPress(HPAD_BTN_DOWN)) {
+                    sdkSndStartStream(0, 0, 0, 0);
+                    work->cursor = 0;
+                }
+            }
+            if (oldCursor != work->cursor) {
+                FUN_0015EE40(work, oldCursor);
+            }
+        }
+        break;
+    }
+    case 10: {
+        s32 index;
+        for (index = 0; index < 60; index++) {
+            CampDrawRecord* records = work->records;
+            CampDrawRecord* item = &records[index];
+            if (item->active != 0) {
+                if (func_0018b700(item) != 0) {
+                    FUN_0015FA90(&work->records[index], index, work);
+                }
+            }
+        }
+        if (h_campRequestRootMenuTransition(sCampMenuTask, 13) != 0) {
+            FUN_0015F320(work);
+            work->state = 6;
+        }
+        break;
+    }
+    }
+    return KWLNTASK_CONTINUE;
+}
+#pragma pop
+
+
+
+/* Camp/data bridge functions at retail 0x001675B0-0x0016C2F0. */
+#include "h_snd.h"
+#include "Script/scrTraceCode.h"
+
+
+
+
+
+typedef u8 undefined1;
+typedef u16 undefined2;
+typedef u32 undefined4;
+typedef u64 undefined8;
+typedef int bool;
+typedef unsigned long ulong;
+typedef struct CampFloatPair
+{
+    f32 x;
+    f32 y;
+} CampFloatPair;
+typedef struct CampHelpPaths
+{
+    const char* paths[8];
+} CampHelpPaths;
+#define CAMP_PTR64(value) ((undefined8)(uintptr_t)(value))
+
+/* Retail globals shared by the Camp bridge state machines. */
+extern void* DAT_007cdf84;
+/* Retail accesses these flag words by absolute address. */
+extern KwlnTask* uGpffffb290;
+extern KwlnTask* iGpffffb28c;
+
+/* Data bridge globals initialized by FUN_0016C010/FUN_0016C2F0. */
+typedef struct CampDataBridgeRoot CampDataBridgeRoot;
+extern CampDataBridgeRoot* gCampDataBridge;
+#define DAT_007cdfb0 gCampDataBridge
+extern char DAT_005dc020[];
+extern char DAT_005dbc60[];
+extern const void* gp0xffff8998;
+
+/* Unresolved retail helpers. Old-style declarations preserve the mixed-width
+ * call ABI recovered from the stripped executable. */
+extern u32 FUN_00111d50();
+extern u32 FUN_00111dd0();
+extern u32 FUN_00111ee0();
+extern u32 FUN_00111f20();
+extern void campDataDrawPersonaSprite(f32 alpha, f32 slidePosition, f32 depth,
+                                      s32 mode, u32 color, u32 width,
+                                      u32 height, void* resource);
+extern void campDataDrawSpriteAltFade(f32 x, f32 y, f32 depth,
+                                      void* atlas, s32 tile, s32 alpha,
+                                      s32 red, s32 green, s32 blue, s32 flags);
+extern u32 FUN_00115de0();
+extern void campDataDrawEquipment(f32 depth, CampFloatPair position,
+                                  void* work, s32 alpha);
+extern void campDataDrawEquipmentAlt(f32 depth, CampFloatPair position,
+                                     void* work, s32 alpha);
+extern u32 FUN_0016f9f0();
+extern u32 FUN_0016fae0();
+extern u32 FUN_0016fbd0();
+extern u32 FUN_0016fcc0();
+extern u32 FUN_0016ff90();
+extern u32 FUN_00170080();
+extern u32 FUN_00170170();
+extern u32 FUN_00170260();
+extern u32 FUN_00170350();
+extern u32 FUN_00170440();
+extern u32 FUN_00170530();
+extern s32 campDataDrawTextRaw(f32 scale, s32 x, s32 y, s32 color,
+                               s32 font, s32 alignment, const char* text,
+                               s32 maxWidth, s32 shadow);
+extern void campDataDrawDigits(f32 depth, s32 x, s32 y, s32 color,
+                               s32 style, s32 font, s32 alignment, u32 value);
+extern s32 campDataDrawText(f32 scale, s32 x, s32 y, u8 color, s16 font,
+                            const char* text, s32 maxWidth);
+
+extern void* h_campSystemUpdateFrStatusRootTask(KwlnTask* task);
+extern void* h_campFrStatusUpdatePartyStatusRootTask(KwlnTask* task);
+extern const char D_005DAC70[];
+extern const char D_005DAC90[];
+extern const char D_005DBD80[];
+extern const char D_005DBED0[];
+extern const char D_005DBEE8[];
+extern const char D_005DBF00[];
+extern const char D_005DBF20[];
+extern const char D_005DBF40[];
+extern const char D_005DBF70[];
+extern const char D_005DBFA0[];
+extern const char D_005DBFD0[];
+/* These task archive names are addressed absolutely by retail. */
+extern const char D_005DC000[];
+
+
+
+typedef struct CampBridgeScreenWork
+{
+    u32 state;                 /* 0x00 */
+    CampFloatPair origin;      /* 0x04: initial pair copied by the creator (callers pass 0) */
+    s16 opacity;               /* 0x0c: 0xff once the fade-in completes */
+    s16 personaIdx;            /* 0x0e: hero persona index (creator param4) */
+    s16 fadeTimer;             /* 0x10 */
+    s16 screenMode;            /* 0x12: creator param5 */
+    s32 command;               /* 0x14 */
+    u32 active;                /* 0x18 */
+    s16 transitionKind;        /* 0x1c: creator param6 */
+    u16 pad1e;                 /* 0x1e */
+    u32 reserved20;            /* 0x20 */
+    u32 reserved24;            /* 0x24 */
+    KwlnTask* childTask;       /* 0x28 */
+} CampBridgeScreenWork;
+
+/* Work area for the 0x14-byte state task (the first five words overlap the
+ * screen work above but carry different meanings). */
+typedef struct CampBridgeStateWork
+{
+    u32 state;          /* 0x00 */
+    u32 mode;           /* 0x04 */
+    u32 setupTask;      /* 0x08 */
+    u32 activeTask;     /* 0x0c */
+    u32 screenMode;     /* 0x10 */
+} CampBridgeStateWork;
+
+/* Work area allocated by h_campFrStatusUpdatePersonaDrawTask for the persona display child. */
+typedef struct CampBridgePersonaDispWork
+{
+    u32 state;          /* 0x00 */
+    u32 personaId;      /* 0x04 */
+    u32 reserved08;     /* 0x08 */
+    u32 mode;           /* 0x0c */
+    f32 alpha;          /* 0x10 */
+    f32 slideStep;      /* 0x14 */
+    f32 slidePosition;  /* 0x18 */
+    f32 depth;          /* 0x1c */
+    void* parseRequest; /* 0x20 */
+    HCdvd* cdvd;        /* 0x24 */
+    void* resource;     /* 0x28 */
+} CampBridgePersonaDispWork;
+
+/* Work area allocated by h_campFrStatusCreateFrStatusFlashDrawTask (0x1c bytes). */
+typedef struct CampBridgeBlendWork
+{
+    u32 state;       /* 0x00 */
+    s32 timer;       /* 0x04 */
+    u32 reserved08;  /* 0x08 */
+    u32 mode;        /* 0x0c */
+    u32 archive;     /* 0x10 */
+    u32 sourceTask;  /* 0x14 */
+    u32 targetTask;  /* 0x18 */
+} CampBridgeBlendWork;
+
+
+/* Work area used by FUN_00168810/FUN_00169040. */
+typedef struct CampTargetLoadWork
+{
+    u32 state;                 /* +0x00 */
+    u32 reserved04;            /* +0x04 */
+    s32 frame;                 /* +0x08 */
+    s32 drawIdWord;            /* +0x0c (low half is the draw id) */
+    void* archive;             /* +0x10 */
+    MaestroBlobNode* resources[2]; /* +0x14 */
+    CampEquipmentWork* listA;     /* +0x1c */
+    CampEquipmentWork* listB;     /* +0x20 */
+    void* childTask;           /* +0x24 */
+} CampTargetLoadWork;
+
+/* Work area used by FUN_00169470/FUN_00169AE0. */
+typedef struct CampTargetMenuWork
+{
+    u32 state;                 /* +0x00 */
+    u32 reserved04;            /* +0x04 */
+    s32 frame;                 /* +0x08 */
+    void* archive;             /* +0x0c */
+    MaestroBlobNode* resources[2]; /* +0x10 */
+    CampEquipmentWork* list;      /* +0x18 */
+    void* childTask;           /* +0x1c */
+    KwlnTask* resultTask;      /* +0x20: battle result item task (brItemCreateStockOverBgTask) */
+} CampTargetMenuWork;
+
+typedef struct CampDataBridgeRecord
+{
+    s16 axis0;                 /* +0x00 */
+    s16 axis1;                 /* +0x02 */
+    s16 axis2;                 /* +0x04 */
+    s16 axis3;                 /* +0x06 */
+    f32 value;                 /* +0x08 */
+    u32 reserved0c;            /* +0x0c */
+    u16 reserved10;            /* +0x10 */
+    s16 helpIndex;             /* +0x12 */
+    u32 color0;                /* +0x14 */
+    u32 color1;                /* +0x18 */
+    u32 reserved1c;            /* +0x1c */
+} CampDataBridgeRecord;
+
+typedef struct CampDataBridgeGroup
+{
+    s32 recordCount;           /* +0x00 */
+    s32 auxiliaryCount;        /* +0x04 */
+    CampDataBridgeRecord* records; /* +0x08 */
+    u8* auxiliaryData;         /* +0x0c */
+} CampDataBridgeGroup;
+
+typedef struct CampDataBridgeRoot
+{
+    CampDataBridgeGroup groups[2];
+} CampDataBridgeRoot;
+
+#undef h_campFrStatusCreatePersonaDrawTask
+
+
+
+
+typedef struct CampSkillOuterWork
+{
+    u32 state;            /* 0x00 */
+    u32 displayMode;      /* 0x04 */
+    u32 reserved08;       /* 0x08 */
+    s16 pcId;             /* 0x0c */
+    s16 reserved0e;       /* 0x0e */
+    u32 frame;            /* 0x10 */
+    KwlnTask* child;      /* 0x14 */
+    u8 reserved18[4];
+    void* archives[3];    /* 0x1c */
+    void* entryPool;      /* 0x28 */
+    u32 scrolling;        /* 0x2c */
+    HCdvd* cdvd;          /* 0x30 */
+    u32 reserved34;      /* 0x34 */
+    void* records;       /* 0x38 */
+    u8 reserved3c[0x14];  /* 0x3c */
+} CampSkillOuterWork;
+
+typedef char CampSkillOuterWorkSizeCheck[sizeof(CampSkillOuterWork) == 0x50 ? 1 : -1];
+
+/* measured: retail forms archive slots base first (typed form nd 2 -> 0, same 244 bytes). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001616d0
+void h_campSkillDestroySkillDrawTask(KwlnTask* task)
+{
+    CampSystemDrawWork* work;
+    int i;
+
+    work = task->workData;
+    if (work->records != NULL) {
+        RwFree(work->records);
+    }
+    work->records = NULL;
+    if (work->entryPool != NULL) {
+        RwFree(work->entryPool);
+    }
+    work->entryPool = NULL;
+    for (i = 0; i < 3; i++) {
+        if (work->archives[i] != NULL) {
+            func_001124b0(work->archives[i]);
+        }
+        work->archives[i] = NULL;
+        gCampScreenSprites[i] = NULL;
+    }
+    if (work->cdvd != NULL) {
+        H_Cdvd_Destroy(work->cdvd);
+    }
+    work->cdvd = NULL;
+    RwFree(work);
+}
+#pragma pop
+
+
+typedef struct CampSkillInnerWork
+{
+    u32 state;            /* 0x00 */
+    u32 displayMode;      /* 0x04 */
+    s32 pcId;             /* 0x08 */
+    u32 command;          /* 0x0c */
+    s32 category;         /* 0x10 */
+    u32 commandFlags;     /* 0x14 */
+    HCdvd* archive;       /* 0x18 */
+    void* archiveParser;  /* 0x1c */
+    MaestroBlobNode* resource0;  /* 0x20 */
+    MaestroBlobNode* resource1;  /* 0x24 */
+    void* parserState;    /* 0x28 */
+    GsTransition* listRecords;     /* 0x2c */
+    GsTransition* detailRecords;   /* 0x30 */
+    CampEquipmentWork* detailData; /* 0x34 */
+} CampSkillInnerWork;
+
+typedef struct CampSkillSelectorWork
+{
+    u32 state;            /* 0x00 */
+    u32 displayMode;      /* 0x04 */
+    s16 pcId;             /* 0x08 */
+    s16 reserved0a;       /* 0x0a */
+    u8 reserved0c[4];
+    u32 frame;            /* 0x10 */
+    KwlnTask* child;      /* 0x14 */
+    u8 reserved1c[0x0c];
+    s16 characterIds[9];    /* 0x24 */
+    s16 reserved36;         /* 0x36 */
+    s16 count;              /* 0x38 */
+    s16 selected;           /* 0x3a */
+    u32 transition;         /* 0x3c */
+    f32 scrollX;            /* 0x40 */
+    f32 scrollY;            /* 0x44 */
+} CampSkillSelectorWork;
+
+extern KwlnTask* DAT_007cdf88;
+
+extern void* h_campSystemUpdateNewCampSkillDrawTask(KwlnTask* task);
+extern void h_campDestroyPcKaniControlTask(KwlnTask* task);
+extern void h_campPersonaDestroyKaniControlTask(KwlnTask* task);
+extern KwlnTask* h_campFrStatusCreatePersonaDrawTask(KwlnTask* parent, u32 priority, CampFloatPair origin,
+                              s16 personaIdx, s16 screenMode, s16 transitionKind, f32 unused);
+extern u32 FUN_001685d0(KwlnTask* task);
+extern void FUN_001685e0(KwlnTask* task, s32 command);
+extern void* func_0018b6d0(s32 count);
+extern s32 FUN_0018b700(void* record);
+
+extern KwlnTask* h_campFrStatusCreatePartyStatusDrawTask(KwlnTask* parent, u32 priority, s16 pcId,
+                              u32 mode, u32 displayMode);
+extern s32 FUN_00166c00(KwlnTask* task);
+extern void FUN_00166c30(KwlnTask* task);
+extern void FUN_00166c50(KwlnTask* task);
+
+
+typedef void (*CampSkillSpriteCall)(void* owner, void* atlas, s32 tile,
+                                    u32 alpha, f32 x, f32 y, f32 depth);
+typedef void (*CampSkillTintSpriteCall)(void* owner, void* atlas, s32 tile,
+                                        u32 alpha, u32 red, u32 green,
+                                        u32 blue, f32 x, f32 y, f32 depth);
+typedef void (*CampSkillTextCall)(f32 depth, s32 x, s32 y, s32 color,
+                                  s32 font, s32 alignment, const char* text,
+                                  s32 maxWidth, s32 shadow);
+typedef void (*CampSkillValueCall)(f32 depth, s32 x, s32 y, s32 color,
+                                   s32 style, s32 font, s32 alignment,
+                                   u32 value);
+
+
+/* Retail: 9-case jump table (@542 = 0x7b6210); case bodies laid out 2,3,4,5,0,7,8
+   with 1 and 6 empty. Reconstructed W297: object 4560B -> 5520B of a 5536B window.
+   Residual (nd597) is one register-coloring artifact: MWCC coalesces the four
+   per-case `id` locals into a single web that then wins $s0, rotating work/record
+   from retail's $s0/$s1 to $s1/$s2 and cascading through every record-relative row.
+   Retail keeps them separate ($s6 in cases 2/3, $s4 in cases 4/5), which per-case
+   scoping alone does not reproduce. */
+/* opt_lifetimes on: off nd1392/5520B -> on nd1174/5520B; retained. */
+// FUN_001617D0
+KwlnTask* h_campSystemCreateNewCampSkillDrawTask(KwlnTask* parent, u32 priority)
+{
+    KwlnTask* task;
+    CampSystemDrawWork* work;
+
+    work = (CampSystemDrawWork*)RwCalloc(1, sizeof(CampSystemDrawWork), 0x40000);
+    if (work == NULL) {
+        return NULL;
+    }
+    task = kwlnTaskCreate(parent, "H_NewCampSkillDraw", priority,
+                          h_campSystemUpdateNewCampSkillDrawTask,
+                          h_campSkillDestroySkillDrawTask, work);
+    if (task == NULL) {
+        return NULL;
+    }
+    work->cdvd = H_Cdvd_Request("camp/camp_skil.pak", HCDVD_FILEARCHIVE);
+    return task;
+}
+/* Work of the status screen's social-link view task (0x30 bytes, created by the status root in mode 0). */
+typedef struct CampSocialScreenWork
+{
+    u32 state;            // 0x00
+    u32 childKind;        // 0x04. 0: persona list screen (h_campFrStatusCreatePartyStatusDrawTask), 1: bridge screen (h_campFrStatusCreatePersonaDrawTask)
+    u8 reserved08[4];     // 0x08
+    u32 pcId;             // 0x0c. Party member shown (low half read as s16)
+    s32 fadeFrame;        // 0x10. Banner fade-in frame, 0..10
+    KwlnTask* child;      // 0x14
+    u8 reserved18[0x0c];  // 0x18
+    f32 bannerX;          // 0x24. Scrolling banner position
+    f32 bannerY;          // 0x28
+    u32 bannerVisible;    // 0x2c
+} CampSocialScreenWork;
+
+/* h_campCreatePcKaniControlTask for a given party member: the panel transition task of PCID. */
+static inline KwlnTask* campCreatePanelTransitionFor(KwlnTask* parent, s16 pcId)
+{
+    CampPanelTransitionWork* work;
+    KwlnTask* task;
+
+    work = RwCalloc(1, sizeof(*work), 0x40000);
+    if (work == NULL) {
+        return NULL;
+    }
+    task = kwlnTaskCreate(parent, "h_camp_pc_kani_control", 0x18C1,
+                          h_campUpdatePanelTransition, h_campDestroyPcKaniControlTask, work);
+    if (task == NULL) {
+        return NULL;
+    }
+    work->unused_0c = 0;
+    work->drawId = pcId;
+    return task;
+}
+
+/* h_campPersonaCreateKaniControlTask for a given party member. */
+static inline KwlnTask* campCreatePersonaKaniFor(KwlnTask* parent, DatPersonaWork* persona, s16 pcId)
+{
+    CampPersonaKaniWork* workData;
+    KwlnTask* task;
+
+    workData = (CampPersonaKaniWork*)RwCalloc(1, sizeof(CampPersonaKaniWork), 0x40000);
+    if (workData == NULL) {
+        return NULL;
+    }
+    task = kwlnTaskCreate(parent, "h_camp_persona_kani_control", 0x18c1, h_campUpdatePersonaKaniControlTask,
+                          h_campPersonaDestroyKaniControlTask, workData);
+    if (task == NULL) {
+        return NULL;
+    }
+    workData->command = 0;
+    workData->persona = persona;
+    workData->pcId = pcId;
+    return task;
+}
+
+// FUN_001618A0
+void* h_campSystemUpdateFrStatusRootTask(KwlnTask* task)
+{
+    CampSocialScreenWork* work;
+    /* Retail passes the unset s5 as the sprite parent, which func_001159f0 ignores. */
+    MaestroRenderNode* inheritedParent;
+    s32 status;
+    s32 alpha;
+
+    work = task->workData;
+    switch (work->state) {
+    case 0:
+        sCampPanelTransitionTask = campCreatePanelTransitionFor(task, work->pcId);
+        sCampKaniControlTask = campCreatePersonaKaniFor(task, datPersonaGetByPcId(work->pcId), work->pcId);
+        work->childKind = 0;
+        work->child = h_campFrStatusCreatePartyStatusDrawTask(task, 0x18be, work->pcId, 0, 0);
+        work->bannerX = 320.0f;
+        work->bannerY = 0.0f;
+        work->state = 1;
+        break;
+    case 1:
+        if (FUN_001685d0(DAT_007cdf88) != 0) {
+            work->fadeFrame = 0;
+            work->bannerVisible = 1;
+            work->state = 2;
+        }
+        break;
+    case 2:
+        if (work->childKind == 0) {
+            status = FUN_00166c00(work->child);
+        } else {
+            status = FUN_00167f30(work->child);
+        }
+        if (status == -1) {
+            switch (work->childKind) {
+            case 0:
+                FUN_00166c30(work->child);
+                break;
+            case 1:
+                FUN_00167ef0(work->child);
+                break;
+            }
+            FUN_001685e0(DAT_007cdf88, 3);
+            work->bannerVisible = 0;
+            work->state = 5;
+        } else if (status == 1) {
+            work->state = 3;
+        }
+        break;
+    case 3:
+        switch (work->childKind) {
+        case 0: {
+            CampFloatPair origin;
+            FUN_00166c50(work->child);
+            origin.x = 0.0f;
+            origin.y = 0.0f;
+            work->childKind = 1;
+            work->child = h_campFrStatusCreatePersonaDrawTask(task, 0x18be, origin, work->pcId, 0, 0, 0.0f);
+            break;
+        }
+        case 1:
+            FUN_00167f10(work->child);
+            work->childKind = 0;
+            work->child = h_campFrStatusCreatePartyStatusDrawTask(task, 0x18be, work->pcId, 0, 1);
+            break;
+        }
+        work->state = 2;
+        break;
+    case 5:
+        if (kwlnTaskGetState(work->child) == 3) {
+            return (void*)-1;
+        }
+        break;
+    }
+    if (work->bannerVisible != 0) {
+        work->fadeFrame++;
+        if (work->fadeFrame >= 10) {
+            work->fadeFrame = 10;
+        }
+        alpha = 0xff - work->fadeFrame * 0xff / 10;
+        func_001159f0(inheritedParent, gCampResources[11], 0, work->bannerX, work->bannerY, alpha, 100.0f);
+        if (work->bannerX < 0.0f) {
+            func_001159f0(inheritedParent, gCampResources[11], 0, 640.0f + work->bannerX, work->bannerY, alpha,
+                          100.0f);
+        }
+        work->bannerX -= 1.0f;
+        if (work->bannerX < -640.0f) {
+            work->bannerX += 640.0f;
+        }
+    }
+    return NULL;
+}
+// FUN_00161D60
+void h_campSystemDestroyFrStatusRootTask(KwlnTask* task)
+{
+    RwFree(task->workData);
+}
+// FUN_00161D90
+void FUN_00161d90(GsTransition* record, s32 index, CampSkillInnerWork* work)
+{
+    char text[256];
+    CampPair digits;
+    /* The prologue saves but does not set s5. Retail passes it to 001159f0/00115bc0,
+       both of which ignore their first argument (the sprite parent). */
+    MaestroRenderNode* inheritedParent;
+
+    switch (index) {
+    case 2: {
+        s32 attack = func_0016f9f0(work->pcId, datGetEquipmentIdx(work->pcId, 0));
+        s32 accuracy = func_0016fae0(work->pcId, datGetEquipmentIdx(work->pcId, 0));
+        func_001159f0(inheritedParent, gCampResources[9], 0x24, record->position.valueF[0] - 15.0f,
+                      4.0f + record->position.valueF[1], record->alpha, record->depth);
+        if (work->category == 0 && work->commandFlags == 0) {
+            s32 equipment;
+            s16 id;
+
+            func_001159f0(inheritedParent, gCampResources[9], 0x2a, record->position.valueF[0] - 15.0f,
+                          record->position.valueF[1] - 3.0f, record->alpha, record->depth);
+            equipment = datGetEquipmentIdx(work->pcId, 0);
+            func_00115bc0(inheritedParent, gCampResources[0], FUN_0012df50(func_0016f720(work->pcId, equipment)) * 2,
+                          record->position.valueF[0], record->position.valueF[1], record->alpha, 0x20, 0x43, 0x78, record->depth);
+            id = datGetEquipmentId(work->pcId, equipment);
+            {
+                s32 effect = func_0016f810(work->pcId, equipment);
+                const char* name = func_00171110(id, effect);
+                sprintf(text, sCampHpNameFormat, name);
+            }
+            {
+                u32 color = 0xff - record->alpha;
+                color |= 0xffffff00u;
+                frFontDrawTextEffect((s32)(40.0f + record->position.valueF[0]),
+                                     (s32)(11.0f + record->position.valueF[1]), record->depth,
+                                     color, 10, 1, text, 0x10, 0x76);
+            }
+            func_001159f0(inheritedParent, gCampResources[9], 0x26, 247.0f + record->position.valueF[0],
+                          7.0f + record->position.valueF[1], record->alpha, record->depth);
+            digits.x = 284.0f + record->position.valueF[0];
+            digits.y = 14.0f + record->position.valueF[1];
+            FUN_0012e170(H_Maestro_001120a0(2), 0xb, digits, (s32)record->depth,
+                         0xff, 0xff, 0xff, record->alpha, attack, 3);
+            func_001159f0(inheritedParent, gCampResources[9], 0x27, 348.0f + record->position.valueF[0],
+                          7.0f + record->position.valueF[1], record->alpha, record->depth);
+            digits.x = 385.0f + record->position.valueF[0];
+            digits.y = 14.0f + record->position.valueF[1];
+            FUN_0012e170(H_Maestro_001120a0(2), 0xb, digits, (s32)record->depth,
+                         0xff, 0xff, 0xff, record->alpha, accuracy, 3);
+            return;
+        }
+        {
+            s32 equipment;
+            s16 id;
+
+            equipment = datGetEquipmentIdx(work->pcId, 0);
+            func_001159f0(inheritedParent, gCampResources[0], FUN_0012df50(func_0016f720(work->pcId, equipment)) * 2 + 1,
+                          record->position.valueF[0], record->position.valueF[1], record->alpha, record->depth);
+            id = datGetEquipmentId(work->pcId, equipment);
+            {
+                s32 effect = func_0016f810(work->pcId, equipment);
+                const char* name = func_00171110(id, effect);
+                sprintf(text, sCampHpNameFormat, name);
+            }
+            {
+                u32 color = 0xff - record->alpha;
+                color |= 0xffffff00u;
+                frFontDrawTextEffect((s32)(40.0f + record->position.valueF[0]),
+                                     (s32)(11.0f + record->position.valueF[1]), record->depth,
+                                     color, 6, 1, text, 0x10, 0x76);
+            }
+            func_001159f0(inheritedParent, gCampResources[9], 0x20, 247.0f + record->position.valueF[0],
+                          7.0f + record->position.valueF[1], record->alpha, record->depth);
+            digits.x = 284.0f + record->position.valueF[0];
+            digits.y = 14.0f + record->position.valueF[1];
+            FUN_0012e170(H_Maestro_001120a0(1), 0xb, digits, (s32)record->depth,
+                         0xff, 0xff, 0xff, record->alpha, attack, 3);
+            func_001159f0(inheritedParent, gCampResources[9], 0x21, 348.0f + record->position.valueF[0],
+                          7.0f + record->position.valueF[1], record->alpha, record->depth);
+            digits.x = 385.0f + record->position.valueF[0];
+            digits.y = 14.0f + record->position.valueF[1];
+            FUN_0012e170(H_Maestro_001120a0(1), 0xb, digits, (s32)record->depth,
+                         0xff, 0xff, 0xff, record->alpha, accuracy, 3);
+        }
+        return;
+    }
+    case 3: {
+        s32 defense = func_0016fbd0(work->pcId, datGetEquipmentIdx(work->pcId, 1));
+        func_001159f0(inheritedParent, gCampResources[9], 0x24, record->position.valueF[0] - 15.0f,
+                      4.0f + record->position.valueF[1], record->alpha, record->depth);
+        if (work->category == 1 && work->commandFlags == 0) {
+            s32 equipment;
+            s16 id;
+
+            func_001159f0(inheritedParent, gCampResources[9], 0x2a, record->position.valueF[0] - 15.0f,
+                          record->position.valueF[1] - 3.0f, record->alpha, record->depth);
+            equipment = datGetEquipmentIdx(work->pcId, 1);
+            func_00115bc0(inheritedParent, gCampResources[0], FUN_0012df50(func_0016f720(work->pcId, equipment)) * 2,
+                          record->position.valueF[0], record->position.valueF[1], record->alpha, 0x20, 0x43, 0x78, record->depth);
+            id = datGetEquipmentId(work->pcId, equipment);
+            {
+                s32 effect = func_0016f810(work->pcId, equipment);
+                const char* name = func_00171110(id, effect);
+                sprintf(text, sCampHpNameFormat, name);
+            }
+            {
+                u32 color = 0xff - record->alpha;
+                color |= 0xffffff00u;
+                frFontDrawTextEffect((s32)(40.0f + record->position.valueF[0]),
+                                     (s32)(11.0f + record->position.valueF[1]), record->depth,
+                                     color, 10, 1, text, 0x10, 0x76);
+            }
+            func_001159f0(inheritedParent, gCampResources[9], 0x28, 247.0f + record->position.valueF[0],
+                          7.0f + record->position.valueF[1], record->alpha, record->depth);
+            digits.x = 284.0f + record->position.valueF[0];
+            digits.y = 14.0f + record->position.valueF[1];
+            FUN_0012e170(H_Maestro_001120a0(2), 0xb, digits, (s32)record->depth,
+                         0xff, 0xff, 0xff, record->alpha, defense, 3);
+            return;
+        }
+        {
+            s32 equipment;
+            s16 id;
+
+            equipment = datGetEquipmentIdx(work->pcId, 1);
+            func_001159f0(inheritedParent, gCampResources[0], FUN_0012df50(func_0016f720(work->pcId, equipment)) * 2 + 1,
+                          record->position.valueF[0], record->position.valueF[1], record->alpha, record->depth);
+            id = datGetEquipmentId(work->pcId, equipment);
+            {
+                s32 effect = func_0016f810(work->pcId, equipment);
+                const char* name = func_00171110(id, effect);
+                sprintf(text, sCampHpNameFormat, name);
+            }
+            {
+                u32 color = 0xff - record->alpha;
+                color |= 0xffffff00u;
+                frFontDrawTextEffect((s32)(40.0f + record->position.valueF[0]),
+                                     (s32)(11.0f + record->position.valueF[1]), record->depth,
+                                     color, 6, 1, text, 0x10, 0x76);
+            }
+            func_001159f0(inheritedParent, gCampResources[9], 0x22, 247.0f + record->position.valueF[0],
+                          7.0f + record->position.valueF[1], record->alpha, record->depth);
+            digits.x = 284.0f + record->position.valueF[0];
+            digits.y = 14.0f + record->position.valueF[1];
+            FUN_0012e170(H_Maestro_001120a0(1), 0xb, digits, (s32)record->depth,
+                         0xff, 0xff, 0xff, record->alpha, defense, 3);
+        }
+        return;
+    }
+    case 4: {
+        s32 evasion = func_0016fcc0(work->pcId, datGetEquipmentIdx(work->pcId, 2));
+        func_001159f0(inheritedParent, gCampResources[9], 0x24, record->position.valueF[0] - 15.0f,
+                      4.0f + record->position.valueF[1], record->alpha, record->depth);
+        if (work->category == 2 && work->commandFlags == 0) {
+            s32 equipment;
+            s16 id;
+
+            func_001159f0(inheritedParent, gCampResources[9], 0x2a, record->position.valueF[0] - 15.0f,
+                          record->position.valueF[1] - 3.0f, record->alpha, record->depth);
+            equipment = datGetEquipmentIdx(work->pcId, 2);
+            func_00115bc0(inheritedParent, gCampResources[0], FUN_0012df50(func_0016f720(work->pcId, equipment)) * 2,
+                          record->position.valueF[0], record->position.valueF[1], record->alpha, 0x20, 0x43, 0x78, record->depth);
+            id = datGetEquipmentId(work->pcId, equipment);
+            {
+                s32 effect = func_0016f810(work->pcId, equipment);
+                const char* name = func_00171110(id, effect);
+                sprintf(text, sCampHpNameFormat, name);
+            }
+            {
+                u32 color = 0xff - record->alpha;
+                color |= 0xffffff00u;
+                frFontDrawTextEffect((s32)(40.0f + record->position.valueF[0]),
+                                     (s32)(11.0f + record->position.valueF[1]), record->depth,
+                                     color, 10, 1, text, 0x10, 0x76);
+            }
+            func_001159f0(inheritedParent, gCampResources[9], 0x29, 247.0f + record->position.valueF[0],
+                          7.0f + record->position.valueF[1], record->alpha, record->depth);
+            digits.x = 284.0f + record->position.valueF[0];
+            digits.y = 14.0f + record->position.valueF[1];
+            FUN_0012e170(H_Maestro_001120a0(2), 0xb, digits, (s32)record->depth,
+                         0xff, 0xff, 0xff, record->alpha, evasion, 3);
+            return;
+        }
+        {
+            s32 equipment;
+            s16 id;
+
+            equipment = datGetEquipmentIdx(work->pcId, 2);
+            func_001159f0(inheritedParent, gCampResources[0], FUN_0012df50(func_0016f720(work->pcId, equipment)) * 2 + 1,
+                          record->position.valueF[0], record->position.valueF[1], record->alpha, record->depth);
+            id = datGetEquipmentId(work->pcId, equipment);
+            {
+                s32 effect = func_0016f810(work->pcId, equipment);
+                const char* name = func_00171110(id, effect);
+                sprintf(text, sCampHpNameFormat, name);
+            }
+            {
+                u32 color = 0xff - record->alpha;
+                color |= 0xffffff00u;
+                frFontDrawTextEffect((s32)(40.0f + record->position.valueF[0]),
+                                     (s32)(11.0f + record->position.valueF[1]), record->depth,
+                                     color, 6, 1, text, 0x10, 0x76);
+            }
+            func_001159f0(inheritedParent, gCampResources[9], 0x23, 247.0f + record->position.valueF[0],
+                          7.0f + record->position.valueF[1], record->alpha, record->depth);
+            digits.x = 284.0f + record->position.valueF[0];
+            digits.y = 14.0f + record->position.valueF[1];
+            FUN_0012e170(H_Maestro_001120a0(1), 0xb, digits, (s32)record->depth,
+                         0xff, 0xff, 0xff, record->alpha, evasion, 3);
+        }
+        return;
+    }
+    case 5: {
+        func_001159f0(inheritedParent, gCampResources[9], 0x24, record->position.valueF[0] - 15.0f,
+                      4.0f + record->position.valueF[1], record->alpha, record->depth);
+        if (work->category == 3 && work->commandFlags == 0) {
+            s32 equipment;
+            s16 id;
+
+            func_001159f0(inheritedParent, gCampResources[9], 0x2a, record->position.valueF[0] - 15.0f,
+                          record->position.valueF[1] - 3.0f, record->alpha, record->depth);
+            equipment = datGetEquipmentIdx(work->pcId, 3);
+            func_00115bc0(inheritedParent, gCampResources[0], FUN_0012df50(func_0016f720(work->pcId, equipment)) * 2,
+                          record->position.valueF[0], record->position.valueF[1], record->alpha, 0x20, 0x43, 0x78, record->depth);
+            id = datGetEquipmentId(work->pcId, equipment);
+            {
+                s32 effect = func_0016f810(work->pcId, equipment);
+                const char* name = func_00171110(id, effect);
+                sprintf(text, sCampHpNameFormat, name);
+            }
+            {
+                u32 color = 0xff - record->alpha;
+                color |= 0xffffff00u;
+                frFontDrawTextEffect((s32)(40.0f + record->position.valueF[0]),
+                                     (s32)(11.0f + record->position.valueF[1]), record->depth,
+                                     color, 10, 1, text, 0x10, 0x76);
+            }
+            return;
+        }
+        {
+            s32 equipment;
+            s16 id;
+
+            equipment = datGetEquipmentIdx(work->pcId, 3);
+            func_001159f0(inheritedParent, gCampResources[0], FUN_0012df50(func_0016f720(work->pcId, equipment)) * 2 + 1,
+                          record->position.valueF[0], record->position.valueF[1], record->alpha, record->depth);
+            id = datGetEquipmentId(work->pcId, equipment);
+            {
+                s32 effect = func_0016f810(work->pcId, equipment);
+                const char* name = func_00171110(id, effect);
+                sprintf(text, sCampHpNameFormat, name);
+            }
+            {
+                u32 color = 0xff - record->alpha;
+                color |= 0xffffff00u;
+                frFontDrawTextEffect((s32)(40.0f + record->position.valueF[0]),
+                                     (s32)(11.0f + record->position.valueF[1]), record->depth,
+                                     color, 6, 1, text, 0x10, 0x76);
+            }
+        }
+        return;
+    }
+    case 0: {
+        u32 color = 0xff - record->alpha;
+        f32 y;
+
+        color |= 0xffffff00u;
+        func_001140d0(record->depth, color, record->position.valueF[0], record->position.valueF[1],
+                      512, 1024, work->archiveParser);
+        y = record->position.valueF[1];
+        if (y < -616.0f) {
+            func_001140d0(record->depth, color, record->position.valueF[0], 40.0f + (1024.0f + y),
+                          512, 1024, work->archiveParser);
+        }
+        record->endPos.y -= 1.0f;
+        if (record->endPos.y < -1064.0f) {
+            record->endPos.y = 0.0f;
+        }
+        break;
+    }
+    case 7:
+        func_001159f0(inheritedParent, work->resource0, 1, record->position.valueF[0], record->position.valueF[1],
+                      record->alpha, record->depth);
+        return;
+    case 8:
+        if (work->commandFlags != 0) {
+            func_001159f0(inheritedParent, gCampResources[12], 8, 182.0f + record->position.valueF[0],
+                          record->position.valueF[1], record->alpha, record->depth);
+            func_001159f0(inheritedParent, gCampResources[12], 4, 342.0f + record->position.valueF[0],
+                          record->position.valueF[1], record->alpha, record->depth);
+            func_001159f0(inheritedParent, gCampResources[12], 1, 561.0f + record->position.valueF[0],
+                          record->position.valueF[1], record->alpha, record->depth);
+            return;
+        }
+        func_001159f0(inheritedParent, gCampResources[12], 4, 232.0f + record->position.valueF[0],
+                      record->position.valueF[1], record->alpha, record->depth);
+        func_001159f0(inheritedParent, gCampResources[12], 2, 451.0f + record->position.valueF[0],
+                      record->position.valueF[1], record->alpha, record->depth);
+        func_001159f0(inheritedParent, gCampResources[12], 1, 561.0f + record->position.valueF[0],
+                      record->position.valueF[1], record->alpha, record->depth);
+        break;
+    }
+}
+
+/* measured: FUN_00163330 nd 63 -> 0 (opt_loop_invariants: base-first stat-entry addresses). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00163330
+void FUN_00163330(GsTransition* record, s32 index, CampSkillInnerWork* work)
+{
+    char text[256];
+    CampPair digits;
+    /* Case 4 builds its sprite here; the other cases pass the unset s4 to 001159f0/00115bc0,
+       both of which ignore their first argument (the sprite parent). */
+    MaestroRenderNode* inheritedParent;
+
+    switch (index) {
+    case 0:
+        func_001159f0(inheritedParent, work->resource1, 0x17, record->position.valueF[0], record->position.valueF[1],
+                      (u8)record->alpha, record->depth);
+        break;
+    case 1:
+        datGetEquipmentIdx(work->pcId, work->category);
+        switch (work->category) {
+        case 0:
+            func_001159f0(inheritedParent, work->resource1, 0x12, record->position.valueF[0], record->position.valueF[1],
+                          (u8)record->alpha, record->depth);
+            func_001159f0(inheritedParent, work->resource1, 0x15, 89.0f + record->position.valueF[0], record->position.valueF[1],
+                          (u8)record->alpha, record->depth);
+            break;
+        case 1:
+            func_001159f0(inheritedParent, work->resource1, 0x13, 4.0f + record->position.valueF[0],
+                          record->position.valueF[1], (u8)record->alpha, record->depth);
+            break;
+        case 2:
+            func_001159f0(inheritedParent, work->resource1, 0x14, 4.0f + record->position.valueF[0],
+                          record->position.valueF[1], (u8)record->alpha, record->depth);
+            break;
+        }
+        break;
+    case 2: {
+        s32 equipment = datGetEquipmentIdx(work->pcId, work->category);
+        s32 icon = FUN_0012df50(func_0016f720(work->pcId, equipment));
+        s16 id = datGetEquipmentId(work->pcId, equipment);
+        {
+            s32 effect = func_0016f810(work->pcId, equipment);
+            const char* name = func_00171110(id, effect);
+            sprintf(text, sCampHpNameFormat, name);
+        }
+
+        switch (work->category) {
+        case 0:
+            func_001159f0(inheritedParent, work->resource1, 0x18, record->position.valueF[0], record->position.valueF[1],
+                          (u8)record->alpha, record->depth);
+            func_001159f0(inheritedParent, work->resource1, 0, 19.0f + record->position.valueF[0], 6.0f + record->position.valueF[1],
+                          (u8)record->alpha, record->depth);
+            func_001159f0(inheritedParent, gCampResources[0], icon * 2 + 1, 130.0f + record->position.valueF[0], 1.0f + record->position.valueF[1],
+                          (u8)record->alpha, record->depth);
+            {
+                u32 color = 0xff - record->alpha;
+                color |= 0xffffff00u;
+                FUN_003b2cb0((s32)(170.0f + record->position.valueF[0]), (s32)(10.0f + record->position.valueF[1]), record->depth,
+                            color, 6, 1, text, 0x10, 0);
+            }
+            digits.x = 434.0f + record->position.valueF[0];
+            digits.y = 15.0f + record->position.valueF[1];
+            FUN_0012e170(H_Maestro_001120a0(1), 0xb, digits, (s32)record->depth,
+                         0xff, 0xff, 0xff, record->alpha, func_0016f9f0(work->pcId, equipment), 3);
+            digits.x = 525.0f + record->position.valueF[0];
+            digits.y = 15.0f + record->position.valueF[1];
+            FUN_0012e170(H_Maestro_001120a0(1), 0xb, digits, (s32)record->depth,
+                         0xff, 0xff, 0xff, record->alpha, func_0016fae0(work->pcId, equipment), 3);
+            break;
+        case 1:
+            func_001159f0(inheritedParent, work->resource1, 0x18, record->position.valueF[0], record->position.valueF[1],
+                          (u8)record->alpha, record->depth);
+            func_001159f0(inheritedParent, work->resource1, 2, 19.0f + record->position.valueF[0], 6.0f + record->position.valueF[1],
+                          (u8)record->alpha, record->depth);
+            func_001159f0(inheritedParent, gCampResources[0], icon * 2 + 1, 130.0f + record->position.valueF[0], 1.0f + record->position.valueF[1],
+                          (u8)record->alpha, record->depth);
+            {
+                u32 color = 0xff - record->alpha;
+                color |= 0xffffff00u;
+                FUN_003b2cb0((s32)(170.0f + record->position.valueF[0]), (s32)(10.0f + record->position.valueF[1]), record->depth,
+                            color, 6, 1, text, 0x10, 0);
+            }
+            digits.x = 434.0f + record->position.valueF[0];
+            digits.y = 15.0f + record->position.valueF[1];
+            FUN_0012e170(H_Maestro_001120a0(1), 0xb, digits, (s32)record->depth,
+                         0xff, 0xff, 0xff, record->alpha, func_0016fbd0(work->pcId, equipment), 3);
+            break;
+        case 2:
+            func_001159f0(inheritedParent, work->resource1, 0x18, record->position.valueF[0], record->position.valueF[1],
+                          (u8)record->alpha, record->depth);
+            func_001159f0(inheritedParent, work->resource1, 4, 19.0f + record->position.valueF[0], 6.0f + record->position.valueF[1],
+                          (u8)record->alpha, record->depth);
+            func_001159f0(inheritedParent, gCampResources[0], icon * 2 + 1, 130.0f + record->position.valueF[0], 1.0f + record->position.valueF[1],
+                          (u8)record->alpha, record->depth);
+            {
+                u32 color = 0xff - record->alpha;
+                color |= 0xffffff00u;
+                FUN_003b2cb0((s32)(170.0f + record->position.valueF[0]), (s32)(10.0f + record->position.valueF[1]), record->depth,
+                            color, 6, 1, text, 0x10, 0);
+            }
+            digits.x = 434.0f + record->position.valueF[0];
+            digits.y = 15.0f + record->position.valueF[1];
+            FUN_0012e170(H_Maestro_001120a0(1), 0xb, digits, (s32)record->depth,
+                         0xff, 0xff, 0xff, record->alpha, func_0016fcc0(work->pcId, equipment), 3);
+            break;
+        case 3:
+            func_001159f0(inheritedParent, work->resource1, 0x18, record->position.valueF[0], record->position.valueF[1],
+                          (u8)record->alpha, record->depth);
+            func_001159f0(inheritedParent, work->resource1, 6, 19.0f + record->position.valueF[0], 6.0f + record->position.valueF[1],
+                          (u8)record->alpha, record->depth);
+            func_001159f0(inheritedParent, gCampResources[0], icon * 2 + 1, 130.0f + record->position.valueF[0], 1.0f + record->position.valueF[1],
+                          (u8)record->alpha, record->depth);
+            {
+                u32 color = 0xff - record->alpha;
+                color |= 0xffffff00u;
+                FUN_003b2cb0((s32)(170.0f + record->position.valueF[0]), (s32)(10.0f + record->position.valueF[1]), record->depth,
+                            color, 6, 1, text, 0x10, 0);
+            }
+            break;
+        }
+        break;
+    }
+    case 3: {
+        s32 equipment;
+        s32 oldAttack;
+        s32 oldAccuracy;
+        s32 oldDefense;
+        s32 oldEvasion;
+        s32 overflow;
+        s32 thumbY;
+        u8 red, green, blue;
+        s32 rowY;
+        s32 row;
+
+        func_001159f0(inheritedParent, work->resource1, 0x27, 483.0f + record->position.valueF[0],
+                      1.0f + record->position.valueF[1], (u8)record->alpha, record->depth);
+        overflow = work->detailData->entryCount - 5;
+        if (overflow > 0) {
+            thumbY = work->detailData->firstVisibleEntry * 90;
+            thumbY /= overflow;
+        } else {
+            thumbY = 0;
+        }
+        func_001159f0(inheritedParent, work->resource1, 0x28, 483.0f + record->position.valueF[0],
+                      3.0f + record->position.valueF[1] + (f32)thumbY, (u8)record->alpha, record->depth);
+        equipment = datGetEquipmentIdx(work->pcId, work->category);
+        switch (work->category) {
+        case 0:
+            oldAttack = func_0016f9f0(work->pcId, equipment);
+            oldAccuracy = func_0016fae0(work->pcId, equipment);
+            break;
+        case 1:
+            oldDefense = func_0016fbd0(work->pcId, equipment);
+            break;
+        case 2:
+            oldEvasion = func_0016fcc0(work->pcId, equipment);
+            break;
+        }
+        for (row = 0; row < 5; row++) {
+            if (work->detailData->firstVisibleEntry + row < work->detailData->entryCount) {
+                s32 icon;
+                s32 selected;
+                s32 textMode;
+                s32 iconOffset;
+                s32 font;
+                s32 betterTile;
+                s32 worseTile;
+                u8 betterRed;
+                u8 betterBlue;
+                u8 betterGreen;
+
+                icon = FUN_0012df50(campEquipmentEntry(work->detailData, work->detailData->firstVisibleEntry + row)->categoryMask);
+                {
+                    const CampEquipmentEntry* entry = campEquipmentEntry(work->detailData, work->detailData->firstVisibleEntry + row);
+                    s32 slotType;
+                    u16 itemId;
+                    itemId = entry->itemId;
+                    slotType = entry->slotType;
+                    sprintf(text, sCampHpNameFormat, func_00171110(itemId, slotType));
+                }
+                selected = work->detailData->selectedEntry;
+                if (selected == row) {
+                    textMode = 6;
+                    font = 1;
+                    betterTile = 0x1e;
+                    worseTile = 0x20;
+                    betterRed = 0xf3;
+                    betterGreen = 0xb3;
+                    betterBlue = 0xbd;
+                    iconOffset = 1;
+                } else {
+                    textMode = 10;
+                    font = 2;
+                    betterTile = 0x1f;
+                    worseTile = 0x21;
+                    betterRed = 0xff;
+                    betterGreen = 0xff;
+                    betterBlue = 0xff;
+                    iconOffset = 0;
+                }
+                if (selected == row) {
+                    rowY = row * 26;
+                    func_001159f0(inheritedParent, work->resource1, 0x25, record->position.valueF[0], record->position.valueF[1] + (f32)rowY,
+                                  (u8)record->alpha, record->depth);
+                    func_001159f0(inheritedParent, work->resource1, 0x26, 470.0f + record->position.valueF[0], record->position.valueF[1] + (f32)rowY,
+                                  (u8)record->alpha, record->depth);
+                }
+                if (iconOffset == 0) {
+                    rowY = row * 26;
+                    func_00115bc0(inheritedParent, gCampResources[0], icon * 2 + iconOffset,
+                                  13.0f + record->position.valueF[0], (record->position.valueF[1] - 5.0f) + (f32)rowY,
+                                  (u8)record->alpha, 0x20, 0x43, 0x78, record->depth);
+                } else {
+                    rowY = row * 26;
+                    func_001159f0(inheritedParent, gCampResources[0], icon * 2 + iconOffset,
+                                  13.0f + record->position.valueF[0], (record->position.valueF[1] - 5.0f) + (f32)rowY,
+                                  (u8)record->alpha, record->depth);
+                }
+                /* The font call narrows the mode: retail spills it with sw and reloads it with lb. */
+                {
+                    u32 color = 0xff - record->alpha;
+                    color |= 0xffffff00u;
+                    FUN_003b2cb0((s32)(53.0f + record->position.valueF[0]), (s32)(9.0f + record->position.valueF[1] + (f32)rowY),
+                                 record->depth, color, (s8)textMode, 1,
+                                 text, 0x10, 0);
+                }
+                switch (work->category) {
+                case 0: {
+                    u16 value = work->detailData->entries[work->detailData->firstVisibleEntry + row].valueA;
+                    digits.x = 317.0f + record->position.valueF[0];
+                    digits.y = 9.0f + record->position.valueF[1] + (f32)rowY;
+                    if (oldAttack == value) {
+                        red = 0xff;
+                        green = 0xff;
+                        blue = 0xff;
+                    } else if (value > oldAttack) {
+                        func_001159f0(inheritedParent, work->resource1, betterTile, 49.0f + digits.x,
+                                      digits.y - 3.0f, (u8)record->alpha, record->depth);
+                        red = betterRed;
+                        green = betterGreen;
+                        blue = betterBlue;
+                    } else {
+                        func_001159f0(inheritedParent, work->resource1, worseTile, 49.0f + digits.x,
+                                      digits.y - 3.0f, (u8)record->alpha, record->depth);
+                        red = 0xff;
+                        green = 0xff;
+                        blue = 0xff;
+                    }
+                    FUN_0012e170(H_Maestro_001120a0(font), 0xb, digits, (s32)record->depth,
+                                 red, green, blue, record->alpha, value, 3);
+                    {
+                        u16 value = work->detailData->entries[work->detailData->firstVisibleEntry + row].valueB;
+                        u8 red, green, blue;
+                        digits.x += 91.0f;
+                        if (oldAccuracy == value) {
+                            red = 0xff;
+                            green = 0xff;
+                            blue = 0xff;
+                        } else if (value > oldAccuracy) {
+                            func_001159f0(inheritedParent, work->resource1, betterTile, 49.0f + digits.x,
+                                          digits.y - 3.0f, (u8)record->alpha, record->depth);
+                            red = betterRed;
+                            green = betterGreen;
+                            blue = betterBlue;
+                        } else {
+                            func_001159f0(inheritedParent, work->resource1, worseTile, 49.0f + digits.x,
+                                          digits.y - 3.0f, (u8)record->alpha, record->depth);
+                            red = 0xff;
+                            green = 0xff;
+                            blue = 0xff;
+                        }
+                        FUN_0012e170(H_Maestro_001120a0(font), 0xb, digits, (s32)record->depth,
+                                     red, green, blue, record->alpha, value, 3);
+                    }
+                    break;
+                }
+                case 1: {
+                    u16 value = work->detailData->entries[work->detailData->firstVisibleEntry + row].valueC;
+                    u8 red, green, blue;
+                    digits.x = 317.0f + record->position.valueF[0];
+                    digits.y = 9.0f + record->position.valueF[1] + (f32)rowY;
+                    if (oldDefense == value) {
+                        red = 0xff;
+                        green = 0xff;
+                        blue = 0xff;
+                    } else if (value > oldDefense) {
+                        func_001159f0(inheritedParent, work->resource1, betterTile, 49.0f + digits.x,
+                                      digits.y - 3.0f, (u8)record->alpha, record->depth);
+                        red = betterRed;
+                        green = betterGreen;
+                        blue = betterBlue;
+                    } else {
+                        func_001159f0(inheritedParent, work->resource1, worseTile, 49.0f + digits.x,
+                                      digits.y - 3.0f, (u8)record->alpha, record->depth);
+                        red = 0xff;
+                        green = 0xff;
+                        blue = 0xff;
+                    }
+                    FUN_0012e170(H_Maestro_001120a0(font), 0xb, digits, (s32)record->depth,
+                                 red, green, blue, record->alpha, value, 3);
+                    break;
+                }
+                case 2: {
+                    u16 value = work->detailData->entries[work->detailData->firstVisibleEntry + row].valueD;
+                    u8 red, green, blue;
+                    digits.x = 317.0f + record->position.valueF[0];
+                    digits.y = 9.0f + record->position.valueF[1] + (f32)rowY;
+                    if (oldEvasion == value) {
+                        red = 0xff;
+                        green = 0xff;
+                        blue = 0xff;
+                    } else if (value > oldEvasion) {
+                        func_001159f0(inheritedParent, work->resource1, betterTile, 49.0f + digits.x,
+                                      digits.y - 3.0f, (u8)record->alpha, record->depth);
+                        red = betterRed;
+                        green = betterGreen;
+                        blue = betterBlue;
+                    } else {
+                        func_001159f0(inheritedParent, work->resource1, worseTile, 49.0f + digits.x,
+                                      digits.y - 3.0f, (u8)record->alpha, record->depth);
+                        red = 0xff;
+                        green = 0xff;
+                        blue = 0xff;
+                    }
+                    FUN_0012e170(H_Maestro_001120a0(font), 0xb, digits, (s32)record->depth,
+                                 red, green, blue, record->alpha, value, 3);
+                    break;
+                }
+                }
+            }
+        }
+        break;
+    }
+    case 4:
+        inheritedParent = campD8MakeSprite(NULL, work->resource1, 0x1b);
+        inheritedParent->depth = record->depth;
+        inheritedParent->x = record->position.valueF[0];
+        inheritedParent->y = record->position.valueF[1];
+        inheritedParent->alphaCutoff = (u8)record->alpha;
+        inheritedParent->angle = -45.0f;
+        campD8SetSprite(inheritedParent, 1);
+        campD8SubmitSprite(inheritedParent);
+        break;
+    case 6: {
+        u32 color = 0xff - record->alpha;
+        const CampEquipmentWork* list = work->detailData;
+        color |= 0xffffff00u;
+        FUN_003c7e20((s32)record->position.valueF[0], (s32)record->position.valueF[1], record->depth,
+                     color, 1, 10, 1,
+                     (u16)list->entries[list->selectedEntry + list->firstVisibleEntry].itemId |
+                         ((list->entries[list->selectedEntry + list->firstVisibleEntry].effect << 16) & 0xffff0000u));
+        break;
+    }
+    case 7:
+        func_001159f0(inheritedParent, work->resource1, 0x24, record->position.valueF[0], record->position.valueF[1],
+                      record->alpha, record->depth);
+        func_001159f0(inheritedParent, work->resource1, 0x23, 15.0f + record->position.valueF[0],
+                      record->position.valueF[1] - 5.0f, record->alpha, record->depth);
+        break;
+    }
+}
+#pragma pop

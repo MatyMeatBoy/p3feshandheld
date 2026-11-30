@@ -1,0 +1,2889 @@
+static const char sFldPartyScriptPaths[11][0x20] = // 006837b0
+{
+    "field/script/reserve.xxx",
+    "field/script/reserve.xxx",
+    "field/script/yukari.bf",
+    "field/script/aegis.bf",
+    "field/script/mituru.bf",
+    "field/script/junpei.bf",
+    "field/script/fuka.bf",
+    "field/script/sanada.bf",
+    "field/script/amada.bf",
+    "field/script/aragaki.bf",
+    "field/script/koromaru.bf",
+};
+
+#include "rw/rwcore.h"
+#include "Kosaka/Field/k_unit.h"
+#include "Kosaka/Field/k_event.h"
+#include "include_asm.h"
+#include "Kosaka/k_misc.h"
+#include "Kosaka/Field/k_sceneDraw.h"
+#include "Kosaka/Field/k_encount.h"
+#include "Kosaka/Field/k_dungeon.h"
+#include "Kosaka/Field/k_fldObject.h"
+#include "Kosaka/Field/k_fldFrame.h"
+#include "Kosaka/Field/k_field.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Graphics/Model/mdlFile.h"
+#include "Scene/resrcManager.h"
+#include "Scene/mt_scene.h"
+#include "Battle/battle.h"
+#include "Main/g_data.h"
+#include "Main/Battle/Data/datUnit.h"
+ 
+#include "h_cdvd.h"
+#include "Kosaka/Field/k_enemy.h"
+#include "rw/rprandom.h"
+#include "Yajima/y_misc_internal.h"
+#include "temporary.h"
+#include "Kosaka/k_support.h"
+#include "Kosaka/k_assert.h"
+#include "Yajima/y_stparts.h"
+#include "Yajima/y_misc.h"
+ 
+
+extern u16* puGpffffa850;
+extern s32* piGpffffa850;
+extern const char sFldPartyScriptPaths[][0x20]; /* the party members' field script paths, by pcId */
+extern s32 iGpffffb598;
+extern f32 gPI2;
+extern YUnitRadius* DAT_007ce294;
+extern YUnitRadius gFldEnemyTableBuffer[8];
+extern char s__field_script_reserve_xxx_006837af[];
+static RwV3d sFldUnitAxis = { 0.0f, 1.0f, 0.0f }; // 00683910
+static RwV3d sFldUnitSpawnPos = { 0.0f, 2.0f, 0.0f }; // 00683920
+extern const char sKUnitSourceFile[];
+extern YUnitRadius* gUnitRadiusTable;
+extern const char sBadstatCtlTaskName[];
+extern const char sEnemyPopSchedulerTaskName[];
+extern const char sEnemyMaterialAnimTaskName[];
+extern const char sFieldTableEnemyBinPath[];
+extern const char sFieldTableEnemyAegisBinPath[];
+
+extern u8* FUN_001b9120(void);
+extern u32 func_001d77d0(u32 major, u32 minor, u16 area);
+extern u16* func_001d78c0(u32 major, u32 minor, u16 area);
+extern FldUnit* func_001cf940(u32 encounter, FldUnitData* spawn);
+extern u32 func_001cfdd0(u32 index);
+extern void* func_00317450(void* value);
+extern void func_00317730(void* model);
+extern void FUN_003182d0(void* model, u32 slot, u32 anim, u32 blend, u32 flags);
+extern void func_00319190(void* model);
+extern u32 func_0017d920(void);
+extern u32 func_0017da40(void);
+extern u32 FUN_0017e480(u32 a, u32 b, u32 c, u32 d);
+extern void FUN_003b7090(u16 resourceId);
+extern void func_00434f60();
+extern Model* gFldBaseMdl;
+extern RwV3d func_00452010(void);
+extern void func_004cb420(RwFrame* parent, RwFrame* child);
+extern f32 sinf(f32 value);
+extern void func_00521250(void* dst, const void* src, s32 size);
+extern u32 func_001016b0(void);
+extern void func_0019c2f0(void* task, u32 value);
+extern KwlnTask* func_001a60d0(KwlnTask* parentTask, Model* mdl,
+                               u32 targetAlpha, s32 frames);
+extern void func_001ad8c0(f32 value, void* task);
+extern f32 func_001ad8b0(void* task);
+extern u32 func_001ad930(void* task);
+extern void* func_001a91b0(void* task, const RwV3d* pos);
+extern void func_001a92d0(void* task, void* handle, const RwV3d* pos);
+extern void func_001a9390(void* task, void* handle, u32 value);
+extern void func_001a9400(void* task, void* handle);
+extern void* K_Support_CreateFieldIconDrawTask(u32 parent, u32 mode, u32 id);
+extern void func_001dd5f0(void* task, void* model);
+extern void* K_FldFrame_CreateCollisMoverTask(u32 parent, void* resource);
+extern u32 func_001828d0(s16 id, DatEquipment* out);
+extern void* FUN_00316e00(u16 type, u16 id, s32 mode);
+extern KwlnTask* func_001d40e0(KwlnTask* parent, FldUnit* unit);
+extern void func_001adc20(KwlnTask* collisCtlTask, const RwV3d* position);
+extern void K_Abort(const char* message, const char* file, s32 line);
+
+FldUnitMdl gFldUnitsPcMdl[FLDUNIT_PC_MAX]; // 00871ea0
+FldUnit gFldUnitsPc[FLDUNIT_PC_MAX];       // 008717a0
+
+FldUnit gFldUnitsEc[FLDUNIT_EC_MAX];  // 0086eda0. Enemies
+
+
+/* Removing this loses FUN_001cd8e0 (MATCH nd0 -> MISMATCH nd82) - measured W161. */
+
+typedef struct FldUnitNode
+{
+    Resrc base;
+    RwV3d pos;
+} FldUnitNode;
+
+/* Cached PC model load: reuse the model cached in `entry` when its type and id match, otherwise load it,
+ * drop the previous one and cache the new one. Retail expands this block at each character case of
+ * func_001cd9a0 with `model` the function's own result variable; an inline function's return temporary
+ * adds a copy at every join (measured: nd 6, one register off, no jump threading). */
+#define FLDUNIT_LOAD_PC_MODEL(model, entry, wantType, wantId) \
+    if (gFldUnitsPcMdl[entry].type == (wantType) && gFldUnitsPcMdl[entry].id == (wantId)) \
+    { \
+        model = gFldUnitsPcMdl[entry].mdl; \
+    } \
+    else \
+    { \
+        model = NULL; \
+    } \
+    if (model == NULL) \
+    { \
+        model = FUN_00316e00(wantType, wantId, 0); \
+        if ((wantType) == 1) \
+        { \
+            func_0031c1d0(model); \
+        } \
+        if (gFldUnitsPcMdl[entry].mdl != NULL) \
+        { \
+            mdlDestroy(gFldUnitsPcMdl[entry].mdl); \
+            gFldUnitsPcMdl[entry].mdl = NULL; \
+        } \
+        gFldUnitsPcMdl[entry].mdl = model; \
+        gFldUnitsPcMdl[entry].type = model->type; \
+        gFldUnitsPcMdl[entry].id = gFldUnitsPcMdl[entry].mdl->id; \
+    } \
+    else \
+    { \
+        func_00319190(model); \
+    }
+static inline RwV3d* FldUnit_NodePos(u8* node)
+{
+    return &((FldUnitNode*)node)->pos;
+}
+static inline f32 FldUnit_NodeDistance(const RwV3d* a, const RwV3d* b)
+{
+    RwV3d delta;
+
+    delta.x = a->x - b->x;
+    delta.y = a->y - b->y;
+    delta.z = a->z - b->z;
+    return RwV3dLength(&delta);
+}
+static inline s32 FldUnit_GridCoord(f32 value)
+{
+    s32 cell;
+
+    cell = (s32)((s32)(value + 400.0f) / 800);
+    if (cell < 0)
+    {
+        return (cell + 3) >> 2;
+    }
+    return cell >> 2;
+}
+
+#pragma opt_loop_invariants off
+
+// FUN_001cd870
+void K_FldUnit_DestroyPcMdl(s32 unitId)
+{
+    if (gFldUnitsPcMdl[unitId].mdl != NULL)
+    {
+        mdlDestroy(gFldUnitsPcMdl[unitId].mdl);
+        
+        gFldUnitsPcMdl[unitId].mdl = NULL;
+        gFldUnitsPcMdl[unitId].type = 0;
+        gFldUnitsPcMdl[unitId].id = 0;
+    }
+}
+#pragma opt_loop_invariants on
+
+// FUN_001CD8E0
+void func_001cd8e0(void)
+{
+    s32 i;
+
+    for (i = 0; i < FLDUNIT_PC_MAX; i++)
+    {
+        gFldUnitsPc[i].unk_44 = 1;
+        gFldUnitsPcMdl[i].mdl = NULL;
+        gFldUnitsPcMdl[i].type = 0;
+        gFldUnitsPcMdl[i].id = 0;
+    }
+}
+#pragma opt_loop_invariants reset
+
+// FUN_001cd940
+FldUnit* K_FldUnit_FindFreePc()
+{
+    FldUnit* units;
+    FldUnit* free;
+    FldUnit* curr;
+    s32 i;
+
+    free = NULL;
+    i = 0;
+    units = gFldUnitsPc;
+    for (; i < FLDUNIT_PC_MAX; i++)
+    {
+        curr = &units[i];
+        if (curr->genusBase == NULL)
+        {
+            free = curr;
+            break;
+        }
+    }
+
+    return free;
+}
+
+
+/* Picks the PC model of party member `charId` for the field: scenario-dependent type/id pairs per character, then the
+ * cached load of FLDUNIT_LOAD_PC_MODEL. The result variable is the model itself and the u16 type/id are assigned in
+ * every arm (measured: an inline helper with a return value, or initialised type/id, left 6 to 300+ edit instructions). */
+// FUN_001cd9a0
+void* func_001cd9a0(s32 charId)
+{
+    s32 i;
+    u16 type;
+    u16 id;
+    Model* result;
+    s32 slot;
+
+    slot = 0;
+    for (i = 0; i < 3; i++)
+    {
+        if (datGetPartyId(i) == charId)
+        {
+            slot = i + 1;
+            break;
+        }
+    }
+
+    switch (charId)
+    {
+    case 1:
+        if (datGetScenarioMode() == true &&
+            (gMtScene->fldMajorId == 4 || gMtScene->fldMajorId == 5))
+        {
+            type = 9;
+            id = 0x1400;
+        }
+        else if (func_001a0310() == true)
+        {
+            type = 9;
+            id = 0x104;
+        }
+        else if ((gMtScene->fldMajorId == 7 &&
+                  gMtScene->fldMinorId == 6 &&
+                  (datGetTime() & 0xff) == 8) ||
+                 (gMtScene->fldMajorId == 8 &&
+                  gMtScene->fldMinorId == 1 &&
+                  (datGetTime() & 0xff) == 8) ||
+                 (gMtScene->fldMajorId == 9 &&
+                  gMtScene->fldMinorId == 1 &&
+                  (datGetTime() & 0xff) == 8))
+        {
+            type = 9;
+            id = 0x104;
+        }
+        else if (gMtScene->fldMajorId == 33)
+        {
+            type = 9;
+            id = 0x106;
+        }
+        else if (func_001a01c0() == true ||
+                 (gMtScene->fldMajorId == 21 && gMtScene->fldMinorId == 50) ||
+                 (gMtScene->fldMajorId == 22 && gMtScene->fldMinorId == 50) ||
+                 (gMtScene->fldMajorId == 22 && gMtScene->fldMinorId == 51) ||
+                 (gMtScene->fldMajorId == 23 && gMtScene->fldMinorId == 50) ||
+                 (gMtScene->fldMajorId == 23 && gMtScene->fldMinorId == 51) ||
+                 (gMtScene->fldMajorId == 24 && gMtScene->fldMinorId == 50) ||
+                 (gMtScene->fldMajorId == 24 && gMtScene->fldMinorId == 51) ||
+                 (gMtScene->fldMajorId == 25 && gMtScene->fldMinorId == 50) ||
+                 (gMtScene->fldMajorId == 26 && gMtScene->fldMinorId == 50) ||
+                 (gMtScene->fldMajorId == 27 && gMtScene->fldMinorId == 50) ||
+                 (gMtScene->fldMajorId == 41 && gMtScene->fldMinorId == 50) ||
+                 (gMtScene->fldMajorId == 42 && gMtScene->fldMinorId == 50) ||
+                 (gMtScene->fldMajorId == 43 && gMtScene->fldMinorId == 50) ||
+                 (gMtScene->fldMajorId == 44 && gMtScene->fldMinorId == 50) ||
+                 (gMtScene->fldMajorId == 45 && gMtScene->fldMinorId == 50) ||
+                 (gMtScene->fldMajorId == 46 && gMtScene->fldMinorId == 50) ||
+                 (gMtScene->fldMajorId == 47 && gMtScene->fldMinorId == 50) ||
+                 (gMtScene->fldMajorId == 39 && gMtScene->fldMinorId == 1) ||
+                 (gMtScene->fldMajorId == 39 && gMtScene->fldMinorId == 2) ||
+                 (gMtScene->fldMajorId == 39 && gMtScene->fldMinorId == 3))
+        {
+            type = 1;
+            id = (u16)charId;
+        }
+        else if (gMtScene->fldMajorId == 7 && datGetFlag(0xe00) == true)
+        {
+            type = 9;
+            id = 0x105;
+        }
+        else if (gMtScene->fldMajorId == 6 && datGetFlag(0xe60) == true)
+        {
+            type = 9;
+            id = 0x104;
+        }
+        else if (gMtScene->fldMajorId == 14 && gMtScene->fldMinorId == 5)
+        {
+            type = 9;
+            id = 0x107;
+        }
+        else if (gMtScene->fldMajorId == 14 &&
+                 datGetTime() == 6 &&
+                 ((func_0017d920() == 11 && func_0017da40() == 18) ||
+                  (func_0017d920() == 11 && func_0017da40() == 19)))
+        {
+            type = 9;
+            id = 0x108;
+        }
+        else if (datGetFlag(0xa89) == true)
+        {
+            if (FUN_0017e480(6, 1, 9, 0x1e) == true)
+            {
+                type = 9;
+                id = 0x103;
+            }
+            else
+            {
+                type = 9;
+                id = 0x102;
+            }
+        }
+        else
+        {
+            if (FUN_0017e480(6, 1, 9, 0x1e) == true)
+            {
+                type = 9;
+                id = 0x101;
+            }
+            else
+            {
+                type = 9;
+                id = 0x100;
+            }
+        }
+        FLDUNIT_LOAD_PC_MODEL(result, slot, type, id);
+        break;
+    case 2:
+        if (gMtScene->fldMajorId == 6 || gMtScene->fldMajorId == 7)
+        {
+            type = 9;
+            id = 0x200;
+        }
+        else
+        {
+            type = 1;
+            id = (u16)charId;
+        }
+        FLDUNIT_LOAD_PC_MODEL(result, slot, type, id);
+        break;
+    case 5:
+        if (gMtScene->fldMajorId == 14 && gMtScene->fldMinorId == 5)
+        {
+            type = 9;
+            id = 0x502;
+        }
+        else if (datGetFlag(0xc2f) == true)
+        {
+            type = 9;
+            id = 0x500;
+        }
+        else if (gMtScene->fldMajorId == 33)
+        {
+            type = 9;
+            id = 0x501;
+        }
+        else
+        {
+            type = 1;
+            id = (u16)charId;
+        }
+        FLDUNIT_LOAD_PC_MODEL(result, slot, type, id);
+        break;
+    case 7:
+        if (gMtScene->fldMajorId == 14 && gMtScene->fldMinorId == 5)
+        {
+            type = 9;
+            id = 0x700;
+        }
+        else if (gMtScene->fldMajorId == 33)
+        {
+            type = 9;
+            id = 0x701;
+        }
+        else
+        {
+            type = 1;
+            id = (u16)charId;
+        }
+        FLDUNIT_LOAD_PC_MODEL(result, slot, type, id);
+        break;
+    case 10:
+        if (gMtScene->fldMajorId == 14 && gMtScene->fldMinorId == 5)
+        {
+            type = 9;
+            id = 0xd00;
+        }
+        else
+        {
+            type = 1;
+            id = (u16)charId;
+        }
+        FLDUNIT_LOAD_PC_MODEL(result, slot, type, id);
+        break;
+    case 13:
+        if (gMtScene->fldMajorId == 14 && gMtScene->fldMinorId == 5)
+        {
+            type = 9;
+            id = 0xd00;
+        }
+        else
+        {
+            type = 1;
+            id = (u16)charId;
+        }
+        FLDUNIT_LOAD_PC_MODEL(result, slot, type, id);
+        break;
+    default:
+        id = (u16)charId;
+        FLDUNIT_LOAD_PC_MODEL(result, slot, 1, id);
+        break;
+    }
+    return result;
+}
+
+
+
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001CE880
+void func_001ce880(void)
+{
+    // measured: opt_loop_invariants on nd 1 -> 0.
+
+    s32 i;
+    s32 j;
+    u32 active;
+    FldUnit* unit;
+    Model* model;
+    MdlAttachedWpn* wpn;
+    u16* animId;
+
+    for (i = 0; i < FLDUNIT_PC_MAX; i++)
+    {
+        active = 0;
+        unit = &gFldUnitsPc[i];
+        if (unit->genusBase != NULL && unit->resrc != NULL)
+        {
+            active = 1;
+        }
+        active = active != 0;
+        if (active)
+        {
+            for (j = 0; j < 5; j++)
+            {
+                model = unit->mdl;
+                if (model->attachedWpns[j].wpnMdl != NULL)
+                {
+                    animId = &unit->wpnAnimId[j];
+                    func_00319230(model->attachedWpns[j].wpnMdl, *animId);
+                }
+            }
+        }
+    }
+}
+#pragma pop
+
+
+/* Party model load tick: finishes the model streams and the script copies, then creates the resources, collision controllers and start positions of the four party units. Returns 0 until every stream is done.
+ * measured: func_001ce960 opt_loop_invariants on (578 -> 223 edit instructions: the unit address is formed once, member offsets follow) plus opt_lifetimes on (223 -> 5: the loop counters and
+ * the unit pointer are recoloured per loop); the rest is source shape: struct copies for the RwV3d/RwMatrix moves, `adult` is a u8 like the shadow parameter, the sizes of RwCalloc and memcpy carry (s32) like k_dungeon.c's twin. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_001CE960
+s32 func_001ce960(void)
+{
+    RwV3d axis = sFldUnitAxis;
+    RwV3d dir;
+    RwV3d spawnPos;
+    RwV3d scale;
+    RwV3d dungeonPos;
+    ResrcVecParam formation[3];
+    RwMatrix* camera;
+    f32 radius;
+    s32 i;
+    s32 j;
+    u8 adult;
+    u16 resourceId;
+    s32 partyCount;
+
+    for (i = 0; i < FLDUNIT_PC_MAX; i++)
+    {
+        if (gFldUnitsPc[i].genusBase != NULL && gFldUnitsPc[i].resrc == NULL)
+        {
+            if (mdlStreamRead(gFldUnitsPc[i].mdl) == 0)
+            {
+                return 0;
+            }
+            for (j = 0; j < 5; j++)
+            {
+                if (mdl00319770(gFldUnitsPc[i].mdl, (u16)j) == 0)
+                {
+                    return 0;
+                }
+            }
+            if (gFldUnitsPc[i].scrCdvd != NULL)
+            {
+                if (H_Cdvd_IsFileLoaded(gFldUnitsPc[i].scrCdvd) == 0)
+                {
+                    return 0;
+                }
+                /* retail converts the size as a signed value here and in the memcpy below (arguments evaluate size first); HCdvd.fileSize stays u32, three unsigned users (k_data 001b7dc0, 001b7e60, k_unit 001d4290) flip with s32; same cast as k_dungeon.c's twin memcpy */
+                gFldUnitsPc[i].unk_1b4 = RwCalloc(1, (s32)gFldUnitsPc[i].scrCdvd->fileSize, 0x40000);
+                gFldUnitsPc[i].scrSize = gFldUnitsPc[i].scrCdvd->fileSize;
+                memcpy(gFldUnitsPc[i].unk_1b4, gFldUnitsPc[i].scrCdvd->fileMemory, (s32)gFldUnitsPc[i].scrCdvd->fileSize);
+                H_Cdvd_Destroy(gFldUnitsPc[i].scrCdvd);
+                gFldUnitsPc[i].scrCdvd = NULL;
+                for (j = 0; j < 5; j++)
+                {
+                    if (gFldUnitsPc[i].mdl->attachedWpns[j].wpnMdl != NULL)
+                    {
+                        gFldUnitsPc[i].wpnAnimId[j] = gFldUnitsPc[i].mdl->attachedWpns[j].wpnMdl->runtimeData.cueState.mode;
+                        func_00319230(gFldUnitsPc[i].mdl->attachedWpns[j].wpnMdl, 3);
+                    }
+                }
+            }
+        }
+    }
+
+    camera = RwMatrixCreate();
+    for (i = 0; i < FLDUNIT_PC_MAX; i++)
+    {
+        spawnPos = sFldUnitSpawnPos;
+        adult = 1;
+        if (gFldUnitsPc[i].genusBase != NULL && gFldUnitsPc[i].resrc == NULL)
+        {
+            if (gMtScene->fldMajorId == 0xe && gMtScene->fldMinorId == 5)
+            {
+                adult = 0;
+            }
+            resourceId = MT_Scene_CreateResModelChar((u16)i, adult, gFldUnitsPc[i].mdl);
+            gFldUnitsPc[i].resrc = (ResrcModelChar*)MT_Scene_GetRes(resourceId);
+            if (i == 0)
+            {
+                K_FldFrame_CtlSetSphereCollisRadius(gFldUnitsPc[i].resrc->collisCtlTask, 60.0f);
+            }
+            else
+            {
+                K_FldFrame_CtlSetSphereCollisRadius(gFldUnitsPc[i].resrc->collisCtlTask, 35.0f);
+            }
+            gFldUnitsPc[i].resrc->baseMdl = mdlClone(gFldBaseMdl);
+            radius = K_FldFrame_CtlGetSphereCollisRadius(gFldUnitsPc[i].resrc->collisCtlTask);
+            scale.z = radius;
+            scale.y = radius;
+            scale.x = radius;
+            mdlScale(gFldUnitsPc[i].resrc->baseMdl, &scale, rwCOMBINEPOSTCONCAT);
+            func_004cb420(mdlGetClumpFrame(gFldUnitsPc[i].mdl), mdlGetClumpFrame(gFldUnitsPc[i].resrc->baseMdl));
+            mdl00317730(gFldUnitsPc[i].resrc->baseMdl);
+            if (K_Scene_001a0250() == 1)
+            {
+                dungeonPos.x = 800.0f * K_Field_Get()->dungeonStartX;
+                dungeonPos.y = 2.0f;
+                dungeonPos.z = 800.0f * K_Field_Get()->dungeonStartY;
+                *camera = *mdlGetMatrix(gFldUnitsPc[0].resrc->mdl);
+                K_FldFrame_CtlRotate(gFldUnitsPc[i].resrc->collisCtlTask, &axis, 90.0f * (f32)((K_Field_Get()->dungeonCells[K_Field_Get()->dungeonStartY][K_Field_Get()->dungeonStartX].direction + 2) % 4));
+                if (func_001c0040() != 4)
+                {
+                    switch (i)
+                    {
+                    case 0:
+                        func_001adc20(gFldUnitsPc[i].resrc->collisCtlTask, &dungeonPos);
+                        break;
+                    case 1:
+                        dir = camera->right;
+                        RwV3dNormalize(&dir, &dir);
+                        dir.x = dir.x * 120.0f;
+                        dir.y = dir.y * 120.0f;
+                        dir.z = dir.z * 120.0f;
+                        camera->pos.x = camera->pos.x + dir.x;
+                        camera->pos.y = camera->pos.y + dir.y;
+                        camera->pos.z = camera->pos.z + dir.z;
+                        func_001adc20(gFldUnitsPc[i].resrc->collisCtlTask, &camera->pos);
+                        break;
+                    case 2:
+                        dir = camera->right;
+                        RwV3dNormalize(&dir, &dir);
+                        dir.x = -dir.x;
+                        dir.y = -dir.y;
+                        dir.z = -dir.z;
+                        dir.x = dir.x * 120.0f;
+                        dir.y = dir.y * 120.0f;
+                        dir.z = dir.z * 120.0f;
+                        camera->pos.x = camera->pos.x + dir.x;
+                        camera->pos.y = camera->pos.y + dir.y;
+                        camera->pos.z = camera->pos.z + dir.z;
+                        func_001adc20(gFldUnitsPc[i].resrc->collisCtlTask, &camera->pos);
+                        break;
+                    case 3:
+                        dir = camera->at;
+                        RwV3dNormalize(&dir, &dir);
+                        dir.x = -dir.x;
+                        dir.y = -dir.y;
+                        dir.z = -dir.z;
+                        dir.x = dir.x * 150.0f;
+                        dir.y = dir.y * 150.0f;
+                        dir.z = dir.z * 150.0f;
+                        camera->pos.x = camera->pos.x + dir.x;
+                        camera->pos.y = camera->pos.y + dir.y;
+                        camera->pos.z = camera->pos.z + dir.z;
+                        func_001adc20(gFldUnitsPc[i].resrc->collisCtlTask, &camera->pos);
+                        break;
+                    }
+                }
+                else if (i == 0)
+                {
+                    func_001adc20(gFldUnitsPc[i].resrc->collisCtlTask, &dungeonPos);
+                }
+                else
+                {
+                    partyCount = 0;
+                    for (j = 0; j < 3; j++)
+                    {
+                        if (datGetPartyId(j) > 0)
+                        {
+                            partyCount++;
+                        }
+                    }
+                    func_001d0bc0(formation, partyCount);
+                    func_001adc20(gFldUnitsPc[i].resrc->collisCtlTask, &formation[i - 1].vec100);
+                }
+            }
+            else
+            {
+                if (gFldUnitsPc[i].unk_168 == NULL)
+                {
+                    func_001adc20(gFldUnitsPc[i].resrc->collisCtlTask, &spawnPos);
+                    RwMatrixUpdate(mdlGetMatrix(gFldUnitsPc[i].mdl));
+                    mdlAnimSet(gFldUnitsPc[i].mdl, 0, (s16)func_001dde00(gFldUnitsPc[i].charId), 0, 1);
+                }
+                else
+                {
+                    *camera = *mdlGetMatrix(gFldUnitsPc[0].resrc->mdl);
+                    if (func_002ff790(gFldUnitsPc[i].genusBase) == 0)
+                    {
+                        mdlAnimSet(gFldUnitsPc[i].mdl, 0, (s16)func_001dde00(gFldUnitsPc[i].charId), 0, 1);
+                    }
+                    else
+                    {
+                        mdlAnimSet(gFldUnitsPc[i].mdl, 0, 0x15, 0, 0);
+                        mdlAnim00318770(gFldUnitsPc[i].mdl, 0, mdlAnimGetDurationInFrameById(gFldUnitsPc[i].mdl, 0, 0x15) - 10.0f);
+                    }
+                    switch (i)
+                    {
+                    case 0:
+                        K_FldFrame_CtlRotate(gFldUnitsPc[i].resrc->collisCtlTask, &axis, ((FldUnitData*)gFldUnitsPc[i].unk_168)->facing);
+                        func_001adc20(gFldUnitsPc[i].resrc->collisCtlTask, &((FldUnitData*)gFldUnitsPc[i].unk_168)->spawnPos);
+                        break;
+                    case 1:
+                        dir = camera->right;
+                        RwV3dNormalize(&dir, &dir);
+                        dir.x = dir.x * 90.0f;
+                        dir.y = dir.y * 90.0f;
+                        dir.z = dir.z * 90.0f;
+                        camera->pos.x = camera->pos.x + dir.x;
+                        camera->pos.y = camera->pos.y + dir.y;
+                        camera->pos.z = camera->pos.z + dir.z;
+                        dir = camera->at;
+                        RwV3dNormalize(&dir, &dir);
+                        dir.x = -dir.x;
+                        dir.y = -dir.y;
+                        dir.z = -dir.z;
+                        dir.x = dir.x * 70.0f;
+                        dir.y = dir.y * 70.0f;
+                        dir.z = dir.z * 70.0f;
+                        camera->pos.x = camera->pos.x + dir.x;
+                        camera->pos.y = camera->pos.y + dir.y;
+                        camera->pos.z = camera->pos.z + dir.z;
+                        K_FldFrame_CtlRotate(gFldUnitsPc[i].resrc->collisCtlTask, &axis, ((FldUnitData*)gFldUnitsPc[i].unk_168)->facing);
+                        func_001adc20(gFldUnitsPc[i].resrc->collisCtlTask, &camera->pos);
+                        break;
+                    case 2:
+                        dir = camera->right;
+                        RwV3dNormalize(&dir, &dir);
+                        dir.x = -dir.x;
+                        dir.y = -dir.y;
+                        dir.z = -dir.z;
+                        dir.x = dir.x * 90.0f;
+                        dir.y = dir.y * 90.0f;
+                        dir.z = dir.z * 90.0f;
+                        camera->pos.x = camera->pos.x + dir.x;
+                        camera->pos.y = camera->pos.y + dir.y;
+                        camera->pos.z = camera->pos.z + dir.z;
+                        dir = camera->at;
+                        RwV3dNormalize(&dir, &dir);
+                        dir.x = -dir.x;
+                        dir.y = -dir.y;
+                        dir.z = -dir.z;
+                        dir.x = dir.x * 70.0f;
+                        dir.y = dir.y * 70.0f;
+                        dir.z = dir.z * 70.0f;
+                        camera->pos.x = camera->pos.x + dir.x;
+                        camera->pos.y = camera->pos.y + dir.y;
+                        camera->pos.z = camera->pos.z + dir.z;
+                        K_FldFrame_CtlRotate(gFldUnitsPc[i].resrc->collisCtlTask, &axis, ((FldUnitData*)gFldUnitsPc[i].unk_168)->facing);
+                        func_001adc20(gFldUnitsPc[i].resrc->collisCtlTask, &camera->pos);
+                        break;
+                    case 3:
+                        dir = camera->at;
+                        RwV3dNormalize(&dir, &dir);
+                        dir.x = -dir.x;
+                        dir.y = -dir.y;
+                        dir.z = -dir.z;
+                        dir.x = dir.x * 150.0f;
+                        dir.y = dir.y * 150.0f;
+                        dir.z = dir.z * 150.0f;
+                        camera->pos.x = camera->pos.x + dir.x;
+                        camera->pos.y = camera->pos.y + dir.y;
+                        camera->pos.z = camera->pos.z + dir.z;
+                        K_FldFrame_CtlRotate(gFldUnitsPc[i].resrc->collisCtlTask, &axis, ((FldUnitData*)gFldUnitsPc[i].unk_168)->facing);
+                        func_001adc20(gFldUnitsPc[i].resrc->collisCtlTask, &camera->pos);
+                        break;
+                    }
+                }
+                func_001a01c0();
+            }
+            if (i != 0)
+            {
+                gFldUnitsPc[i].unk_170 = (KwlnTask*)K_FldFrame_CreateCollisMoverTask(0, gFldUnitsPc[i].resrc);
+                gFldUnitsPc[i].unk_16c = Y_Misc_CreateNpcThinkProcTask(NULL, (s8)i, &gFldUnitsPc[i]);
+            }
+            gFldUnitsPc[i].unk_180 = K_FldUnit_CreateBadstatCtlTask(NULL, &gFldUnitsPc[i]);
+            RwMatrixUpdate(mdlGetMatrix(gFldUnitsPc[i].mdl));
+            SceneDraw_SetResVisibleChecked(gFldUnitsPc[i].resrc->base.resTypeId, 1);
+            K_FldFrame_CtlSetFlags(gFldUnitsPc[i].resrc->collisCtlTask, 0x40000000);
+        }
+    }
+    if ((gMtScene->fldMajorId == 0xe && gMtScene->fldMinorId == 5) || K_Scene_001a0250() == 1)
+    {
+        func_00434f60(0);
+    }
+    else
+    {
+        func_00434f60(1);
+    }
+    if (func_001c0040() == 4)
+    {
+        FUN_004350e0(0, 1);
+    }
+    RwMatrixDestroy(camera);
+    return 1;
+}
+#pragma pop
+#pragma opt_loop_invariants off
+// Measured opt_propagation off: nd535 -> 529, object 744/784; opt_dead_assignments off: nd535 -> 529, object 744/784; stacked opt_propagation off + opt_dead_assignments off: nd535 -> 529, object 744/784; retained (under window).
+#pragma opt_propagation off
+#pragma opt_dead_assignments off
+/* measured: func_001cf940 opt_pulloutconstants off takes nd 18 -> 13 (the grid constants load after their operands). */
+#pragma opt_pulloutconstants off
+// FUN_001CF940 NONMATCHING
+FldUnit* func_001cf940(u32 encounter, FldUnitData* spawn)
+{
+    FldUnit* units;
+    FldUnit* unit;
+    FldUnit* curr;
+    u16 members;
+    s32 i;
+    s32 id;
+    s32 mode;
+    char message[256];
+    u32 index;
+    u32 total;
+    u32 count;
+
+    // Residual: nd 10. Retail reloads unit->genusBase inside the final level-sum loop; ours keeps it in a register from the count read.
+    unit = NULL;
+    i = 0;
+    units = gFldUnitsEc;
+    for (; i < FLDUNIT_EC_MAX; i++)
+    {
+        curr = &units[i];
+        if (curr->genusBase == NULL)
+        {
+            unit = curr;
+            break;
+        }
+    }
+    if (unit == NULL)
+    {
+        return NULL;
+    }
+    id = (u16)encounter;
+    unit->genusBase = (DatUnitGenusBase*)datUnitCreateEc(id);
+    unit->encount = &gEncountTbl[id];
+    unit->charId = 0;
+    members = unit->genusBase->count;
+    if (members > 3)
+    {
+        unit->scaleIdx = 3;
+    }
+    else if (members > 1)
+    {
+        unit->scaleIdx = 2;
+    }
+    else if (members == 1)
+    {
+        unit->scaleIdx = 1;
+    }
+    mode = (u16)(encounter >> 16);
+    switch (mode)
+    {
+    case 1:
+        if (gMtScene->fldMajorId == 0x33 && gMtScene->fldMinorId == 1)
+        {
+            unit->unk_18c = 5;
+        }
+        else
+        {
+            unit->unk_18c = 1;
+        }
+        break;
+    case 2:
+        unit->unk_18c = 2;
+        break;
+    case 4:
+        unit->unk_18c = 3;
+        break;
+    default:
+        sprintf(message, "encount(0x%X)", encounter);
+        K_Abort(message, sKUnitSourceFile, 0x430);
+        break;
+    }
+    unit->mdl = mdlCreateAndResolvePath(MODEL_TYPE_ENEMYSYMBOL, mode, MDL_READASYNC);
+    unit->data = *spawn;
+    unit->unk_168 = &unit->data;
+    unit->xGrid = (400.0f + spawn->spawnPos.x) / 800.0f;
+    unit->zGrid = (400.0f + spawn->spawnPos.z) / 800.0f;
+    index = 0;
+    total = 0;
+    count = unit->genusBase->count;
+    for (; index < count; index++)
+    {
+        total += unit->genusBase->unit[index].level;
+    }
+    unit->unk_184 = total / (u16)count;
+    if (unit->unk_18c == 3)
+    {
+        unit->unk_184 = 1000;
+    }
+    gFldUnitsEcCount++;
+    return unit;
+}
+#pragma opt_pulloutconstants reset
+#pragma opt_dead_assignments reset
+#pragma opt_propagation reset
+
+// FUN_001cfc50
+FldUnit* K_FldUnit_CreateReaper(u32 unused, const RwV3d* spawnPos)
+{
+    FldUnit* units;
+    FldUnit* curr;
+    FldUnit* unit;
+    s32 i;
+
+    unit = NULL;
+    i = 0;
+    units = gFldUnitsEc;
+    for (; i < FLDUNIT_EC_MAX; i++)
+    {
+        curr = &units[i];
+        if (curr->genusBase == NULL)
+        {
+            unit = curr;
+            break;
+        }
+    }
+
+    if (datGetFlag(5141) == true)
+    {
+        return NULL;
+    }
+    else if (unit == NULL)
+    {
+        return NULL;
+    }
+
+    unit->genusBase = (DatUnitGenusBase*)datUnitCreateEc(BTLENCOUNT_REAPER);
+    unit->encount = &gEncountTbl[BTLENCOUNT_REAPER];
+    unit->unk_18c = 4;
+    unit->scaleIdx = 0;
+    unit->charId = 0;
+    unit->mdl = mdlCreateAndResolvePath(MODEL_TYPE_ENEMYSYMBOL, 3, MDL_READASYNC);
+    unit->data.spawnPos = *spawnPos;
+    unit->unk_168 = &unit->data;
+    unit->xGrid = (spawnPos->x + 400.0f) / 800.0f;
+    unit->zGrid = (spawnPos->z + 400.0f) / 800.0f;
+    unit->unk_184 = 1000;
+
+    gFldUnitsEcCount++;
+
+    return unit;
+}
+
+// FUN_001CFDD0
+u32 func_001cfdd0(u32 index)
+{
+    RwV3d axis = {0.0f, 1.0f, 0.0f};
+    FldUnit* unit;
+    RwV3d scale;
+    RwFrame* frame;
+    u16 resourceId;
+
+    unit = &gFldUnitsEc[index];
+    if (unit->genusBase == NULL)
+    {
+        return 1;
+    }
+    if (unit->resrc != NULL)
+    {
+        return 1;
+    }
+    if (mdlStreamRead(unit->mdl) == 0)
+    {
+        return 0;
+    }
+
+    resourceId = MT_Scene_CreateResModelChar((u16)(index + 100), 0, unit->mdl);
+    unit->resrc = (ResrcModelChar*)MT_Scene_GetRes(resourceId);
+    mdlAnimSet(unit->mdl, 0, 0, 0x10, 1);
+    mdlScale(unit->mdl, &gFldUnitScales[unit->scaleIdx], rwCOMBINEPOSTCONCAT);
+    RwMatrixUpdate(mdlGetMatrix(unit->mdl));
+    K_FldFrame_CtlRotate(unit->resrc->collisCtlTask, &axis, ((FldUnitData*)unit->unk_168)->facing);
+    func_001adc20(unit->resrc->collisCtlTask, &((FldUnitData*)unit->unk_168)->spawnPos);
+    SceneDraw_SetResVisibleChecked(unit->resrc->base.resTypeId, 1);
+    K_FldFrame_CtlSetFlags(unit->resrc->collisCtlTask, 0x40000000);
+    K_FldFrame_CtlSetSphereCollisRadius(unit->resrc->collisCtlTask, 35.0f);
+    unit->resrc->baseMdl = (Model*)func_00317450(gFldBaseMdl);
+    scale.z = K_FldFrame_CtlGetSphereCollisRadius(unit->resrc->collisCtlTask);
+    scale.y = scale.z;
+    scale.x = scale.z;
+    mdlScale(unit->resrc->baseMdl, &scale, rwCOMBINEPOSTCONCAT);
+    frame = mdlGetClumpFrame(unit->mdl);
+    func_004cb420(frame, mdlGetClumpFrame(unit->resrc->baseMdl));
+    func_00317730(unit->resrc->baseMdl);
+    unit->unk_170 = (KwlnTask*)K_FldFrame_CreateCollisMoverTask(0, unit->resrc);
+    unit->unk_16c = (KwlnTask*)Y_StParts_CreateEneThinkProcTask(0, (s32)(s8)index);
+    if (unit->unk_18c == 2)
+    {
+        unit->unk_178 = (KwlnTask*)K_FldUnit_CreateEnemyMaterialAnimTask(NULL, unit->resrc->mdl);
+    }
+    if (func_001c65e0(unit) == 0)
+    {
+        unit->unk_174 = (KwlnTask*)K_Support_CreateFieldIconDrawTask(0, 5, 0x1058);
+        func_001dd5f0(unit->unk_174, unit->mdl);
+        func_001dd5e0(unit->unk_174, 1);
+    }
+    return 1;
+}
+
+// FUN_001D00B0
+u32 func_001d00b0(void)
+{
+    s32 i;
+
+    for (i = 0; i < FLDUNIT_EC_MAX; i++)
+    {
+        if (func_001cfdd0((u32)i) == false)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+
+// FUN_001d0110
+void K_FldUnit_Destroy(FldUnit* unit)
+{
+    if (unit->genusBase == NULL)
+    {
+        return;
+    }
+
+    datUnitDestroyGenus(unit->genusBase);
+
+    if (unit->resrc != NULL)
+    {
+        FUN_003b7090(unit->resrc->base.resTypeId);
+    }
+
+    if (unit->mdl != NULL)
+    {
+        if (unit->charId == 0 || unit->unk_44 == 1)
+        {
+            K_Misc_CreateDelayMdlFreeTask(unit->mdl);
+        }
+    }
+
+    if (unit->unk_16c != NULL)
+    {
+        kwlnTaskDestroyWithHierarchy(unit->unk_16c);
+    }
+    if (unit->unk_170 != NULL)
+    {
+        kwlnTaskDestroyWithHierarchy(unit->unk_170);
+    }
+    if (unit->unk_1b4 != NULL)
+    {
+        RwFree(unit->unk_1b4);
+    }
+    if (unit->unk_174 != NULL)
+    {
+        kwlnTaskDestroyWithHierarchy(unit->unk_174);
+    }
+    if (unit->unk_178 != NULL)
+    {
+        kwlnTaskDestroyWithHierarchy(unit->unk_178);
+    }
+    if (unit->unk_180 != NULL)
+    {
+        kwlnTaskDestroyWithHierarchy(unit->unk_180);
+    }
+
+    unit->genusBase = NULL;
+    unit->mdl = NULL;
+    unit->resrc = NULL;
+    unit->unk_16c = NULL;
+    unit->unk_170 = NULL;
+    unit->unk_1b4 = NULL;
+    unit->unk_174 = NULL;
+    unit->unk_178 = NULL;
+    unit->unk_180 = NULL;
+
+    if (unit->unk_18c != 0)
+    {
+        gFldUnitsEcCount--;
+    }
+
+    memset(&unit->savedState, 0, sizeof(unit->savedState));
+    func_001d2a10();
+}
+
+// FUN_001d0270
+void func_001d0270(void)
+{
+    s32 i;
+
+    for (i = 0; i < FLDUNIT_PC_MAX; i++)
+    {
+        FldUnit* unit = &gFldUnitsPc[i];
+
+        if (unit->unk_16c != NULL)
+        {
+            kwlnTaskEnableFlags(unit->unk_16c, 0x20, 0);
+        }
+    }
+    for (i = 0; i < FLDUNIT_EC_MAX; i++)
+    {
+        FldUnit* unit = &gFldUnitsEc[i];
+
+        if (unit->unk_16c != NULL)
+        {
+            kwlnTaskEnableFlags(unit->unk_16c, 0x20, 0);
+        }
+    }
+}
+
+// FUN_001d0330
+void K_FldUnit_DestroyAllPc(void)
+{
+    s32 i;
+
+    for (i = 0; i < FLDUNIT_PC_MAX; i++)
+    {
+        K_FldUnit_Destroy(&gFldUnitsPc[i]);
+    }
+}
+
+// FUN_001d0390
+void K_FldUnit_DestroyAllEc(void)
+{
+    s32 i;
+
+    for (i = 0; i < FLDUNIT_EC_MAX; i++)
+    {
+        K_FldUnit_Destroy(&gFldUnitsEc[i]);
+    }
+}
+
+/* Places the field party: the hero, then each party member (field script loaded for all but the hero), every unit
+ * holding the spawn marker `charId` names (resource type 14); an empty party slot drops its cached model.
+ * measured: func_001d03f0 96 -> 0 edit instructions with opt_loop_invariants on. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001d03f0
+void func_001d03f0(u16 charId)
+{
+    ResrcVecParam* marker;
+    s32 i;
+    u16 id;
+    s32 j;
+    s16 pcId;
+    FldUnit* unit;
+
+    marker = (ResrcVecParam*)MT_Scene_GetResListHead(RESRC_TYPE_14);
+    if (marker != NULL || charId != 0xFFFF)
+    {
+        while (marker != NULL)
+        {
+            if ((marker->base.resTypeId & 0x3FF) == charId)
+            {
+                break;
+            }
+            marker = (ResrcVecParam*)marker->base.next;
+        }
+    }
+
+    unit = K_FldUnit_FindFreePc();
+    if (unit != NULL)
+    {
+        unit->genusBase = &datUnitCreatePc(1)->base;
+        unit->mdl = func_001cd9a0(1);
+        unit->charId = 1;
+        unit->unk_44 = 0;
+        unit->unk_184 = datPersonaGetLevelByPcId(1);
+        unit->unk_188 = datGetLevel(1);
+        unit->unk_174 = (KwlnTask*)K_Support_CreateFieldIconDrawTask(0, 0, 0x106F);
+        unit->unk_168 = marker;
+    }
+
+    if (func_001a0310() == 1 || (piGpffffa850[0] == 8 && piGpffffa850[1] == 3))
+    {
+        for (i = 0; i < 3; i++)
+        {
+            if (gFldUnitsPcMdl[i + 1].mdl != NULL)
+            {
+                mdlDestroy(gFldUnitsPcMdl[i + 1].mdl);
+                gFldUnitsPcMdl[i + 1].mdl = NULL;
+                gFldUnitsPcMdl[i + 1].type = 0;
+                gFldUnitsPcMdl[i + 1].id = 0;
+            }
+        }
+        return;
+    }
+
+    for (j = 0; j < 3; j++)
+    {
+        pcId = datGetPartyId(j);
+        if (pcId > 0)
+        {
+            if ((datGetBadStatusNoDown(pcId) & 0x80000) && datGetFlag(0xC21) == 1)
+            {
+                datSetHp(pcId, 1);
+                datClearBadStatus(pcId, 0x80000);
+            }
+            unit = K_FldUnit_FindFreePc();
+            if (unit != NULL)
+            {
+                id = pcId;
+                unit->genusBase = &datUnitCreatePc(id)->base;
+                unit->mdl = func_001cd9a0(id);
+                unit->charId = id;
+                unit->unk_44 = 0;
+                unit->unk_184 = datPersonaGetLevelByPcId(id);
+                if (id == 1)
+                {
+                    unit->unk_188 = datGetLevel(id);
+                    unit->unk_174 = (KwlnTask*)K_Support_CreateFieldIconDrawTask(0, 0, 0x106F);
+                }
+                else
+                {
+                    unit->scrCdvd = H_Cdvd_Request(sFldPartyScriptPaths[id], HCDVD_FILENORMAL);
+                }
+                unit->unk_168 = marker;
+            }
+        }
+        else
+        {
+            if (gFldUnitsPcMdl[j + 1].mdl != NULL)
+            {
+                mdlDestroy(gFldUnitsPcMdl[j + 1].mdl);
+                gFldUnitsPcMdl[j + 1].mdl = NULL;
+                gFldUnitsPcMdl[j + 1].type = 0;
+                gFldUnitsPcMdl[j + 1].id = 0;
+            }
+        }
+    }
+}
+#pragma opt_loop_invariants reset
+#pragma pop
+
+
+
+
+// FUN_001d0720
+s32 func_001d0720(s32 targetCount)
+{
+    FldUnitData* entry;
+    s32 spawned;
+    MtScene* scene;
+    s32 major;
+
+    spawned = 0;
+    if (datGetFlag(0x1415) == true)
+    {
+        return 0;
+    }
+    scene = gMtScene;
+    major = scene->fldMajorId;
+    if (((major >= 20 && major <= 28) || (major >= 40 && major <= 48)) && scene->fldMinorId != 0)
+    {
+        return 0;
+    }
+
+    while ((entry = func_001d0880(spawned, targetCount)) != NULL)
+    {
+        MtScene* map = gMtScene;
+        u16 floor = K_FldDungeon_GetCurrentFloor();
+        u32 encounter = K_Encount_001d7300((u16)map->fldMajorId, (u16)map->fldMinorId, floor);
+        if (gMtScene->fldMajorId == 0x33 && gMtScene->fldMinorId == 1)
+        {
+            encounter = (spawned + 0x1d2) | 0x10000;
+        }
+        if ((u16)encounter == 0xffff)
+        {
+            K_Assert(sKUnitSourceFile, 0x57c);
+            encounter = 1;
+        }
+        func_001cf940(encounter, entry);
+        spawned++;
+    }
+    return spawned;
+}
+
+/* Picks the encounter spawn marker (resource type 15). In a dungeon: the marker farthest from the spawned encounters
+ * that is clear of every active PC and encounter by `range` (the first clear one when none is spawned yet), only while
+ * fewer than `targetCount` are out; elsewhere the `ordinal`-th marker.
+ * measured: func_001d0880 88 -> 0 edit instructions with opt_loop_invariants on. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001d0880
+FldUnitData* func_001d0880(s32 ordinal, s32 targetCount)
+{
+    ResrcVecParam* entry;
+    ResrcVecParam* marker;
+    ResrcVecParam* prevBest;
+    ResrcVecParam* best;
+    f32 range;
+    f32 bestDist;
+    f32 prevDist;
+    f32 dist;
+    u32 mode;
+    u32 i;
+    s32 n;
+    RwV3d pos;
+    RwV3d diff;
+
+    entry = (ResrcVecParam*)MT_Scene_GetResListHead(RESRC_TYPE_15);
+    best = NULL;
+    K_FldDungeon_GetCurrentFloor();
+    range = 2000.0f;
+    mode = func_001c0040();
+    switch (mode)
+    {
+    case 1:
+    case 3:
+        range = 1500.0f;
+        break;
+    }
+
+    if (K_Scene_001a0250() == 1)
+    {
+        if (func_001d0e40() < targetCount)
+        {
+            bestDist = 1.17549435e-38f;
+            marker = (ResrcVecParam*)MT_Scene_GetResListHead(RESRC_TYPE_15);
+            while (marker != NULL)
+            {
+                pos = marker->vec100;
+                for (i = 0; i < FLDUNIT_PC_MAX; i++)
+                {
+                    if (K_FldUnit_IsPcActive(i))
+                    {
+                        diff.x = pos.x - mdlGetMatrix(gFldUnitsPc[i].mdl)->pos.x;
+                        diff.y = pos.y - mdlGetMatrix(gFldUnitsPc[i].mdl)->pos.y;
+                        diff.z = pos.z - mdlGetMatrix(gFldUnitsPc[i].mdl)->pos.z;
+                        if (RwV3dLength(&diff) < range)
+                        {
+                            break;
+                        }
+                    }
+                }
+                if (i < FLDUNIT_PC_MAX)
+                {
+                    marker = (ResrcVecParam*)marker->base.next;
+                    continue;
+                }
+                if (func_001d0e40() == 0)
+                {
+                    return (FldUnitData*)marker;
+                }
+                prevDist = bestDist;
+                prevBest = best;
+                for (i = 0; i < FLDUNIT_EC_MAX; i++)
+                {
+                    if (gFldUnitsEc[i].genusBase != NULL)
+                    {
+                        diff.x = pos.x - ((FldUnitData*)gFldUnitsEc[i].unk_168)->spawnPos.x;
+                        diff.y = pos.y - ((FldUnitData*)gFldUnitsEc[i].unk_168)->spawnPos.y;
+                        diff.z = pos.z - ((FldUnitData*)gFldUnitsEc[i].unk_168)->spawnPos.z;
+                        dist = RwV3dLength(&diff);
+                        if (dist > bestDist)
+                        {
+                            bestDist = dist;
+                            best = marker;
+                        }
+                        if (dist < range)
+                        {
+                            bestDist = prevDist;
+                            best = prevBest;
+                            break;
+                        }
+                    }
+                }
+                marker = (ResrcVecParam*)marker->base.next;
+            }
+        }
+    }
+    else
+    {
+        for (n = 0; entry != NULL; n++)
+        {
+            if (n == ordinal)
+            {
+                best = entry;
+                break;
+            }
+            entry = (ResrcVecParam*)entry->base.next;
+        }
+    }
+    return (FldUnitData*)best;
+}
+#pragma opt_loop_invariants reset
+#pragma pop
+
+// FUN_001d0bc0
+void func_001d0bc0(ResrcVecParam* output, u32 count)
+{
+    f32 distance;
+    ResrcVecParam* chosen;
+    RwV3d nodePos;
+    ResrcVecParam* node;
+    u32 k;
+    u32 j;
+    ResrcVecParam* selected;
+    u32 i;
+    RwV3d delta;
+    f32 bestDistance;
+    ResrcVecParam* node2;
+
+    node = (ResrcVecParam*)MT_Scene_GetResListHead(RESRC_TYPE_15);
+    i = 0;
+    memset(output, 0, 3 * sizeof(ResrcVecParam));
+    if (K_Scene_001a0250() == 1)
+    {
+        while (node != NULL)
+        {
+            i++;
+            node = (ResrcVecParam*)node->base.next;
+        }
+        if (i < count)
+        {
+            K_Assert(__FILE__, 0x60d);
+        }
+        for (k = 0; k < count; k++)
+        {
+            bestDistance = 1.1754944e-38f;
+            node2 = (ResrcVecParam*)MT_Scene_GetResListHead(RESRC_TYPE_15);
+            selected = &output[k];
+            while (node2 != NULL)
+            {
+                nodePos = node2->vec100;
+                delta.x = nodePos.x - mdlGetMatrix(gFldUnitsPc[0].mdl)->pos.x;
+                delta.y = nodePos.y - mdlGetMatrix(gFldUnitsPc[0].mdl)->pos.y;
+                delta.z = nodePos.z - mdlGetMatrix(gFldUnitsPc[0].mdl)->pos.z;
+                distance = RwV3dLength(&delta);
+                for (j = 0; j < k; j++)
+                {
+                    chosen = &output[j];
+                    delta.x = nodePos.x - chosen->vec100.x;
+                    delta.y = nodePos.y - chosen->vec100.y;
+                    delta.z = nodePos.z - chosen->vec100.z;
+                    distance += RwV3dLength(&delta);
+                }
+                if (distance > bestDistance)
+                {
+                    bestDistance = distance;
+                    *selected = *node2;
+                }
+                node2 = (ResrcVecParam*)node2->base.next;
+            }
+        }
+    }
+}
+
+// FUN_001d0e40
+s32 func_001d0e40(void)
+{
+    return gFldUnitsEcCount;
+}
+
+/* Recreates the party units' field models, resources and collision after a battle or a floor load (slot 0 only in a
+ * dungeon). Every access is a direct gFldUnitsPc[i] subscript: retail forms each address afresh per group (a record-pointer
+ * local folds the charId read onto it). The else call passes 1, the compare constant already in $a0.
+ * measured: opt_loop_invariants on, func_001d0e50 70 -> 0 edit instructions. */
+#pragma opt_loop_invariants on
+// FUN_001d0e50
+void func_001d0e50(s32 isDungeon)
+{
+    u16 resourceId;
+    RwV3d light;
+    s32 i;
+
+    for (i = isDungeon ? 0 : 1; i < FLDUNIT_PC_MAX; i++)
+    {
+        if (gFldUnitsPc[i].genusBase != NULL)
+        {
+            resourceId = MT_Scene_CreateResModelChar((u16)i, 1, gFldUnitsPc[i].mdl);
+            gFldUnitsPc[i].resrc = (ResrcModelChar*)MT_Scene_GetRes(resourceId);
+            *mdlGetMatrix(gFldUnitsPc[i].mdl) = gFldUnitsPc[i].matBeforeBtl;
+            RwMatrixUpdate(mdlGetMatrix(gFldUnitsPc[i].mdl));
+            SceneDraw_SetResVisibleChecked(gFldUnitsPc[i].resrc->base.resTypeId, 1);
+            K_FldFrame_CtlSetFlags(gFldUnitsPc[i].resrc->collisCtlTask, 0x40000000);
+            func_001add40(gFldUnitsPc[i].resrc->collisCtlTask);
+            if (i == 0)
+            {
+                K_FldFrame_CtlSetSphereCollisRadius(gFldUnitsPc[i].resrc->collisCtlTask, 60.0f);
+            }
+            else
+            {
+                K_FldFrame_CtlSetSphereCollisRadius(gFldUnitsPc[i].resrc->collisCtlTask, 35.0f);
+            }
+            gFldUnitsPc[i].resrc->baseMdl = (Model*)func_00317450(gFldBaseMdl);
+            light.z = func_001ad8b0(gFldUnitsPc[i].resrc->collisCtlTask);
+            light.y = light.z;
+            light.x = light.z;
+            mdlScale(gFldUnitsPc[i].resrc->baseMdl, &light, rwCOMBINEPOSTCONCAT);
+            func_004cb420(mdlGetClumpFrame(gFldUnitsPc[i].mdl), mdlGetClumpFrame(gFldUnitsPc[i].resrc->baseMdl));
+            func_00317730(gFldUnitsPc[i].resrc->baseMdl);
+            if (func_002ff790(gFldUnitsPc[i].genusBase) == 0)
+            {
+                mdlAnimSet(gFldUnitsPc[i].mdl, 0, (s16)func_001dde00(gFldUnitsPc[i].charId), 0, 1);
+            }
+            if (i != 0)
+            {
+                gFldUnitsPc[i].unk_170 = (KwlnTask*)K_FldFrame_CreateCollisMoverTask(0, gFldUnitsPc[i].resrc);
+                gFldUnitsPc[i].unk_16c = Y_Misc_CreateNpcThinkProcTask(NULL, i, &gFldUnitsPc[i]);
+            }
+            gFldUnitsPc[i].unk_180 = (KwlnTask*)K_FldUnit_CreateBadstatCtlTask(0, &gFldUnitsPc[i]);
+            if (i == 0)
+            {
+                gFldUnitsPc[i].unk_174 = (KwlnTask*)K_Support_CreateFieldIconDrawTask(0, 0, 0x106f);
+            }
+        }
+    }
+    if (K_Scene_001a0250() == 1)
+    {
+        func_00434f60(0);
+    }
+    else
+    {
+        func_00434f60(1);
+    }
+}
+#pragma opt_loop_invariants off
+
+// FUN_001d11b0
+void func_001d11b0(void)
+{
+    s32 i;
+    s32 kind;
+    FldUnit* unit;
+
+    i = 0;
+    while (i < FLDUNIT_EC_MAX)
+    {
+        unit = &gFldUnitsEc[i];
+        if (unit->genusBase != NULL)
+        {
+            kind = unit->unk_18c;
+            switch (kind)
+            {
+                case 5:
+                case 1:
+                    unit->mdl = (Model*)FUN_00316e00(8, 1, 0);
+                    break;
+                case 2:
+                    unit->mdl = (Model*)FUN_00316e00(8, 2, 0);
+                    break;
+                case 4:
+                    unit->mdl = (Model*)FUN_00316e00(8, 3, 0);
+                    break;
+                case 3:
+                    unit->mdl = (Model*)FUN_00316e00(8, 4, 0);
+                    break;
+            }
+        }
+        i++;
+    }
+}
+
+// FUN_001d12d0
+u32 func_001d12d0(void)
+{
+    s32 i;
+    FldUnit* unit;
+
+    for (i = 0; i < FLDUNIT_EC_MAX; i++)
+    {
+        unit = &gFldUnitsEc[i];
+        if (unit->genusBase != NULL && mdlStreamRead(unit->mdl) == 0)
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Removing this worsens func_001d1360 (nd448 -> nd516) - measured W161. */
+#pragma opt_loop_invariants on
+// FUN_001d1360
+void func_001d1360(void)
+{
+    s32 i;
+    u16 resourceId;
+    ResrcModelChar** resource;
+    FldUnit* unit;
+    Model** model;
+    KwlnTask** taskSlot;
+    RwV3d light;
+
+    for (i = 0; i < FLDUNIT_EC_MAX; i++)
+    {
+        unit = &gFldUnitsEc[i];
+        if (unit->genusBase != NULL)
+        {
+            model = &unit->mdl;
+            resourceId = MT_Scene_CreateResModelChar((u16)(i + 100), 0, unit->mdl);
+            resource = &unit->resrc;
+            *resource = (ResrcModelChar*)MT_Scene_GetRes(resourceId);
+            mdlScale(*model, &gFldUnitScales[unit->scaleIdx], rwCOMBINEPOSTCONCAT);
+            *mdlGetMatrix(*model) = unit->matBeforeBtl;
+            RwMatrixUpdate(mdlGetMatrix(*model));
+            SceneDraw_SetResVisibleChecked((*resource)->base.resTypeId, 1);
+            K_FldFrame_CtlSetFlags((*resource)->collisCtlTask, 0x40000000);
+            func_001add40((*resource)->collisCtlTask);
+            K_FldFrame_CtlSetSphereCollisRadius((*resource)->collisCtlTask, 35.0f);
+            (*resource)->baseMdl = (Model*)func_00317450(gFldBaseMdl);
+            light.z = func_001ad8b0((*resource)->collisCtlTask);
+            light.y = light.z;
+            light.x = light.z;
+            mdlScale((*resource)->baseMdl, &light, rwCOMBINEPOSTCONCAT);
+            func_004cb420(mdlGetClumpFrame(*model),
+                          mdlGetClumpFrame((*resource)->baseMdl));
+            func_00317730((*resource)->baseMdl);
+            unit->unk_170 = (KwlnTask*)K_FldFrame_CreateCollisMoverTask(0, *resource);
+            unit->unk_16c = (KwlnTask*)Y_StParts_CreateEneThinkProcTask(0, (s32)(s8)i);
+            if (unit->unk_18c == 2)
+            {
+                taskSlot = &unit->unk_178;
+                if (unit->unk_178 == NULL)
+                {
+                    *taskSlot = (KwlnTask*)K_FldUnit_CreateEnemyMaterialAnimTask(
+                        NULL, (*resource)->mdl);
+                }
+            }
+            if (func_001c65e0(unit) == 0)
+            {
+                gFldUnitsEc[i].unk_174 =
+                    (KwlnTask*)K_Support_CreateFieldIconDrawTask(0, 5, 0x1058);
+                func_001dd5f0(gFldUnitsEc[i].unk_174, *model);
+                func_001dd5e0(gFldUnitsEc[i].unk_174, 1);
+            }
+        }
+    }
+    func_001d2a10();
+}
+#pragma opt_loop_invariants off
+// FUN_001d1640
+void func_001d1640(FldUnit* unit, s32 destroyModel)
+{
+    u32 valid;
+
+    valid = unit->genusBase != NULL;
+    if (valid != 0)
+    {
+        valid = unit->resrc != NULL;
+    }
+    if (valid != 0)
+    {
+        unit->matBeforeBtl = *mdlGetMatrix(unit->mdl);
+        FUN_003b7090(unit->resrc->base.resTypeId);
+        unit->resrc = NULL;
+        if (unit->mdl != NULL && destroyModel == 1)
+        {
+            mdlDestroy(unit->mdl);
+            unit->mdl = NULL;
+        }
+        if (unit->unk_16c != NULL) { kwlnTaskDestroyWithHierarchy(unit->unk_16c); unit->unk_16c = NULL; }
+        if (unit->unk_170 != NULL) { kwlnTaskDestroyWithHierarchy(unit->unk_170); unit->unk_170 = NULL; }
+        if (unit->unk_178 != NULL) { kwlnTaskDestroyWithHierarchy(unit->unk_178); unit->unk_178 = NULL; }
+        if (unit->unk_180 != NULL) { kwlnTaskDestroyWithHierarchy(unit->unk_180); unit->unk_180 = NULL; }
+        if (unit->unk_174 != NULL) { kwlnTaskDestroyWithHierarchy(unit->unk_174); unit->unk_174 = NULL; }
+    }
+    }
+
+// FUN_001d1780
+void func_001d1780(s32 includeHero)
+{
+    s32 i;
+
+    for (i = includeHero ? 0 : 1; i < FLDUNIT_PC_MAX; i++)
+    {
+        func_001d1640(&gFldUnitsPc[i], 0);
+    }
+}
+
+// FUN_001d17f0
+void func_001d17f0(s32 destroyModel)
+{
+    s32 i;
+
+    for (i = 0; i < FLDUNIT_EC_MAX; i++)
+    {
+        func_001d1640(&gFldUnitsEc[i], destroyModel);
+    }
+}
+
+#pragma push
+/* measured: func_001d1860 0 edit instructions with opt_loop_invariants on, 23 without (the unit base is formed once per scan) */
+#pragma opt_loop_invariants on
+// FUN_001d1860
+void func_001d1860(u32 value)
+{
+    s32 i;
+
+    for (i = 0; i < FLDUNIT_PC_MAX; i++)
+    {
+        if (K_FldUnit_IsPcActive(i) == 1)
+        {
+            func_0019c2f0(gFldUnitsPc[i].resrc->renderTexShadowTask, value);
+        }
+    }
+}
+#pragma opt_loop_invariants reset
+#pragma pop
+
+
+#pragma push
+/* measured: func_001d1910 0 edit instructions with opt_loop_invariants on, 22 without (the unit base is formed once per scan, as in k_battle.c 001d9310) */
+#pragma opt_loop_invariants on
+// FUN_001d1910
+void func_001d1910(void)
+{
+    s32 i;
+
+    for (i = 0; i < FLDUNIT_PC_MAX; i++)
+    {
+        if (K_FldUnit_IsPcActive(i) == 1)
+        {
+            func_001a60d0(0, gFldUnitsPc[i].mdl, 0, 1);
+            gFldUnitsPc[i].unk_17c = 0;
+        }
+    }
+}
+#pragma opt_loop_invariants reset
+#pragma pop
+#pragma push
+/* measured: func_001d19d0 0 edit instructions with opt_loop_invariants on, 20 without (the unit base is formed once per scan, as in k_battle.c 001d9310) */
+#pragma opt_loop_invariants on
+// FUN_001d19d0
+void func_001d19d0(void)
+{
+    s32 i;
+
+    for (i = 0; i < FLDUNIT_PC_MAX; i++)
+    {
+        if (K_FldUnit_IsPcActive(i) == 1)
+        {
+            gFldUnitsPc[i].unk_17c = 0;
+            func_001a60d0(0, gFldUnitsPc[i].mdl, 0xff, 1);
+        }
+    }
+}
+#pragma opt_loop_invariants reset
+#pragma pop
+
+#pragma push
+/* measured: func_001d1a90 0 edit instructions with opt_loop_invariants on, 21 without (the unit base is formed once per scan) */
+#pragma opt_loop_invariants on
+// FUN_001d1a90
+u32 func_001d1a90(void)
+{
+    s32 i;
+    KwlnTask* markerValue;
+    KwlnTask** marker;
+    u32 result;
+
+    result = 1;
+    for (i = 0; i < FLDUNIT_PC_MAX; i++)
+    {
+        if (K_FldUnit_IsPcActive(i) == 1)
+        {
+            marker = &gFldUnitsPc[i].unk_17c;
+            markerValue = *marker;
+            if (markerValue == 0)
+            {
+                continue;
+            }
+            if (kwlnTaskExists(markerValue) == 1)
+            {
+                result = 0;
+            }
+            else
+            {
+                *marker = 0;
+            }
+        }
+    }
+    return result;
+}
+#pragma opt_loop_invariants reset
+#pragma pop
+#pragma push
+/* measured: func_001d1b60 0 edit instructions with opt_loop_invariants on, 20 without (the unit base is formed once per scan, as in k_battle.c 001d9310) */
+#pragma opt_loop_invariants on
+// FUN_001d1b60
+void func_001d1b60(void)
+{
+    s32 i;
+
+    for (i = 0; i < FLDUNIT_EC_MAX; i++)
+    {
+        if (K_FldUnit_IsEcActive(i) == 1)
+        {
+            gFldUnitsEc[i].unk_17c = 0;
+            func_001a60d0(0, gFldUnitsEc[i].mdl, 0, 1);
+        }
+    }
+}
+#pragma opt_loop_invariants reset
+#pragma pop
+
+#pragma push
+/* measured: func_001d1c20 0 edit instructions with opt_loop_invariants on, 20 without (the unit base is formed once per scan, as in k_battle.c 001d9310) */
+#pragma opt_loop_invariants on
+// FUN_001d1c20
+void func_001d1c20(void)
+{
+    s32 i;
+
+    for (i = 0; i < FLDUNIT_EC_MAX; i++)
+    {
+        if (K_FldUnit_IsEcActive(i) == 1)
+        {
+            gFldUnitsEc[i].unk_17c = 0;
+            func_001a60d0(0, gFldUnitsEc[i].mdl, 0xff, 1);
+        }
+    }
+}
+#pragma opt_loop_invariants reset
+#pragma pop
+
+#pragma push
+/* measured: func_001d1ce0 0 edit instructions with opt_loop_invariants on, 21 without (the unit base is formed once per scan) */
+#pragma opt_loop_invariants on
+// FUN_001d1ce0
+u32 func_001d1ce0(void)
+{
+    s32 i;
+    KwlnTask* markerValue;
+    KwlnTask** marker;
+    u32 result;
+
+    result = 1;
+    for (i = 0; i < FLDUNIT_EC_MAX; i++)
+    {
+        if (K_FldUnit_IsEcActive(i) == 1)
+        {
+            marker = &gFldUnitsEc[i].unk_17c;
+            markerValue = *marker;
+            if (markerValue != 0)
+            {
+                if (kwlnTaskExists(markerValue) == 1)
+                {
+                    result = 0;
+                }
+                else
+                {
+                    *marker = 0;
+                }
+            }
+        }
+    }
+    return result;
+}
+#pragma opt_loop_invariants reset
+#pragma pop
+
+// FUN_001d1db0
+void func_001d1db0(FldObject* object, const ResrcVecParam* source, u32 resourceId)
+{
+    const RwV3d axis = {0.0f, 1.0f, 0.0f};
+    const RwV3d shadowScale = {30.0f, 30.0f, 30.0f};
+    ResrcModelFld* resource;
+    s32 variant;
+    s32 cellX;
+    s32 cellZ;
+
+    if (object != NULL)
+    {
+        variant = (object->work->flags & 1) != 0;
+        object->resTypeId = MT_Scene_CreateResModelFld(
+            resourceId, mdlClone(K_Field_Get()->dungeonModels[variant]));
+        resource = (ResrcModelFld*)MT_Scene_GetRes(object->resTypeId);
+        func_00319230(resource->mdl, 3);
+        mdlRotate(resource->mdl, &axis, source->value10c, rwCOMBINEPOSTCONCAT);
+        mdlTranslate(resource->mdl, &source->vec100, rwCOMBINEPOSTCONCAT);
+        resource->shadowMdl = mdlClone(gFldBaseMdl);
+        mdlRotate(resource->shadowMdl, &axis, source->value10c, rwCOMBINEPOSTCONCAT);
+        mdlScale(resource->shadowMdl, &shadowScale, rwCOMBINEPOSTCONCAT);
+        mdlTranslate(resource->shadowMdl, &source->vec100, rwCOMBINEPOSTCONCAT);
+        object->shadowMdl = resource->shadowMdl;
+        mdl00317730(object->shadowMdl);
+        cellX = (s32)((400.0f + source->vec100.x) / 800.0f);
+        cellZ = (s32)((400.0f + source->vec100.z) / 800.0f);
+        resource->cellResource = MT_Scene_GetRes(K_Field_Get()->dungeonCells[cellZ][cellX].resourceId);
+        SceneDraw_SetResVisible(object->resTypeId, 1);
+        iGpffffb598++;
+    }
+}
+
+// FUN_001d1fa0
+void func_001d1fa0(void)
+{
+    u32 area;
+    FldObject* candidate;
+    u16 spawnId;
+    s32 slot;
+    ResrcVecParam* spawn;
+    u32 count;
+    s32 index;
+    FldObject* object;
+    FldObjectWork* work;
+    FldObject* base;
+
+    area = K_FldDungeon_GetCurrentFloor();
+    memset(gFldObjects, 0, sizeof(gFldObjects));
+    iGpffffb598 = 0;
+    count = func_001d77d0(*puGpffffa850, puGpffffa850[2], area);
+    switch (func_001c0040())
+    {
+        case 0:
+        case 1:
+            break;
+        case 2:
+            count = 10;
+            break;
+        case 3:
+        case 4:
+            break;
+    }
+    if (count == 0)
+    {
+        return;
+    }
+    index = 0;
+    while ((spawn = func_001d2300(index, count)) != NULL)
+    {
+        work = (FldObjectWork*)func_001d78c0(*puGpffffa850, puGpffffa850[2], area);
+        if (work == NULL)
+        {
+            K_Assert(sKUnitSourceFile, 0x85c);
+        }
+        object = NULL;
+        slot = 0;
+        base = gFldObjects;
+        while (slot < 0x20)
+        {
+            candidate = &base[slot];
+            if (candidate->active == 0)
+            {
+                object = candidate;
+                break;
+            }
+            slot++;
+        }
+        object->active = 1;
+        object->work = work;
+        object->spawn = *spawn;
+        func_001d1db0(object, spawn, 0x3fe - index);
+        spawnId = work->type;
+        if (spawnId < 5000)
+        {
+            if (spawnId >= 4000)
+            {
+                func_001828d0(spawnId, &object->equipment);
+            }
+            else
+            {
+                if (work->variant == 0)
+                {
+                    func_001828d0(spawnId, &object->equipment);
+                }
+                else
+                {
+                    func_00182d90(spawnId, 2, work->variant, &object->equipment);
+                }
+            }
+        }
+        index++;
+    }
+}
+
+// FUN_001d2210
+void func_001d2210(void)
+{
+    s32 i;
+    FldObject* object;
+
+    for (i = 0; i < 0x20; i++)
+    {
+        object = &gFldObjects[i];
+        if (object->active != 0)
+        {
+            func_001d1db0(object, &object->spawn, object->resTypeId & 0x3ff);
+        }
+    }
+    func_001d2a10();
+}
+
+// FUN_001d22a0
+void func_001d22a0(FldObject* object)
+{
+    FUN_003b7090(object->resTypeId);
+    memset(object, 0, 0x0c);
+    iGpffffb598--;
+    func_001d2a10();
+}
+
+enum { FLD_DUNGEON_TELEPORT_PLACED = 1, FLDOBJECT_MAX = 32 };
+
+/* Measured: func_001d2300 nd 559 -> 0 with lifetimes for the nested scans. */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_001d2300
+ResrcVecParam* func_001d2300(s32 ordinal, s32 maxCount)
+{
+    ResrcVecParam* marker;
+    ResrcVecParam* selected;
+    RwV3d position;
+    RwV3d delta;
+    f32 bestDistance;
+    f32 sumDistance;
+    s32 i;
+    s32 rejected;
+    const f32 minimumDistance = 1.17549435e-38f; /* smallest normal float */
+
+    marker = (ResrcVecParam*)MT_Scene_GetResListHead(RESRC_TYPE_16);
+    selected = NULL;
+    K_FldDungeon_GetCurrentFloor();
+    if (K_Scene_001a0250() == 1)
+    {
+        if (iGpffffb598 < maxCount)
+        {
+            bestDistance = minimumDistance;
+            while (marker != NULL)
+            {
+                position = marker->vec100;
+                delta.x = position.x - mdlGetMatrix(gFldUnitsPc[FLDUNIT_PC_HERO].mdl)->pos.x;
+                delta.y = position.y - mdlGetMatrix(gFldUnitsPc[FLDUNIT_PC_HERO].mdl)->pos.y;
+                delta.z = position.z - mdlGetMatrix(gFldUnitsPc[FLDUNIT_PC_HERO].mdl)->pos.z;
+                if (RwV3dLength(&delta) < 500.0f)
+                {
+                    marker = (ResrcVecParam*)marker->base.next;
+                    continue;
+                }
+                if (gFldDungeonTeleport.state == FLD_DUNGEON_TELEPORT_PLACED)
+                {
+                    delta.x = position.x - gFldDungeonTeleport.spawn.vec100.x;
+                    delta.y = position.y - gFldDungeonTeleport.spawn.vec100.y;
+                    delta.z = position.z - gFldDungeonTeleport.spawn.vec100.z;
+                    if (RwV3dLength(&delta) < 500.0f)
+                    {
+                        marker = (ResrcVecParam*)marker->base.next;
+                        continue;
+                    }
+                }
+                if (iGpffffb598 == 0)
+                {
+                    return marker;
+                }
+                sumDistance = minimumDistance;
+                rejected = false;
+                for (i = 0; i < FLDOBJECT_MAX; i++)
+                {
+                    const FldObject* object = &gFldObjects[i];
+                    if (object->active != 0)
+                    {
+                        f32 distance;
+                        delta.x = position.x - object->spawn.vec100.x;
+                        delta.y = position.y - object->spawn.vec100.y;
+                        delta.z = position.z - object->spawn.vec100.z;
+                        distance = RwV3dLength(&delta);
+                        if (distance < 100.0f)
+                        {
+                            rejected = true;
+                            break;
+                        }
+                        sumDistance += distance;
+                    }
+                }
+                if (rejected == true)
+                {
+                    marker = (ResrcVecParam*)marker->base.next;
+                    continue;
+                }
+                if (sumDistance > bestDistance)
+                {
+                    bestDistance = sumDistance;
+                    selected = marker;
+                }
+                marker = (ResrcVecParam*)marker->base.next;
+            }
+        }
+    }
+    else
+    {
+        for (i = 0; marker != NULL; i++)
+        {
+            if (i == ordinal)
+            {
+                selected = marker;
+                break;
+            }
+            marker = (ResrcVecParam*)marker->base.next;
+        }
+    }
+    return selected;
+}
+
+#pragma pop
+
+// FUN_001d2610
+void func_001d2610(void)
+{
+    s32 tries;
+    s32 count;
+    ResrcVecParam* marker;
+    ResrcVecParam* node;
+    ResrcModelFld* resource;
+    u32 roll;
+    s32 n;
+    u16 resId;
+    s32 cellX;
+    s32 cellZ;
+    RwV3d diff;
+
+    if (K_Scene_001a0250() == 0 && func_001a02c0() == 0)
+    {
+        return;
+    }
+    if (gFldDungeonTeleport.state == 0)
+    {
+        if (func_001a02c0() == 1)
+        {
+            K_Field_Get()->teleportChance = 100;
+        }
+        roll = RpRandom() % 100;
+        if (roll < K_Field_Get()->teleportChance)
+        {
+            count = 0;
+            for (node = (ResrcVecParam*)MT_Scene_GetResListHead(RESRC_TYPE_17); node != NULL;
+                 node = (ResrcVecParam*)node->base.next)
+            {
+                count++;
+            }
+            for (tries = 0; gFldDungeonTeleport.state == 0; tries++)
+            {
+                if (count > 0)
+                {
+                    count = RpRandom() % count;
+                    marker = (ResrcVecParam*)MT_Scene_GetResListHead(RESRC_TYPE_17);
+                    for (n = 0; n != count; n++)
+                    {
+                        marker = (ResrcVecParam*)marker->base.next;
+                    }
+                    diff.x = mdlGetMatrix(gFldUnitsPc[0].mdl)->pos.x - marker->vec100.x;
+                    diff.y = mdlGetMatrix(gFldUnitsPc[0].mdl)->pos.y - marker->vec100.y;
+                    diff.z = mdlGetMatrix(gFldUnitsPc[0].mdl)->pos.z - marker->vec100.z;
+                    if (RwV3dLength(&diff) > 500.0f)
+                    {
+                        gFldDungeonTeleport.spawn = *marker;
+                        gFldDungeonTeleport.state = 1;
+                    }
+                }
+                else
+                {
+                    gFldDungeonTeleport.state = 2;
+                }
+                if (tries > 10)
+                {
+                    gFldDungeonTeleport.state = 2;
+                }
+            }
+        }
+        else
+        {
+            gFldDungeonTeleport.state = 2;
+        }
+    }
+    if (gFldDungeonTeleport.state == 1)
+    {
+        RwV3d axis = {0.0f, 1.0f, 0.0f};
+        RwV3d shadowScale = {50.0f, 50.0f, 50.0f};
+
+        resId = MT_Scene_CreateResModelFld(0x3FF, mdlClone(gDungeonTpMdl));
+        resource = (ResrcModelFld*)MT_Scene_GetRes(resId);
+        mdlRotate(resource->mdl, &axis, gFldDungeonTeleport.spawn.value10c, rwCOMBINEPOSTCONCAT);
+        mdlTranslate(resource->mdl, &gFldDungeonTeleport.spawn.vec100, rwCOMBINEPOSTCONCAT);
+        resource->shadowMdl = mdlClone(gFldBaseMdl);
+        mdlRotate(resource->shadowMdl, &axis, gFldDungeonTeleport.spawn.value10c, rwCOMBINEPOSTCONCAT);
+        mdlScale(resource->shadowMdl, &shadowScale, rwCOMBINEPOSTCONCAT);
+        mdlTranslate(resource->shadowMdl, &gFldDungeonTeleport.spawn.vec100, rwCOMBINEPOSTCONCAT);
+        gFldDungeonTeleport.shadowMdl = resource->shadowMdl;
+        mdl00317730(gFldDungeonTeleport.shadowMdl);
+        cellX = (s32)((400.0f + gFldDungeonTeleport.spawn.vec100.x) / 800.0f);
+        cellZ = (s32)((400.0f + gFldDungeonTeleport.spawn.vec100.z) / 800.0f);
+        resource->cellResource = MT_Scene_GetRes(K_Field_Get()->dungeonCells[cellZ][cellX].resourceId);
+        SceneDraw_SetResVisible(resId, 1);
+    }
+}
+
+
+/* Event grid column or row (4 x 4 cells of 3200 units) of a world coordinate into `cell`; 0 outside a dungeon. */
+#define FLDUNIT_EVENT_GRID(cell, value)                                         do                                                                          {                                                                               (cell) = 0;                                                                 if (K_Scene_001a0250() != 0)                                                {                                                                               (cell) = (s32)((s32)(400.0f + (value)) / 800.0f) / 4;                   }                                                                       } while (0)
+
+/* Files every encounter unit, pickup object and the teleport into the 4 x 4 event grid cells their 3 x 3 footprint
+ * touches (the Reaper into every cell); outside a dungeon everything goes into cell [0][0].
+ * A unit or object is filed at most once per cell: the scan of its footprint stops at the first hit and continues with
+ * the next unit (nextUnit) or object (nextObject). Retail branches from the store straight to that loop's increment
+ * (0x001D2CE8 -> 0x001D2D1C, 0x001D2ED4 -> 0x001D2F14), a two-level continue; b210 does not thread jumps, and a flag in
+ * the loop conditions (49 edit instructions) or a break plus a re-test of the column counter (27 / 38) adds code.
+ * Each pass has its own counters (retail colours them per pass); the Reaper pass zeroes i before count, as the
+ * while loop of func_001d11b0.
+ * measured: func_001d2a10 246 -> 36 edit instructions with opt_loop_invariants on, 355 -> 36 with opt_lifetimes on. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_001d2a10
+void func_001d2a10(void)
+{
+    FldUnit* unit;
+    FldObject* object;
+    s32 z;
+    s32 x;
+    s32 i;
+    s32 a;
+    s32 count;
+    f32 step;
+    RwV3d pos;
+
+    memset(&gFldEventUnitGrid, 0, sizeof(gFldEventUnitGrid));
+    if (gMtScene->fldMajorId == -1)
+    {
+        return;
+    }
+    if (K_Scene_001a0250() != 0)
+    {
+        for (z = 0; z < 4; z++)
+        {
+            for (x = 0; x < 4; x++)
+            {
+                count = 0;
+                for (i = 0; i < FLDUNIT_EC_MAX; i++)
+                {
+                    s32 b;
+                    s32 cx;
+                    s32 cz;
+
+                    unit = &gFldUnitsEc[i];
+                    if (unit->genusBase != NULL && unit->unk_18c != 4)
+                    {
+                        step = gUnitRadiusTable[unit->unk_18c].radius;
+                        if (unit->unk_18c == 3)
+                        {
+                            step *= 3.0f;
+                        }
+                        else
+                        {
+                            step *= 2.0f;
+                        }
+                        for (a = 0; a < 3; a++)
+                        {
+                            pos = mdlGetMatrix(unit->mdl)->pos;
+                            pos.x -= step;
+                            pos.z += -step + step * a;
+                            b = 0;
+                            while (b < 3)
+                            {
+                                FLDUNIT_EVENT_GRID(cx, pos.x);
+                                FLDUNIT_EVENT_GRID(cz, pos.z);
+                                if (cx == x && cz == z)
+                                {
+                                    if (count >= 24)
+                                    {
+                                        K_Assert(sKUnitSourceFile, 0x9b3);
+                                    }
+                                    gFldEventUnitGrid.cells[z][x].units[count] = unit;
+                                    count++;
+                                    goto nextUnit; /* direct jump: retail 0x001D2CE8 -> 0x001D2D1C; b210 does not thread (tools/jump_thread_lab.py); structured forms measured: a filed flag in both loop conditions 49, break plus a re-test of the column counter 27 */
+                                }
+                                b++;
+                                pos.x += step;
+                            }
+                        }
+                    }
+                nextUnit:;
+                }
+                count = 0;
+                for (i = 0; i < 32; i++)
+                {
+                    s32 cx;
+                    s32 cz;
+                    s32 b;
+
+                    object = &gFldObjects[i];
+                    if (object->active != 0)
+                    {
+                        step = 80.0f;
+                        for (a = 0; a < 3; a++)
+                        {
+                            pos = object->spawn.vec100;
+                            pos.x -= step;
+                            pos.z += -step + step * a;
+                            b = 0;
+                            while (b < 3)
+                            {
+                                FLDUNIT_EVENT_GRID(cx, pos.x);
+                                FLDUNIT_EVENT_GRID(cz, pos.z);
+                                if (cx == x && cz == z)
+                                {
+                                    if (count >= 24)
+                                    {
+                                        K_Assert(sKUnitSourceFile, 0x9d0);
+                                    }
+                                    gFldEventUnitGrid.cells[z][x].entries[count] = object;
+                                    count++;
+                                    goto nextObject; /* direct jump: retail 0x001D2ED4 -> 0x001D2F14; b210 does not thread (tools/jump_thread_lab.py); structured forms measured: a filed flag 49 (unit pass), break plus a re-test of the column counter 38 */
+                                }
+                                b++;
+                                pos.x += step;
+                            }
+                        }
+                    }
+                nextObject:;
+                }
+                if (gFldDungeonTeleport.state == 1)
+                {
+                    s32 cx;
+                    s32 cz;
+
+                    FLDUNIT_EVENT_GRID(cx, gFldDungeonTeleport.spawn.vec100.x);
+                    FLDUNIT_EVENT_GRID(cz, gFldDungeonTeleport.spawn.vec100.z);
+                    if (cx == x && cz == z)
+                    {
+                        gFldEventUnitGrid.cells[z][x].teleport = &gFldDungeonTeleport;
+                    }
+                }
+            }
+        }
+        for (z = 0; z < 4; z++)
+        {
+            for (x = 0; x < 4; x++)
+            {
+                i = 0;
+                count = 0;
+                while (i < FLDUNIT_EC_MAX)
+                {
+                    unit = &gFldUnitsEc[i];
+                    if (unit->genusBase != NULL && unit->unk_18c == 4)
+                    {
+                        while (gFldEventUnitGrid.cells[z][x].units[count] != NULL)
+                        {
+                            count++;
+                        }
+                        gFldEventUnitGrid.cells[z][x].units[count] = unit;
+                        break;
+                    }
+                    i++;
+                }
+            }
+        }
+    }
+    else
+    {
+        {
+            s32 slot;
+            s32 filed;
+
+            filed = 0;
+            for (slot = 0; slot < FLDUNIT_EC_MAX; slot++)
+            {
+                unit = &gFldUnitsEc[slot];
+                if (unit->genusBase != NULL)
+                {
+                    if (filed >= 24)
+                    {
+                        K_Assert(sKUnitSourceFile, 0xa47);
+                    }
+                    gFldEventUnitGrid.cells[0][0].units[filed] = unit;
+                    filed++;
+                }
+            }
+        }
+        {
+            s32 slot;
+            s32 filed;
+
+            filed = 0;
+            for (slot = 0; slot < 32; slot++)
+            {
+                object = &gFldObjects[slot];
+                if (object->active == 1)
+                {
+                    if (filed >= 24)
+                    {
+                        K_Assert(sKUnitSourceFile, 0xa52);
+                    }
+                    gFldEventUnitGrid.cells[0][0].entries[filed] = object;
+                    filed++;
+                }
+            }
+        }
+        if (gFldDungeonTeleport.state == 1)
+        {
+            gFldEventUnitGrid.cells[0][0].teleport = &gFldDungeonTeleport;
+        }
+    }
+}
+#pragma pop
+
+/* Advances the model load of every encounter unit (func_001cfdd0); 1 once all are in place. K_FldUnit_UpdateEnemyPopSchedulerTask expands it:
+ * retail materialises the 0/1 result in $v0 and tests it after the loop. */
+static inline s32 K_FldUnit_LoadEcModels(void)
+{
+    s32 i;
+
+    for (i = 0; i < FLDUNIT_EC_MAX; i++)
+    {
+        if (func_001cfdd0(i) == 0)
+        {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* Encounter spawner task: places the floor's encounters (state 0), streams their models in (1), then tops them up
+ * and sends the Reaper once the floor's time limit runs out (2).
+ * measured: K_FldUnit_UpdateEnemyPopSchedulerTask 83 -> 0 edit instructions with opt_loop_invariants on (opt_lifetimes not needed). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001d32a0
+void* K_FldUnit_UpdateEnemyPopSchedulerTask(KwlnTask* task)
+{
+    FldReaperWork* work = (FldReaperWork*)task->workData;
+    s32 z;
+    s32 x;
+    s32 count;
+    u32 available;
+
+    if (gMtScene->fldMajorId == 14 && gMtScene->fldMinorId == 5)
+    {
+        return NULL;
+    }
+    if (work->unk_04 == 1)
+    {
+        return NULL;
+    }
+    if (work->unk_08 == 1)
+    {
+        return NULL;
+    }
+    switch (work->state)
+    {
+    case 0:
+        if (K_Scene_001a0250() == 1)
+        {
+            z = 0;
+            count = 0;
+            for (; z < 16; z++)
+            {
+                for (x = 0; x < 16; x++)
+                {
+                    if (K_Field_Get()->dungeonCells[z][x].occupied == 1)
+                    {
+                        count++;
+                    }
+                }
+            }
+            work->limit = count * 10;
+        }
+        gFldUnitsEcCount = 0;
+        available = K_Encount_001d75f0(gMtScene->fldMajorId, gMtScene->fldMinorId, K_FldDungeon_GetCurrentFloor());
+        switch (func_001c0040())
+        {
+        case 0:
+            break;
+        case 1:
+            available *= 2;
+            if (available > 18)
+            {
+                available = 18;
+            }
+            func_001d38d0(task, 2);
+            break;
+        case 2:
+            available = 0;
+            func_001d38d0(task, 2);
+            break;
+        case 3:
+            available *= 2;
+            if (available > 18)
+            {
+                available = 18;
+            }
+            func_001d38d0(task, 2);
+            break;
+        case 4:
+            break;
+        }
+        func_001d0720(available);
+        work->state++;
+        break;
+    case 1:
+        if (K_FldUnit_LoadEcModels())
+        {
+            func_001d2a10();
+            work->state++;
+        }
+        break;
+    case 2:
+        available = K_Encount_001d76e0(gMtScene->fldMajorId, gMtScene->fldMinorId, K_FldDungeon_GetCurrentFloor());
+        switch (func_001c0040())
+        {
+        case 0:
+            break;
+        case 1:
+            available = 0;
+            break;
+        case 2:
+            available = 0;
+            break;
+        case 3:
+            available = 0;
+            break;
+        case 4:
+            break;
+        }
+        if (gFldUnitsEcCount < available && func_001d0720(available) > 0)
+        {
+            work->state = 1;
+        }
+        if (work->limit < work->elapsed / 30 && work->limit != 0 && work->spawned == 0)
+        {
+            RwV3d pos = func_00452010();
+
+            K_FldUnit_CreateReaper(1, &pos);
+            datSetFlag(0x1423, 1);
+            work->spawned++;
+            work->state = 1;
+        }
+        else
+        {
+            work->elapsed++;
+        }
+        break;
+    }
+    return NULL;
+}
+#pragma opt_loop_invariants reset
+#pragma pop
+
+// FUN_001d36c0
+void K_FldUnit_DestroyEnemyPopSchedulerTask(KwlnTask* task)
+{
+    RwFree(task->workData);
+}
+
+// FUN_001d36f0
+KwlnTask* K_FldUnit_CreateEnemyPopSchedulerTask(KwlnTask* parent)
+{
+    s32* work;
+    KwlnTask* task;
+
+    work = (s32*)RwCalloc(1, 0x18, 0x40000);
+    if (work == NULL)
+    {
+        return NULL;
+    }
+    task = (KwlnTask*)kwlnTaskCreateWithAutoPriority(parent, 10, sEnemyPopSchedulerTaskName,
+                                    K_FldUnit_UpdateEnemyPopSchedulerTask, K_FldUnit_DestroyEnemyPopSchedulerTask, work);
+    datSetFlag(0x1423, 0);
+    return task;
+}
+
+// FUN_001d3790
+u32 func_001d3790(KwlnTask* task)
+{
+    s32* work;
+
+    work = (s32*)task->workData;
+    if (piGpffffa850[0] == 0xe && piGpffffa850[1] == 5)
+    {
+        return 1;
+    }
+    if (work[0] == 2)
+    {
+        return 1;
+    }
+    return 0;
+}
+
+// FUN_001d37f0
+void func_001d37f0(KwlnTask* task, u32 value)
+{
+    if (task != NULL)
+    {
+        ((s32*)task->workData)[1] = value;
+    }
+}
+
+// FUN_001d3810
+void func_001d3810(KwlnTask* task, u32 value)
+{
+    if (task != NULL)
+    {
+        ((s32*)task->workData)[2] = value;
+    }
+}
+
+#pragma push
+// FUN_001d3830
+s32 func_001d3830(KwlnTask* task)
+{
+    s32 remaining;
+    s32 result;
+
+    result = -1;
+    if (((s32*)task->workData)[3] == 0)
+    {
+        result = -1;
+    }
+    else
+    {
+        remaining = func_001d38a0(task);
+        if (remaining == 0)
+        {
+            result = 2;
+        }
+        else if (remaining < 0x3c)
+        {
+            result = 1;
+        }
+    }
+    return result;
+}
+#pragma pop
+
+// FUN_001d38a0
+s32 func_001d38a0(KwlnTask* task)
+{
+    s32* work;
+    s32 remaining;
+
+    work = (s32*)task->workData;
+    remaining = work[3];
+    remaining -= (s32)((u32)work[4] / 0x1e);
+    return remaining < 0 ? 0 : remaining;
+}
+
+/* Measured: hoist the grid row index across the inner scan (nd 148 -> 0). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001d38d0
+void func_001d38d0(KwlnTask* task, s32 multiplier)
+{
+    FldReaperWork* work;
+    s32 i;
+    s32 j;
+    s32 count;
+    u32 newLimit;
+
+    work = (FldReaperWork*)task->workData;
+    if (K_Scene_001a0250() == 1)
+    {
+        i = 0;
+        count = 0;
+        for (; i < 0x10; i++)
+        {
+            for (j = 0; j < 0x10; j++)
+            {
+                if (K_Field_Get()->dungeonCells[i][j].occupied == 1)
+                {
+                    count++;
+                }
+            }
+        }
+        newLimit = count * multiplier;
+        if (newLimit < (u32)work->limit)
+        {
+            work->limit = newLimit;
+        }
+    }
+}
+#pragma pop
+
+#pragma push
+#pragma opt_propagation off
+// FUN_001d39c0
+void func_001d39c0(KwlnTask* task)
+{
+    s32* work;
+    RwV3d spawnPos;
+    RwV3d* spawnPosPtr;
+    RwV3d position;
+    f32 x;
+    f32 y;
+    f32 z;
+
+    work = (s32*)task->workData;
+    position = func_00452010();
+    spawnPosPtr = &spawnPos;
+    x = position.x;
+    y = position.y;
+    z = position.z;
+    spawnPos.x = x;
+    spawnPos.y = y;
+    spawnPos.z = z;
+    K_FldUnit_CreateReaper(1, spawnPosPtr);
+    work[5]++;
+    work[0] = 1;
+}
+#pragma pop
+
+// FUN_001d3a30
+void* K_FldUnit_UpdateEnemyMaterialAnimTask(KwlnTask* task)
+{
+    s32* work;
+    f32 phase;
+    RwRGBA color;
+
+    work = (s32*)task->workData;
+    phase = sinf(gPI2 * (f32)work[2] / 30.0f);
+    color.r = (u8)(phase * 100.0f + 120.0f);
+    color.g = (u8)(80.0f - phase * 30.0f);
+    color.b = (u8)(phase * 40.0f + 120.0f);
+    color.a = 0xff;
+    work[2]++;
+    if (work[2] > 0x1e) work[2] = 0;
+    mdlSetColor((void*)work[1], &color);
+    return NULL;
+}
+
+// FUN_001d3c10
+void K_FldUnit_DestroyEnemyMaterialAnimTask(KwlnTask* task)
+{
+    RwFree(task->workData);
+}
+
+// FUN_001d3c40
+KwlnTask* K_FldUnit_CreateEnemyMaterialAnimTask(KwlnTask* parent, Model* model)
+{
+    s32* work;
+    KwlnTask* task;
+
+    work = (s32*)RwCalloc(1, 0x0c, 0x40000);
+    if (work == NULL)
+    {
+        return NULL;
+    }
+    task = (KwlnTask*)kwlnTaskCreateWithAutoPriority(parent, 10, sEnemyMaterialAnimTaskName,
+                                    K_FldUnit_UpdateEnemyMaterialAnimTask, K_FldUnit_DestroyEnemyMaterialAnimTask, work);
+    work[1] = (s32)model;
+    return task;
+}
+
+/* Status effect task of a party member: while the unit carries status 0x80 (outside two scenes) it shows the
+ * effect over the model, tints it, and every 0x960 units walked takes 1/20 of max HP (never below 1 HP); otherwise
+ * it restores the colour and drops the effect. */
+// FUN_001d3ce0
+void* K_FldUnit_UpdateBadstatCtlTask(KwlnTask* task)
+{
+    FldUnitStatusWork* work = (FldUnitStatusWork*)task->workData;
+    RwV3d pos;
+    RwRGBA colors[2] = {{255, 255, 255, 255}, {255, 108, 228, 255}};
+    u32 status;
+    u32 now;
+    u32 deadline;
+    f32 maxHp;
+    s32 damage;
+    s32 finalDamage;
+    s16 pcId;
+
+    status = datGetBadStatusNoDown(work->unit->charId);
+    if ((status & 0x80) != 0 &&
+        !(piGpffffa850[0] == 0x20 && piGpffffa850[1] == 2) &&
+        !(piGpffffa850[0] == 0x27 && piGpffffa850[1] == 3))
+    {
+        if (work->effectShown == 0)
+        {
+            if (func_00318ed0(work->unit->mdl, 2, &pos) == 0)
+            {
+                pos = mdlGetMatrix(work->unit->mdl)->pos;
+                pos.y += 200.0f;
+            }
+            work->effect = func_001a91b0(K_Field_Get()->battleEffectTasks[1], &pos);
+            func_001a9390(K_Field_Get()->battleEffectTasks[1], work->effect, 3);
+            work->lastDamage = func_001ad930(work->unit->resrc->collisCtlTask);
+            work->effectShown = 1;
+        }
+        else
+        {
+            RwRGBA current;
+
+            if (func_00318ed0(work->unit->mdl, 2, &pos) == 0)
+            {
+                pos = mdlGetMatrix(work->unit->mdl)->pos;
+                pos.y += 200.0f;
+            }
+            deadline = work->lastDamage + 0x960;
+            now = func_001ad930(work->unit->resrc->collisCtlTask);
+            if (deadline < now)
+            {
+                maxHp = datGetMaxHp(work->unit->charId);
+                damage = maxHp;
+                damage /= 20.0f;
+                if (damage < 1)
+                {
+                    damage = 1;
+                }
+                finalDamage = datGetHp(work->unit->charId) - damage;
+                pcId = work->unit->charId;
+                if (finalDamage < 1)
+                {
+                    finalDamage = 1;
+                }
+                datSetHp(pcId, finalDamage);
+                work->lastDamage = func_001ad930(work->unit->resrc->collisCtlTask);
+            }
+            current = *mdlGetColor(work->unit->mdl);
+            colors[1].a = current.a;
+            mdlSetColor(work->unit->mdl, &colors[1]);
+            func_001a92d0(K_Field_Get()->battleEffectTasks[1], work->effect, &pos);
+        }
+    }
+    else
+    {
+        RwRGBA current;
+
+        current = *mdlGetColor(work->unit->mdl);
+        colors[0].a = current.a;
+        mdlSetColor(work->unit->mdl, &colors[0]);
+        if (work->effectShown == 1)
+        {
+            work->effectShown = 0;
+            func_001a9400(K_Field_Get()->battleEffectTasks[1], work->effect);
+        }
+    }
+    return NULL;
+}
+
+// FUN_001d40b0
+void K_FldUnit_DestroyBadstatCtlTask(KwlnTask* task)
+{
+    RwFree(task->workData);
+}
+
+// FUN_001d40e0
+KwlnTask* K_FldUnit_CreateBadstatCtlTask(KwlnTask* parent, FldUnit* unit)
+{
+    s32* work;
+    KwlnTask* task;
+
+    work = (s32*)RwCalloc(1, 0x14, 0x40000);
+    if (work == NULL)
+    {
+        return NULL;
+    }
+    task = (KwlnTask*)kwlnTaskCreateWithAutoPriority(parent, 10, sBadstatCtlTaskName,
+                                    K_FldUnit_UpdateBadstatCtlTask, K_FldUnit_DestroyBadstatCtlTask, work);
+    work[1] = (s32)unit;
+    return task;
+}
+
+#pragma push
+/* measured: func_001d4180 0 edit instructions with opt_loop_invariants on, 25 without (the same unit scan as func_001d1910) */
+#pragma opt_loop_invariants on
+// FUN_001d4180
+void func_001d4180(void)
+{
+    s32 i;
+    FldUnitStatusWork* work;
+
+    for (i = 0; i < FLDUNIT_PC_MAX; i++)
+    {
+        if (K_FldUnit_IsPcActive(i))
+        {
+            if (gFldUnitsPc[i].unk_180 != NULL)
+            {
+                work = (FldUnitStatusWork*)gFldUnitsPc[i].unk_180->workData;
+                if (work->effectShown == 1)
+                {
+                    work->effectShown = 0;
+                    func_001a9400(K_Field_Get()->battleEffectTasks[1], work->effect);
+                }
+                if (gFldUnitsPc[i].unk_180 != NULL)
+                {
+                    kwlnTaskDestroyWithHierarchy(gFldUnitsPc[i].unk_180);
+                    gFldUnitsPc[i].unk_180 = NULL;
+                }
+            }
+        }
+    }
+}
+#pragma opt_loop_invariants reset
+#pragma pop
+
+// FUN_001d4290
+void func_001d4290(void)
+{
+    char path[128];
+    HCdvd* object;
+
+    if (datGetScenarioMode() == 0)
+    {
+        sprintf(path, sFieldTableEnemyBinPath);
+    }
+    else
+    {
+        sprintf(path, sFieldTableEnemyAegisBinPath);
+    }
+    if (H_Cdvd_FileExists(path) != 0)
+    {
+        object = (HCdvd*)H_Cdvd_Request(path, 0);
+        H_Cdvd_ReadSync(object);
+        gUnitRadiusTable = gFldEnemyTableBuffer;
+        func_00521250(gFldEnemyTableBuffer, object->fileMemory, object->fileSize);
+        DAT_007ce294 = &gUnitRadiusTable[6];
+        H_Cdvd_Destroy(object);
+    }
+}
+
+/* k_enemy.c is a second source file of this unit. */
+#include "../src/Kosaka/Field/k_enemy.c"
+

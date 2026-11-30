@@ -1,0 +1,49 @@
+#ifndef BTLSKILLDATA_H
+#define BTLSKILLDATA_H
+
+#include "Utils.h"
+
+// One row of the 0x2c-byte skill/item data table (gBtlSkillTable, indexed by skill id).
+typedef struct BtlSkillData
+{
+    u8 flags;       // 0x00 bit 1: physical (the user swings its weapon and moves to the target), bit 3: usable in battle, bit 5: ...
+    u8 flags2;      // 0x01
+    u8 unk_02;      // 0x02. 1: a movement command (btlCommandIsMovement)
+    u8 costType;    // 0x03. 1 = costs HP, 2 = costs SP
+    u16 costRate;   // 0x04 percent of max HP/SP, or the flat cost when bit 4 of flags is clear
+    u16 costBase;   // 0x06 flat amount added to the percentage
+    u8 kind;        // 0x08
+    u8 targetKind;  // 0x09
+    u8 targetRange; // 0x0a
+    u8 unk_0b;
+    u16 effectId;   // 0x0c
+    u8 unk_0e[3];
+    u8 effectKind;  // 0x11. HP effect kind of FUN_00303130 (5 heal, 9 heal % of current, 0xb heal % of max, 4/8/10/13 fixed damage kinds, 1/12/14 formula damage)
+    s16 power;      // 0x12. HP power of FUN_00303130
+    u8 spEffectKind; // 0x14. SP effect kind of FUN_00303130
+    u8 unk_15;
+    s16 spPower;    // 0x16. SP power of FUN_00303130
+    u8 type;        // 0x18
+    u8 unk_19;      // 0x19
+    u8 unk_1a[2];
+    u32 unk_1c;     // 0x1c
+    u32 conditions; // 0x20 bitmask checked against each target's resist flags
+    u8 unk_24;      // 0x24
+    u8 unk_25[3];
+    u16 damageFloor; // 0x28. Lower bound of the damage work value in FUN_00303130
+    u8 unk_2a[2];
+} BtlSkillData;
+
+/* The skill/item table (0x007ce3f8, a gp global). */
+extern BtlSkillData* gBtlSkillTable;
+
+/* The per-weapon table (0x007ce484, a gp global pointer): the hit-rate percent per held-weapon type and hit class (func_002d6620 divides the
+ * entry by 100), then the hit animation id per weapon type and hit (btlAction). Both halves are eight rows of three u8 columns. */
+typedef struct BtlWeaponTable
+{
+    u8 hitRates[8][3];  // 0x00
+    u8 animation[8][3]; // 0x18
+} BtlWeaponTable;
+extern BtlWeaponTable* gBtlWeaponTable;
+
+#endif

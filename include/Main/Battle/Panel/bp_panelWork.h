@@ -1,0 +1,217 @@
+#ifndef BP_PANELWORK_H
+#define BP_PANELWORK_H
+
+#include "Utils.h"
+#include "rw/rwplcore.h"
+
+struct FrFontLineLayout;
+
+// 0x100 bytes. Render record the panel hands to the bp texture helpers: four Im2D vertices drawn as two triangles
+/* pack(4): the panel work embeds slots at 4-byte offsets (the overlay starts at 0x6080 in retail, `addiu $s2,$s3,0x6080`); the vertex type's
+ * own 16-byte alignment would move every later member (0x6090). The pragma covers this definition only. */
+#pragma push
+#pragma pack(4)
+typedef struct BcmPanelSlot
+{
+    RwIm2DVertex vertices[4];
+} BcmPanelSlot;
+#pragma pop
+typedef char BcmPanelSlotSizeCheck[(sizeof(BcmPanelSlot) == 0x100) ? 1 : -1];
+
+// 0x200 bytes. Two render records drawn together
+typedef struct BcmPanelSlotPair
+{
+    BcmPanelSlot a; // 0x000
+    BcmPanelSlot b; // 0x100
+} BcmPanelSlotPair;
+
+// 0x510 bytes. Command panel record of the first layout
+typedef struct BcmPanelRecordA
+{
+    u32 unk_00;            // 0x000
+    struct FrFontLineLayout* label;            // 0x004
+    u32 state;             // 0x008
+    s32 costValue;         // 0x00c
+    BcmPanelSlot icon;     // 0x010
+    BcmPanelSlot cost[3];  // 0x110
+    BcmPanelSlot badge;    // 0x410
+} BcmPanelRecordA;
+
+// 0x410 bytes. Command panel record of the second layout
+typedef struct BcmPanelRecordB
+{
+    struct FrFontLineLayout *label; // 0x000
+    s32 itemCount;          // 0x004
+    u8 unk_08[8];          // 0x008
+    BcmPanelSlot icon;     // 0x010
+    BcmPanelSlot text;     // 0x110
+    BcmPanelSlot value;    // 0x210
+    BcmPanelSlot badge;    // 0x310
+} BcmPanelRecordB;
+
+// 0x420 bytes. Command panel record of the third layout
+typedef struct BcmPanelRecordC
+{
+    u32 type;              // 0x000
+    u32 unk_04;            // 0x004
+    struct FrFontLineLayout *label; // 0x008
+    struct FrFontLineLayout *description; // 0x00c
+    BcmPanelSlot slots[4]; // 0x010
+    u32 selected;          // 0x410
+    u8 unk_414[0x0c];      // 0x414
+} BcmPanelRecordC;
+
+// 0x310 bytes. Command panel record of the fourth layout
+typedef struct BcmPanelRecordD
+{
+    union
+    {
+        struct
+        {
+            BcmPanelSlot icon;     // 0x000
+            BcmPanelSlot text;     // 0x100
+            BcmPanelSlot slot200;  // 0x200
+        };
+        BcmPanelSlot slots[3];
+    };
+    struct FrFontLineLayout* label; // 0x300
+    u32 level;             // 0x304
+    u8 unk_308[8];         // 0x308
+} BcmPanelRecordD;
+
+// 0x110 bytes. Overlay entry
+typedef struct BcmPanelOverlayEntry
+{
+    u32 kind;                    // 0x00
+    struct FrFontLineLayout* label; // 0x04
+    u8 unk_08[8];                 // 0x08
+    BcmPanelSlot slot;     // 0x10
+} BcmPanelOverlayEntry;
+
+// 0x570 bytes. Overlay shown on top of the records
+typedef struct BcmPanelOverlay
+{
+    BcmPanelOverlayEntry entries[5]; // 0x000
+    s32 progress;                    // 0x550
+    s32 selected;                     // 0x554
+    s32 offset;                      // 0x558
+    s32 count;                       // 0x55c
+    struct FrFontLineLayout *detailLabel;       // 0x560
+    struct FrFontLineLayout *detailDescription; // 0x564
+    u8 unk_568[8];                              // 0x568
+} BcmPanelOverlay;
+
+// flags2 selects the layout: a=2, b=1, c=4, d=8. The tail belongs to c.
+typedef union BcmPanelRecords /* tagged: BcmPanel.flags2 */
+{
+    BcmPanelRecordA a[4];
+    BcmPanelRecordB b[4];
+    BcmPanelRecordC c[4];
+    BcmPanelRecordD d[6];
+    struct
+    {
+        u8 unk_0000[0x18c0];   // 0x000
+        u32 current;           // 0x18c0
+        u32 labelColor;        // 0x18c4
+        u32 descriptionColor;  // 0x18c8
+        u32 iconColor;         // 0x18cc
+        RwV2d labelOrigin;     // 0x18d0
+        RwV2d descriptionOrigin; // 0x18d8
+        struct FrFontLineLayout *description; // 0x18e0
+        u8 unk_18e4[0x0c];     // 0x18e4
+        BcmPanelSlot slot;     // 0x18f0
+    } tail;
+    u8 unk[0x19f0];
+} BcmPanelRecords;
+typedef char BcmPanelRecordsSizeCheck[(sizeof(BcmPanelRecords) == 0x19f0) ? 1 : -1];
+
+// The single detail uses layout a at state 3 and b at state 4.
+typedef union BcmPanelSingle /* tagged: BcmPanel.unk_4644 */
+{
+    BcmPanelRecordA a;
+    BcmPanelRecordB b;
+} BcmPanelSingle;
+
+// 0x858 bytes. Gauge object the panel draws
+typedef struct BcmPanelObject
+{
+    u32 flags;               // 0x000
+    u16 style;               // 0x004
+    u8 unk_06[10];           // 0x006
+    BcmPanelSlot slots[5];   // 0x010
+    f32 x;                   // 0x510
+    f32 y;                   // 0x514
+    u8 unk_518[0x118];       // 0x518
+    BcmPanelSlot slot630;    // 0x630
+    BcmPanelSlot slot730;    // 0x730
+    u8 unk_830[0x20];        // 0x830
+    u32 unk_850;             // 0x850
+    u32 unk_854;             // 0x854
+} BcmPanelObject;
+
+// Work area of the battle command panel (bp_tex). Only the fields the panel state routines touch are named.
+typedef struct BcmPanel
+{
+    u32 flags;             // 0x0000
+    u32 flags2;            // 0x0004
+    u8 unk_0008[8];        // 0x0008
+    BcmPanelSlot slot0010; // 0x0010
+    BcmPanelSlot slot0110; // 0x0110
+    BcmPanelSlot slot0210; // 0x0210
+    BcmPanelSlot slot0310; // 0x0310
+    BcmPanelSlot slotsF[7]; // 0x0410
+    BcmPanelSlot slotsG[7]; // 0x0b10
+    u32 itemFlags[7];      // 0x1210. Bit 0: item enabled
+    u32 unk_122c;          // 0x122c
+    BcmPanelSlot slotA;    // 0x1230
+    BcmPanelSlot slotB;    // 0x1330
+    BcmPanelSlot slot1430; // 0x1430
+    BcmPanelSlot slots1530[9]; // 0x1530
+    BcmPanelSlot slots1e30[3]; // 0x1e30
+    BcmPanelSlot slot2130; // 0x2130
+    BcmPanelSlotPair pairs[6];  // 0x2230
+    BcmPanelSlot slots2e30[6]; // 0x2e30
+    BcmPanelSlot slots3430[3]; // 0x3430
+    BcmPanelSlot slot3730; // 0x3730
+    BcmPanelSlotPair pairs3830[5]; // 0x3830
+    BcmPanelSlot slotC;    // 0x4230
+    BcmPanelSlot slotD;    // 0x4330
+    BcmPanelSlot slot4430; // 0x4430
+    BcmPanelSlot slot4530; // 0x4530
+    u32 mode;              // 0x4630
+    s32 curSel;            // 0x4634
+    s32 prevSel;           // 0x4638
+    u32 curTab;            // 0x463c
+    u32 prevTab;           // 0x4640
+    u32 unk_4644;          // 0x4644
+    u32 unk_4648;          // 0x4648
+    u32 unk_464c;          // 0x464c
+    u32 unk_4650;          // 0x4650
+    u32 unk_4654;          // 0x4654
+    u32 unk_4658;          // 0x4658
+    u8 unk_465c[4];        // 0x465c
+    BcmPanelRecords records; // 0x4660
+    RwV2d detailOrigin;    // 0x6050
+    RwV2d rowOrigin;       // 0x6058
+    u8 unk_6060[8];        // 0x6060
+    s32 unk_6068;          // 0x6068
+    s32 unk_606c;          // 0x606c
+    s32 recordCount;       // 0x6070
+    s32 unk_6074;          // 0x6074
+    u8 unk_6078[8];        // 0x6078
+    BcmPanelOverlay overlay; // 0x6080
+    BcmPanelSlot slotsE[3]; // 0x65f0
+    struct FrFontLineLayout* ownedLayout;          // 0x68f0
+    u32 unk_68f4;          // 0x68f4
+    u32 unk_68f8;          // 0x68f8
+    u8 unk_68fc[4];        // 0x68fc
+    BcmPanelSlot slot6900; // 0x6900
+    BcmPanelSlot slot6a00; // 0x6a00
+    BcmPanelSlot slot6b00; // 0x6b00
+    BcmPanelSlot slot6c00; // 0x6c00
+    BcmPanelSingle single; // 0x6d00
+    u32 unk_7210;          // 0x7210
+    f32 weight;            // 0x7214
+} BcmPanel;
+
+#endif

@@ -1,0 +1,41 @@
+#ifndef EFF_GEOMETRY_BLOCK_INTERNAL_H
+#define EFF_GEOMETRY_BLOCK_INTERNAL_H
+
+#include "type.h"
+
+struct RpAtomic;
+struct RpMaterial;
+struct RwFrame;
+
+/* GeometryBlockCreate allocates 0x48 bytes; multipart blocks extend this prefix
+ * to 0x58. Effect consumers use the low halfwords and pointer forms, while the
+ * geometry constructors also write packed counts and signed address words.
+ * The instance owner at +0x28 is distinct from the draw-node owner at +0x34. */
+typedef struct EffGeometryBlock {
+    u16 kind; /* +0x00: bit 1 marks the clone-from-source flavour (see the +0x08 overlay) */
+    u16 unk02;
+    s32 flags; /* +0x04 */
+    union { /* tagged: kind */
+        struct { s16 vertexCount; s16 triangleCount; }; /* +0x08: blocks built from counts */
+        struct { u16 unk08; u16 sourceId; } source;     /* +0x08: kind bit 1 blocks keep their creating source id at +0x0A */
+    };
+    struct RwFrame *frame; /* +0x0C */
+    struct RpAtomic *atomic; /* +0x10 */
+    struct RpMaterial *material; /* +0x14 */
+    u32 previous; /* +0x18 */
+    u32 next; /* +0x1C */
+    u8 pad20[8];
+    u8 *owner; /* +0x28: LineNovaDrawCallback's instance */
+    u8 pad2C[4];
+    s16 tag; /* +0x30 */
+    u8 pad32[2];
+    u8 *drawOwner; /* +0x34 */
+    u8 pad38[0x10];
+} EffGeometryBlock;
+
+typedef char EffGeometryBlockSizeCheck[sizeof(EffGeometryBlock) == 0x48 ? 1 : -1];
+typedef char EffGeometryBlockAtomicOffsetCheck[(u32)&((EffGeometryBlock *)0)->atomic == 0x10 ? 1 : -1];
+typedef char EffGeometryBlockOwnerOffsetCheck[(u32)&((EffGeometryBlock *)0)->owner == 0x28 ? 1 : -1];
+typedef char EffGeometryBlockDrawOwnerOffsetCheck[(u32)&((EffGeometryBlock *)0)->drawOwner == 0x34 ? 1 : -1];
+
+#endif

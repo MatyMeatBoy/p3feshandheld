@@ -1,0 +1,230 @@
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Main/Battle/Cmd/bpo_main.h"
+#include "Kosaka/k_assert.h"
+#include "Main/Battle/Cmd/bp_res.h"
+#include "g_flags.h"
+#include "Main/g_data.h"
+#include "Main/Battle/Cmd/bp_tuta.h"
+#include "nmCmdList.h"
+
+
+
+
+
+
+/* Recovered battle-misc support prelude */
+typedef int (*code)(...);
+void bpTutaUpdate(void);
+void bpTutaStart(void);
+u32 bpTutaIsActive(void);
+void bpTutaClose(void);
+void func_003c7990(s32 mode);
+u32 nmMesWindowCloseCurrent(s32 close);
+extern const char sBpTutaSourceFile[];
+
+typedef struct BpTutaWork
+{
+    u32 flags;
+    u32 phase;
+    u32 step;
+} BpTutaWork;
+
+static BpTutaWork* sBpTutaWork;
+
+/* Recovered battle-misc support prelude */
+typedef int (*code)(...);
+void FUN_00251f40(s32 mode);
+void func_00252340(void);
+
+
+void func_00252340(void);
+
+
+/* Recovered battle-misc harvest: 0x00251A80-0x00251ED0 */
+// FUN_00251A80
+
+
+void bpTutaUpdate(void)
+{
+    u32 state;
+    BpTutaWork* work;
+    u32 result;
+    u32 selection;
+
+    if (sBpTutaWork == NULL) {
+        K_Assert(sBpTutaSourceFile, 0x31);
+    }
+
+    work = sBpTutaWork;
+    if ((~sBpTutaWork->flags & 1) == 0) {
+        switch (sBpTutaWork->phase) {
+        case 0:
+            if (bpRes0021c860() == 0) {
+                work->phase = 1;
+                nmMesWindowOpenCurrent(func_0021c8b0(2));
+                result = datGetScenarioMode();
+                if (result != 0) {
+                    selection = 5;
+                } else {
+                    selection = 0;
+                }
+                FUN_003c7430(selection);
+                FUN_003c74e0(1);
+                nmMesWindowSetCurrentFlag(0);
+                work->step = 0;
+            }
+            break;
+
+        case 1:
+            state = sBpTutaWork->step;
+            switch (state) {
+            case 0:
+                func_003c7990(1);
+                if (nmMesWindowCurrentOpenState() == 0) {
+                    switch (nmMesWindowCurrentAnimFlag()) {
+                    case 0:
+                        nmMesWindowCloseCurrent(1);
+                        result = datGetScenarioMode();
+                        if (result != 0) {
+                            selection = 6;
+                        } else {
+                            selection = 2;
+                        }
+                        FUN_003c7430(selection);
+                        FUN_003c74e0(3);
+                        work->step = 1;
+                        break;
+
+                    case 1:
+                        nmMesWindowCloseCurrent(1);
+                        result = datGetScenarioMode();
+                        if (result != 0) {
+                            selection = 7;
+                        } else {
+                            selection = 4;
+                        }
+                        FUN_003c7430(selection);
+                        work->step = 2;
+                        break;
+                    }
+                }
+                break;
+
+            case 1:
+                func_003c7990(1);
+                if (nmMesWindowCurrentOpenState() == 0) {
+                    switch (nmMesWindowCurrentAnimFlag()) {
+                    case 0:
+                        nmMesWindowCloseCurrent(1);
+                        result = datGetScenarioMode();
+                        if (result != 0) {
+                            selection = 6;
+                        } else {
+                            selection = 2;
+                        }
+                        FUN_003c7430(selection);
+                        FUN_003c74e0(3);
+                        nmMesWindowSetCurrentFlag(1);
+                        work->step = 1;
+                        break;
+
+                    case 1:
+                        nmMesWindowCloseCurrent(1);
+                        result = datGetScenarioMode();
+                        if (result != 0) {
+                            selection = 7;
+                        } else {
+                            selection = 4;
+                        }
+                        FUN_003c7430(selection);
+                        work->step = 2;
+                        break;
+                    }
+                }
+                break;
+
+            case 2:
+                func_003c7990(1);
+                if (nmMesWindowCurrentOpenState() == 0) {
+                    nmMesWindowCloseCurrent(1);
+                    if (datGetScenarioMode() == 0) {
+                        bpTutaClose();
+                        work->flags &= ~1;
+                    } else {
+                        func_003c94e0(func_0021c8b0(2));
+                        func_003c9790(8);
+                        work->step = 3;
+                    }
+                }
+                break;
+
+            case 3:
+                func_003c7990(1);
+                if (nmMesWindowCurrentOpenState() == 0) {
+                    nmMesWindowCloseCurrent(1);
+                    FUN_003c77a0();
+                    bpTutaClose();
+                    work->flags &= ~1;
+                }
+                break;
+            }
+            break;
+        }
+    }
+}
+
+// FUN_00251E10
+
+
+void bpTutaStart(void)
+{
+    BpTutaWork* work;
+
+    if (sBpTutaWork == NULL) {
+        K_Assert(sBpTutaSourceFile, 0x31);
+    }
+    work = sBpTutaWork;
+    datSetFlag(0x1306, 1);
+    func_0021c7f0();
+    work->phase = 0;
+    work->flags |= 1;
+}
+
+// FUN_00251E80
+
+
+u32 bpTutaIsActive(void)
+{
+    if (sBpTutaWork == NULL) {
+        K_Assert(sBpTutaSourceFile, 0x31);
+    }
+    return sBpTutaWork->flags & 1;
+}
+
+// FUN_00251ED0
+
+
+void bpTutaClose(void)
+{
+    if (sBpTutaWork == NULL) {
+        K_Assert(sBpTutaSourceFile, 0x31);
+    }
+    FUN_003c77a0();
+    bpRes0021c930();
+}
+
+// FUN_00251f20
+void bpo00251f20(u32* work)
+{
+    *work = 0;
+    gBpoMainWork = work;
+}
+
+// FUN_00251f30
+void bpo00251f30(void)
+{
+    gBpoMainWork = NULL;
+}
+
+
+/* Recovered battle-misc harvest: 0x00251F40-0x00252340 */

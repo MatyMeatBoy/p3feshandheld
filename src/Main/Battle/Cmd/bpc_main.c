@@ -1,0 +1,2120 @@
+#include "Main/Battle/Data/datCalc.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "Main/Battle/Data/datPersonaGetByPcId.h"
+#include "Main/Battle/Panel/bp_tex.h"
+#include "Main/Battle/Cmd/bp_res.h"
+#include "Main/Battle/Panel/bp_misc.h"
+#include "Utils.h"
+#include "include_asm.h"
+#include "Kosaka/k_assert.h"
+#include "Battle/battle.h"
+#include "Battle/btlUnit.h"
+#include "Main/Battle/Data/datCalcAffinity.h"
+#include "Battle/btlAction.h"
+#include "Main/Battle/Cmd/bpp_main.h"
+#include "Main/Battle/Cmd/bpc_main.h"
+#include "rw/rwplcore.h"
+#include "rw/rwcore.h"
+#include "frFont.h"
+#include "h_snd.h"
+#include "libm.h"
+#include "Kernel/Kwln/kwln.h"
+
+
+extern const char sBpcMainSourceFile[];
+
+typedef unsigned int uint;
+typedef unsigned int ulong;
+
+/* BPC state rooted at DAT_007CE320 / GP-0x49D0. */
+extern u32* DAT_007ce320;
+#define sBpcWork DAT_007ce320
+
+extern const char (*gDatCharNames)[0x13];
+extern u32 func_002d20a0(const RwV3d *projected, RwV2d *screen);
+extern const char* func_001775a0(s16 id);
+
+static inline u32 bpcAddBaseFirst(u32 base, u32 offset)
+{
+  return base + offset;
+}
+
+// Typed aliases preserve the established ABI of unrelated callers.
+extern int func_0029a1d0(int unit);
+extern int func_00301ca0(u32 calc, u32 skill);
+extern u32 func_0017b260(u16 id);
+extern int printf(const char* format, ...);
+
+
+
+
+/* High-gap entry points; declarations keep cross-calls typed under MWCC. */
+void FUN_00242c40(u32*);
+void bpcAddSelectedUnit(u32);
+void bpcApplySelection(void);
+void bpcUpdateAffinitySprites(void);
+void bpcSetSkillId(u16);
+void bpcPopulateEntries(void);
+void bpcClassifyEntries(void);
+void bpcDraw(void);
+void bpcAddSelectedUnit(u32 unitId);
+void bpcApplySelection(void);
+void bpcUpdateAffinitySprites(void);
+void bpcSetSkillId(u16 skillId);
+void bpcInitEntry(BpcUnitEntry *entry, u32 unitId);
+void bpcSetEntryEnter(BpcUnitEntry *entry);
+void bpcSetEntryExit(BpcUnitEntry *entry);
+void bpcSetEntrySelect(BpcUnitEntry *entry);
+void bpcPopulateEntries(void);
+BpcUnitEntry *bpcFindEntryByUnitId(u32 unitId);
+void bpcClassifyEntries(void);
+void bpcDraw(void);
+
+
+
+
+// FUN_00242C60
+void FUN_00242c60(void)
+{
+    BpcWork* work;
+
+    K_ASSERT(sBpcWork != NULL, 0x97);
+    work = (BpcWork*)sBpcWork;
+    if ((work->flags & 2) != 0) {
+        FUN_003b0170(work->descriptionLine);
+    }
+    sBpcWork = NULL;
+}
+
+
+
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00242CC0
+void bpcUpdate(void)
+{
+    // measured: opt_loop_invariants on nd 4 -> 0.
+
+    s32 i;
+    s32 matchIdx;
+    s32 entryCount;
+    BpcWork *work;
+    u32 countOrMode;
+    u32 invFlags;
+    BtlUnit *unit;
+    u32 projectedOk;
+    u32 flags;
+    BpcUnitEntry *entry;
+    RwV3d projected;
+
+    if (sBpcWork == NULL)
+    {
+        K_Assert(sBpcMainSourceFile, 0x97);
+    }
+    work = (BpcWork *)sBpcWork;
+    func_0021c3f0(2);
+    func_0021c3f0(1);
+    func_0021c3f0(5);
+    func_0021c3f0(3);
+    if (((~work->flags & 1) == 0) || ((~work->flags & 0x20) == 0))
+    {
+        if (work->blinkTimer < 0x3b)
+        {
+            work->blinkTimer++;
+        }
+        else
+        {
+            work->blinkTimer = 0;
+        }
+        for (i = 0; countOrMode = work->entryCount, i < (s32)countOrMode; i++)
+        {
+            entry = &work->entries[i];
+            countOrMode = work->mode;
+            switch (countOrMode)
+            {
+            case 0:
+            case 1:
+                matchIdx = 0;
+                {
+                    u32 selectedCount = work->selectedCount;
+                    while (matchIdx < (s32)selectedCount)
+                    {
+                        if (work->selectedIds[matchIdx] == entry->unitId)
+                            break;
+                        matchIdx++;
+                    }
+                    if (((~entry->flags & 0x20) != 0) && (matchIdx == (s32)selectedCount))
+                        continue;
+                }
+                break;
+            case 2:
+                invFlags = ~entry->flags;
+                if ((invFlags & 0x400) != 0 &&
+                    (invFlags & 0x20) != 0 &&
+                    (invFlags & 0x80) != 0)
+                {
+                    continue;
+                }
+                break;
+            }
+
+            flags = entry->flags;
+            if ((flags & 0x10) != 0)
+            {
+                if (entry->animTimer < 10)
+                    entry->animTimer++;
+                else
+                    entry->flags = flags & ~0x10u;
+            }
+            else if ((flags & 0x20) != 0)
+            {
+                if (entry->animTimer < 10)
+                    entry->animTimer++;
+                else
+                    entry->flags = flags & ~0x20u;
+            }
+            else if ((flags & 0x200) != 0)
+            {
+                if (entry->animTimer < 4)
+                    entry->animTimer++;
+                else
+                    entry->flags = flags & ~0x200u;
+            }
+
+            switch (work->mode)
+            {
+            case 2:
+                if ((entry->flags & 0x80) != 0)
+                {
+                    u32 iconIdx;
+                    for (iconIdx = 0; (s32)iconIdx < 3; iconIdx++)
+                    {
+                        if (entry->slotKind < 0)
+                            K_Assert(sBpcMainSourceFile, 0xff);
+                        if (entry->slotKind >= 3)
+                            K_Assert(sBpcMainSourceFile, 0x100);
+                        if ((s32)iconIdx == entry->slotKind)
+                        {
+                            s32 *timer = &entry->iconTimers[iconIdx];
+                            if (*timer < 10)
+                                *timer = *timer + 1;
+                        }
+                        else
+                        {
+                            s32 *timer = &entry->iconTimers[iconIdx];
+                            if (*timer > 0)
+                                *timer = *timer - 1;
+                        }
+                    }
+                }
+                break;
+            }
+
+            unit = func_001ff430(entry->unitId);
+            entry->hp = datCalcGetHp(unit->datUnit) & 0xffff;
+            entry->maxHp = datCalcGetMaxHp(unit->datUnit) & 0xffff;
+            func_00280580(unit, &projected);
+            entry->flags &= ~0x40u;
+            projectedOk = func_002d20a0(&projected, &entry->screenPos);
+            if (projectedOk == 0)
+            {
+                entry->flags |= 0x40;
+            }
+            entry->screenPos.y += 20.0f;
+        }
+        if ((work->flags & 0x20) != 0)
+        {
+            entryCount = 0;
+            while (entryCount < (s32)work->entryCount)
+            {
+                if ((work->entries[entryCount].flags & 0x20) != 0)
+                    break;
+                entryCount++;
+            }
+            if (entryCount == (s32)work->entryCount)
+            {
+                work->flags &= ~0x20u;
+            }
+        }
+        if (((~work->flags & 1) == 0) || ((~work->flags & 0x20) == 0))
+        {
+            bpcDraw();
+        }
+    }
+}
+#pragma pop
+
+
+
+/* measured: func_00243150 nd 1835 -> 0 with opt_lifetimes on; opt_loop_invariants must stay off (it hoists the
+ * modifier loop's triangle hook, which retail reloads each iteration: nd 162 -> 0 without it). */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_00243150
+void func_00243150(void)
+{
+    BpcWork* work;
+    void* orderAtlas;
+    void* statusAtlas;
+    void* cursorAtlas;
+    void* affinityAtlas;
+    s32 i;
+    BpcUnitEntry* entry;
+    void* frame;
+    /* The mode-specific and description sprites bind their rasters through their own hook pointers, set after
+       the frame lookup (retail re-forms both addresses there instead of reusing the function-level ones). */
+
+    K_ASSERT(sBpcWork != NULL, 0x97);
+    work = (BpcWork*)sBpcWork;
+    orderAtlas = func_0021c3f0(2);
+    statusAtlas = func_0021c3f0(1);
+    cursorAtlas = func_0021c3f0(5);
+    affinityAtlas = func_0021c3f0(3);
+    if ((~work->flags & 1) == 0 || (~work->flags & 0x20) == 0) {
+        if ((~work->flags & 0x100) != 0) {
+            bpcDraw();
+        }
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, 2);
+        RwRenderStateSet(rwRENDERSTATECULLMODE, 2);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, 0);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, 0);
+        for (i = 0; i < (s32)work->entryCount; i++) {
+            entry = &work->entries[i];
+            switch (work->mode) {
+            case 0:
+            case 1: {
+                s32 matchIdx = 0;
+                u32 selectedCount = work->selectedCount;
+                while (matchIdx < (s32)selectedCount) {
+                    u32* selectedId = &work->selectedIds[matchIdx];
+                    if (*selectedId == entry->unitId) {
+                        break;
+                    }
+                    matchIdx++;
+                }
+                if ((~entry->flags & 0x20) != 0 && matchIdx == (s32)selectedCount) {
+                    continue;
+                }
+                break;
+            }
+            case 2:
+                if ((~entry->flags & 0x400) != 0 && (~entry->flags & 0x20) != 0 && (~entry->flags & 0x80) != 0) {
+                    continue;
+                }
+                break;
+            }
+            if ((entry->flags & 0x40) != 0) {
+                continue;
+            }
+            if ((entry->flags & 1) != 0) {
+                RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(func_0021cca0(statusAtlas, 0x2c)));
+                RpSkyRenderStateSet(3, (void*)0x71801);
+                RpSkyRenderStateSet(2, (void*)0x48);
+                {
+                    RwIm2DRenderTriangle(entry->sprites[5].vertices, 4, 0, 1, 2);
+                    RwIm2DRenderTriangle(entry->sprites[5].vertices, 4, 0, 2, 3);
+                }
+            }
+            frame = func_0021cca0(statusAtlas, 2);
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+            RpSkyRenderStateSet(3, (void*)0x717fb);
+            RpSkyRenderStateSet(2, (void*)0x44);
+            {
+                RwIm2DRenderTriangle(entry->sprites[2].vertices, 4, 0, 1, 2);
+                RwIm2DRenderTriangle(entry->sprites[2].vertices, 4, 0, 2, 3);
+            }
+            switch (work->mode) {
+            case 0:
+            case 1:
+                frame = func_0021cca0(statusAtlas, 4);
+                break;
+            case 2:
+                frame = func_0021cca0(orderAtlas, 0x37);
+                break;
+            }
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+            RpSkyRenderStateSet(3, (void*)0x71801);
+            RpSkyRenderStateSet(2, (void*)0x48);
+            {
+                RwIm2DRenderTriangle(entry->sprites[1].vertices, 4, 0, 1, 2);
+                RwIm2DRenderTriangle(entry->sprites[1].vertices, 4, 0, 2, 3);
+            }
+            switch (work->mode) {
+            case 2:
+                RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(func_0021cca0(statusAtlas, 8)));
+                RpSkyRenderStateSet(3, (void*)0x71801);
+                RpSkyRenderStateSet(2, (void*)0x48);
+                {
+                    RwIm2DRenderTriangle(entry->targetSprites[1].vertices, 4, 0, 1, 2);
+                    RwIm2DRenderTriangle(entry->targetSprites[1].vertices, 4, 0, 2, 3);
+                }
+                break;
+            }
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(func_0021cca0(statusAtlas, 3)));
+            RpSkyRenderStateSet(3, (void*)0x717fb);
+            RpSkyRenderStateSet(2, (void*)0x44);
+            {
+                RwIm2DRenderTriangle(entry->sprites[0].vertices, 4, 0, 1, 2);
+                RwIm2DRenderTriangle(entry->sprites[0].vertices, 4, 0, 2, 3);
+            }
+            if ((entry->flags & 2) != 0) {
+                RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(func_0021cca0(statusAtlas, 0x45)));
+                RpSkyRenderStateSet(3, (void*)0x717fb);
+                RpSkyRenderStateSet(2, (void*)0x44);
+                {
+                    RwIm2DRenderTriangle(entry->sprites[6].vertices, 4, 0, 1, 2);
+                    RwIm2DRenderTriangle(entry->sprites[6].vertices, 4, 0, 2, 3);
+                }
+            }
+            switch (work->mode) {
+            case 0:
+            case 1:
+                frame = func_0021cca0(statusAtlas, 1);
+                RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+                RpSkyRenderStateSet(3, (void*)0x717fb);
+                RpSkyRenderStateSet(2, (void*)0x44);
+                RwIm2DRenderTriangle(entry->sprites[4].vertices, 4, 0, 1, 2);
+                RwIm2DRenderTriangle(entry->sprites[4].vertices, 4, 0, 2, 3);
+                RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(func_0021cca0(cursorAtlas, 4)));
+                RpSkyRenderStateSet(3, (void*)0x717fb);
+                RpSkyRenderStateSet(2, (void*)0x44);
+                RwIm2DRenderTriangle(entry->sprites[3].vertices, 4, 0, 1, 2);
+                RwIm2DRenderTriangle(entry->sprites[3].vertices, 4, 0, 2, 3);
+                break;
+            case 2:
+                frame = func_0021cca0(orderAtlas, 0x3d);
+                RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+                RpSkyRenderStateSet(3, (void*)0x717fb);
+                RpSkyRenderStateSet(2, (void*)0x44);
+                RwIm2DRenderTriangle(entry->targetSprites[0].vertices, 4, 0, 1, 2);
+                RwIm2DRenderTriangle(entry->targetSprites[0].vertices, 4, 0, 2, 3);
+                RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(func_0021cca0(orderAtlas, 0x39)));
+                RpSkyRenderStateSet(3, (void*)0x717fb);
+                RpSkyRenderStateSet(2, (void*)0x44);
+                RwIm2DRenderTriangle(entry->selectionSprite.vertices, 4, 0, 1, 2);
+                RwIm2DRenderTriangle(entry->selectionSprite.vertices, 4, 0, 2, 3);
+                break;
+            }
+        }
+        if ((work->flags & 2) != 0 && (~work->flags & 0x80) != 0) {
+            frame = func_0021cca0(statusAtlas, 0);
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+            RpSkyRenderStateSet(3, (void*)0x717fb);
+            RpSkyRenderStateSet(2, (void*)0x44);
+            RwIm2DRenderTriangle(work->descriptionSprites[3].vertices, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(work->descriptionSprites[3].vertices, 4, 0, 2, 3);
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(func_0021cca0(statusAtlas, 0x43)));
+            RpSkyRenderStateSet(3, (void*)0x717fb);
+            RpSkyRenderStateSet(2, (void*)0x44);
+            RwIm2DRenderTriangle(work->descriptionSprites[0].vertices, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(work->descriptionSprites[0].vertices, 4, 0, 2, 3);
+            RwIm2DRenderTriangle(work->descriptionSprites[1].vertices, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(work->descriptionSprites[1].vertices, 4, 0, 2, 3);
+            RwIm2DRenderTriangle(work->descriptionSprites[2].vertices, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(work->descriptionSprites[2].vertices, 4, 0, 2, 3);
+            FUN_003b1360(work->descriptionLine, 1, 0);
+            frame = func_0021cca0(statusAtlas, 0x42);
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+            RpSkyRenderStateSet(3, (void*)0x717fb);
+            RpSkyRenderStateSet(2, (void*)0x44);
+            RwIm2DRenderTriangle(work->descriptionSprites[4].vertices, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(work->descriptionSprites[4].vertices, 4, 0, 2, 3);
+            RwIm2DRenderTriangle(work->descriptionSprites[5].vertices, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(work->descriptionSprites[5].vertices, 4, 0, 2, 3);
+            if ((work->flags & 4) != 0) {
+                switch (work->affinityStates[0]) {
+                case 1:
+                case 2:
+                    frame = func_0021cca0(statusAtlas, 0x3b);
+                    break;
+                case 0:
+                    frame = func_0021cca0(statusAtlas, 0x3c);
+                    break;
+                }
+                RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+                RpSkyRenderStateSet(3, (void*)0x717fb);
+                RpSkyRenderStateSet(2, (void*)0x44);
+                {
+                    RwIm2DRenderTriangle(work->affinitySprites[0].vertices, 4, 0, 1, 2);
+                    RwIm2DRenderTriangle(work->affinitySprites[0].vertices, 4, 0, 2, 3);
+                }
+                switch (work->affinityStates[1]) {
+                case 1:
+                case 2:
+                    frame = func_0021cca0(statusAtlas, 0x3d);
+                    break;
+                case 0:
+                    frame = func_0021cca0(statusAtlas, 0x3e);
+                    break;
+                }
+                RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+                RpSkyRenderStateSet(3, (void*)0x717fb);
+                RpSkyRenderStateSet(2, (void*)0x44);
+                {
+                    RwIm2DRenderTriangle(work->affinitySprites[1].vertices, 4, 0, 1, 2);
+                    RwIm2DRenderTriangle(work->affinitySprites[1].vertices, 4, 0, 2, 3);
+                }
+                switch (work->affinityStates[2]) {
+                case 1:
+                case 2:
+                    frame = func_0021cca0(statusAtlas, 0x3f);
+                    break;
+                case 0:
+                    frame = func_0021cca0(statusAtlas, 0x40);
+                    break;
+                }
+                RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+                RpSkyRenderStateSet(3, (void*)0x717fb);
+                RpSkyRenderStateSet(2, (void*)0x44);
+                {
+                    RwIm2DRenderTriangle(work->affinitySprites[2].vertices, 4, 0, 1, 2);
+                    RwIm2DRenderTriangle(work->affinitySprites[2].vertices, 4, 0, 2, 3);
+                }
+                for (i = 0; i < 3; i++) {
+                    u32* state = &work->affinityStates[i];
+                    switch (*state) {
+                    case 1:
+                        frame = func_0021cca0(affinityAtlas, 0x11);
+                        break;
+                    case 2:
+                        frame = func_0021cca0(affinityAtlas, 0x12);
+                        break;
+                    case 0:
+                        frame = func_0021cca0(statusAtlas, 0x41);
+                        break;
+                    }
+                    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+                    RpSkyRenderStateSet(3, (void*)0x717fb);
+                    RpSkyRenderStateSet(2, (void*)0x44);
+                    {
+                        BcmPanelSlot* sprite = &work->modifierSprites[i];
+                        RwIm2DRenderTriangle(sprite->vertices, 4, 0, 1, 2);
+                        RwIm2DRenderTriangle(sprite->vertices, 4, 0, 2, 3);
+                    }
+                }
+            }
+        }
+    }
+}
+#pragma pop
+
+
+
+// FUN_00244120
+void bpcAddSelectedUnit(u32 unitId)
+{
+    BpcWork *work;
+
+    if (sBpcWork == NULL)
+    {
+        K_Assert(sBpcMainSourceFile, 0x97);
+    }
+    work = (BpcWork *)sBpcWork;
+    if ((s32)work->selectedCount >= 10)
+    {
+        K_Assert(sBpcMainSourceFile, 0x251);
+    }
+    work->selectedIds[work->selectedCount] = unitId;
+    work->selectedCount++;
+}
+
+
+
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_002441B0
+void func_002441b0(u32 mode)
+{
+    BpcWork* work;
+    void* statusAtlas;
+    void* frame;
+    DatPersonaWork* persona;
+    u16* skills;
+    BtlUnit* unit;
+    const char* name;
+    s32 skillCount;
+    s32 count;
+    s32 i;
+    s32 skillIndex;
+    s32 j;
+
+    K_ASSERT(sBpcWork != NULL, 0x97);
+    work = (BpcWork*)sBpcWork;
+    func_0021c3f0(2);
+    statusAtlas = func_0021c3f0(1);
+    func_0021c3f0(5);
+    K_ASSERT((~work->flags & 2) != 0, 0x269);
+    K_ASSERT((s32)work->selectedCount > 0, 0x26a);
+    printf("%d\n", mode);
+    work->flags &= ~4u;
+    work->flags &= ~8u;
+    work->flags &= ~0x10u;
+    work->flags &= ~0x20u;
+    work->flags &= ~2u;
+    work->flags &= ~0x100u;
+    if (work->selectedCount == 1)
+        work->flags |= 2;
+    if (work->skillId == 0x14f || work->skillId == 0x144)
+        work->mode = 2;
+    else
+        work->mode = mode;
+    switch (bpMisc001ff740())
+    {
+    case 1:
+        persona = datPersonaGetByPcId(6);
+        skills = datPersonaGetSkills(persona);
+        skillCount = datPersonaCountValidSkills(persona);
+        for (skillIndex = 0; skillIndex < skillCount; skillIndex++)
+        {
+            if (skills[skillIndex] == 0x14f)
+                break;
+        }
+        if (skillIndex < skillCount)
+            work->flags |= 4;
+        for (skillIndex = 0; skillIndex < skillCount; skillIndex++)
+        {
+            if (skills[skillIndex] == 0x150)
+                break;
+        }
+        if (skillIndex < skillCount)
+            work->flags |= 8;
+        break;
+    }
+    if (work->flags & 2)
+    {
+        unit = func_001ff430(work->selectedIds[0]);
+        if (work->flags & 4)
+            bpcUpdateAffinitySprites();
+        switch (unit->genus)
+        {
+        case 0:
+            name = func_001775a0(unit->datUnit->id);
+            break;
+        case 1:
+            name = gDatCharNames[unit->datUnit->id];
+            break;
+        }
+        frFontSetFlagBits(1);
+        frFontClearFlagBits(2);
+        work->descriptionLine = FUN_003b0970(name, 2, 6, 0, NULL);
+        frFontClearFlagBits(1);
+        frFontSetFlagBits(2);
+        frame = func_0021cca0(statusAtlas, 0x43);
+        func_0021d3b0(&work->descriptionSprites[0], frame);
+        func_0021e380(&work->descriptionSprites[1], frame, 1);
+        func_0021d3b0(&work->descriptionSprites[2], func_0021cca0(statusAtlas, 0x44));
+        func_0021d3b0(&work->descriptionSprites[3], func_0021cca0(statusAtlas, 0));
+        frame = func_0021cca0(statusAtlas, 0x42);
+        func_0021d3b0(&work->descriptionSprites[4], frame);
+        func_0021d3b0(&work->descriptionSprites[5], frame);
+    }
+    for (i = 0; i < (s32)work->selectedCount; i++)
+    {
+        unit = func_001ff430(work->selectedIds[i]);
+        switch (unit->genus)
+        {
+        case 0:
+            bppMain0020f7d0(unit->datUnit->id);
+            break;
+        }
+    }
+    if (work->flags & 2)
+    {
+        unit = func_001ff430(work->selectedIds[0]);
+        switch (unit->genus)
+        {
+        case 0:
+            count = bpMisc001ff5b0();
+            for (j = 0; j < count; j++)
+            {
+                u16 charId = (u16)FUN_001FF630(j);
+
+                if (charId != unit->datUnit->id)
+                    bppMain0020fa80(charId);
+            }
+            break;
+        }
+    }
+    bpcPopulateEntries();
+    switch (work->mode)
+    {
+    case 0:
+    case 1:
+        for (i = 0; i < (s32)work->selectedCount; i++)
+            bpcSetEntryEnter(bpcFindEntryByUnitId(work->selectedIds[i]));
+        break;
+    case 2:
+        for (i = 0; i < (s32)work->entryCount; i++)
+        {
+            BpcUnitEntry* entry = &work->entries[i];
+
+            if (entry->unitId == work->selectedIds[0] || (entry->flags & 0x80))
+                bpcSetEntryEnter(entry);
+        }
+        break;
+    }
+    work->flags |= 1;
+}
+#pragma pop
+
+
+
+/* measured: default nd 117 -> nd 0 with opt_loop_invariants on. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00244770
+void bpcApplySelection(void)
+{
+    u32 mode;
+    BpcWork *work;
+    u16 charId;
+    s32 i;
+    BtlUnit *unit;
+    s32 count;
+    s32 j;
+
+    if (sBpcWork == NULL)
+    {
+        K_Assert(sBpcMainSourceFile, 0x97);
+    }
+    work = (BpcWork *)sBpcWork;
+    if ((work->flags & 2) != 0)
+    {
+        FUN_003b0170(work->descriptionLine);
+    }
+    for (i = 0; i < (s32)work->selectedCount; i++)
+    {
+        unit = func_001ff430(work->selectedIds[i]);
+        switch (unit->genus)
+        {
+        case 0:
+            bppMain0020f8b0(unit->datUnit->id);
+            break;
+        }
+    }
+    if ((work->flags & 2) != 0)
+    {
+        unit = func_001ff430(work->selectedIds[0]);
+        switch (unit->genus)
+        {
+        case 0:
+            count = bpMisc001ff5b0();
+            for (j = 0; j < count; j++)
+            {
+                charId = (u16)FUN_001FF630(j);
+                if (charId != unit->datUnit->id)
+                {
+                    bppMain0020fb60(charId);
+                }
+            }
+            break;
+        }
+    }
+    mode = work->mode;
+    switch (mode)
+    {
+    case 0:
+    case 1:
+        for (i = 0; i < (s32)work->selectedCount; i++)
+        {
+            bpcSetEntryExit(bpcFindEntryByUnitId(work->selectedIds[i]));
+        }
+        break;
+    case 2:
+        for (i = 0; i < (s32)work->entryCount; i++)
+        {
+            bpcSetEntryExit(&work->entries[i]);
+            if ((work->entries[i].flags & 0x480) == 0)
+            {
+                work->entries[i].flags &= ~0x20u;
+            }
+        }
+        break;
+    }
+    work->flags &= ~1u;
+    work->flags &= ~2u;
+    work->selectedCount = 0;
+    work->flags |= 0x20;
+}
+#pragma pop
+#pragma opt_loop_invariants reset
+
+
+
+// FUN_002449D0
+void FUN_002449d0(void)
+{
+    printf("");
+    bpcApplySelection();
+}
+
+
+
+// FUN_00244A00
+void FUN_00244a00(void)
+
+{
+  sdkSndStartStream(0,0,0,2);
+  bpcApplySelection();
+  return;
+}
+
+
+
+// FUN_00244A40
+void bpcSelectUnit(u32 unitId)
+{
+    u16 charId;
+    BpcWork *work;
+    BtlUnit *unit;
+    BpcUnitEntry *entry;
+    u32 mode;
+    BpcUnitEntry *prevEntry;
+    u32 projectedOk;
+    const char* resource;
+    RwV3d projected;
+    RwV2d screen;
+
+    if (sBpcWork == NULL)
+    {
+        K_Assert(sBpcMainSourceFile, 0x97);
+    }
+    work = (BpcWork *)sBpcWork;
+    if ((work->flags & 2) == 0)
+    {
+        K_Assert(sBpcMainSourceFile, 0x371);
+    }
+    unit = func_001ff430(work->selectedIds[0]);
+    switch (unit->genus)
+    {
+    case 0:
+        bppMain0020f8b0(unit->datUnit->id);
+        bppMain0020fa80(unit->datUnit->id);
+        unit = func_001ff430(unitId);
+        if (unit->genus != 0)
+        {
+            K_Assert(sBpcMainSourceFile, 0x37b);
+        }
+        bppMain0020fb60(unit->datUnit->id);
+        bppMain0020f7d0(unit->datUnit->id);
+        break;
+    case 1:
+        break;
+    }
+    mode = work->mode;
+    switch (mode)
+    {
+    case 0:
+    case 1:
+        prevEntry = bpcFindEntryByUnitId(work->selectedIds[0]);
+        bpcSetEntryExit(prevEntry);
+        break;
+    case 2:
+        prevEntry = bpcFindEntryByUnitId(work->selectedIds[0]);
+        if ((~prevEntry->flags & 0x80) != 0)
+        {
+            bpcSetEntryExit(prevEntry);
+        }
+        break;
+    }
+    unit = func_001ff430(work->selectedIds[0]);
+    func_00280580(unit, &projected);
+    projectedOk = func_002d20a0(&projected, &screen);
+    if (projectedOk != 0)
+    {
+        work->cursorScreenPos = screen;
+        work->flags |= 0x10;
+    }
+    if ((work->flags & 2) != 0)
+    {
+        entry = bpcFindEntryByUnitId(work->selectedIds[0]);
+        entry->flags &= ~0x400u;
+    }
+    work->selectedIds[0] = unitId;
+    if ((work->flags & 2) != 0)
+    {
+        entry = bpcFindEntryByUnitId(work->selectedIds[0]);
+        entry->flags |= 0x400;
+    }
+    mode = work->mode;
+    switch (mode)
+    {
+    case 0:
+    case 1:
+        prevEntry = bpcFindEntryByUnitId(work->selectedIds[0]);
+        bpcSetEntryEnter(prevEntry);
+        break;
+    case 2:
+        bpcClassifyEntries();
+        prevEntry = bpcFindEntryByUnitId(work->selectedIds[0]);
+        if ((prevEntry->flags & 0x80) != 0)
+        {
+            bpcSetEntrySelect(prevEntry);
+        }
+        else
+        {
+            bpcSetEntryEnter(prevEntry);
+        }
+        break;
+    }
+    if ((work->flags & 4) != 0)
+    {
+        bpcUpdateAffinitySprites();
+    }
+    FUN_003b0170(work->descriptionLine);
+    unit = func_001ff430(work->selectedIds[0]);
+    switch (unit->genus)
+    {
+    case 0:
+        resource = func_001775a0((s16)unit->datUnit->id);
+        break;
+    case 1:
+        charId = unit->datUnit->id;
+        resource = gDatCharNames[charId];
+        break;
+    }
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    work->descriptionLine = FUN_003b0970(resource, 2, 6, 0, NULL);
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+    sdkSndStartStream(0, 0, 0, 0);
+}
+
+// FUN_00244E10
+u32 bpcGetSelectedUnitId(void)
+{
+    BpcWork *work;
+
+    if (sBpcWork == NULL)
+    {
+        K_Assert(sBpcMainSourceFile, 0x97);
+    }
+    work = (BpcWork *)sBpcWork;
+    if ((work->flags & 2) == 0)
+    {
+        K_Assert(sBpcMainSourceFile, 0x3e1);
+    }
+    return work->selectedIds[0];
+}
+
+// FUN_00244E80
+void bpcUpdateAffinitySprites(void)
+{
+    u32 state;
+    BpcWork *work;
+    BtlUnit *unit;
+    void*tex1;
+    void*tex3;
+    s32 match;
+
+    if (sBpcWork == NULL)
+    {
+        K_Assert(sBpcMainSourceFile, 0x97);
+    }
+    work = (BpcWork *)sBpcWork;
+    tex1 = func_0021c3f0(1);
+    tex3 = func_0021c3f0(3);
+    unit = func_001ff430(work->selectedIds[0]);
+    if ((work->flags & 2) == 0)
+    {
+        K_Assert(sBpcMainSourceFile, 0x3f0);
+    }
+    if (work->selectedCount != 1)
+    {
+        K_Assert(sBpcMainSourceFile, 0x3f1);
+    }
+    match = func_00301ca0((u32)unit->datUnit, 5);
+    if (match != 0)
+    {
+        if (func_00301ca0((u32)unit->datUnit, 10) != 0)
+        {
+            K_Assert(sBpcMainSourceFile, 0x3f6);
+        }
+        work->affinityStates[0] = 1;
+    }
+    else if (func_00301ca0((u32)unit->datUnit, 10) != 0)
+    {
+        work->affinityStates[0] = 2;
+    }
+    else
+    {
+        work->affinityStates[0] = 0;
+    }
+
+    match = func_00301ca0((u32)unit->datUnit, 0x40);
+    if (match != 0)
+    {
+        if (func_00301ca0((u32)unit->datUnit, 0x80) != 0)
+        {
+            K_Assert(sBpcMainSourceFile, 0x405);
+        }
+        work->affinityStates[1] = 1;
+    }
+    else if (func_00301ca0((u32)unit->datUnit, 0x80) != 0)
+    {
+        work->affinityStates[1] = 2;
+    }
+    else
+    {
+        work->affinityStates[1] = 0;
+    }
+
+    match = func_00301ca0((u32)unit->datUnit, 0x210);
+    if (match != 0)
+    {
+        if (func_00301ca0((u32)unit->datUnit, 0x120) != 0)
+        {
+            K_Assert(sBpcMainSourceFile, 0x414);
+        }
+        work->affinityStates[2] = 1;
+    }
+    else if (func_00301ca0((u32)unit->datUnit, 0x120) != 0)
+    {
+        work->affinityStates[2] = 2;
+    }
+    else
+    {
+        work->affinityStates[2] = 0;
+    }
+
+    state = work->affinityStates[0];
+    switch (state)
+    {
+    case 1:
+        func_0021d3b0(&work->affinitySprites[0], func_0021cca0(tex1, 0x3b));
+        func_0021d3b0(&work->modifierSprites[0], func_0021cca0(tex3, 0x11));
+        break;
+    case 2:
+        func_0021d3b0(&work->affinitySprites[0], func_0021cca0(tex1, 0x3b));
+        func_0021d3b0(&work->modifierSprites[0], func_0021cca0(tex3, 0x12));
+        break;
+    case 0:
+        func_0021d3b0(&work->affinitySprites[0], func_0021cca0(tex1, 0x3c));
+        func_0021d3b0(&work->modifierSprites[0], func_0021cca0(tex1, 0x41));
+        break;
+    }
+
+    state = work->affinityStates[1];
+    switch (state)
+    {
+    case 1:
+        func_0021d3b0(&work->affinitySprites[1], func_0021cca0(tex1, 0x3d));
+        func_0021d3b0(&work->modifierSprites[1], func_0021cca0(tex3, 0x11));
+        break;
+    case 2:
+        func_0021d3b0(&work->affinitySprites[1], func_0021cca0(tex1, 0x3d));
+        func_0021d3b0(&work->modifierSprites[1], func_0021cca0(tex3, 0x12));
+        break;
+    case 0:
+        func_0021d3b0(&work->affinitySprites[1], func_0021cca0(tex1, 0x3e));
+        func_0021d3b0(&work->modifierSprites[1], func_0021cca0(tex1, 0x41));
+        break;
+    }
+
+    state = work->affinityStates[2];
+    switch (state)
+    {
+    case 1:
+        func_0021d3b0(&work->affinitySprites[2], func_0021cca0(tex1, 0x3f));
+        func_0021d3b0(&work->modifierSprites[2], func_0021cca0(tex3, 0x11));
+        break;
+    case 2:
+        func_0021d3b0(&work->affinitySprites[2], func_0021cca0(tex1, 0x3f));
+        func_0021d3b0(&work->modifierSprites[2], func_0021cca0(tex3, 0x12));
+        break;
+    case 0:
+        func_0021d3b0(&work->affinitySprites[2], func_0021cca0(tex1, 0x40));
+        func_0021d3b0(&work->modifierSprites[2], func_0021cca0(tex1, 0x41));
+        break;
+    }
+}
+
+// FUN_002453D0
+void bpcSetSkillId(u16 skillId)
+{
+    if (sBpcWork == NULL)
+    {
+        K_Assert(sBpcMainSourceFile, 0x97);
+    }
+    ((BpcWork *)sBpcWork)->skillId = skillId;
+}
+
+/* The original assignment and argument evaluation order requires both settings:
+ * with the typed body, disabling propagation preserves the staged attacker argument. */
+#pragma push
+#pragma opt_dead_assignments off
+#pragma opt_propagation off
+// FUN_00245420
+void bpcInitEntry(BpcUnitEntry* entry, u32 unitId)
+{
+    BpcWork* work;
+    BtlUnit* selected;
+    DatUnit* datUnit;
+    void*texOrder;
+    void*texStatus;
+    BtlUnit* unit;
+    void*texCursor;
+    s16 element;
+    u32 affinities;
+    s32 i;
+    RwV3d position;
+
+    if (sBpcWork == NULL) {
+        K_Assert(sBpcMainSourceFile, 0x97);
+    }
+    work = (BpcWork*)sBpcWork;
+    texOrder = func_0021c3f0(2);
+    texStatus = func_0021c3f0(1);
+    texCursor = func_0021c3f0(5);
+    entry->flags = 0;
+    entry->pad_0x004 = 0;
+    entry->unitId = unitId;
+    unit = func_001ff430(unitId);
+    entry->hp = (u16)datCalcGetHp(unit->datUnit);
+    entry->maxHp = (u16)datCalcGetMaxHp(unit->datUnit);
+    func_00280580(unit, &position);
+    if (func_002d20a0(&position, &entry->screenPos) == 0) {
+        entry->flags |= 0x40;
+    }
+    entry->screenPos.y += 20.0f;
+    if ((work->flags & 2) && entry->unitId == work->selectedIds[0]) {
+        entry->flags |= 0x400;
+    }
+    switch (work->mode) {
+    case 0:
+        datUnit = unit->datUnit;
+        if (FUN_00300e90(datUnit, work->skillId) != 0) {
+            entry->flags |= 1;
+        }
+        if ((work->flags & 8) && (!(unit->datUnit->flags & UNIT_FLAG_ENEMY) ||
+            !(gBtlEnemyDataTable[unit->datUnit->id].analyzeFlags & 0x20))) {
+            DatUnit* attacker = NULL;
+            element = FUN_003082f0(attacker, work->skillId);
+            affinities = FUN_00306e80(unit->datUnit, element);
+            if (func_0017b260(unit->datUnit->id) != 0 &&
+                ((affinities & 0x1000000) || (affinities & 0x2000000) || (affinities & 0x4000000))) {
+                entry->flags |= 2;
+            }
+        }
+        break;
+    case 1:
+        break;
+    case 2:
+        if (func_0017b260(unit->datUnit->id) == 0) {
+            entry->flags |= 0x80;
+        }
+        for (i = 0; i < 3; i++) {
+            s32* timer = &entry->iconTimers[i];
+            *timer = 0;
+        }
+        if (entry->flags & 0x80) {
+            selected = func_001ff430(work->selectedIds[0]);
+            if (unitId == selected->id) {
+                entry->slotKind = 0;
+            } else if (unit->datUnit->id == selected->datUnit->id) {
+                entry->slotKind = 1;
+            } else {
+                entry->slotKind = 2;
+            }
+            entry->iconTimers[entry->slotKind] = 10;
+        }
+        break;
+    }
+    func_0021d3b0(&entry->sprites[0], func_0021cca0(texStatus, 3));
+    func_0021d3b0(&entry->sprites[2], func_0021cca0(texStatus, 2));
+    func_0021d3b0(&entry->sprites[5], func_0021cca0(texStatus, 0x2c));
+    func_0021d3b0(&entry->sprites[6], func_0021cca0(texStatus, 0x45));
+    func_0021d3b0(&entry->sprites[4], func_0021cca0(texStatus, 1));
+    func_0021d3b0(&entry->sprites[3], func_0021cca0(texCursor, 4));
+    switch (work->mode) {
+    case 0:
+    case 1:
+        func_0021d3b0(&entry->sprites[1], func_0021cca0(texStatus, 4));
+        break;
+    case 2:
+        func_0021d3b0(&entry->sprites[1], func_0021cca0(texOrder, 0x37));
+        if (entry->flags & 0x80) {
+            func_0021d3b0(&entry->selectionSprite, func_0021cca0(texOrder, 0x39));
+        }
+        func_0021d3b0(&entry->targetSprites[1], func_0021cca0(texStatus, 8));
+        func_0021d3b0(&entry->targetSprites[0], func_0021cca0(texOrder, 0x3d));
+        break;
+    }
+}
+#pragma pop
+#pragma opt_dead_assignments reset
+
+
+
+// FUN_00245910
+void bpcSetEntryEnter(BpcUnitEntry *entry)
+{
+    if ((entry->flags & 0x20) != 0)
+    {
+        entry->animTimer = 10 - entry->animTimer;
+        entry->flags &= ~0x20u;
+        entry->flags &= ~0x200u;
+    }
+    else
+    {
+        entry->animTimer = 0;
+    }
+    entry->flags |= 0x10;
+}
+
+// FUN_00245970
+void bpcSetEntryExit(BpcUnitEntry *entry)
+{
+    if ((entry->flags & 0x10) != 0)
+    {
+        entry->animTimer = 10 - entry->animTimer;
+        entry->flags &= ~0x10u;
+        entry->flags &= ~0x200u;
+    }
+    else
+    {
+        entry->animTimer = 0;
+    }
+    entry->flags |= 0x20;
+}
+
+// FUN_002459D0
+void bpcSetEntrySelect(BpcUnitEntry *entry)
+{
+    entry->animTimer = 0;
+    entry->flags &= ~0x10u;
+    entry->flags &= ~0x20u;
+    entry->flags |= 0x200;
+}
+
+// FUN_00245A00
+void bpcPopulateEntries(void)
+{
+    BpcWork *work;
+    Battle *battle;
+    BtlUnit *unit;
+    BtlUnit *unit2;
+    BtlAction *found;
+    s32 count;
+    s32 mode;
+
+    if (sBpcWork == NULL)
+    {
+        K_Assert(sBpcMainSourceFile, 0x97);
+    }
+    work = (BpcWork *)sBpcWork;
+    battle = gBtl;
+    if (battle == NULL)
+    {
+        K_Assert(sBpcMainSourceFile, 0x519);
+    }
+    count = 0;
+    mode = (s32)work->mode;
+    switch (mode)
+    {
+    case 0:
+    case 1:
+        for (unit = battle->unitLists[0].head; unit != NULL; unit = unit->next)
+        {
+            if ((~unit->flags3 & 8) == 0)
+            {
+                bpcInitEntry(&work->entries[count], unit->id);
+                count++;
+            }
+        }
+        for (unit2 = battle->unitLists[1].head; unit2 != NULL; unit2 = unit2->next)
+        {
+            if ((~unit2->flags3 & 8) == 0)
+            {
+                bpcInitEntry(&work->entries[count], unit2->id);
+                count++;
+            }
+        }
+        break;
+    case 2:
+        for (unit2 = battle->unitLists[1].head; unit2 != NULL; unit2 = unit2->next)
+        {
+            if (((~unit2->flags3 & 8) == 0) &&
+                ((found = (BtlAction *)func_0029a1d0((int)unit2)) != NULL) &&
+                ((found->unk_1a & 8) != 0))
+            {
+                bpcInitEntry(&work->entries[count], unit2->id);
+                count++;
+            }
+        }
+        break;
+    }
+    work->entryCount = count;
+}
+
+// FUN_00245BF0
+BpcUnitEntry *bpcFindEntryByUnitId(u32 unitId)
+{
+    BpcWork *work;
+    s32 i;
+    s32 count;
+    s32 entryUnitId;
+
+    if (sBpcWork == NULL)
+    {
+        K_Assert(sBpcMainSourceFile, 0x97);
+    }
+    work = (BpcWork *)sBpcWork;
+    i = 0;
+    count = (s32)work->entryCount;
+    for (; i < count; i++)
+    {
+        BpcUnitEntry *entry = &work->entries[i];
+        entryUnitId = (s32)entry->unitId;
+        if (entryUnitId == (s32)unitId)
+        {
+            break;
+        }
+    }
+    if (i >= (s32)((BpcWork *)sBpcWork)->entryCount)
+    {
+        K_Assert(sBpcMainSourceFile, 0x55f);
+    }
+    return &work->entries[i];
+}
+
+// FUN_00245CD0
+void bpcClassifyEntries(void)
+{
+    u32 charId;
+    BpcWork *work;
+    BtlUnit *selectedUnit;
+    BtlUnit *unit;
+    s32 i;
+    BpcUnitEntry *entry;
+
+    if (sBpcWork == NULL)
+    {
+        K_Assert(sBpcMainSourceFile, 0x97);
+    }
+    work = (BpcWork *)sBpcWork;
+    func_0021c3f0(2);
+    func_0021c3f0(1);
+    selectedUnit = func_001ff430(work->selectedIds[0]);
+    charId = selectedUnit->datUnit->id;
+    for (i = 0; i < (s32)work->entryCount; i++)
+    {
+        entry = &work->entries[i];
+        if ((~entry->flags & 0x80) == 0)
+        {
+            unit = func_001ff430(entry->unitId);
+            if (unit->id == work->selectedIds[0])
+            {
+                entry->slotKind = 0;
+            }
+            else if (unit->datUnit->id == charId)
+            {
+                entry->slotKind = 1;
+            }
+            else
+            {
+                entry->slotKind = 2;
+            }
+        }
+    }
+}
+
+// FUN_00245E00
+void FUN_00245e00(void)
+
+{
+  if (sBpcWork == (uint *)0x0) {
+    K_Assert(sBpcMainSourceFile, 0x97);
+  }
+  *sBpcWork = *sBpcWork | 0x80;
+  return;
+}
+
+// FUN_00245E50
+void bpcClearFlag80(void)
+{
+    if (sBpcWork == NULL)
+    {
+        K_Assert(sBpcMainSourceFile, 0x97);
+    }
+    ((BpcWork *)sBpcWork)->flags &= ~0x80u;
+}
+
+/* Lead-sprite fade of a unit entry in the order list: the icon timer scales the transition fade. */
+static inline f32 bpcEntryIconFade(BpcUnitEntry* entry, f32* fade, s32 fadeKnown)
+{
+    u32 flags = entry->flags;
+
+    if ((flags & 0x80) != 0) {
+        f32 icon = (f32)(s32)entry->iconTimers[0] / 10.0f;
+        if ((flags & 0x10) != 0) {
+            *fade = (f32)(s32)entry->animTimer / 10.0f;
+            return *fade * icon;
+        }
+        if ((flags & 0x20) != 0) {
+            if (fadeKnown == 0) {
+                *fade = (f32)(s32)entry->animTimer / 10.0f;
+            }
+            return (1.0f - *fade) * icon;
+        }
+        return icon;
+    }
+    if ((flags & 0x10) != 0) {
+        *fade = (f32)(s32)entry->animTimer / 10.0f;
+        return *fade;
+    }
+    if ((flags & 0x20) != 0) {
+        *fade = (f32)(s32)entry->animTimer / 10.0f;
+        return 1.0f - *fade;
+    }
+    return 1.0f;
+}
+
+/* Fade of one icon of an order-list entry: its timer (or its complement) scales the entry's transition fade, 0 when the icon is not shown. */
+static inline f32 bpcEntryTimerFade(BpcUnitEntry* entry, s32 slot, s32 mirrored, f32* fade)
+{
+    u32 flags = entry->flags;
+
+    if ((flags & 0x80) != 0) {
+        f32 icon;
+        if (mirrored != 0) {
+            icon = (f32)(s32)(10 - entry->iconTimers[slot]) / 10.0f;
+        } else {
+            icon = (f32)(s32)entry->iconTimers[slot] / 10.0f;
+        }
+        if ((flags & 0x10) != 0) {
+            *fade = (f32)(s32)entry->animTimer / 10.0f;
+            return *fade * icon;
+        }
+        if ((flags & 0x20) != 0) {
+            *fade = (f32)(s32)entry->animTimer / 10.0f;
+            return (1.0f - *fade) * icon;
+        }
+        return icon;
+    }
+    return 0.0f;
+}
+/* Transition fade of an order-list entry: its timer fades it in (0x10) or out (0x20). */
+static inline f32 bpcEntryFade(BpcUnitEntry* entry, f32* fade)
+{
+    u32 flags = entry->flags;
+
+    if ((flags & 0x10) != 0) {
+        *fade = (f32)(s32)entry->animTimer / 10.0f;
+        return *fade;
+    }
+    if ((flags & 0x20) != 0) {
+        *fade = (f32)(s32)entry->animTimer / 10.0f;
+        return 1.0f - *fade;
+    }
+    return 1.0f;
+}
+/* Opacity of an entry's status frame while the entry slides in (0x10) or out (0x20); `settled` skips the slide-in ramp.
+ * Inlined: retail's early returns branch to a shared exit `b` (002466e4) that then leaves the switch. */
+static inline f32 bpcEntryStatusFade(BpcUnitEntry* entry, u32 settled)
+{
+    u32 flags = entry->flags;
+
+    if ((flags & 0x10) != 0) {
+        if (settled != 0) {
+            return 1.0f;
+        }
+        if ((s32)entry->animTimer < 4) {
+            return (f32)(s32)entry->animTimer / 4.0f;
+        }
+        return 1.0f;
+    }
+    if ((flags & 0x20) != 0) {
+        if ((flags & 0x400) != 0) {
+            return (f32)(s32)(10 - entry->animTimer) / 10.0f;
+        }
+        return 0.0f;
+    }
+    return 1.0f;
+}
+
+/* The same fade for the acting unit's own entry: it always ramps in and always fades out (inlined: shared exit `b` at 0024687c). */
+static inline f32 bpcLeadStatusFade(BpcUnitEntry* entry)
+{
+    u32 flags = entry->flags;
+
+    if ((flags & 0x10) != 0) {
+        if ((s32)entry->animTimer < 4) {
+            return (f32)(s32)entry->animTimer / 4.0f;
+        }
+        return 1.0f;
+    }
+    if ((flags & 0x20) != 0) {
+        return (f32)(s32)(10 - entry->animTimer) / 10.0f;
+    }
+    return 1.0f;
+}
+/* Ease-out curve 2t - kt^2; retail keeps the k = 1.0 multiply, so k is a parameter, not a literal. */
+static inline f32 bpcEaseCurve(f32 t, f32 k)
+{
+    return 2.0f * t - t * (k * t);
+}
+
+/* measured: bpcDraw nd 218 -> 0 with opt_lifetimes on (172 aligned edits without it). */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_00245EA0
+void bpcDraw(void)
+{
+    void* cursorAtlas;
+    void* affinityAtlas;
+    void* orderAtlas;
+    s32 cornerIndex;
+    void* statusAtlas;
+    BpTexFrameData* statusFrame;
+    BpTexFrameData* frame;
+    BpTexFrameData* iconFrame;
+    s32 entryIndex;
+    BpcWork* work;
+    BpcUnitEntry* entry;
+    u32 flags;
+    u32 modeOrFlags;
+    f32 effect;
+    f32 opacity;
+    f32 transitionFade;
+    f32 entryX;
+    f32 entryY;
+    f32 screenX;
+    f32 screenY;
+    RwV2d corners[4];
+    RwV2d bounds[4];
+    RwRGBA color;
+
+
+    K_ASSERT(sBpcWork != NULL, 0x97);
+    work = (BpcWork*)sBpcWork;
+    orderAtlas = func_0021c3f0(2);
+    statusAtlas = func_0021c3f0(1);
+    cursorAtlas = func_0021c3f0(5);
+    affinityAtlas = func_0021c3f0(3);
+    if ((~work->flags & 0x100) != 0) {
+        work->flags |= 0x100;
+    }
+    entryIndex = 0;
+    for (; entryIndex < (s32)work->entryCount; entryIndex++) {
+        entry = &work->entries[entryIndex];
+        entryX = entry->screenPos.x;
+        entryY = entry->screenPos.y;
+        modeOrFlags = work->mode;
+        switch (modeOrFlags) {
+        case 0:
+        case 1: {
+            s32 n = 0;
+            s32 selectedCount = work->selectedCount;
+            while (n < selectedCount) {
+                u32* selectedId = &work->selectedIds[n];
+                if (*selectedId == entry->unitId) {
+                    break;
+                }
+                n++;
+            }
+            if ((~entry->flags & 0x20) != 0 && n == selectedCount) {
+                continue;
+            }
+            break;
+        }
+        case 2:
+            flags = ~entry->flags;
+            if ((flags & 0x400) != 0 && (flags & 0x20) != 0 && (flags & 0x80) != 0) {
+                continue;
+            }
+            break;
+        }
+        {
+            /* Rotate the opening frame around the entry center. */
+            statusFrame = func_0021cca0(statusAtlas, 3);
+            {
+                f32 left = entryX - (f32)(statusFrame->width / 2);
+                f32 top = entryY - (f32)(statusFrame->height / 2);
+                corners[0].x = left;
+                corners[0].y = top;
+                corners[1].x = left + (f32)statusFrame->width;
+                corners[1].y = top;
+                corners[2].x = corners[1].x;
+                corners[2].y = top + (f32)statusFrame->height;
+                corners[3].x = left;
+                corners[3].y = corners[2].y;
+            }
+            for (cornerIndex = 0; cornerIndex < 4; cornerIndex++) {
+                RwV2d* corner = &corners[cornerIndex];
+                corner->x -= entryX;
+                corner->y -= entryY;
+            }
+            effect = 0.0f;
+            opacity = 0.0f;
+            modeOrFlags = work->mode;
+            switch (modeOrFlags) {
+            case 0:
+            case 1:
+                opacity = bpcEntryFade(entry, &transitionFade);
+                effect = 3.1415927f * (2.0f * (0.5f * bpcEaseCurve(opacity, 1.0f)));
+                break;
+            case 2:
+                opacity = bpcEntryIconFade(entry, &transitionFade, 0);
+                effect = 3.1415927f * (2.0f * (0.5f * bpcEaseCurve(opacity, 1.0f)));
+                break;
+            }
+            for (cornerIndex = 0; cornerIndex < 4; cornerIndex++) {
+                f32* cornerX = &corners[cornerIndex].x;
+                f32* cornerY = &corners[cornerIndex].y;
+                f32 rotatedX = *cornerX * cosf(effect) - *cornerY * sinf(effect);
+                f32 rotatedY = *cornerX * sinf(effect) + *cornerY * cosf(effect);
+                *cornerX = rotatedX;
+                *cornerY = rotatedY;
+            }
+            for (cornerIndex = 0; cornerIndex < 4; cornerIndex++) {
+                RwV2d* corner = &corners[cornerIndex];
+                corner->x += entryX;
+                corner->y += entryY;
+            }
+            func_0021d890(&entry->sprites[0], &corners[0].x);
+            color.r = 0xff;
+            color.g = 0xff;
+            color.b = 0xff;
+            effect = opacity * 255.0f;
+            color.a = (u8)effect;
+            func_0021d950(&entry->sprites[0], &color.r);
+            modeOrFlags = work->mode;
+            switch (modeOrFlags) {
+            case 0:
+            case 1:
+                modeOrFlags = work->flags & 0x10;
+                if (modeOrFlags != 0) {
+                    f32 blend;
+                    if ((entry->flags & 0x10) != 0) {
+                        if ((work->flags & 0x20) != 0) {
+                            blend = 1.0f;
+                        }
+                        else if ((s32)entry->animTimer < 4) {
+                            blend = (f32)(s32)entry->animTimer / 4.0f;
+                        }
+                        else {
+                            blend = 1.0f;
+                        }
+                    }
+                    else {
+                        blend = 1.0f;
+                    }
+                    blend = bpcEaseCurve(blend, 1.0f);
+                    screenX = blend * (entryX - (f32)work->cursorScreenPos.x) + (f32)work->cursorScreenPos.x + 0.0f;
+                    screenY = blend * (entryY - (f32)work->cursorScreenPos.y) + (f32)work->cursorScreenPos.y + 0.0f;
+                }
+                else {
+                    screenX = entryX;
+                    screenY = entryY;
+                }
+                opacity = bpcEntryStatusFade(entry, modeOrFlags);
+                break;
+            case 2:
+                modeOrFlags = entry->flags;
+                if ((modeOrFlags & 0x80) != 0) {
+                    switch (entry->slotKind) {
+                    case 0:
+                        if ((work->flags & 0x10) != 0) {
+                            f32 blend;
+                            if ((modeOrFlags & 0x200) != 0) {
+                                blend = (f32)(s32)entry->animTimer / 4.0f;
+                            }
+                            else {
+                                blend = 1.0f;
+                            }
+                            blend = bpcEaseCurve(blend, 1.0f);
+                            screenX = blend * (entryX - (f32)work->cursorScreenPos.x) + (f32)work->cursorScreenPos.x + 0.0f;
+                            screenY = blend * (entryY - (f32)work->cursorScreenPos.y) + (f32)work->cursorScreenPos.y + 0.0f;
+                        }
+                        else {
+                            screenX = entryX;
+                            screenY = entryY;
+                        }
+                        opacity = bpcLeadStatusFade(entry);
+                        break;
+                    case 1:
+                    case 2:
+                        screenX = entryX;
+                        screenY = entryY;
+                        opacity = 0.0f;
+                        break;
+                    default:
+                        K_ASSERT(0, 0x6d8);
+                        break;
+                    }
+                }
+                else {
+                    flags = work->flags & 0x10;
+                    if (flags != 0) {
+                        f32 blend;
+                        if ((modeOrFlags & 0x10) != 0) {
+                            if ((work->flags & 0x20) != 0) {
+                                blend = 1.0f;
+                            }
+                            else if ((s32)entry->animTimer < 4) {
+                                blend = (f32)(s32)entry->animTimer / 4.0f;
+                            }
+                            else {
+                                blend = 1.0f;
+                            }
+                        }
+                        else {
+                            blend = 1.0f;
+                        }
+                        blend = bpcEaseCurve(blend, 1.0f);
+                        screenX = blend * (entryX - (f32)work->cursorScreenPos.x) + (f32)work->cursorScreenPos.x + 0.0f;
+                        screenY = blend * (entryY - (f32)work->cursorScreenPos.y) + (f32)work->cursorScreenPos.y + 0.0f;
+                    }
+                    else {
+                        screenX = entryX;
+                        screenY = entryY;
+                    }
+                    opacity = bpcEntryStatusFade(entry, flags);
+                }
+                break;
+            }
+            modeOrFlags = work->mode;
+            switch (modeOrFlags) {
+            case 0:
+            case 1:
+                statusFrame = func_0021cca0(statusAtlas, 4);
+                break;
+            case 2:
+                statusFrame = func_0021cca0(orderAtlas, 0x37);
+                break;
+            }
+            corners[0].x = screenX - (f32)(statusFrame->width / 2);
+            corners[0].y = screenY - (f32)(statusFrame->height / 2);
+            corners[1].x = (f32)statusFrame->width;
+            corners[1].y = (f32)statusFrame->height;
+            func_0021d8e0(&entry->sprites[1], &corners[0].x);
+            color.r = 0xff;
+            color.g = 0xff;
+            color.b = 0xff;
+            effect = opacity * 255.0f;
+            color.a = (u8)effect;
+            func_0021d950(&entry->sprites[1], &color.r);
+            statusFrame = func_0021cca0(statusAtlas, 2);
+            corners[0].x = entryX - (f32)(statusFrame->width / 2);
+            corners[0].y = entryY - (f32)(statusFrame->height / 2);
+            corners[1].x = (f32)statusFrame->width;
+            corners[1].y = (f32)statusFrame->height;
+            func_0021d8e0(&entry->sprites[2], &corners[0].x);
+            modeOrFlags = work->mode;
+            switch (modeOrFlags) {
+            case 0:
+            case 1:
+                opacity = bpcEntryFade(entry, &transitionFade);
+                break;
+            case 2:
+                opacity = bpcEntryIconFade(entry, &transitionFade, 1);
+                break;
+            }
+            color.r = 0xff;
+            color.g = 0xff;
+            color.b = 0xff;
+            effect = opacity * 255.0f;
+            color.a = (u8)effect;
+            func_0021d950(&entry->sprites[2], &color.r);
+            /* Rotate the selection marker around its own offset center. */
+            iconFrame = func_0021cca0(statusAtlas, 0x2c);
+            {
+                f32 pivotX;
+                f32 pivotY;
+                f32 left = entryX - 45.0f;
+                f32 top = entryY - 44.0f;
+                corners[0].x = left;
+                corners[0].y = top;
+                corners[1].x = left + (f32)iconFrame->width;
+                corners[1].y = top;
+                corners[2].x = corners[1].x;
+                corners[2].y = top + (f32)iconFrame->height;
+                corners[3].x = left;
+                corners[3].y = corners[2].y;
+                cornerIndex = 0;
+                pivotX = 44.0f + left;
+                pivotY = 44.0f + top;
+                for (; cornerIndex < 4; cornerIndex++) {
+                    RwV2d* corner = &corners[cornerIndex];
+                    corner->x -= pivotX;
+                    corner->y -= pivotY;
+                }
+                {
+                    f32 rotation = (3.1415927f * (f32)(s32)(work->blinkTimer << 1)) / 60.0f;
+                    for (cornerIndex = 0; cornerIndex < 4; cornerIndex++) {
+                        f32* x = &corners[cornerIndex].x;
+                        f32* y = &corners[cornerIndex].y;
+                        f32 rotatedX = *x * cosf(rotation) - *y * sinf(rotation);
+                        f32 rotatedY = *x * sinf(rotation) + *y * cosf(rotation);
+                        *x = rotatedX;
+                        *y = rotatedY;
+                    }
+                }
+                for (cornerIndex = 0; cornerIndex < 4; cornerIndex++) {
+                    RwV2d* corner = &corners[cornerIndex];
+                    corner->x += pivotX;
+                    corner->y += pivotY;
+                }
+            }
+            func_0021d890(&entry->sprites[5], &corners[0].x);
+            modeOrFlags = work->mode;
+            switch (modeOrFlags) {
+            case 0:
+            case 1:
+                opacity = bpcEntryFade(entry, &transitionFade);
+                break;
+            case 2:
+                opacity = 0.0f;
+                break;
+            }
+            color.r = 0xff;
+            color.g = 0xff;
+            color.b = 0xff;
+            effect = opacity * 255.0f;
+            color.a = (u8)effect;
+            func_0021d950(&entry->sprites[5], &color.r);
+            modeOrFlags = work->mode;
+            switch (modeOrFlags) {
+            case 0:
+            case 1:
+                opacity = bpcEntryFade(entry, &transitionFade);
+                break;
+            case 2:
+                opacity = 0.0f;
+                break;
+            }
+            statusFrame = func_0021cca0(statusAtlas, 0x45);
+            corners[0].x = entryX - (f32)(statusFrame->width / 2);
+            corners[0].y = entryY - (f32)(statusFrame->height / 2);
+            corners[1].x = (f32)statusFrame->width;
+            corners[1].y = (f32)statusFrame->height;
+            func_0021d8e0(&entry->sprites[6], &corners[0].x);
+            color.r = 0xff;
+            color.g = 0xff;
+            color.b = 0xff;
+            effect = opacity * 255.0f;
+            color.a = (u8)effect;
+            func_0021d950(&entry->sprites[6], &color.r);
+            /* Slide the HP gauge out while the entry disappears. */
+            switch (work->mode) {
+            case 0:
+            case 1:
+                if ((entry->flags & 0x10) != 0) {
+                    if ((s32)entry->animTimer < 4) {
+                        opacity = -30.0f;
+                        effect = 0.0f;
+                    }
+                    else {
+                        effect = (f32)(s32)(entry->animTimer - 4) / 6.0f;
+                        opacity = (effect * 60.0f - effect * (30.0f * effect)) - 30.0f;
+                    }
+                }
+                else if ((entry->flags & 0x20) != 0) {
+                    if ((s32)entry->animTimer < 6) {
+                        effect = 1.0f - (f32)(s32)entry->animTimer / 6.0f;
+                        opacity = (effect * 60.0f - effect * (30.0f * effect)) - 30.0f;
+                    }
+                    else {
+                        opacity = -30.0f;
+                        effect = 0.0f;
+                    }
+                }
+                else {
+                    opacity = 0.0f;
+                    effect = 1.0f;
+                }
+                iconFrame = func_0021cca0(statusAtlas, 1);
+                corners[0].x = entryX + opacity;
+                corners[0].y = entryY;
+                corners[1].x = (f32)iconFrame->width;
+                corners[1].y = (f32)iconFrame->height;
+                func_0021d8e0(&entry->sprites[4], &corners[0].x);
+                color.r = 0xff;
+                color.g = 0xff;
+                color.b = 0xff;
+                color.a = (u8)(effect * 255.0f);
+                func_0021d950(&entry->sprites[4], &color.r);
+                frame = func_0021cca0(cursorAtlas, 4);
+                func_0021cd00(frame, &bounds[0].x);
+                {
+                f32 hpRatio = (f32)(s32)entry->hp / (f32)(s32)entry->maxHp;
+                f32 fillWidth = bounds[1].x - bounds[0].x;
+                fillWidth *= hpRatio;
+                corners[0].x = bounds[0].x;
+                corners[0].y = bounds[0].y;
+                corners[1].x = fillWidth;
+                corners[1].y = bounds[1].y - bounds[0].y;
+                func_0021eb80(&entry->sprites[3], &corners[0].x);
+                corners[0].x = entryX + 8.0f + opacity;
+                corners[0].y = entryY + 4.0f;
+                corners[1].x = (f32)frame->width * hpRatio;
+                corners[1].y = (f32)frame->height;
+                func_0021d8e0(&entry->sprites[3], &corners[0].x);
+                }
+                color.r = 0xff;
+                color.g = 0xff;
+                color.b = 0xff;
+                color.a = (u8)(effect * 255.0f);
+                func_0021d950(&entry->sprites[3], &color.r);
+                break;
+            }
+            switch (work->mode) {
+            case 2:
+                opacity = bpcEntryTimerFade(entry, 2, 1, &transitionFade);
+                statusFrame = func_0021cca0(orderAtlas, 0x39);
+                corners[0].x = entryX - (f32)(statusFrame->width / 2);
+                corners[0].y = entryY - (f32)(statusFrame->height / 2);
+                corners[1].x = (f32)statusFrame->width;
+                corners[1].y = (f32)statusFrame->height;
+                func_0021d8e0(&entry->selectionSprite, &corners[0].x);
+                color.r = 0xff;
+                color.g = 0xff;
+                color.b = 0xff;
+                effect = opacity * 255.0f;
+                color.a = (u8)effect;
+                func_0021d950(&entry->selectionSprite, &color.r);
+                opacity = bpcEntryTimerFade(entry, 2, 0, &transitionFade);
+                statusFrame = func_0021cca0(orderAtlas, 0x3d);
+                corners[0].x = entryX - (f32)(statusFrame->width / 2);
+                corners[0].y = entryY - (f32)(statusFrame->height / 2);
+                corners[1].x = (f32)statusFrame->width;
+                corners[1].y = (f32)statusFrame->height;
+                func_0021d8e0(&entry->targetSprites[0], &corners[0].x);
+                color.r = 0xff;
+                color.g = 0xff;
+                color.b = 0xff;
+                effect = opacity * 255.0f;
+                color.a = (u8)effect;
+                func_0021d950(&entry->targetSprites[0], &color.r);
+                opacity = bpcEntryTimerFade(entry, 1, 0, &transitionFade);
+                statusFrame = func_0021cca0(statusAtlas, 8);
+                corners[0].x = entryX - (f32)(statusFrame->width / 2);
+                corners[0].y = entryY - (f32)(statusFrame->height / 2);
+                corners[1].x = (f32)statusFrame->width;
+                corners[1].y = (f32)statusFrame->height;
+                func_0021d8e0(&entry->targetSprites[1], &corners[0].x);
+                color.r = 0xff;
+                color.g = 0xff;
+                color.b = 0xff;
+                effect = opacity * 255.0f;
+                color.a = (u8)effect;
+                func_0021d950(&entry->targetSprites[1], &color.r);
+                break;
+            }
+        }
+    }
+    /* Lay out the description frame and optional affinity icons. */
+    if ((work->flags & 2) != 0) {
+        f32 centerX;
+        f32 textWidth;
+        f32 panelLeft;
+        f32 panelWidth;
+        f32 panelX;
+        f32 textY;
+
+        if ((work->flags & 4) != 0) {
+            centerX = 0x113;
+        } else {
+            centerX = 0x135;
+        }
+        entryIndex = frFontNodeWidth(work->descriptionLine);
+        textWidth = (f32)entryIndex;
+        if ((work->flags & 4) != 0) {
+            panelX = 145.0f;
+        } else {
+            panelX = (centerX - textWidth / 2.0f) - 57.0f;
+        }
+        iconFrame = func_0021cca0(statusAtlas, 0x43);
+        corners[0].x = panelX;
+        corners[0].y = 100.0f;
+        corners[1].x = (f32)iconFrame->width;
+        corners[1].y = (f32)iconFrame->height;
+        func_0021d8e0(&work->descriptionSprites[0], &corners[0].x);
+        color.r = 0xff;
+        color.g = 0xff;
+        color.b = 0xff;
+        color.a = 0xff;
+        func_0021d950(&work->descriptionSprites[0], &color.r);
+        if ((work->flags & 4) != 0) {
+            panelLeft = (f32)iconFrame->width + 145.0f;
+            panelWidth = 286.0f;
+        } else {
+            panelLeft = (f32)iconFrame->width + ((centerX - textWidth / 2.0f) - 57.0f);
+            panelWidth = ((centerX + textWidth / 2.0f + 57.0f) - 16.0f) - panelLeft;
+        }
+        corners[0].x = panelLeft;
+        corners[0].y = 100.0f;
+        corners[1].x = panelWidth;
+        corners[1].y = (f32)iconFrame->height;
+        func_0021d8e0(&work->descriptionSprites[1], &corners[0].x);
+        color.r = 0xff;
+        color.g = 0xff;
+        color.b = 0xff;
+        color.a = 0xff;
+        func_0021d950(&work->descriptionSprites[1], &color.r);
+        if ((work->flags & 4) != 0) {
+            panelX = 451.0f;
+        } else {
+            panelX = (centerX + textWidth / 2.0f + 57.0f) - 16.0f;
+        }
+        iconFrame = func_0021cca0(statusAtlas, 0x44);
+        corners[0].x = panelX;
+        corners[0].y = 100.0f;
+        corners[1].x = (f32)iconFrame->width;
+        corners[1].y = (f32)iconFrame->height;
+        func_0021d8e0(&work->descriptionSprites[2], &corners[0].x);
+        color.r = 0xff;
+        color.g = 0xff;
+        color.b = 0xff;
+        color.a = 0xff;
+        func_0021d950(&work->descriptionSprites[2], &color.r);
+        iconFrame = func_0021cca0(statusAtlas, 0);
+        if ((work->flags & 4) != 0) {
+            panelLeft = 116.0f;
+            panelWidth = (f32)((iconFrame->width * 0x4f6) / 100);
+        } else {
+            panelLeft = (centerX - textWidth / 2.0f) - 86.0f;
+            panelWidth = (centerX + textWidth / 2.0f + 86.0f) - panelLeft;
+        }
+        corners[0].x = panelLeft;
+        corners[0].y = 54.0f;
+        corners[1].x = panelWidth;
+        corners[1].y = (f32)((iconFrame->height * 0x186) / 100);
+        func_0021d8e0(&work->descriptionSprites[3], &corners[0].x);
+        color.r = 0xff;
+        color.g = 0xff;
+        color.b = 0xff;
+        color.a = 0xff;
+        func_0021d950(&work->descriptionSprites[3], &color.r);
+        panelX = centerX - textWidth / 2.0f;
+        /* The text row is a float that retail converts at run time (lui 0x4426, cvt.w.s): not a folded literal. */
+        textY = 41.5f;
+        FUN_003b0d70(work->descriptionLine, (s32)(16.0f * panelX), (s32)(16.0f * textY));
+        thunk_FUN_003b0e54(work->descriptionLine, 0xffffffffu);
+        iconFrame = func_0021cca0(statusAtlas, 0x42);
+        corners[0].x = panelX - 28.0f;
+        corners[0].y = 91.0f;
+        corners[1].x = (f32)iconFrame->width;
+        corners[1].y = (f32)iconFrame->height;
+        func_0021d8e0(&work->descriptionSprites[4], &corners[0].x);
+        color.r = 0xff;
+        color.g = 0xff;
+        color.b = 0xff;
+        color.a = 0xff;
+        func_0021d950(&work->descriptionSprites[4], &color.r);
+        corners[0].x = (centerX + textWidth / 2.0f + 28.0f) - 16.0f;
+        corners[0].y = 91.0f;
+        corners[1].x = (f32)iconFrame->width;
+        corners[1].y = (f32)iconFrame->height;
+        func_0021d8e0(&work->descriptionSprites[5], &corners[0].x);
+        color.r = 0xff;
+        color.g = 0xff;
+        color.b = 0xff;
+        color.a = 0xff;
+        func_0021d950(&work->descriptionSprites[5], &color.r);
+        if ((work->flags & 4) != 0) {
+            modeOrFlags = work->affinityStates[0];
+            switch (modeOrFlags) {
+            case 1:
+            case 2:
+                iconFrame = func_0021cca0(statusAtlas, 0x3b);
+                break;
+            case 0:
+                iconFrame = func_0021cca0(statusAtlas, 0x3c);
+                break;
+            }
+            corners[0].x = 278.0f;
+            corners[0].y = 113.0f;
+            corners[1].x = (f32)iconFrame->width;
+            corners[1].y = (f32)iconFrame->height;
+            func_0021d8e0(&work->affinitySprites[0], &corners[0].x);
+            color.r = 0xff;
+            color.g = 0xff;
+            color.b = 0xff;
+            color.a = 0xff;
+            func_0021d950(&work->affinitySprites[0], &color.r);
+            modeOrFlags = work->affinityStates[1];
+            switch (modeOrFlags) {
+            case 1:
+            case 2:
+                iconFrame = func_0021cca0(statusAtlas, 0x3d);
+                break;
+            case 0:
+                iconFrame = func_0021cca0(statusAtlas, 0x3e);
+                break;
+            }
+            corners[0].x = 337.0f;
+            corners[0].y = 113.0f;
+            corners[1].x = (f32)iconFrame->width;
+            corners[1].y = (f32)iconFrame->height;
+            func_0021d8e0(&work->affinitySprites[1], &corners[0].x);
+            color.r = 0xff;
+            color.g = 0xff;
+            color.b = 0xff;
+            color.a = 0xff;
+            func_0021d950(&work->affinitySprites[1], &color.r);
+            modeOrFlags = work->affinityStates[2];
+            switch (modeOrFlags) {
+            case 1:
+            case 2:
+                iconFrame = func_0021cca0(statusAtlas, 0x3f);
+                break;
+            case 0:
+                iconFrame = func_0021cca0(statusAtlas, 0x40);
+                break;
+            }
+            corners[0].x = 396.0f;
+            corners[0].y = 113.0f;
+            corners[1].x = (f32)iconFrame->width;
+            corners[1].y = (f32)iconFrame->height;
+            func_0021d8e0(&work->affinitySprites[2], &corners[0].x);
+            color.r = 0xff;
+            color.g = 0xff;
+            color.b = 0xff;
+            color.a = 0xff;
+            func_0021d950(&work->affinitySprites[2], &color.r);
+            for (cornerIndex = 0; cornerIndex < 3; cornerIndex++) {
+                u32* state = &work->affinityStates[cornerIndex];
+                switch (*state) {
+                case 1:
+                    iconFrame = func_0021cca0(affinityAtlas, 0x11);
+                    break;
+                case 2:
+                    iconFrame = func_0021cca0(affinityAtlas, 0x12);
+                    break;
+                case 0:
+                    iconFrame = func_0021cca0(statusAtlas, 0x41);
+                    break;
+                }
+                corners[0].x = (f32)cornerIndex * 59.0f + 304.0f;
+                corners[0].y = 113.0f;
+                corners[1].x = (f32)iconFrame->width;
+                corners[1].y = (f32)iconFrame->height;
+                func_0021d8e0(&work->modifierSprites[cornerIndex], &corners[0].x);
+                color.r = 0xff;
+                color.g = 0xff;
+                color.b = 0xff;
+                color.a = 0xff;
+                func_0021d950(&work->modifierSprites[cornerIndex], &color.r);
+            }
+        }
+    }
+}
+#pragma pop
+
+#include "Kernel/Kwln/kwlnTask.h"
+
+
+
+
+
+static u32* sBpmWork; // sBpc324
+
+// FUN_00248490
+void bpcInit(BpcPanelWork *work)
+{
+    work->flags = 0;
+    sBpc324 = work;
+}

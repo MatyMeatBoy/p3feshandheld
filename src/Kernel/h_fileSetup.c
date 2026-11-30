@@ -1,0 +1,710 @@
+#include "Kernel/h_fileSetup.h"
+#include "Kernel/h_memcard.h"
+#include "include_asm.h"
+#include "Kernel/h_malloc.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Battle/battle.h"
+#include "Kosaka/k_data.h"
+#include "h_cdvd.h"
+#include "h_dbprt.h"
+#include "Kosaka/k_assert.h"
+#include "temporary.h"
+#include "Main/g_data.h"
+#include "Script/scrTraceCode.h"
+
+
+
+
+
+
+
+
+extern s32 func_0050d3a0(void);
+extern void func_0050d3f0(void);
+
+
+HHeapAlloc* gHeapAllocs; // 007ce04c
+u32 gHeapEnd;            // 007ce048
+u32 gHeapAllocCount;     // 007ce044
+u32 gHeapCursor;         // 007ce040
+
+
+
+typedef void (*HmallocReleaser)(void*);
+typedef KwlnTask* (*HmallocStepCallback)();
+
+extern const char D_005E4D10[];
+extern const char D_005E4D30[];
+extern const char D_005E4D60[];
+extern const char D_005E4E20[];
+extern const char D_005E4E38[];
+extern const char D_005E4E48[];
+extern const char D_005E4E58[];
+extern const char D_005E4E70[];
+extern const u16 D_007E094E[];
+extern const u16 D_007E0952[];
+#define HMALLOC_ENGINE_ALLOC(count, size, flags) RwCalloc((count), (size), (flags))
+#define HMALLOC_ENGINE_FREE(memory) RwFree((memory))
+
+extern void RpSkyTexGetTex0(u32 source, void* bytes, u16* header);
+extern void func_004d5000(void* packet, u32 size);
+
+static u32 sHmallocInputWords[0x100];
+static u32 sHmallocInputBits[0x20];
+static u8 sHmallocInputRecords[0x34 * 0x100];
+typedef struct HmallocImportedSocialStats
+{
+    u8 unk_00[0x3c];
+    s16 academics;
+    s16 charm;
+    s16 courage;
+    u8 unk_42[0x0e];
+} HmallocImportedSocialStats;
+
+static HmallocImportedSocialStats* sHmallocResourceA;
+static DatPersonaWork* sHmallocResourceB;
+static u32* sHmallocResourceC;
+static void* sHmallocResourceD;
+static u32 sHmallocResourceFlag;
+static void* sHmallocControllerTask;
+
+extern u32 func_004214e0(void* task, s32 mode);
+extern void func_004215b0(u32 handle, u32 command);
+extern void func_00421650(u32 handle);
+extern s32 func_00510e30(void);
+extern s32 func_00509ed0(const char* path);
+extern s32 func_0050a100(s32 file, void* entry);
+extern void func_00509f98(s32 file);
+extern s32 strcmp(const char* path, const char* name);
+
+static void hmallocInitTilePacket(u32 texture, void* packet, u32 source, s32 a3,
+                                   s32 a4, s32 a5, s32 a6, s32 a7, s32 a8,
+                                   s32 a9, s32 a10);
+static void hmallocInitTilePacket32(u32 texture, void* packet, u32 source,
+                                    s32 a3, s32 a4, s32 a5, s32 a6, s32 a7,
+                                    s32 a8, s32 a9);
+static void hmallocEmitCommands(u32 texture, u32 packet, u32 source, s32 a3,
+                                 s32 a4, s32 a5, s32 a6, s32 a7, s32 a8,
+                                 s32 a9, s32 a10);
+static void hmallocPackHeader(u64* out, u32 a1, s32 a2, u32 a3, u32 a4,
+                              u32 a5, u32 a6);
+static void hmallocPackDescriptor(u32* out, u64 address, s32 a2, s32 a3,
+                                  s32 a4, s32 a5, s32 a6, u32 a7);
+static void hmallocWriteImage(u32* out, u32 image, u32 a2, u32 a3);
+static void hmallocWriteTile(u32* out, u32 a1, u32 image, u32 a3);
+static void hmallocWriteScale(u32* out, u32 x, u32 y);
+static void hmallocWriteSolid(u32* out, u32 value);
+
+
+
+static void hmallocInitTilePacket32(u32 texture, void* packet, u32 source,
+                                    s32 a3, s32 a4, s32 a5, s32 a6, s32 a7,
+                                    s32 a8, s32 a9)
+{
+    hmallocInitTilePacket(texture, packet, source,
+                          a3, a4, a5, a6, a7, a8, a9, 0);
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// FUN_001927B0
+static s32 hmallocTaskUpdateC(KwlnTask* task)
+{
+    HFileSetupStepWork* work = (HFileSetupStepWork*)task->workData;
+    HmallocStepCallback callbacks[4] = {hmallocCreateTaskA, func_0027e270, func_001b8030, NULL};
+
+    switch (work->state)
+    {
+        case 0:
+            if (callbacks[work->step] == NULL)
+            {
+                return -1;
+            }
+            work->childTask = callbacks[work->step]();
+            work->state += 1;
+            break;
+        case 1:
+            if (kwlnTaskGetState(work->childTask) == 3)
+            {
+                work->step += 1;
+                work->state = 0;
+            }
+            break;
+    }
+    return 0;
+}
+
+// FUN_001928A0
+static void hmallocTaskDestroyC(KwlnTask* task)
+{
+    HMALLOC_ENGINE_FREE(task->workData);
+}
+
+// FUN_001928D0
+static void* hmallocCreateTaskC(void)
+{
+    void* work;
+    void* task;
+
+    work = HMALLOC_ENGINE_ALLOC(1, 0xc, 0x40000);
+    if (work == NULL)
+    {
+        return NULL;
+    }
+    task = kwlnTaskCreateWithAutoPriority(NULL, 0x106f, D_005E4D10, (KwlnTaskUpdateFunc)hmallocTaskUpdateC, (KwlnTaskDestroyFunc)hmallocTaskDestroyC, work);
+    if (task == NULL)
+    {
+        return NULL;
+    }
+    datSetScenarioMode(0);
+    return task;
+}
+
+// FUN_00192980
+static s32 hmallocTaskUpdateD(KwlnTask* task)
+{
+    HFileSetupStepWork* work = (HFileSetupStepWork*)task->workData;
+    HmallocStepCallback callbacks[4] = {hmallocCreateTaskB, func_0027e2c0, func_001b80c0, NULL};
+
+    switch (work->state)
+    {
+        case 0:
+            if (callbacks[work->step] == NULL)
+            {
+                return -1;
+            }
+            work->childTask = callbacks[work->step]();
+            work->state += 1;
+            break;
+        case 1:
+            if (kwlnTaskGetState(work->childTask) == 3)
+            {
+                work->step += 1;
+                work->state = 0;
+            }
+            break;
+    }
+    return 0;
+}
+
+// FUN_00192A70
+static void hmallocTaskDestroyD(KwlnTask* task)
+{
+    HMALLOC_ENGINE_FREE(task->workData);
+}
+
+// FUN_00192AA0
+static void* hmallocCreateTaskD(void)
+{
+    void* work;
+    void* task;
+
+    work = HMALLOC_ENGINE_ALLOC(1, 0xc, 0x40000);
+    if (work == NULL)
+    {
+        return NULL;
+    }
+    task = kwlnTaskCreateWithAutoPriority(NULL, 0x106f, D_005E4D30, (KwlnTaskUpdateFunc)hmallocTaskUpdateD, (KwlnTaskDestroyFunc)hmallocTaskDestroyD, work);
+    if (task == NULL)
+    {
+        return NULL;
+    }
+    datSetScenarioMode(1);
+    return task;
+}
+
+// FUN_00192B50
+static s32 hmallocTaskUpdateE(KwlnTask* task)
+{
+    HFileSetupStepWork* work;
+    u32 state;
+    RwV2d position;
+    void* workMemory;
+    KwlnTask* created;
+
+    work = (HFileSetupStepWork*)task->workData;
+    state = work->state;
+    switch (state)
+    {
+        case 0:
+            work->state = 1;
+            break;
+        case 1: {
+            const char* labels[2] = {"HONPEN", "GOJITUDAN"};
+            if ((D_007E094E[0] & 0x40) != 0)
+            {
+                switch (work->step)
+                {
+                    case 0:
+                        workMemory = HMALLOC_ENGINE_ALLOC(1, 0xc, 0x40000);
+                        if (workMemory == NULL)
+                        {
+                            created = NULL;
+                        }
+                        else
+                        {
+                            created = kwlnTaskCreateWithAutoPriority(
+                                NULL, 0x106f, D_005E4D10,
+                                (KwlnTaskUpdateFunc)hmallocTaskUpdateC,
+                                (KwlnTaskDestroyFunc)hmallocTaskDestroyC, workMemory);
+                            if (created == NULL)
+                            {
+                                created = NULL;
+                            }
+                            else
+                            {
+                                datSetScenarioMode(0);
+                            }
+                        }
+                        work->childTask = created;
+                        break;
+                    default:
+                        workMemory = HMALLOC_ENGINE_ALLOC(1, 0xc, 0x40000);
+                        if (workMemory == NULL)
+                        {
+                            created = NULL;
+                        }
+                        else
+                        {
+                            created = kwlnTaskCreateWithAutoPriority(
+                                NULL, 0x106f, D_005E4D30,
+                                (KwlnTaskUpdateFunc)hmallocTaskUpdateD,
+                                (KwlnTaskDestroyFunc)hmallocTaskDestroyD, workMemory);
+                            if (created == NULL)
+                            {
+                                created = NULL;
+                            }
+                            else
+                            {
+                                datSetScenarioMode(1);
+                            }
+                        }
+                        work->childTask = created;
+                        break;
+                }
+                work->state = 2;
+            }
+            else
+            {
+                u32 flags = D_007E0952[0];
+                if ((flags & 0x1000) != 0)
+                {
+                    work->step = work->step + 1;
+                    work->step &= 1;
+                }
+                else if ((flags & 0x4000) != 0)
+                {
+                    work->step = work->step + 1;
+                    work->step &= 1;
+                }
+            }
+            position.x = 4.0f;
+            position.y = 4.0f;
+            H_Dbprt_FmtAt(position, "%s", labels[work->step]);
+            break;
+        }
+        case 2:
+            if (kwlnTaskGetState(work->childTask) == 3)
+            {
+                return -1;
+            }
+            break;
+    }
+    return 0;
+}
+
+// FUN_00192DB0
+static void hmallocTaskDestroyE(KwlnTask* task)
+{
+    HMALLOC_ENGINE_FREE(task->workData);
+}
+
+// FUN_00192DE0
+void* hmallocCreateTaskE(void)
+{
+    void* work;
+    void* task;
+
+    work = HMALLOC_ENGINE_ALLOC(1, 0xc, 0x40000);
+    if (work == NULL)
+    {
+        return NULL;
+    }
+    task = kwlnTaskCreateWithAutoPriority(NULL, 0x106f, D_005E4D60, (KwlnTaskUpdateFunc)hmallocTaskUpdateE, (KwlnTaskDestroyFunc)hmallocTaskDestroyE, work);
+    if (task == NULL)
+    {
+        return NULL;
+    }
+    return task;
+}
+
+/* measured: hmallocApplyInputTable nd 205 -> 0 with opt_propagation off (local flag table and indexed word loads). */
+#pragma push
+#pragma opt_propagation off
+// FUN_00192E70
+static void hmallocApplyInputTable(void)
+{
+    // The retail table terminates with zero, before the import loop reaches its cap.
+    s32 flagIds[40] = {
+        0x12e0, 0x204, 0x20a, 0x20b, 0x207, 0x208, 0x209, 0x20e,
+        0x20d, 0x210, 0x211, 0x20c, 0x213, 0x12e1, 0x215, 0x216,
+        0x217, 0x218, 0x219, 0x21a, 0x12e2, 0x13d0, 0x13d1, 0x13d2,
+        0x13d3, 0x13d4, 0x13d5, 0x13d6, 0x13d7, 0x13d8, 0x13d9, 0x13da,
+        0x13db, 0x13dc, 0x13dd, 0x13de, 0x13df, 0x13e0, 0x13e1, 0x0
+    };
+    DatPersonaWork persona;
+    const HmallocImportedSocialStats* stats;
+    const DatPersonaWork* personas;
+    s32 i;
+    s32 j;
+
+    stats = sHmallocResourceA;
+    datSetAcademicPoint(1, stats->academics);
+    datSetCharmPoint(1, stats->charm);
+    datSetCouragePoint(1, stats->courage);
+
+    for (i = 0; i < 0x100; i++) {
+        const s32* entry = &flagIds[i];
+        s32 flagId = *entry;
+        const u32* word;
+        u32 mask;
+
+        if (flagId == 0) {
+            break;
+        }
+        word = sHmallocResourceC + flagId / 32;
+        mask = 1u << (flagId % 32);
+        datSetFlag(flagId, (mask & *word) != 0);
+    }
+
+    personas = sHmallocResourceB;
+    for (j = 0; j < 0x100; j++) {
+        const DatPersonaWork* source = &personas[j];
+        if (source->flags & 1) {
+            memset(&persona, 0, sizeof(persona));
+            func_00176680(&persona, source->id);
+            persona.flags |= 1;
+            FUN_0017cd30(&persona);
+        }
+    }
+}
+#pragma pop
+
+
+extern KwlnTask* FUN_00420340(KwlnTask* parentTask, u32 mode);
+
+static inline void hmallocReleaseImportResources(void)
+{
+    if (sHmallocResourceA != NULL) {
+        RwFree(sHmallocResourceA);
+    }
+    if (sHmallocResourceB != NULL) {
+        RwFree(sHmallocResourceB);
+    }
+    if (sHmallocResourceC != NULL) {
+        RwFree(sHmallocResourceC);
+    }
+    if (sHmallocResourceD != NULL) {
+        RwFree(sHmallocResourceD);
+    }
+    sHmallocResourceA = NULL;
+    sHmallocResourceB = NULL;
+    sHmallocResourceC = NULL;
+    sHmallocResourceD = NULL;
+}
+
+// FUN_00193020
+static void* hmallocTaskUpdateF(KwlnTask* task)
+{
+    HFileSetupControllerWork* work = task->workData;
+
+    switch (work->phase) {
+    case 0:
+        {
+            hmallocReleaseImportResources();
+            sHmallocResourceA = RwCalloc(1, sizeof(*sHmallocResourceA), 0x40000);
+            sHmallocResourceB = RwCalloc(1, 0x100 * sizeof(*sHmallocResourceB), 0x40000);
+            sHmallocResourceC = RwCalloc(1, 0x2c0, 0x40000);
+            sHmallocResourceD = RwCalloc(1, 0x2c, 0x40000);
+            gMcSaveLoaded = 0;
+            gMcOtherGameSaveMode = 1;
+            work->transitionTask = FUN_00420340(task, 0);
+            work->phase = 1;
+        }
+        break;
+    case 1:
+        if (kwlnTaskGetState(work->transitionTask) == 3) {
+            gMcOtherGameSaveMode = 0;
+            if (gMcSaveLoaded) {
+                work->state = 1;
+                hmallocApplyInputTable();
+                gMcSaveLoaded = 0;
+                hmallocReleaseImportResources();
+                work->phase = 3;
+            } else {
+                hmallocReleaseImportResources();
+                work->state = -1;
+                work->phase = 3;
+            }
+        }
+        break;
+    case 3:
+        return KWLNTASK_STOP;
+    }
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_00193320
+static void hmallocTaskDestroyF(KwlnTask* task)
+{
+    void* work;
+
+    work = task->workData;
+    if (sHmallocResourceA != NULL)
+    {
+        HMALLOC_ENGINE_FREE(sHmallocResourceA);
+    }
+    if (sHmallocResourceB != NULL)
+    {
+        HMALLOC_ENGINE_FREE(sHmallocResourceB);
+    }
+    if (sHmallocResourceC != NULL)
+    {
+        HMALLOC_ENGINE_FREE(sHmallocResourceC);
+    }
+    if (sHmallocResourceD != NULL)
+    {
+        HMALLOC_ENGINE_FREE(sHmallocResourceD);
+    }
+    HMALLOC_ENGINE_FREE(work);
+}
+
+// FUN_001933D0
+static s32 hmallocStartController(void)
+{
+    void* work;
+    void* task;
+
+    work = HMALLOC_ENGINE_ALLOC(1, 0xc, 0x40000);
+    if (work == NULL)
+    {
+        task = NULL;
+    }
+    else
+    {
+        task = kwlnTaskCreateWithAutoPriority(
+            NULL, 0x106f, D_005E4E20,
+            hmallocTaskUpdateF,
+            (KwlnTaskDestroyFunc)hmallocTaskDestroyF, work);
+        if (task == NULL)
+        {
+            task = NULL;
+        }
+    }
+    sHmallocControllerTask = task;
+    return 1;
+}
+
+// FUN_00193460
+static s32 hmallocPollController(void)
+{
+    HFileSetupControllerWork* work;
+    s32 state;
+
+    if (kwlnTaskGetState(sHmallocControllerTask) == 3)
+    {
+        sHmallocControllerTask = NULL;
+        return 1;
+    }
+    work = (HFileSetupControllerWork*)((KwlnTask*)sHmallocControllerTask)->workData;
+    state = work->state;
+    if (state == 1)
+    {
+        scrSetIntReturnVal(1);
+    }
+    else if (state == -1)
+    {
+        scrSetIntReturnVal(0);
+    }
+    return 0;
+}
+
+// FUN_001934F0
+static s32 hmallocTaskUpdateG(KwlnTask* task)
+{
+    HFileSetupSaveWork* work;
+    s32 status;
+    s32 file;
+    s32 i;
+
+    work = (HFileSetupSaveWork*)task->workData;
+    switch (work->state)
+    {
+        case 0:
+            work->handle = func_004214e0(task, 1);
+            work->state = 1;
+            work->busy = 0;
+            work->found = 0;
+            break;
+
+        case 1:
+            func_004215b0(work->handle, 0x16);
+            work->state = 3;
+            work->busy = 0;
+            work->pending = 0;
+            break;
+
+        case 2:
+            break;
+
+        case 3:
+        {
+            u8 entryB[272];
+            u8 entryA[64];
+            if (work->busy == 0)
+            {
+                status = func_00510e30();
+                if (status == 0)
+                {
+                    work->pending = 1;
+                }
+                else if (work->pending != 0)
+                {
+                    if (status == 0x14)
+                    {
+                        work->pending = 0;
+                        file = func_00509ed0(D_005E4E38);
+                        if (file >= 0)
+                        {
+                            work->entryCount = 0;
+                            for (i = 0; i < 0x14; i++)
+                            {
+                                if (func_0050a100(file, entryA) > 0)
+                                {
+                                    work->entryCount += 1;
+                                    if (strcmp(D_005E4E48,
+                                                      (const char*)entryB) == 0)
+                                    {
+                                        work->found = 1;
+                                    }
+                                }
+                            }
+                            func_00509f98(file);
+                        }
+                        if (work->found != 0)
+                        {
+                            func_004215b0(work->handle, 0x18);
+                            work->state = 4;
+                        }
+                        else
+                        {
+                            func_004215b0(work->handle, 0x1a);
+                        }
+                    }
+                    else if (status == 5 || status == 0x10 ||
+                             status == 0x11 || status == 0x12 ||
+                             status == 0x13 || (u32)(status - 0xfd) < 3)
+                    {
+                        func_004215b0(work->handle, 0x1a);
+                        work->pending = 0;
+                    }
+                }
+            }
+            break;
+        }
+
+        case 4:
+            work->state = 5;
+            work->found = 0;
+            work->busy = 0;
+            break;
+
+        case 5:
+        {
+            u8 entryB[272];
+            u8 entryA[64];
+            status = func_00510e30();
+            if (status == 0)
+            {
+                work->pending = 1;
+            }
+            else if (work->pending != 0)
+            {
+                if (status == 0x14)
+                {
+                    work->pending = 0;
+                    file = func_00509ed0(D_005E4E38);
+                    if (file >= 0)
+                    {
+                        work->entryCount = 0;
+                        for (i = 0; i < 0x14; i++)
+                        {
+                            if (func_0050a100(file, entryA) > 0)
+                            {
+                                work->entryCount += 1;
+                                if (strcmp(D_005E4E58,
+                                                  (const char*)entryB) == 0)
+                                {
+                                    work->found = 1;
+                                }
+                            }
+                        }
+                        func_00509f98(file);
+                    }
+                    if (work->found != 0)
+                    {
+                        func_00421650(work->handle);
+                        return -1;
+                    }
+                    func_004215b0(work->handle, 0x1b);
+                    work->pending = 0;
+                }
+                else if (status == 5 || status == 0x10 ||
+                         status == 0x11 || status == 0x12 ||
+                         status == 0x13 || (u32)(status - 0xfd) < 3)
+                {
+                    func_004215b0(work->handle, 0x1b);
+                    work->pending = 0;
+                }
+            }
+            break;
+        }
+    }
+    return 0;
+}
+
+// FUN_001938B0
+static void hmallocTaskDestroyG(KwlnTask* task)
+{
+    HMALLOC_ENGINE_FREE(task->workData);
+}
+
+// FUN_001938E0
+static void* hmallocCreateTaskG(void* parent)
+{
+    void* work;
+    void* task;
+
+    work = HMALLOC_ENGINE_ALLOC(1, 0x1420, 0x40000);
+    if (work == NULL)
+    {
+        return NULL;
+    }
+    task = kwlnTaskCreateWithAutoPriority(parent, 0x106f, D_005E4E70, (KwlnTaskUpdateFunc)hmallocTaskUpdateG, (KwlnTaskDestroyFunc)hmallocTaskDestroyG, work);
+    if (task == NULL)
+    {
+        return NULL;
+    }
+    return task;
+}

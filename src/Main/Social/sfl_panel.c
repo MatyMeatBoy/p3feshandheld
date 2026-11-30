@@ -1,0 +1,648 @@
+#include "Main/Social/sfl_res.h"
+#include "include_asm.h"
+#include "Kernel/Kwln/kwln.h"
+#include "Kosaka/k_assert.h"
+#include "rw/rwcore.h"
+#include "libm.h"
+#include "Main/Battle/Panel/bp_tex.h"
+#include "Main/Social/sfl_panel.h"
+#include "h_snd.h"
+
+/* This owner begins at 0x0023D7A0; 0x0023F480 switches to bi_main.c/DAT_007CE31C. */
+
+typedef int (*code)(...);
+u32 func_00255130();
+float sinf(float);
+float cosf(float);
+void func_0023dac0(void);
+
+
+// FUN_0023D7B0
+void func_0023d7b0(void)
+{
+    K_ASSERT(gSflPanelWork != NULL, 0x7f);
+    gSflPanelWork = NULL;
+}
+
+// FUN_0023D7F0
+void func_0023d7f0(void)
+{
+    SflPanelWork* work;
+    K_ASSERT(gSflPanelWork != NULL, 0x7f);
+    work = gSflPanelWork;
+    work->mode = 3;
+    K_ASSERT(~work->flags & 1, 0x9c);
+    work->flags |= 1;
+}
+
+// FUN_0023D870
+void sflPanel0023d870(void)
+{
+    SflPanelWork* work;
+
+    K_ASSERT(gSflPanelWork != NULL, 0x7f);
+    work = gSflPanelWork;
+    K_ASSERT(work->flags & 1, 0xa3);
+    work->flags &= 0xfffffffe;
+}
+
+// FUN_0023d8f0
+void func_0023d8f0(void)
+{
+    SflPanelWork* work;
+    float t;
+    RwV3d cameraOffset;
+    float scale;
+    K_ASSERT(gSflPanelWork != NULL, 0x7f);
+    work = gSflPanelWork;
+    K_ASSERT(work->flags & 1, 0xb2);
+
+    switch (work->mode) {
+    case 0:
+        if (work->frame < 0x32) {
+            work->frame++;
+        } else {
+            work->flags &= 0xfffffffd;
+        }
+        break;
+    case 1:
+        if (work->frame < 0x1e) {
+            work->frame++;
+        } else {
+            work->flags &= 0xfffffffd;
+        }
+        break;
+    case 2:
+        if (work->frame < 0x1e) {
+            work->frame++;
+        } else {
+            work->flags &= 0xfffffffd;
+        }
+        break;
+    }
+    func_0023dac0();
+    scale = 200.0f;
+
+    switch (work->mode) {
+    case 0:
+        if (work->frame < 0x32) {
+            t = (float)(work->frame + 1) / 50.0f;
+            t = t * scale - t * (t * 100.0f) - 100.0f;
+            cameraOffset.x = 0.0f;
+            cameraOffset.y = 0.0f;
+            cameraOffset.z = t;
+            RwFrameTranslate(kwlnGetMainCamera()->object.object.parent, &cameraOffset, 0);
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+/* Retail rodata 0x0068E800: key frames and values of the effect layers (four keys) and of the crest layer (three keys). */
+extern const s32 gSflPanelEffectKeys[];
+extern const f32 gSflPanelEffectScale[];
+extern const f32 gSflPanelEffectAlpha[];
+extern const s32 gSflPanelCrestKeys[];
+extern const f32 gSflPanelCrestAlpha[];
+extern f32 gSflPanelCrestAngle[];
+extern f32 gSflPanelSecondaryScale;
+extern f32 gSflPanelGlowPulse;
+extern f32 gSflPanelGlowAngle;
+extern f32 gPI2;
+
+/* The base quad is scaled by the literal 1.0f: retail's first scale loop (0x0023DC44) keeps its test and increment and has no body,
+ * because b210 folds a literal factor (and not a variable, a `const` or an inline argument). The secondary quad's real scale
+ * is gSflPanelSecondaryScale. */
+#define SFL_PANEL_BASE_SCALE 1.0f
+
+/* measured: func_0023dac0 fnalign edit instructions 297 -> 157 with opt_loop_invariants (hoists the constants out of the quad
+ * loops); the declaration order and the shared `ramp` (the case-1 scale, the glow-0 scale and the glow-1/2 alpha) fix
+ * retail's f20-f24 assignment: 157 -> 0 together with the `t` locals, which fix the operand evaluation order. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0023DAC0
+void func_0023dac0(void)
+{
+    f32 alpha;
+    s32 idx;
+    f32 alphaSecondary;
+    s32 j;
+    f32 glowW;
+    s32 k;
+    f32 center[2];
+    u8 color[4];
+    s32 i;
+    f32 dir[2];
+    f32 offset;
+    f32* point;
+    SflPanelWork* panel;
+    f32 layout[4][2];
+    f32 t;
+    f32 glowH;
+    f32 glowScale;
+    f32 angle;
+    f32 ramp;
+    f32 size[2];
+    K_ASSERT(gSflPanelWork != NULL, 0x7f);
+    panel = gSflPanelWork;
+    switch (panel->mode) {
+    case 0:
+        if (panel->frame < 4) {
+            offset = (f32)0x20E;
+        } else if (panel->frame < 8) {
+            t = (f32)(panel->frame - 4) / 4.0f;
+            offset = (f32)0x20E * (1.0f - t);
+        } else {
+            offset = 0.0f;
+        }
+        if (panel->frame < 0x1A) {
+            alpha = 1.0f;
+        } else {
+            t = (f32)(panel->frame - 0x1A) / 24.0f;
+            alpha = 1.0f - t;
+        }
+        layout[0][0] = 0.0f;
+        layout[0][1] = 0.0f;
+        layout[1][0] = 174.0f;
+        layout[1][1] = 0.0f;
+        layout[2][0] = 174.0f;
+        layout[2][1] = 32.0f;
+        layout[3][0] = 0.0f;
+        layout[3][1] = 32.0f;
+        for (k = 0; k < 4; k++) {
+            point = layout[k];
+            point[0] *= SFL_PANEL_BASE_SCALE;
+            point[1] *= SFL_PANEL_BASE_SCALE;
+        }
+        for (k = 0; k < 4; k++) {
+            point = layout[k];
+            point[0] += 114.0f + offset;
+            point[1] += 59.0f;
+        }
+        func_0021d8e0(&panel->base, layout[0]);
+        color[0] = 0xff;
+        color[1] = 0xff;
+        color[2] = 0xff;
+        color[3] = (u8)(255.0f * alpha);
+        func_0021d950(&panel->base, color);
+        if (panel->frame < 4) {
+            t = (f32)panel->frame / 4.0f;
+            offset = (f32)0x266 * (1.0f - t);
+        } else {
+            offset = 0.0f;
+        }
+        if (panel->frame < 0x1A) {
+            alphaSecondary = 1.0f;
+        } else {
+            t = (f32)(panel->frame - 0x1A) / 24.0f;
+            alphaSecondary = 1.0f - t;
+        }
+        layout[0][0] = 0.0f;
+        layout[0][1] = 0.0f;
+        layout[1][0] = 64.0f;
+        layout[1][1] = 0.0f;
+        layout[2][0] = 64.0f;
+        layout[2][1] = 64.0f;
+        layout[3][0] = 0.0f;
+        layout[3][1] = 64.0f;
+        for (k = 0; k < 4; k++) {
+            point = layout[k];
+            point[0] *= gSflPanelSecondaryScale;
+            point[1] *= gSflPanelSecondaryScale;
+        }
+        for (k = 0; k < 4; k++) {
+            point = layout[k];
+            point[0] += 26.0f + offset;
+            point[1] += 65.0f;
+        }
+        func_0021d890(&panel->secondary, layout[0]);
+        color[0] = 0xff;
+        color[1] = 0xff;
+        color[2] = 0xff;
+        color[3] = (u8)(255.0f * alphaSecondary);
+        func_0021d950(&panel->secondary, color);
+        break;
+    case 1:
+    case 2:
+        for (i = 0; i < 2; i++) {
+            switch (i) {
+            case 0:
+                dir[0] = 0.0f;
+                dir[1] = -1.0f;
+                if (panel->frame == 0x1E) {
+                    idx = 3;
+                } else {
+                    idx = -1;
+                    for (j = 0; j < 4; j++) {
+                        if (panel->frame < gSflPanelEffectKeys[j]) {
+                            idx = j - 1;
+                            break;
+                        }
+                    }
+                    K_ASSERT(idx >= 0, 0x1b7);
+                    K_ASSERT(idx < 4, 0x1b8);
+                }
+                K_ASSERT(idx >= 0, 0x1bb);
+                K_ASSERT(idx < 4, 0x1bc);
+                t = (f32)(panel->frame - gSflPanelEffectKeys[idx]) /
+                    (f32)(gSflPanelEffectKeys[idx + 1] - gSflPanelEffectKeys[idx]);
+                alpha = gSflPanelEffectAlpha[idx] + t * (gSflPanelEffectAlpha[idx + 1] - gSflPanelEffectAlpha[idx]);
+                ramp = gSflPanelEffectScale[idx] + t * (gSflPanelEffectScale[idx + 1] - gSflPanelEffectScale[idx]);
+                break;
+            case 1:
+                ramp = 1.0f;
+                if (panel->frame == 0x1E) {
+                    ramp = gSflPanelCrestAngle[2];
+                    idx = 2;
+                } else {
+                    idx = -1;
+                    for (j = 0; j < 3; j++) {
+                        if (panel->frame < gSflPanelCrestKeys[j]) {
+                            idx = j - 1;
+                            break;
+                        }
+                    }
+                    K_ASSERT(idx >= 0, 0x1d8);
+                }
+                K_ASSERT(idx >= 0, 0x1db);
+                K_ASSERT(idx < 3, 0x1dc);
+                t = (f32)(panel->frame - gSflPanelCrestKeys[idx]) /
+                    (f32)(gSflPanelCrestKeys[idx + 1] - gSflPanelCrestKeys[idx]);
+                alpha = gSflPanelCrestAlpha[idx] + t * (gSflPanelCrestAlpha[idx + 1] - gSflPanelCrestAlpha[idx]);
+                angle = gPI2 * (2.0f * ((gSflPanelCrestAngle[idx] +
+                                         t * (gSflPanelCrestAngle[idx + 1] - gSflPanelCrestAngle[idx])) / 360.0f));
+                dir[0] = sinf(angle);
+                dir[1] = -cosf(angle);
+                break;
+            }
+            center[0] = 320.0f;
+            center[1] = 224.0f;
+            size[0] = (f32)0x2B2 * ramp;
+            size[1] = 488.0f * ramp;
+            func_0021e170(&panel->effect[i], center, dir, size);
+            color[0] = 0xff;
+            color[1] = 0xff;
+            color[2] = 0xff;
+            color[3] = (u8)(255.0f * alpha);
+            func_0021d950(&panel->effect[i], color);
+        }
+        switch (panel->mode) {
+        case 1:
+            glowW = (f32)0x1CF;
+            glowH = 89.0f;
+            break;
+        case 2:
+            glowW = 510.0f;
+            glowH = 89.0f;
+            break;
+        }
+        dir[0] = sinf(gSflPanelGlowAngle);
+        dir[1] = -cosf(gSflPanelGlowAngle);
+        center[0] = 320.0f;
+        center[1] = 182.0f;
+        if (panel->frame < 7) {
+            t = (f32)panel->frame / 7.0f;
+            ramp = 1.0f + gSflPanelGlowPulse * (1.0f - t);
+        } else {
+            ramp = 1.0f;
+        }
+        if (panel->frame < 7) {
+            alpha = (f32)panel->frame / 7.0f;
+        } else if (panel->frame < 0xF) {
+            alpha = 1.0f - (f32)(panel->frame - 7) / 8.0f;
+        } else {
+            alpha = 0.0f;
+        }
+        size[0] = glowW * ramp;
+        size[1] = glowH * ramp;
+        func_0021e170(&panel->glow[0], center, dir, size);
+        color[0] = 0xff;
+        color[1] = 0xff;
+        color[2] = 0xff;
+        color[3] = (u8)(255.0f * alpha);
+        func_0021d950(&panel->glow[0], color);
+        dir[0] = sinf(gSflPanelGlowAngle);
+        dir[1] = -cosf(gSflPanelGlowAngle);
+        center[0] = 320.0f;
+        center[1] = 182.0f;
+        if (panel->frame < 7) {
+            ramp = 0.0f;
+        } else if (panel->frame < 0xF) {
+            ramp = (f32)(panel->frame - 7) / 8.0f;
+        } else if (panel->frame < 0x16) {
+            ramp = 1.0f;
+        } else {
+            ramp = 1.0f - (f32)(panel->frame - 0x16) / 8.0f;
+        }
+        glowScale = 1.0f;
+        size[0] = glowW * glowScale;
+        size[1] = glowH * glowScale;
+        func_0021e170(&panel->glow[1], center, dir, size);
+        color[0] = 0xff;
+        color[1] = 0xff;
+        color[2] = 0xff;
+        color[3] = (u8)(255.0f * ramp);
+        func_0021d950(&panel->glow[1], color);
+        dir[0] = sinf(gSflPanelGlowAngle);
+        dir[1] = -cosf(gSflPanelGlowAngle);
+        center[0] = 320.0f;
+        center[1] = 182.0f;
+        if (panel->frame < 7) {
+            glowScale = 1.0f;
+        } else if (panel->frame < 0xF) {
+            t = (f32)(panel->frame - 7) / 8.0f;
+            glowScale = 1.0f + gSflPanelGlowPulse * (1.0f - t);
+        } else if (panel->frame < 0x1A) {
+            t = (f32)(panel->frame - 0xF) / 11.0f;
+            glowScale = 1.0f + gSflPanelGlowPulse * t;
+        } else {
+            glowScale = 1.0f;
+        }
+        if (panel->frame < 7) {
+            ramp = 0.0f;
+        } else if (panel->frame < 0xF) {
+            ramp = (f32)(panel->frame - 7) / 8.0f;
+        } else if (panel->frame < 0x1A) {
+            ramp = 1.0f - (f32)(panel->frame - 0xF) / 11.0f;
+        } else {
+            ramp = 0.0f;
+        }
+        size[0] = glowW * glowScale;
+        size[1] = glowH * glowScale;
+        func_0021e170(&panel->glow[2], center, dir, size);
+        color[0] = 0xff;
+        color[1] = 0xff;
+        color[2] = 0xff;
+        color[3] = (u8)(255.0f * ramp);
+        func_0021d950(&panel->glow[2], color);
+        break;
+    }
+}
+#pragma pop
+ 
+
+// FUN_0023E970
+void func_0023e970(void)
+{
+    SflPanelWork* panel;
+    RwRaster* texture;
+    s32 i;
+
+    K_ASSERT(gSflPanelWork != NULL, 0x7f);
+    panel = gSflPanelWork;
+    K_ASSERT(panel->flags & 1, 0x29b);
+
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+    RwRenderStateSet(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, 0);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, 0);
+    RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+    RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+
+    switch (panel->mode) {
+    case 0: {
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x71801);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x48);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, sflResGetBaseRaster(0));
+        RwIm2DRenderTriangle(panel->base.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(panel->base.vertices, 4, 0, 2, 3);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, sflResGetBaseSecondaryRaster(panel->slot - 1));
+        RwIm2DRenderTriangle(panel->secondary.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(panel->secondary.vertices, 4, 0, 2, 3);
+        break;
+    }
+    case 1:
+    case 2:
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x71801);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x48);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, 1);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, sflResGetEffectRaster(0));
+        for (i = 0; i < 2; i++) {
+            SflPanelQuad* quad = &panel->effect[i];
+
+            RwIm2DRenderTriangle(quad->vertices, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(quad->vertices, 4, 0, 2, 3);
+        }
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, 0);
+
+        switch (panel->mode) {
+        case 1:
+            texture = sflResGetEffectRaster(1);
+            break;
+        case 2:
+            texture = sflResGetEffectRaster(2);
+            break;
+        }
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x71801);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x48);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, texture);
+        RwIm2DRenderTriangle(panel->glow[2].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(panel->glow[2].vertices, 4, 0, 2, 3);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, texture);
+        RwIm2DRenderTriangle(panel->glow[1].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(panel->glow[1].vertices, 4, 0, 2, 3);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x71801);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x48);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, texture);
+        RwIm2DRenderTriangle(panel->glow[0].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(panel->glow[0].vertices, 4, 0, 2, 3);
+        break;
+    default:
+        break;
+    }
+}
+
+// FUN_0023ee50
+void func_0023ee50(void)
+{
+    SflPanelWork* work;
+    s32 selection;
+    int* image;
+    float uv[4];
+    RwV3d origin;
+
+    float width;
+    float height;
+    K_ASSERT(gSflPanelWork != NULL, 0x7f);
+    work = gSflPanelWork;
+    selection = func_00255130();
+    origin.x = 0.0f;
+    origin.y = 0.0f;
+    origin.z = 0.0f;
+    RwFrameTranslate(kwlnGetMainCamera()->object.object.parent, &origin, 0);
+    K_ASSERT(selection != 0, 0x2fd);
+    K_ASSERT(selection <= 6, 0x2fe);
+
+    image = sflResGetBaseSecondaryRaster(selection - 1);
+    width = (float)image[3];
+    height = (float)image[4];
+    uv[0] = 0.0f / width;
+    uv[1] = 0.0f / height;
+    uv[2] = width / width;
+    uv[3] = height / height;
+    func_0021eb80(&work->secondary, uv);
+
+    image = sflResGetBaseRaster(0);
+    width = (float)image[3];
+    height = (float)image[4];
+    uv[0] = 1.0f / width;
+    uv[1] = 0.0f / height;
+    uv[2] = 174.0f / width;
+    uv[3] = 32.0f / height;
+    func_0021eb80(&work->base, uv);
+
+    work->frame = 0;
+    work->mode = 0;
+    work->flags |= 2;
+    work->slot = selection;
+    func_0023dac0();
+    sdkSndStartStream(1, 0, 6, 0);
+}
+
+// FUN_0023f010
+void func_0023f010(void)
+{
+    SflPanelWork* work;
+    int* image;
+    float uv[4];
+    int i;
+    float width;
+    float height;
+
+    K_ASSERT(gSflPanelWork != NULL, 0x7f);
+    work = gSflPanelWork;
+
+    {
+        float u0;
+        float v0;
+        float u1;
+        float v1;
+
+        image = sflResGetEffectRaster(0);
+        width = (float)image[3];
+        height = (float)image[4];
+        i = 0;
+        u0 = 0.0f / width;
+        v0 = 0.0f / height;
+        u1 = width / width;
+        v1 = height / height;
+        while (i < 2) {
+            uv[0] = u0;
+            uv[1] = v0;
+            uv[2] = u1;
+            uv[3] = v1;
+            func_0021eb80(&work->effect[i], uv);
+            i++;
+        }
+    }
+
+    {
+        float u0;
+        float v0;
+        float u1;
+        float v1;
+
+        image = sflResGetEffectRaster(1);
+        width = (float)image[3];
+        height = (float)image[4];
+        i = 0;
+        u0 = 1.0f / width;
+        v0 = 1.0f / height;
+        u1 = 463.0f / width;
+        v1 = 89.0f / height;
+        while (i < 3) {
+            uv[0] = u0;
+            uv[1] = v0;
+            uv[2] = u1;
+            uv[3] = v1;
+            func_0021eb80(&work->glow[i], uv);
+            i++;
+        }
+    }
+
+    work->frame = 0;
+    work->mode = 1;
+    work->flags |= 2;
+    func_0023dac0();
+}
+
+// FUN_0023f1d0
+void func_0023f1d0(void)
+{
+    SflPanelWork* work;
+    int* image;
+    float uv[4];
+    int i;
+    float width;
+    float height;
+    float u0;
+    float v0;
+    float u1;
+    float v1;
+
+    K_ASSERT(gSflPanelWork != NULL, 0x7f);
+    work = gSflPanelWork;
+
+    image = sflResGetEffectRaster(0);
+    width = (float)image[3];
+    height = (float)image[4];
+    i = 0;
+    u0 = 0.0f / width;
+    v0 = 0.0f / height;
+    u1 = width / width;
+    v1 = height / height;
+    while (i < 2) {
+        uv[0] = u0;
+        uv[1] = v0;
+        uv[2] = u1;
+        uv[3] = v1;
+        func_0021eb80(&work->effect[i], uv);
+        i++;
+    }
+
+    image = sflResGetEffectRaster(2);
+    width = (float)image[3];
+    height = (float)image[4];
+    i = 0;
+    u0 = 1.0f / width;
+    v0 = 1.0f / height;
+    u1 = 510.0f / width;
+    v1 = 89.0f / height;
+    while (i < 3) {
+        uv[0] = u0;
+        uv[1] = v0;
+        uv[2] = u1;
+        uv[3] = v1;
+        func_0021eb80(&work->glow[i], uv);
+        i++;
+    }
+
+    work->frame = 0;
+    work->mode = 2;
+    work->flags |= 2;
+    func_0023dac0();
+}
+
+// FUN_0023F390
+u32 sflPanel0023f390(void)
+{
+    K_ASSERT(gSflPanelWork != NULL, 0x7f);
+    return gSflPanelWork->flags & 2;
+}
+
+// FUN_0023F3E0
+void sflPanel0023f3e0(void)
+{
+    K_ASSERT(gSflPanelWork != NULL, 0x7f);
+    gSflPanelWork->flags |= 8;
+}
+
+// FUN_0023F430
+void sflPanel0023f430(void)
+{
+    K_ASSERT(gSflPanelWork != NULL, 0x7f);
+    gSflPanelWork->flags &= 0xfffffff7;
+}

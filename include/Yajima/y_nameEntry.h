@@ -1,0 +1,63 @@
+#ifndef Y_NAMEENTRY_H
+#define Y_NAMEENTRY_H
+
+/* Name-entry screen of src/Yajima/y_timeLimit.c: the tween "track" API and the work of the
+ * screen task. Layouts follow the Persona 4 twins (NameEntryWork in its name_entry_internal.h);
+ * the P3 task is 0x1c68 bytes, the P4 one has a trailing background frame counter. */
+
+#include "Utils.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Yajima/y_timeLimitTwinTypes.h"
+
+/* Tween tracks: the callers hand over the address of a NameTweenState inside the screen work. */
+
+/* Queues the mode transition key of the name grid; task is the address of the screen task. */
+
+typedef struct NameEntrySelectionTweens {
+    NameTweenState slide;       /* 0x00 */
+    NameTweenState pulse;       /* 0x98 */
+} NameEntrySelectionTweens;
+
+/* A selection button: 0 unavailable (drawn at half strength), 1 available, 3 not shown yet (it slides in). */
+typedef struct YNameEntrySlot {
+    s16 status;                 /* 0x00 */
+    s16 shown;                  /* 0x02 the status FUN_0045c8c0 last started a tween for */
+} YNameEntrySlot;
+
+/* Work of the name-entry screen task (0x1c68 bytes, allocated by the launcher FUN_0045e8c0). */
+typedef struct YNameEntryWork {
+    s32 unk_00;                 /* 0x0000 */
+    s32 phase;                  /* 0x0004 */
+    s32 transitionStarted;      /* 0x0008 set while a reveal tween has been queued */
+    s32 transitionStep;         /* 0x000c */
+    s32 mode;                   /* 0x0010 step of the confirmation message window */
+    s32 state;                  /* 0x0014 */
+    s32 timer;                  /* 0x0018 frame counter of the reveal steps */
+    s32 cursorColumn;           /* 0x001c */
+    s32 cursorRow;              /* 0x0020 */
+    s32 cellIndex;              /* 0x0024 */
+    s32 previousColumn;         /* 0x0028 */
+    s32 previousRow;            /* 0x002c */
+    s32 previousCellIndex;      /* 0x0030 */
+    s32 changedColumn;          /* 0x0034 */
+    s32 changedRow;             /* 0x0038 */
+    s32 changedCellIndex;       /* 0x003c */
+    u8 pad_40[0xa0];            /* 0x0040 */
+    NameTweenState cursorPulse; /* 0x00e0 */
+    NameTweenState background;  /* 0x0178 */
+    NameTweenState rowOrigin;   /* 0x0210 */
+    NameTweenState modeTransition; /* 0x02a8 */
+    NameTweenState cells[24];   /* 0x0340 four columns of six rows */
+    NameTweenState rows[6];     /* 0x1180 */
+    NameEntrySelectionTweens selection[6]; /* 0x1510 */
+    s32 unk_1c30;               /* 0x1c30 */
+    s32 unk_1c34;               /* 0x1c34 */
+    YNameEntrySlot slot[6];     /* 0x1c38 */
+    s32 selectionFlash[6];      /* 0x1c50 */
+} YNameEntryWork;
+
+typedef char NameTweenEntrySize[(sizeof(NameTweenEntry) == 0x20) ? 1 : -1];
+typedef char NameTweenStateSize[(sizeof(NameTweenState) == 0x98) ? 1 : -1];
+typedef char YNameEntryWorkSize[(sizeof(YNameEntryWork) == 0x1c68) ? 1 : -1];
+
+#endif

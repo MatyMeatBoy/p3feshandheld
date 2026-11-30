@@ -1,0 +1,2997 @@
+#include "rw/rwcore.h"
+#include "Kosaka/Field/k_event.h"
+#include "Kosaka/Field/k_fldObject.h"
+#include "include_asm.h"
+#include "Kosaka/Field/k_unit.h"
+#include "Kosaka/Field/k_majorIds.h"
+#include "Kosaka/Field/k_minorIds.h"
+#include "Kosaka/Field/k_sceneDraw.h"
+#include "Kosaka/Field/k_fldFrame.h"
+#include "Scene/mt_scene.h"
+#include "Scene/resrcManager.h"
+#include "Graphics/Model/mdlManager.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "h_snd.h"
+#include "Kosaka/Field/k_fldrc.h"
+#include "Kosaka/Field/k_field.h"
+#include "h_cdvd.h"
+#include "Main/Game/game_support.h"
+
+#include "Kosaka/k_misc.h"
+#include "Kosaka/Field/k_encount.h"
+#include "h_pad.h"
+#include "Main/Battle/Data/datUnit.h"
+#include "fr_font_internal.h"
+#include "Kosaka/k_battle.h"
+#include "Kosaka/k_data.h"
+#include "Kosaka/Field/k_dungeon.h"
+#include "Script/scrScriptProcess.h"
+#include "Battle/btlFade.h"
+#include "g_flags.h"
+#include "Main/g_data.h"
+#include "nmCmdList.h"
+#include "Main/Battle/Data/datCalc.h"
+#include "Kosaka/k_vpad.h"
+#include "Camp/h_camp.h"
+#include "Battle/battle.h"
+#include "h_fade.h"
+#include "Kosaka/k_assert.h"
+#include "Kosaka/k_support.h"
+#include "temporary.h"
+#include "Graphics/Model/mdlFile.h"
+#include "Yajima/y_misc.h"
+#include "Yajima/y_timeLimit.h"
+#include "Yajima/y_stparts.h"
+#include "Graphics/Model/mdlEffect.h"
+#include "h_permixefc.h"
+extern f32 gPI2;
+extern u8 gp0xffff95d0[8];
+extern u8* gUnitRadiusTable;
+extern u32 DAT_007ce288;
+extern u8* DAT_007ce294_y2;
+extern char s__field_script_reserve_xxx_006837af[];
+extern const char sEnemyPopSchedulerTaskName[];
+extern const char sEnemyMaterialAnimTaskName[];
+extern const char sFieldTableEnemyBinPath[];
+extern const char sFieldTableEnemyAegisBinPath[];
+extern u32 func_001a02c0(void);
+extern u32 func_001d7300(u32 major, u16 minor, u32 area);
+extern u16 func_001d77d0(u32 major, u16 minor, u16 area);
+extern u16* func_001d78c0(u32 major, u32 minor, u16 area);
+extern FldUnit* func_001cf940(u32 encounter, void* unit);
+extern u32 func_001cfdd0(u32 index);
+extern u16 func_003b65d0(u16 id, void* table);
+extern u64 func_00318b70(void* model);
+extern void func_00317730(void* model);
+extern void FUN_003182d0(void* model, u32 slot, u32 anim, u32 blend, u32 flags);
+extern void func_00319190(void* model);
+extern u32 func_0017d920(void);
+extern u32 func_0017da40(void);
+extern u32 FUN_0017e480(u32 a, u32 b, u32 c, u32 d);
+extern void FUN_003b7090(u16 resourceId);
+extern void func_00434f60();
+extern void func_00452010(RwV3d* value);
+extern void func_004cb420(u64 left, u64 right);
+extern f32 sinf(f32 value);
+extern void FUN_0019d400(const char* file, s32 line, s32 value);
+extern void func_0019c2f0(void* task, u32 value);
+extern KwlnTask* func_001a60d0(KwlnTask* parentTask, Model* mdl,
+                               u32 targetAlpha, s32 frames);
+extern void func_001ad8c0(f32 value, void* task);
+extern void func_001ad8c0_reordered(KwlnTask* task, f32 value);
+extern f32 func_001ad8b0(void* task);
+extern u32 func_001ad930(void* task);
+extern void* func_001a91b0(void* task, const RwV3d* pos);
+extern void func_001a92d0(void* task, void* handle, const RwV3d* pos);
+extern void func_001a9390(void* task, void* handle, u32 value);
+extern void func_001a9400(void* task, void* handle);
+extern void* K_Support_CreateFieldIconDrawTask(u32 parent, u32 mode, u32 id);
+extern void func_001dd5f0(void* task, void* model);
+extern void* K_FldFrame_CreateCollisMoverTask(u32 parent, void* resource);
+extern void* func_001828d0(s16 id, void* dst);
+extern u32 func_00319770(Model* model, u16 slot);
+extern KwlnTask* K_FldUnit_CreateBadstatCtlTask(KwlnTask* parent, FldUnit* unit);
+extern void func_001adc20(KwlnTask* collisCtlTask, const RwV3d* position);
+FldUnitMdl gFldUnitsPcMdl[FLDUNIT_PC_MAX]; // 00871ea0
+typedef struct FldUnitNode
+{
+    Resrc base;
+    RwV3d pos;
+} FldUnitNode;
+
+
+
+
+KwlnTask* K_FldEvent_CreateDrawCmdTask(KwlnTask* fldEventTask);
+
+extern f32 acosf(f32 x);
+extern f32 D_007CAFA0;
+
+static const s16 sFldEventAverageThresholds[8] = // 006836b0
+{
+    10, 3, 20, 4, 100, 5, -1, -1,
+};
+extern f32 DAT_007caefc;
+extern s32 func_001c6dd0(const FldUnit* unit, f32 maxDist);
+u32 K_FldEvent_IsPosWithinFov(const RwMatrix* viewerMat,
+                               const RwV3d* targetPos,
+                               f32 fov);
+
+extern u32 func_001b0910(void);
+extern void* FUN_00316e00(u32 type, u32 id, u32 mode);
+
+extern void K_Abort(const char* message, const char* file, s32 line);
+extern void func_001c80c0(void);
+extern u32 func_001c6080(void);
+extern u32 func_001c65e0(const FldUnit* unit);
+extern void* func_001c6a20(const FldUnit* unit, f32 maxDist, f32 fov);
+extern void func_001cd790(KwlnTask* task, u32 value);
+
+// FUN_001c5ee0
+u16 K_FldEvent_FindFldHitAt(const RwV3d* heroPos, ResrcFldHit** fldHitDst)
+{
+    u16 resTypeId;
+    ResrcFldHit* hit;
+    const RwV3d* tri[3];
+    RwV3d normal;
+    static const RwV3d sFldHitNormal = {0.0f, 1.0f, 0.0f}; // 006836c0
+
+    resTypeId = -1;
+    hit = (ResrcFldHit*)MT_Scene_GetResListHead(RESRC_TYPE_FLDHIT);
+
+    if (K_Scene_001a0250() == true)
+    {
+        return -1;
+    }
+
+    while (hit != NULL)
+    {
+        normal = sFldHitNormal;
+
+        tri[0] = &hit->vertices[0];
+        tri[1] = &hit->vertices[1];
+        tri[2] = &hit->vertices[2];
+        if (K_FldFrame_IsPointInTriangle(heroPos, tri, &normal) == true)
+        {
+            if ((heroPos->y < tri[0]->y + 100.0f) && (heroPos->y > tri[0]->y - 100.0f))
+            {
+                resTypeId = hit->base.resTypeId;
+                *fldHitDst = hit;
+                break;
+            }
+        }
+
+        tri[0] = &hit->vertices[1];
+        tri[1] = &hit->vertices[2];
+        tri[2] = &hit->vertices[3];
+        if (K_FldFrame_IsPointInTriangle(heroPos, tri, &normal) == true)
+        {
+            if ((heroPos->y < tri[0]->y + 100.0f) && (heroPos->y > tri[0]->y - 100.0f))
+            {
+                resTypeId = hit->base.resTypeId;
+                *fldHitDst = hit;
+                break;
+            }
+        }
+
+        hit = (ResrcFldHit*)hit->base.next;
+    }  
+
+    return resTypeId;
+}
+
+// FUN_001c6080
+u32 func_001c6080(void)
+{
+    MtScene* scene;
+    s32 major;
+    u32 result;
+
+    result = 1;
+    scene = gMtScene;
+    major = scene->fldMajorId;
+    if (major == 4 || major == 5 || major == 6 || major == 7 || major == 8 ||
+        major == 9 || major == 10 || major == 12 || major == 14 ||
+        major == 0x21 || major == 0x27 ||
+        (major == 0x1A && scene->fldMinorId == 0x33) ||
+        (major == 0x1A && scene->fldMinorId == 0x34) ||
+        (major == 0x1A && scene->fldMinorId == 0x35) ||
+        (major == 0x1B && scene->fldMinorId == 0x32) ||
+        (major == 0x20 && scene->fldMinorId == 1) ||
+        (major == 0x20 && scene->fldMinorId == 2) ||
+        (major == 0x23 && scene->fldMinorId == 1) ||
+        (major == 0x25 && scene->fldMinorId == 1))
+    {
+        result = 0;
+    }
+    return result;
+}
+
+// FUN_001c6200
+u32 K_FldEvent_IsPosWithinFov(const RwMatrix* viewerMat, const RwV3d* targetPos, f32 fov)
+{
+    u32 isWithinFov;
+    RwV3d viewDir;
+    RwV3d targetDir;
+    RwV3d forward = {0.0f, 0.0f, 1.0f};
+    f32 viewAngle;
+    f32 halfFov;
+    f32 targetAngle;
+
+    isWithinFov = false;
+    halfFov = fov / 2.0f;
+
+    RwV3dNormalize(&viewDir, &viewerMat->at);
+
+    targetDir.x = targetPos->x - viewerMat->pos.x;
+    targetDir.y = targetPos->y - viewerMat->pos.y;
+    targetDir.z = targetPos->z - viewerMat->pos.z;
+    RwV3dNormalize(&targetDir, &targetDir);
+
+    viewAngle = D_007CAFA0 * acosf((viewDir.x * forward.x) +
+                                         (viewDir.y * forward.y) +
+                                         (viewDir.z * forward.z));
+    if (viewDir.x < 0.0f)
+    {
+        viewAngle *= -1.0f;
+    }
+    viewAngle += 180.0f;
+
+    targetAngle = D_007CAFA0 * acosf((targetDir.x * forward.x) +
+                                           (targetDir.y * forward.y) +
+                                           (targetDir.z * forward.z));
+    if (targetDir.x < 0.0f)
+    {
+        targetAngle *= -1.0f;
+    }
+    targetAngle += 180.0f;
+
+    if (!(viewAngle + halfFov <= 360.0f))
+    {
+        if ((viewAngle - halfFov <= targetAngle) || !((viewAngle + halfFov) - 360.0f < targetAngle))
+        {
+            isWithinFov = true;
+        }
+    }
+    else
+    {
+        if (viewAngle - halfFov < 0.0f)
+        {
+            if (!(viewAngle + halfFov < targetAngle) || ((viewAngle - halfFov) + 360.0f <= targetAngle))
+            {
+                isWithinFov = true;
+            }
+        }
+        else if (!(viewAngle + halfFov < targetAngle) && (viewAngle - halfFov <= targetAngle))
+        {
+            isWithinFov = true;
+        }
+    }
+
+    return isWithinFov;
+}
+
+// Reconstructed cell search, nearest-distance filtering, and collision raycast.
+// Residual MWCC register/control-flow ordering remains; 744B object vs 768B retail window.
+// FUN_001C6450
+u32 FldEvent_HasLineOfSight(const RwMatrix* viewerMat,
+                            const RwV3d* targetPos,
+                            f32 fov,
+                            f32 maxDist)
+{
+    RwV3d delta;
+    RwLine line;
+    RwV3d hitPoint;
+    s32 result;
+    u32 rayResult;
+
+    result = false;
+    if (K_FldEvent_IsPosWithinFov(viewerMat, targetPos, fov) == true)
+    {
+        delta.x = targetPos->x - viewerMat->pos.x;
+        delta.y = targetPos->y - viewerMat->pos.y;
+        delta.z = targetPos->z - viewerMat->pos.z;
+        if (RwV3dLength(&delta) < maxDist)
+        {
+            line.start = viewerMat->pos;
+            line.end = *targetPos;
+            line.start.y += 100.0f;
+            line.end.y += 100.0f;
+            if (K_FldFrame_Raycast(line, &hitPoint) == true)
+            {
+                return false;
+            }
+
+            hitPoint = line.start;
+            line.start = line.end;
+            line.end = hitPoint;
+            rayResult = K_FldFrame_Raycast(line, &hitPoint);
+            result = true;
+            if (rayResult == true)
+            {
+                return false;
+            }
+        }
+    }
+    return result;
+}
+
+#pragma push
+/* Removing this loses func_001c65e0 (MATCH nd0 -> MISMATCH nd169) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma opt_loop_invariants on
+// FUN_001c65e0 MATCHING
+u32 func_001c65e0(const FldUnit* unit)
+{
+    s32 i;
+    s32 j;
+    s32 active;
+    s32 sum;
+    s32 average;
+    u32 result;
+    u32 expected;
+    u32 valid;
+    const FldUnit* target;
+    target = unit;
+    result = true;
+    expected = result;
+    if (datGetFlag(0xc65) == expected)
+    {
+        return expected;
+    }
+    sum = 0;
+    active = 0;
+    {
+        FldUnit* units;
+        i = 0;
+        units = gFldUnitsPc;
+        for (; i < FLDUNIT_PC_MAX; i++)
+        {
+            valid = false;
+            if (units[i].genusBase != NULL && units[i].resrc != NULL)
+            {
+                valid = true;
+            }
+            valid = valid != false;
+            if (valid == 1)
+            {
+                sum += units[i].unk_184;
+                active++;
+            }
+        }
+    }
+
+    average = sum / active;
+    for (j = 0; sFldEventAverageThresholds[j * 2] != -1; j++)
+    {
+        if (average <= sFldEventAverageThresholds[j * 2])
+        {
+            if ((average - target->unk_184) >= sFldEventAverageThresholds[j * 2 + 1])
+            {
+                result = false;
+            }
+            break;
+        }
+    }
+    return result;
+}
+#pragma pop
+/* gFldEventUnitGrid is a 4x4 grid of 0xc4-byte cells (FldEventCell: 24 unit slots, then 25 collision-table
+ * slots). The typed layout takes func_001c6720 from nd 46 to 40 and func_001c6a20 from 39 to 33; reading
+ * cell[i] in place (no candidate pointer) is what makes the compiler recompute the slot address after each
+ * branch as retail does. */
+// FUN_001c6720
+FldUnit* func_001c6720(const FldUnit* unit, f32 maxDist)
+{
+    const RwV3d* viewerPos;
+    FldUnit* result;
+    s32 rawZ;
+    RwV3d delta;
+    s32 x;
+    RwV3d hitPoint;
+    f32 nearest;
+    s32 rawX;
+    s32 z;
+    s32 i;
+    f32 distance;
+    RwLine line;
+    FldUnit** cell;
+
+    result = NULL;
+    nearest = DAT_007caefc;
+    viewerPos = &mdlGetMatrix(unit->mdl)->pos;
+    x = 0;
+    if (K_Scene_001a0250() != false)
+    {
+        rawX = (s32)((s32)(viewerPos->x + 400.0f) / 800.0f);
+        x = rawX >> 2;
+        if (rawX < 0)
+        {
+            x = (rawX + 3) >> 2;
+        }
+    }
+
+    viewerPos = &mdlGetMatrix(unit->mdl)->pos;
+    z = 0;
+    if (K_Scene_001a0250() != false)
+    {
+        rawZ = (s32)((s32)(viewerPos->z + 400.0f) / 800.0f);
+        z = rawZ >> 2;
+        if (rawZ < 0)
+        {
+            z = (rawZ + 3) >> 2;
+        }
+    }
+
+    i = 0;
+    cell = gFldEventUnitGrid.cells[z][x].units;
+    while (cell[i] != NULL)
+    {
+        if (cell[i]->genusBase != NULL)
+        {
+            delta.x = mdlGetMatrix(cell[i]->mdl)->pos.x -
+                      mdlGetMatrix(unit->mdl)->pos.x;
+            delta.y = mdlGetMatrix(cell[i]->mdl)->pos.y -
+                      mdlGetMatrix(unit->mdl)->pos.y;
+            delta.z = mdlGetMatrix(cell[i]->mdl)->pos.z -
+                      mdlGetMatrix(unit->mdl)->pos.z;
+            distance = RwV3dLength(&delta);
+            if (distance < maxDist && distance < nearest)
+            {
+                line.start = mdlGetMatrix(unit->mdl)->pos;
+                line.end = mdlGetMatrix(cell[i]->mdl)->pos;
+                line.start.y += 100.0f;
+                line.end.y += 100.0f;
+                if (K_FldFrame_Raycast(line, &hitPoint) == false)
+                {
+                    result = cell[i];
+                    nearest = distance;
+                }
+            }
+        }
+        i++;
+    }
+    return result;
+}
+
+// FUN_001c6a20
+void* func_001c6a20(const FldUnit* unit, f32 maxDist, f32 fov)
+{
+    FldUnit* result;
+    FldUnit* candidate;
+    RwMatrix* viewerMat;
+    RwV3d delta;
+    RwLine line;
+    RwV3d hitPoint;
+    const RwV3d* viewerPos;
+    f32 nearest;
+    f32 distance;
+    s32 rawX;
+    s32 x;
+    s32 rawZ;
+    s32 z;
+    s32 i;
+    FldUnit** cell;
+
+    result = NULL;
+    nearest = DAT_007caefc;
+    viewerPos = &mdlGetMatrix(unit->mdl)->pos;
+    x = 0;
+    if (K_Scene_001a0250() != false)
+    {
+        rawX = (s32)((s32)(viewerPos->x + 400.0f) / 800.0f);
+        x = rawX >> 2;
+        if (rawX < 0)
+        {
+            x = (rawX + 3) >> 2;
+        }
+    }
+
+    viewerPos = &mdlGetMatrix(unit->mdl)->pos;
+    z = 0;
+    if (K_Scene_001a0250() != false)
+    {
+        rawZ = (s32)((s32)(viewerPos->z + 400.0f) / 800.0f);
+        z = rawZ >> 2;
+        if (rawZ < 0)
+        {
+            z = (rawZ + 3) >> 2;
+        }
+    }
+
+    i = 0;
+    cell = gFldEventUnitGrid.cells[z][x].units;
+    while ((candidate = cell[i]) != NULL)
+    {
+        if (candidate->genusBase != NULL)
+        {
+            viewerMat = mdlGetMatrix(unit->mdl);
+            if (K_FldEvent_IsPosWithinFov(viewerMat, &mdlGetMatrix(candidate->mdl)->pos, fov) != false)
+            {
+                delta.x = mdlGetMatrix(cell[i]->mdl)->pos.x - mdlGetMatrix(unit->mdl)->pos.x;
+                delta.y = mdlGetMatrix(cell[i]->mdl)->pos.y - mdlGetMatrix(unit->mdl)->pos.y;
+                delta.z = mdlGetMatrix(cell[i]->mdl)->pos.z - mdlGetMatrix(unit->mdl)->pos.z;
+
+                line.start = mdlGetMatrix(unit->mdl)->pos;
+                line.end = mdlGetMatrix(cell[i]->mdl)->pos;
+                line.start.y += 100.0f;
+                line.end.y += 100.0f;
+                if (K_FldFrame_Raycast(line, &hitPoint) == false)
+                {
+                    distance = RwV3dLength(&delta);
+                    if (distance < maxDist && distance < nearest)
+                    {
+                        result = cell[i];
+                        nearest = distance;
+                    }
+                }
+            }
+        }
+        i++;
+    }
+    return result;
+}
+
+// FUN_001c6d70
+FldUnit* func_001c6d70(const FldUnit* unit, f32 maxDist)
+{
+    FldUnit* result;
+    s32 index;
+
+    result = NULL;
+    index = func_001c6dd0(unit, maxDist);
+    if (index > -1)
+    {
+        result = &gFldUnitsPc[index];
+    }
+    return result;
+}
+
+// FUN_001c6dd0
+s32 func_001c6dd0(const FldUnit* unit, f32 maxDist)
+{
+    RwV3d delta;
+    f32 nearest;
+    s32 i;
+    s32 nearestIndex;
+
+    nearest = DAT_007caefc;
+    nearestIndex = -1;
+    for (i = 0; i < FLDUNIT_PC_MAX; i++)
+    {
+        FldUnit* candidate;
+        DatUnitGenusBase** genusBase;
+        Model** candidateModel;
+
+        candidate = &gFldUnitsPc[i];
+        if (unit == candidate)
+        {
+            continue;
+        }
+        genusBase = &candidate->genusBase;
+        if (*genusBase == NULL)
+        {
+            continue;
+        }
+        candidateModel = &candidate->mdl;
+        delta.x = mdlGetMatrix(candidate->mdl)->pos.x -
+                  mdlGetMatrix(unit->mdl)->pos.x;
+        {
+            f32 candidateY;
+
+            candidateY = mdlGetMatrix(*candidateModel)->pos.y;
+            delta.y = candidateY - mdlGetMatrix(unit->mdl)->pos.y;
+        }
+        {
+            f32 candidateZ;
+
+            candidateZ = mdlGetMatrix(*candidateModel)->pos.z;
+            delta.z = candidateZ - mdlGetMatrix(unit->mdl)->pos.z;
+        }
+        if (func_002ff790(*genusBase) == true)
+        {
+            continue;
+        }
+        {
+            f32 distance;
+
+            distance = RwV3dLength(&delta);
+            if (distance < maxDist && distance < nearest)
+            {
+                nearestIndex = i;
+                nearest = distance;
+            }
+        }
+    }
+    return nearestIndex;
+}
+
+/* measured: FUN_001c6f50 edits 24 -> 0 only with opt_propagation off and opt_common_subs off together
+ * (one alone leaves 15 and 18); the sibling func_001c6dd0 is written the same way. */
+#pragma push
+#pragma opt_propagation off
+/* Removing this loses FUN_001C6F50 (MATCH nd0 -> MISMATCH nd160) - measured. */
+#pragma opt_common_subs off
+// FUN_001c6f50
+FldUnit* func_001c6f50(const FldUnit* unit, f32 fov, f32 maxDist)
+{
+    RwV3d delta;
+    f32 nearest;
+    s32 i;
+    FldUnit* result;
+
+    nearest = DAT_007caefc;
+    result = NULL;
+    for (i = 0; i < FLDUNIT_PC_MAX; i++)
+    {
+        FldUnit* candidate;
+        DatUnitGenusBase* genusBase;
+        Model** candidateModel;
+
+        candidate = &gFldUnitsPc[i];
+        if (unit == candidate)
+        {
+            continue;
+        }
+        genusBase = candidate->genusBase;
+        if (genusBase == NULL)
+        {
+            continue;
+        }
+        if (func_002ff790(genusBase) == true)
+        {
+            continue;
+        }
+        candidateModel = &candidate->mdl;
+        if (K_FldEvent_IsPosWithinFov(mdlGetMatrix(unit->mdl), &mdlGetMatrix(*candidateModel)->pos, fov) != true)
+        {
+            continue;
+        }
+        {
+            FldUnit* current;
+            Model** currentModel;
+            f32 candidateX;
+            f32 candidateY;
+            f32 candidateZ;
+            f32 distance;
+
+            current = &gFldUnitsPc[i];
+            currentModel = &current->mdl;
+            candidateX = mdlGetMatrix(current->mdl)->pos.x;
+            delta.x = candidateX - mdlGetMatrix(unit->mdl)->pos.x;
+            candidateY = mdlGetMatrix(*currentModel)->pos.y;
+            delta.y = candidateY - mdlGetMatrix(unit->mdl)->pos.y;
+            candidateZ = mdlGetMatrix(*currentModel)->pos.z;
+            delta.z = candidateZ - mdlGetMatrix(unit->mdl)->pos.z;
+            distance = RwV3dLength(&delta);
+            if (distance < maxDist && distance < nearest)
+            {
+                result = candidate;
+                nearest = distance;
+            }
+        }
+    }
+    return result;
+}
+#pragma pop
+
+// FUN_001c7130
+u32 K_FldEvent_IsUnitWithinDistOfHero(const FldUnit* fldUnit, f32 maxDist)
+{
+    return K_FldEvent_AreUnitsWithinDist(fldUnit, &gFldUnitsPc[FLDUNIT_PC_HERO], maxDist);
+}
+// FUN_001c7160
+u32 K_FldEvent_AreUnitsWithinDist(const FldUnit* fldUnitA, const FldUnit* fldUnitB, f32 maxDist)
+{
+    u32 withinDist;
+
+    withinDist = false;
+    if (fldUnitA->genusBase != NULL && fldUnitB->genusBase != NULL)
+    {
+        withinDist = K_FldEvent_ArePosWithinDist(&mdlGetMatrix(fldUnitA->mdl)->pos,
+                                                 &mdlGetMatrix(fldUnitB->mdl)->pos,
+                                                 maxDist);
+    }
+
+    return withinDist;
+}
+
+// FUN_001c71f0
+u32 K_FldEvent_ArePosWithinDist(const RwV3d* posA, const RwV3d* posB, f32 maxDist)
+{
+    RwV3d diff;
+    u32 withinDist;
+
+    withinDist = false;
+
+    diff.x = posA->x - posB->x;
+    diff.y = posA->y - posB->y;
+    diff.z = posA->z - posB->z;
+
+    if (RwV3dLength(&diff) < maxDist)
+    {
+        withinDist = true;
+    }
+
+    return withinDist;
+}
+
+/* measured: func_001c7270 edits 145 -> 0 with opt_loop_invariants on; the cell terms (z * 784, x * 196) are
+ * hoisted out of the search loop and the final return reuses them.
+ * measured: auto_inline on with inline_max_auto_size(30) lets K_FldEvent_UpdateFldEventTask expand this search (retail
+ * does: the hero, 200 units, the found entry and the loop-exit NULL merged in one register) and keeps this out-of-line
+ * copy for y_misc.c; K_FldEvent_UpdateFldEventTask edits 938 -> 472, inline_max_auto_size(20) keeps the jal. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma auto_inline on
+#pragma inline_max_auto_size(30)
+// FUN_001c7270
+FldObject* func_001c7270(const FldUnit* unit, f32 maxDist)
+{
+    const RwV3d* viewerPos;
+    RwV3d delta;
+    s32 rawX;
+    s32 x;
+    s32 rawZ;
+    s32 z;
+    s32 i;
+
+    viewerPos = &mdlGetMatrix(unit->mdl)->pos;
+    x = 0;
+    if (K_Scene_001a0250() != false)
+    {
+        rawX = (s32)((s32)(viewerPos->x + 400.0f) / 800.0f);
+        x = rawX >> 2;
+        if (rawX < 0)
+        {
+            x = (rawX + 3) >> 2;
+        }
+    }
+
+    viewerPos = &mdlGetMatrix(unit->mdl)->pos;
+    z = 0;
+    if (K_Scene_001a0250() != false)
+    {
+        rawZ = (s32)((s32)(viewerPos->z + 400.0f) / 800.0f);
+        z = rawZ >> 2;
+        if (rawZ < 0)
+        {
+            z = (rawZ + 3) >> 2;
+        }
+    }
+
+    i = 0;
+    while (gFldEventUnitGrid.cells[z][x].entries[i] != NULL)
+    {
+        if (gFldEventUnitGrid.cells[z][x].entries[i]->active != 0)
+        {
+            delta.x = gFldEventUnitGrid.cells[z][x].entries[i]->spawn.vec100.x - mdlGetMatrix(unit->mdl)->pos.x;
+            delta.y = gFldEventUnitGrid.cells[z][x].entries[i]->spawn.vec100.y - mdlGetMatrix(unit->mdl)->pos.y;
+            delta.z = gFldEventUnitGrid.cells[z][x].entries[i]->spawn.vec100.z - mdlGetMatrix(unit->mdl)->pos.z;
+            if (RwV3dLength(&delta) < maxDist)
+            {
+                return gFldEventUnitGrid.cells[z][x].entries[i];
+            }
+        }
+        i++;
+    }
+    return NULL;
+}
+#pragma pop
+
+// FUN_001c74c0
+ResrcModelNpc* K_FldEvent_FindInteractableNpc()
+{
+    ResrcModelNpc* npc;
+    ResrcModelNpc* interactableNpc;
+    RwV3d lookAtPos;
+    RwV3d distDiff;
+    u32 isWithinFov;
+    s32 currAnimId;
+
+    npc = (ResrcModelNpc*)MT_Scene_GetResListHead(RESRC_TYPE_MODELNPC);
+    interactableNpc = NULL;
+    while (npc != NULL)
+    {
+        isWithinFov = K_FldEvent_IsPosWithinFov(mdlGetMatrix(gFldUnitsPc[FLDUNIT_PC_HERO].mdl),
+                                                &mdlGetMatrix(npc->mdl)->pos,
+                                                120.0f);
+        if (isWithinFov == true)
+        {
+            distDiff.x = mdlGetMatrix(npc->mdl)->pos.x - mdlGetMatrix(gFldUnitsPc[FLDUNIT_PC_HERO].mdl)->pos.x;
+            distDiff.y = mdlGetMatrix(npc->mdl)->pos.y - mdlGetMatrix(gFldUnitsPc[FLDUNIT_PC_HERO].mdl)->pos.y;
+            distDiff.z = mdlGetMatrix(npc->mdl)->pos.z - mdlGetMatrix(gFldUnitsPc[FLDUNIT_PC_HERO].mdl)->pos.z;
+
+            if (RwV3dLength(&distDiff) < 200.0f)
+            {
+                lookAtPos = mdlGetMatrix(gFldUnitsPc[FLDUNIT_PC_HERO].mdl)->pos;
+                lookAtPos.y += 140.0f;
+
+                mdlLookAtSetTargetPosXYZ(npc->mdl, &lookAtPos);
+                mdlLookAtSetFlags(npc->mdl, mdlLookAtGetFlags(npc->mdl) | MDLLOOKAT_FLAG_UNK1000);
+
+                if (interactableNpc == NULL)
+                {
+                    interactableNpc = npc;
+                }
+
+                if (gMtScene->fldMajorId == FLD_MAJOR_DORM)
+                {
+                    currAnimId = mdlAnimGetId(npc->mdl, 0);
+                    if (currAnimId >= 4)
+                    {
+                        if (currAnimId % 2 == 0)
+                        {
+                            mdlAnimSet(npc->mdl, 0, currAnimId + 1, 7, MDLANIM_FLAG_LOOP);
+                        }
+                    }
+                }
+            }
+            else
+            {
+                mdlLookAtDisableTarget(npc->mdl);
+
+                if (gMtScene->fldMajorId == FLD_MAJOR_DORM)
+                {
+                    currAnimId = mdlAnimGetId(npc->mdl, 0);
+                    if (currAnimId >= 4)
+                    {
+                        if (currAnimId % 2 == 1)
+                        {
+                            mdlAnimSet(npc->mdl, 0, currAnimId - 1, 7, MDLANIM_FLAG_LOOP);
+                        }
+                    }
+                }
+            }
+        }
+        else
+        {
+            mdlLookAtDisableTarget(npc->mdl);
+
+            if (gMtScene->fldMajorId == FLD_MAJOR_DORM)
+            {
+                currAnimId = mdlAnimGetId(npc->mdl, 0);
+                if (currAnimId >= 4)
+                {
+                    if (currAnimId % 2 == 1)
+                    {
+                        mdlAnimSet(npc->mdl, 0, currAnimId - 1, 7, MDLANIM_FLAG_LOOP);
+                    }
+                }
+            }
+        }
+
+        npc = (ResrcModelNpc*)npc->base.next;
+    }
+
+    return interactableNpc;
+}
+
+extern KwlnTask* func_001d8d80(FldUnit* unit);
+extern u32 func_001d8d50(KwlnTask* task);
+extern FldUnit* func_001d8d60(KwlnTask* task, s32 index);
+
+#pragma push
+#pragma opt_loop_invariants on /* measured: FUN_001c7830 nd 21 -> 0 */
+// FUN_001c7830
+/* Fills the battle start info from the field: the hero, the party members within range, the unit the hero is
+ * fighting and, beyond range, the remaining members with their distance. */
+void func_001c7830(BtlStartInfo* info, FldUnit* leader)
+{
+    s32 i;
+    u32 j;
+    s32 inRange;
+    s32 outOfRange;
+    KwlnTask* encounter;
+    s32 inEncounter;
+    FldUnit* candidate;
+
+    encounter = func_001d8d80(leader);
+    memset(info, 0, sizeof(BtlStartInfo));
+    info->partyUnits[0] = (DatUnitPc*)gFldUnitsPc[0].genusBase;
+    info->enmUnits = (DatUnitEc*)leader->genusBase;
+    inRange = 1;
+    outOfRange = 0;
+    for (i = 1; i < FLDUNIT_PC_MAX; i++)
+    {
+        candidate = &gFldUnitsPc[i];
+        if (candidate->genusBase == NULL)
+        {
+            continue;
+        }
+        inEncounter = 0;
+        if (encounter != NULL)
+        {
+            for (j = 0; j < func_001d8d50(encounter); j++)
+            {
+                if (func_001d8d60(encounter, j) == candidate)
+                {
+                    inEncounter = 1;
+                    break;
+                }
+            }
+        }
+        if (FUN_0043a230(i) != 1 || inEncounter != 0)
+        {
+            RwV3d delta;
+            f32 distance;
+            Model** currentModel;
+            f32 candidateX;
+            f32 candidateY;
+            f32 candidateZ;
+
+            currentModel = &gFldUnitsPc[i].mdl;
+            candidateX = mdlGetMatrix(gFldUnitsPc[i].mdl)->pos.x;
+            delta.x = candidateX - mdlGetMatrix(gFldUnitsPc[0].mdl)->pos.x;
+            candidateY = mdlGetMatrix(*currentModel)->pos.y;
+            delta.y = candidateY - mdlGetMatrix(gFldUnitsPc[0].mdl)->pos.y;
+            candidateZ = mdlGetMatrix(*currentModel)->pos.z;
+            delta.z = candidateZ - mdlGetMatrix(gFldUnitsPc[0].mdl)->pos.z;
+            distance = RwV3dLength(&delta);
+            if (gMtScene->fldMajorId == 0x33 && gMtScene->fldMinorId == 1)
+            {
+                distance = 0.0f;
+            }
+            if (distance < 2000.0f)
+            {
+                ((DatUnitPc*)gFldUnitsPc[i].genusBase)->unk_0a |= 1;
+                info->partyUnits[inRange] = (DatUnitPc*)gFldUnitsPc[i].genusBase;
+                inRange++;
+            }
+            else
+            {
+                ((DatUnitPc*)gFldUnitsPc[i].genusBase)->unk_0a &= ~1;
+                info->extraUnits[outOfRange].genus = gFldUnitsPc[i].genusBase;
+                info->extraUnits[outOfRange].distance = distance;
+                outOfRange++;
+            }
+        }
+    }
+}
+#pragma pop
+
+// FUN_001c7b10
+u32 K_FldEvent_IsUnitHero(const FldUnit* fldUnit)
+{
+    return fldUnit == &gFldUnitsPc[FLDUNIT_PC_HERO];
+}
+
+// FUN_001c7b30. Temp name ? First condition is weird
+u32 K_FldEvent_IsUnitNearFldHit(const FldUnit* unit)
+{
+    u32 isNear;
+    ResrcFldHit* hit;
+    RwV3d unitPos;
+    const RwV3d* tri[3];
+    RwV3d normal;
+    static const RwV3d sFldHitNormal = {0.0f, 1.0f, 0.0f}; // 006836e0
+
+    isNear = false;
+    hit = (ResrcFldHit*)MT_Scene_GetResListHead(RESRC_TYPE_FLDHIT);
+
+    if (!K_Scene_001a0250())
+    {
+        return false;
+    }
+
+    unitPos = mdlGetMatrix(unit->mdl)->pos;
+    while (hit != NULL)
+    {
+        normal = sFldHitNormal;
+
+        tri[0] = &hit->vertices[0];
+        tri[1] = &hit->vertices[1];
+        tri[2] = &hit->vertices[2];
+        if (K_FldFrame_IsPointInTriangle(&unitPos, tri, &normal) == true)
+        {
+            if ((unitPos.y < tri[0]->y + 100.0f) && (unitPos.y > tri[0]->y - 100.0f))
+            {
+                isNear = true;
+                break;
+            }
+        }
+
+        tri[0] = &hit->vertices[1];
+        tri[1] = &hit->vertices[2];
+        tri[2] = &hit->vertices[3];
+        if (K_FldFrame_IsPointInTriangle(&unitPos, tri, &normal) == true)
+        {
+            if ((unitPos.y < tri[0]->y + 100.0f) && (unitPos.y > tri[0]->y - 100.0f))
+            {
+                isNear = true;
+                break;
+            }
+        }
+
+        hit = (ResrcFldHit*)hit->base.next;
+    }  
+
+    return isNear;
+}
+
+// FUN_001c7ce0. Temp name maybe
+u32 K_FldEvent_IsCharNearHeroBeforeBtl(u32 charId)
+{
+    u32 ret;
+    s32 i;
+    FldUnit* currUnit;
+    RwV3d distDiff;
+    u32 isNear;
+    u32 fldMajor;
+
+    ret = false;
+    for (i = 0; i < FLDUNIT_PC_MAX; i++)
+    {
+        currUnit = &gFldUnitsPc[i];
+
+        if (currUnit->genusBase != NULL &&
+           (charId == currUnit->charId))
+        {
+            isNear = false;
+
+            distDiff.x = gFldUnitsPc[FLDUNIT_PC_HERO].matBeforeBtl.pos.x - currUnit->matBeforeBtl.pos.x;
+            distDiff.y = gFldUnitsPc[FLDUNIT_PC_HERO].matBeforeBtl.pos.y - currUnit->matBeforeBtl.pos.y;
+            distDiff.z = gFldUnitsPc[FLDUNIT_PC_HERO].matBeforeBtl.pos.z - currUnit->matBeforeBtl.pos.z;
+
+            if (RwV3dLength(&distDiff) < 1600.0f)
+            {
+                isNear = true;
+            }
+
+            if (isNear == true)
+            {
+                ret = true;
+                break;
+            }
+        }
+    }
+
+    fldMajor = gMtScene->fldMajorId;
+    if (fldMajor == FLD_MAJOR_ADAMAH && gMtScene->fldMinorId == 0x33  ||
+       (fldMajor == FLD_MAJOR_ADAMAH && gMtScene->fldMinorId == 0x34) ||
+       (fldMajor == FLD_MAJOR_ADAMAH && gMtScene->fldMinorId == 0x35) ||
+       (fldMajor == FLD_MAJOR_DUNGEON && gMtScene->fldMinorId == FLD_MINOR_DUNGEON_FIRST_FLOOR))
+    {
+        ret = true;
+    }
+
+    return ret;
+}
+
+// FUN_001c7e70
+u32 func_001c7e70(u16 resourceId, u16 variant)
+{
+    char path[128];
+    void* loaded;
+
+    if ((s32)resourceId == -1)
+    {
+        return false;
+    }
+    if (func_001b0910() == false)
+    {
+        sprintf(path, "field/table/h%03d_%03d.bin", resourceId, variant);
+        if (H_Cdvd_FileExists(path) == 0)
+        {
+            return false;
+        }
+        loaded = H_Cdvd_Request(path, 0);
+        return (u32)loaded;
+    }
+    return true;
+}
+
+// FUN_001C7F20
+u32 func_001c7f20(void* resource)
+{
+    char path[76];
+    void* source;
+    u32 size;
+    s32 fileSize;
+    Field* field;
+    HCdvd* cdvd = (HCdvd*)resource;
+
+    if (cdvd == NULL)
+    {
+        return true;
+    }
+    if (K_Fldrc_GetFldPacCdvd() == NULL)
+    {
+        if (H_Cdvd_IsFileLoaded(cdvd) != false)
+        {
+            func_001c80c0();
+            K_Field_Get()->tableCount = cdvd->fileSize / 0x2c;
+            fileSize = cdvd->fileSize;
+            K_Field_Get()->tableData = RwCalloc(1, fileSize, rwMEMHINTDUR_GLOBAL);
+            field = K_Field_Get();
+            fileSize = cdvd->fileSize;
+            memcpy(field->tableData, cdvd->fileMemory, fileSize);
+            H_Cdvd_Destroy(cdvd);
+            return true;
+        }
+    }
+    else
+    {
+        sprintf(path, "field/pack/h%03d_%03d.bin", gMtScene->fldMajorId, gMtScene->fldMinorId);
+        source = H_Cdvd_CacheFindFile(path, &size);
+        if (source != NULL)
+        {
+            func_001c80c0();
+            K_Field_Get()->tableCount = size / 0x2c;
+            fileSize = size;
+            K_Field_Get()->tableData = RwCalloc(1, fileSize, rwMEMHINTDUR_GLOBAL);
+            field = K_Field_Get();
+            fileSize = size;
+            memcpy(field->tableData, source, fileSize);
+        }
+        return true;
+    }
+    return false;
+}
+
+// FUN_001c80c0
+void func_001c80c0(void)
+{
+    if (K_Field_Get()->tableData != NULL)
+    {
+        K_Field_Get()->tableCount = 0;
+        RwFree(K_Field_Get()->tableData);
+        K_Field_Get()->tableData = NULL;
+    }
+}
+
+/* Index of the 800-unit field cell around a world coordinate (the 400 offset centres it). */
+static inline s32 K_Event_WorldToCell(f32 value)
+{
+    return (400.0f + value) / 800.0f;
+}
+
+/* Places the field unit of every extra party unit that a battle start leaves disabled on the first of five spots around the hero's cell that
+ * no field unit, object or placed teleport marker is within 70 units of. */
+/* measured: func_001c8120 nd 753 -> 0 needs opt_loop_invariants on (retail hoists the unit table base and the spot address out of the scans). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001c8120
+void func_001c8120(BtlStartInfo* startInfo)
+{
+    RwV3d partyDelta;
+    RwV3d enemyDelta;
+    RwV3d objectDelta;
+    RwV3d teleportDelta;
+    RwV3d spots[5];
+    s32 i;
+    s32 k;
+    s32 spot;
+    s32 j;
+    FldUnit* unit;
+    FldUnit* other;
+    FldObject* object;
+    s32 cellX;
+    s32 cellZ;
+
+    if (K_Scene_001a0250() != 0)
+    {
+        cellX = K_Event_WorldToCell(gFldUnitsPc[0].matBeforeBtl.pos.x);
+        cellZ = K_Event_WorldToCell(gFldUnitsPc[0].matBeforeBtl.pos.z);
+        spots[0].x = 800.0f * (f32)cellX;
+        spots[0].y = gFldUnitsPc[0].matBeforeBtl.pos.y;
+        spots[0].z = 800.0f * (f32)cellZ;
+        spots[1].x = 250.0f + spots[0].x;
+        spots[1].y = gFldUnitsPc[0].matBeforeBtl.pos.y;
+        spots[1].z = 250.0f + spots[0].z;
+        spots[2].x = spots[0].x - 250.0f;
+        spots[2].y = gFldUnitsPc[0].matBeforeBtl.pos.y;
+        spots[2].z = spots[0].z - 250.0f;
+        spots[3].x = spots[1].x;
+        spots[3].y = gFldUnitsPc[0].matBeforeBtl.pos.y;
+        spots[3].z = spots[2].z;
+        spots[4].x = spots[2].x;
+        spots[4].y = gFldUnitsPc[0].matBeforeBtl.pos.y;
+        spots[4].z = spots[1].z;
+        for (i = 0; i < 3; i++)
+        {
+            if (startInfo->extraUnits[i].genus != NULL && (((DatUnitPc*)startInfo->extraUnits[i].genus)->unk_0a & 1))
+            {
+                for (k = 1; k < FLDUNIT_PC_MAX; k++)
+                {
+                    unit = &gFldUnitsPc[k];
+                    if (unit->genusBase != NULL && startInfo->extraUnits[i].genus->unit->id == unit->charId)
+                    {
+                        for (spot = 0; spot < 5; spot++)
+                        {
+                            for (j = 0; j < FLDUNIT_PC_MAX; j++)
+                            {
+                                other = &gFldUnitsPc[j];
+                                if (other->genusBase != NULL && k != j)
+                                {
+                                    s32 hit = 0;
+                                    partyDelta.x = spots[spot].x - other->matBeforeBtl.pos.x;
+                                    partyDelta.y = spots[spot].y - other->matBeforeBtl.pos.y;
+                                    partyDelta.z = spots[spot].z - other->matBeforeBtl.pos.z;
+                                    if (RwV3dLength(&partyDelta) < 70.0f)
+                                    {
+                                        hit = 1;
+                                    }
+                                    if (hit == 1)
+                                    {
+                                        break;
+                                    }
+                                }
+                            }
+                            if (j >= FLDUNIT_PC_MAX)
+                            {
+                                for (j = 0; j < FLDUNIT_EC_MAX; j++)
+                                {
+                                    other = &gFldUnitsEc[j];
+                                    if (other->genusBase != NULL)
+                                    {
+                                        s32 hit = 0;
+                                        enemyDelta.x = spots[spot].x - other->matBeforeBtl.pos.x;
+                                        enemyDelta.y = spots[spot].y - other->matBeforeBtl.pos.y;
+                                        enemyDelta.z = spots[spot].z - other->matBeforeBtl.pos.z;
+                                        if (RwV3dLength(&enemyDelta) < 70.0f)
+                                        {
+                                            hit = 1;
+                                        }
+                                        if (hit == 1)
+                                        {
+                                            break;
+                                        }
+                                    }
+                                }
+                                if (j >= FLDUNIT_EC_MAX)
+                                {
+                                    for (j = 0; j < 32; j++)
+                                    {
+                                        object = &gFldObjects[j];
+                                        if (object->active != 0)
+                                        {
+                                            s32 hit = 0;
+                                            objectDelta.x = spots[spot].x - object->spawn.vec100.x;
+                                            objectDelta.y = spots[spot].y - object->spawn.vec100.y;
+                                            objectDelta.z = spots[spot].z - object->spawn.vec100.z;
+                                            if (RwV3dLength(&objectDelta) < 70.0f)
+                                            {
+                                                hit = 1;
+                                            }
+                                            if (hit == 1)
+                                            {
+                                                break;
+                                            }
+                                        }
+                                    }
+                                    if (j >= 32)
+                                    {
+                                        if (gFldDungeonTeleport.state == 1)
+                                        {
+                                            s32 teleportHit = 0;
+                                            teleportDelta.x = spots[spot].x - gFldDungeonTeleport.spawn.vec100.x;
+                                            teleportDelta.y = spots[spot].y - gFldDungeonTeleport.spawn.vec100.y;
+                                            teleportDelta.z = spots[spot].z - gFldDungeonTeleport.spawn.vec100.z;
+                                            if (RwV3dLength(&teleportDelta) < 70.0f)
+                                            {
+                                                teleportHit = 1;
+                                            }
+                                            if (teleportHit == 1)
+                                            {
+                                                continue;
+                                            }
+                                        }
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        K_ASSERT(spot < 5, 0x502);
+                        unit->matBeforeBtl.pos = spots[spot];
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
+#pragma pop
+
+extern u32 gFldEventInputLocked;
+extern s32 D_007CE210;
+extern void* D_007CE23C;
+extern s32 D_007CE238;
+extern s32 D_007CE27C;
+extern u16 D_007E094E __attribute__((section(".bss")));
+extern FldEventWeaponTiming* DAT_007ce294;
+static const RwV3d sFldEventSwingAxis = { 0.0f, 1.0f, 0.0f }; // 00683740
+extern void func_00396f50(s32 arg);
+extern void FUN_003c8f70(void);
+extern void func_003c8f20(void);
+extern void func_001baaa0(KwlnTask* rootTask, u16 majorId, u16 minorId, u16 entry);
+extern s32 func_001bab40(KwlnTask* rootTask);
+extern s32 func_001bab50(KwlnTask* rootTask);
+extern s32 func_001e7200(u16 majorId);
+extern s32 func_001e7290(s32 value, u16 majorId);
+extern u32 func_001c0440(void);
+extern u32 func_001c0740(void);
+extern void func_001c00d0(void);
+extern void func_001c0110(void);
+extern void func_001c07f0(void);
+extern KwlnTask* K_FldDungeon_CreateTransWallCtlTask(KwlnTask* parent, KwlnTask* collisCtlTask);
+extern void func_001c2000(KwlnTask* task, KwlnTask* collisCtlTask);
+extern void func_00195710(KwlnTask* task, s32 flags, s32 value);
+extern KwlnTask* K_FldCamera_CreateFieldCameraControlerTask(KwlnTask* rootTask);
+extern void func_001d8cf0(void);
+extern void func_001ce880(void);
+extern s32 func_001ce960(void);
+extern u32 func_001d00b0(void);
+extern void func_0030c440(void);
+extern void func_001a9330(KwlnTask* task, void* handle, const RwMatrix* matrix);
+extern s32 func_001a93d0(KwlnTask* task, s32 value);
+extern u32 func_001b09b0(void);
+extern void func_001b3c90(void* resource);
+extern s32 func_001b8fd0(void* record, void* heap, s32 size);
+extern void func_003c72d0(void* script);
+extern void func_003c7700(void);
+extern s32 func_003c7850(void);
+extern void FUN_003c7b90(void);
+/* kept old-style: FUN_0042ba30 returns u8 (y_misc.h), but retail does not narrow the result here; the u8 prototype adds an andi at both calls
+   and moves K_FldEvent_UpdateFldEventTask nd 7752 -> 7897 */
+extern s32 func_0042ba30(void);
+extern void func_004c43b0(void);
+extern void Y_TimeLimit_Stop(void);
+extern s32 btlFadeAllowsBattleTransition(void);
+extern void func_001e1300(KwlnTask* task, s32 locked);
+extern u32 K_FldCamera_GetType(KwlnTask* cameraTask);
+extern void K_FldCamera_SetPlayerResrcByTypeid(KwlnTask* cameraTask, u16 resTypeId);
+extern void func_001d8c60(u32 paused);
+extern void func_001d5c10(KwlnTask* cameraTask, u32 type);
+extern void FUN_003952d0(s32 arg0, s32 arg1, s32 arg2);
+extern void func_003b5ab0(void);
+extern void func_001c8120(BtlStartInfo* startInfo);
+extern void func_001dd530(KwlnTask* task, const RwV3d* position);
+/* Whether the hero stands within 200 units of the field model of scene resource 0x2bff. Retail allocates its delta vector
+ * like an inline function's local (after the caller's block locals, before the expanded func_001c7270's), and keeps one result
+ * variable per arm. */
+static inline u32 K_FldEvent_IsPcNearSceneModel(void)
+{
+    u32 near;
+
+    near = 0;
+    if (K_Scene_001a0250() == 0) {
+        near = 0; /* arm kept: retail branches to its own `b` stub at 001C8F5C (one beqz without a body) */
+    } else if (gFldUnitsPc[0].genusBase != NULL) {
+        ResrcModelFld* res = (ResrcModelFld*)MT_Scene_GetRes(0x2bff);
+        RwV3d delta;
+
+        if (res == NULL) {
+            near = 0; /* arm kept: retail's own `b` stub at 001C8F8C */
+        } else {
+            delta.x = mdlGetMatrix(res->mdl)->pos.x - mdlGetMatrix(gFldUnitsPc[0].mdl)->pos.x;
+            delta.y = mdlGetMatrix(res->mdl)->pos.y - mdlGetMatrix(gFldUnitsPc[0].mdl)->pos.y;
+            delta.z = mdlGetMatrix(res->mdl)->pos.z - mdlGetMatrix(gFldUnitsPc[0].mdl)->pos.z;
+            if (RwV3dLength(&delta) < 200.0f) {
+                near = 1;
+            }
+        }
+    }
+    return near;
+}
+
+/* The swing's hit line: from the hero matrix position along the facing, scaled by the weapon reach. Retail allocates the
+ * swing position after the expanded func_001c7270's locals, i.e. as this inline function's local. */
+static inline void K_FldEvent_SwingHitLine(FldEvent* work, const RwMatrix* swingMatrix, RwV3d* hitPos, RwV3d* forward, RwLine* line)
+{
+    RwV3d swingPos = swingMatrix->pos;
+    f32 range;
+
+    *hitPos = swingPos;
+    *forward = swingMatrix->at;
+    RwV3dNormalize(forward, forward);
+    range = work->weaponTiming->hitRange - 50.0f;
+    forward->x *= range;
+    forward->y *= range;
+    forward->z *= range;
+    hitPos->x += forward->x;
+    hitPos->y += forward->y;
+    hitPos->z += forward->z;
+    line->start = swingPos;
+    line->end = *hitPos;
+    line->start.y += 300.0f;
+    line->end.y += 300.0f;
+}
+
+/* Field event task: the state machine behind walking around a field (idle checks, field hits, object/npc scripts, the
+ * attack swing, the battle start and the return to the field, the camp menu and the time limit). 'work->eventType' is the
+ * state; every state ends by falling out of the switch to the prompt marker update. Retail expands func_001c7270 (the
+ * nearest collision object around the hero) in place, see the pragmas on that function. */
+/* measured: K_FldEvent_UpdateFldEventTask edits 899 -> 472 with opt_loop_invariants on (retail hoists the grid-cell terms
+ * of the expanded object search and the table offsets out of the loops); opt_lifetimes on 86 -> 56 together with one counter for
+ * both required-flag loops (retail colours the second loop's live range after the hoisted table offset). */
+/* The direct jumps of case 1 (a reviewed exception to the one-label rule, config/goto_allowlist.txt). b210 chains a
+ * branch to an unconditional branch and never threads a jump through a test: a constant assigned in an arm and tested
+ * at the join stays a store plus a test, an inline's `return 1` is materialised and tested at the call, and a break
+ * followed by a re-test lands on a recomputed compare (tools/jump_thread_lab.py, matching-levers D.12; retail's own
+ * K_FldEvent_IsPcNearSceneModel arms branch to the `near == 1` test, 0x001C8F64 -> 0x001C9048). So a branch that
+ * retail takes from inside one region straight into another is a jump of the source, and this function has two such
+ * targets:
+ *  - the attack test at 0x001C8DB4, `andi; beqz L; lw target; bnez 0x001CA5A8; addiu s7,1; L:`: one pad test, the
+ *    store after the target test, and no test where the event checks begin. A press with a target in reach goes
+ *    straight into the swing (label `swing`);
+ *  - the required-flag loop at 0x001C9DC4: its body leaves through `beqz` 0x001C9DD8 -> 0x001CA404, and after the back
+ *    edge (0x001C9DE8) retail tests the loop condition a second time with a `bnez` that is never taken (0x001C9DF0 ->
+ *    0x001CA404); the area test leaves the same way (0x001CA0A4). 0x001CA404 is the nearby-unit check (label
+ *    `noFldHit`, the shared exit of the three guards).
+ * No structured form produces either: no backward branch encloses the sites (the six back edges of case 1 are its inner
+ * loops), the state switch's table has no entry at the swing, and an inline with early returns cannot own either region,
+ * because the handled exits inside both are literal branches to the end of the switch (0x001CD48C; an inline would need
+ * a result test retail does not have) and fldHit/flagIds/areaCenter are the caller's first frame slots
+ * (0x35C/0x350/0x340). The measured alternatives are on each jump's line. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_001c8620
+void* K_FldEvent_UpdateFldEventTask(KwlnTask* fldEventTask)
+{
+    s32 modelReady;
+    void* hitHandle;
+    void* effectHandle;
+    s32 blend;
+    s32 flagIds[3];
+    FldObject* object;
+    s32 i;
+    RwV3d areaCenter;
+    u32 hitIndex;
+    FldUnit* unit;
+    FldUnit* partyUnit;
+    u32 frame;
+    RwV3d hitEffectPos;
+    HCdvd* cdvd;
+    RwV3d battleEffectPos;
+    ResrcFldHit* fldHit;
+    RwV3d swingAxis;
+    s32 majorId;
+    s32 talkKind;
+    RwV3d swingAt;
+    u32 flagCount;
+    RwV3d retreat;
+    u16 hitId;
+    s8 kind;
+    u32 npcAnim;
+    u32 k;
+    u32 weaponType;
+    RwV3d hitPos;
+    Model* npcMdl;
+    ResrcNpcTalkB* talkB;
+    ResrcNpcTalkA* talkA;
+    s32 attackPending;
+    s32 talkAnim;
+    s32 battleResult;
+    RwV3d forward;
+    s32 mapMajor;
+    RwV3d hitGround;
+    u32 flagIndex;
+    s32* requiredFlags;
+    RwV3d killEffectPos;
+    RwMatrix* heroMatrix;
+    BtlEncountTable* encount;
+    DatUnitGenusBase* genus;
+    s32 equipmentId;
+    u16 minorId;
+    s32 scriptIndex;
+    RwMatrix effectMatrix;
+    s32 anim;
+    FldEvent* work;
+    RwMatrix weaponMatrix;
+    RwMatrix swingMatrix;
+    RwLine hitLine;
+    FldCameraRuntimeCmr cameraState;
+    ResrcModelNpc* npc;
+    char path[0x80];
+
+    work = (FldEvent*)fldEventTask->workData;
+    attackPending = 0;
+    K_FldEvent_001cd650(K_Field_Get()->eventTask, gFldEventInputLocked);
+    if (work->eventType > 0 && work->battleTask == NULL && FUN_0045af40() == 0 && work->unk_10 == 0) {
+        func_00109f60(3, 0);
+        FUN_003952d0(0, 0x87, 3);
+        H_Fade_FadeOut();
+        H_Fade_SetDuration(0x5a);
+        H_Fade_SetType(6);
+        H_Snd_StopBgmFade(0x5a);
+        func_00396f50(0);
+        FUN_003c8f70();
+        func_003c8f20();
+        if (work->objScrTask != NULL) {
+            kwlnTaskDestroyWithHierarchy(work->objScrTask);
+        }
+        datSetFlag(0x141d, 1);
+        work->eventType = 0x1d;
+        work->unk_10 = 1;
+    }
+    if (work->unk_f8 == 0) {
+        FUN_004533e0(0);
+        work->unk_f8 = -1;
+    } else if (work->unk_f8 > 0) {
+        work->unk_f8 = work->unk_f8 - 1;
+    }
+    if (work->unk_fc > 0) {
+        work->unk_fc = work->unk_fc - 1;
+    }
+    switch (work->eventType) {
+    case 0:
+        work->heroRes = (ResrcModelChar*)MT_Scene_GetRes(0x400);
+        work->eventType = work->eventType + 1;
+        break;
+    case 1:
+        if (work->inputLocked != 1 && work->interactionLocked != 1) {
+            func_001cd790(work->drawCmdTask, 0);
+            work->promptShown = 0;
+            if (FUN_00453460() > -1) {
+                work->target = &gFldUnitsEc[FUN_00453460()];
+                if (func_002ff790(work->target->genusBase) != 1) {
+                    func_001c7830(&work->startInfo, work->target);
+                    work->startInfo.openingFlags |= 1;
+                    work->startInfo.openingFlags |= 2;
+                    encount = work->target->encount;
+                    if (encount->fldMajorId != 0 || encount->fldMinorId != 0) {
+                        work->startInfo.fldMajorId = encount->fldMajorId;
+                        work->startInfo.fldMinorId = encount->fldMinorId;
+                    } else {
+                        work->startInfo.fldMajorId = gMtScene->fldMajorId + 0xc8;
+                        work->startInfo.fldMinorId = 1;
+                    }
+                    func_001e1300(K_Field_Get()->playerPadTask, 1);
+                    func_001d37f0(K_Field_Get()->reaperTask, 1);
+                    FUN_004532d0(1);
+                    FUN_004350e0(0, 1);
+                    func_001da000(K_Field_Get()->unk_20, 1);
+                    mdlAnimSet(work->target->mdl, 0, 3, 0, 0);
+                    work->eventType = 4;
+                }
+            } else if ((D_007E094E & 0x80) && func_001c6080() == 1) {
+                sdkSndStartStream(0, 0, 0, 0);
+                work->objScrTask = scrCreateTaskFromHeader(0xa, gFldScrMemory, 2);
+                func_0035c1a0(work->objScrTask, 0);
+                func_001e1300(K_Field_Get()->playerPadTask, 1);
+                func_001d8c60(1);
+                func_001da000(K_Field_Get()->unk_20, 1);
+                func_001d37f0(K_Field_Get()->reaperTask, 1);
+                FUN_004532d0(1);
+                FUN_004350e0(0, 1);
+                if (K_Field_Get()->mapTask != NULL) {
+                    FUN_00429e80(K_Field_Get()->mapTask, 0);
+                }
+                if (K_Field_Get()->unk_28 != NULL) {
+                    func_0018c0c0(K_Field_Get()->unk_28, 0);
+                }
+                if (K_Field_Get()->footstepOwner != NULL) {
+                    func_0018eb30(K_Field_Get()->footstepOwner, 0);
+                }
+                work->eventType = 2;
+            } else if (datGetFlag(0x171) == 0 && (D_007E094E & 0x10)) {
+                if (K_Field_Get()->playerPadTask != NULL) {
+                    kwlnTaskDestroyWithHierarchy(K_Field_Get()->playerPadTask);
+                    K_Field_Get()->playerPadTask = NULL;
+                }
+                if (K_Field_Get()->mapTask != NULL) {
+                    kwlnTaskDestroyWithHierarchy(K_Field_Get()->mapTask);
+                    K_Field_Get()->mapTask = NULL;
+                }
+                if (K_Field_Get()->unk_28 != NULL) {
+                    kwlnTaskDestroyWithHierarchy(K_Field_Get()->unk_28);
+                    K_Field_Get()->unk_28 = NULL;
+                }
+                if (K_Field_Get()->footstepOwner != NULL) {
+                    func_0018eb30(K_Field_Get()->footstepOwner, 0);
+                }
+                func_001d1860(1);
+                func_001d1910();
+                func_001d1b60();
+                func_001d37f0(K_Field_Get()->reaperTask, 1);
+                FUN_004532d0(1);
+                FUN_004350e0(0, 1);
+                func_001da000(K_Field_Get()->unk_20, 1);
+                FUN_0045a430(1);
+                FUN_0045af70(1);
+                func_001d4180();
+                if (K_Field_Get()->battleEffectTasks[3] != NULL) {
+                    func_001a9470(K_Field_Get()->battleEffectTasks[3]);
+                }
+                FUN_003c8f70();
+                func_003c8f20();
+                if (K_Field_Get()->unk_10d4[0] != NULL) {
+                    s32 taskIndex;
+                    s32 subIndex;
+
+                    for (taskIndex = 0; taskIndex < 4; taskIndex++) {
+                        kwlnTaskDestroyWithHierarchy(K_Field_Get()->unk_10d4[taskIndex]);
+                        K_Field_Get()->unk_10d4[taskIndex] = NULL;
+                    }
+                    for (subIndex = 0; subIndex < 0x18; subIndex++) {
+                        if (K_Field_Get()->unk_10e4[subIndex] != NULL) {
+                            kwlnTaskDestroyWithHierarchy(K_Field_Get()->unk_10e4[subIndex]);
+                            K_Field_Get()->unk_10e4[subIndex] = NULL;
+                        }
+                    }
+                }
+                work->eventType = 0x17;
+            } else {
+                work->weaponType = datCalcGetHeldWeaponType(gFldUnitsPc[0].genusBase->unit) & 0xff;
+                work->weaponTiming = &DAT_007ce294[work->weaponType];
+                work->target = func_001c6a20(&gFldUnitsPc[0], work->weaponTiming->hitRange, 180.0f);
+                if (D_007E094E & 0x40) {
+                    if (work->target != NULL) {
+                        goto swing; /* direct jump: retail 0x001C8DCC -> 0x001CA5A8 (into the swing); b210 does not thread (tools/jump_thread_lab.py); structured forms measured: the || block with a second pad test 17 edits, a state value 648, a flag set per arm 22, an inline predicate 20 */
+                    }
+                    attackPending = 1;
+                }
+                if (K_FldEvent_IsUnitNearFldHit(&gFldUnitsPc[0]) == 1) {
+                    if (work->target == NULL) {
+                        work->promptShown = 1;
+                    }
+                    if (D_007E094E & 0x40) {
+                        work->objScrTask = scrCreateTaskFromScriptMemory(0xa, K_FldDungeon_GetScrMemory(), K_FldDungeon_GetScrSize(), 0);
+                        func_001e1300(K_Field_Get()->playerPadTask, 1);
+                        func_001d8c60(1);
+                        func_001da000(K_Field_Get()->unk_20, 1);
+                        func_001d37f0(K_Field_Get()->reaperTask, 1);
+                        FUN_004532d0(1);
+                        FUN_004350e0(0, 1);
+                        if (K_Field_Get()->mapTask != NULL) {
+                            FUN_00429e80(K_Field_Get()->mapTask, 0);
+                        }
+                        if (K_Field_Get()->unk_28 != NULL) {
+                            func_0018c0c0(K_Field_Get()->unk_28, 0);
+                        }
+                        if (K_Field_Get()->footstepOwner != NULL) {
+                            func_0018eb30(K_Field_Get()->footstepOwner, 0);
+                        }
+                        work->promptShown = 0;
+                        work->eventType = 2;
+                    }
+                    break;
+                }
+                if (K_FldEvent_IsPcNearSceneModel() == 1) {
+                    if (work->target == NULL) {
+                        work->promptShown = 1;
+                    }
+                    if (D_007E094E & 0x40) {
+                        work->objScrTask = scrCreateTaskFromScriptMemory(0xa, K_FldDungeon_GetScrMemory(), K_FldDungeon_GetScrSize(), 1);
+                        func_001e1300(K_Field_Get()->playerPadTask, 1);
+                        func_001d8c60(1);
+                        func_001da000(K_Field_Get()->unk_20, 1);
+                        func_001d37f0(K_Field_Get()->reaperTask, 1);
+                        FUN_004532d0(1);
+                        FUN_004350e0(0, 1);
+                        if (K_Field_Get()->mapTask != NULL) {
+                            FUN_00429e80(K_Field_Get()->mapTask, 0);
+                        }
+                        if (K_Field_Get()->unk_28 != NULL) {
+                            func_0018c0c0(K_Field_Get()->unk_28, 0);
+                        }
+                        if (K_Field_Get()->footstepOwner != NULL) {
+                            func_0018eb30(K_Field_Get()->footstepOwner, 0);
+                        }
+                        work->promptShown = 0;
+                        work->eventType = 2;
+                    }
+                    break;
+                }
+                object = func_001c7270(&gFldUnitsPc[0], 200.0f);
+                gFldScriptObject = object;
+                if (object != NULL) {
+                    if (object->triggered == 0) {
+                        if (work->target == NULL) {
+                            work->promptShown = 1;
+                        }
+                        if (D_007E094E & 0x40) {
+                            object->triggered = 1;
+                            work->objScrTask = scrCreateTaskFromScriptMemory(0xa, gFldScrMemory, gFldScrSize, 0);
+                            func_001e1300(K_Field_Get()->playerPadTask, 1);
+                            func_001d8c60(1);
+                            func_001da000(K_Field_Get()->unk_20, 1);
+                            func_001d37f0(K_Field_Get()->reaperTask, 1);
+                            FUN_004532d0(1);
+                            FUN_004350e0(0, 1);
+                            if (K_Field_Get()->mapTask != NULL) {
+                                FUN_00429e80(K_Field_Get()->mapTask, 0);
+                            }
+                            if (K_Field_Get()->unk_28 != NULL) {
+                                func_0018c0c0(K_Field_Get()->unk_28, 0);
+                            }
+                            if (K_Field_Get()->footstepOwner != NULL) {
+                                func_0018eb30(K_Field_Get()->footstepOwner, 0);
+                            }
+                            work->promptShown = 0;
+                            work->eventType = 2;
+                        }
+                    }
+                    break;
+                }
+                npc = K_FldEvent_FindInteractableNpc();
+                work->interactableNpc = npc;
+                if (npc != NULL && npc->talkKind != 0) {
+                    work->promptShown = 1;
+                    if ((D_007E094E & 0x40) && work->unk_fc == 0) {
+                        work->promptShown = 0;
+                        talkKind = work->interactableNpc->talkKind;
+                        if (talkKind == 1) {
+                            talkA = work->interactableNpc->talkA;
+                            if (talkA->msgId != -1) {
+                                func_003c72d0(K_Field_Get()->nmScript);
+                                FUN_003c7430(work->interactableNpc->talkA->msgId);
+                                func_001e1300(K_Field_Get()->playerPadTask, 1);
+                                func_001da000(K_Field_Get()->unk_20, 1);
+                                work->npcAnimId = mdlAnimGetId(work->interactableNpc->mdl, 0);
+                                mapMajor = gMtScene->fldMajorId;
+                                if ((mapMajor != 7 && mapMajor != 4) || (mapMajor == 7 && work->npcAnimId < 4) ||
+                                    (mapMajor == 4 && work->npcAnimId < 4)) {
+                                    npcAnim = work->npcAnimId;
+                                    if (mapMajor == 7 || mapMajor == 4) {
+                                        talkAnim = npcAnim + 1;
+                                    } else if (npcAnim == 0) {
+                                        talkAnim = 3;
+                                    } else {
+                                        talkAnim = npcAnim + 1;
+                                    }
+                                    mdlAnimSet(work->interactableNpc->mdl, 0, talkAnim, 7, 0);
+                                } else {
+                                    mdlLookAtSetFlags(work->interactableNpc->mdl, mdlLookAtGetFlags(work->interactableNpc->mdl) & ~0x800);
+                                }
+                                if (K_Field_Get()->mapTask != NULL) {
+                                    FUN_00429e80(K_Field_Get()->mapTask, 0);
+                                }
+                                if (K_Field_Get()->unk_28 != NULL) {
+                                    func_0018c0c0(K_Field_Get()->unk_28, 0);
+                                }
+                                if (K_Field_Get()->footstepOwner != NULL) {
+                                    func_0018eb30(K_Field_Get()->footstepOwner, 0);
+                                }
+                                work->eventType = 0x15;
+                            } else {
+                                scriptIndex = talkA->scriptIndex;
+                                if (scriptIndex != -1) {
+                                    work->objScrTask = scrCreateTaskFromScriptMemory(0xa, K_Field_Get()->nsScript, K_Field_Get()->nsScriptSize, scriptIndex);
+                                    func_001e1300(K_Field_Get()->playerPadTask, 1);
+                                    func_001da000(K_Field_Get()->unk_20, 1);
+                                    work->npcAnimId = mdlAnimGetId(work->interactableNpc->mdl, 0);
+                                    mapMajor = gMtScene->fldMajorId;
+                                    if ((mapMajor != 7 && mapMajor != 4) || (mapMajor == 7 && work->npcAnimId < 4) ||
+                                        (mapMajor == 4 && work->npcAnimId < 4)) {
+                                        npcAnim = work->npcAnimId;
+                                        if (mapMajor == 7 || mapMajor == 4) {
+                                            talkAnim = npcAnim + 1;
+                                        } else if (npcAnim == 0) {
+                                            talkAnim = 3;
+                                        } else {
+                                            talkAnim = npcAnim + 1;
+                                        }
+                                        mdlAnimSet(work->interactableNpc->mdl, 0, talkAnim, 7, 0);
+                                    } else {
+                                        mdlLookAtSetFlags(work->interactableNpc->mdl, mdlLookAtGetFlags(work->interactableNpc->mdl) & ~0x800);
+                                    }
+                                    if (K_Field_Get()->mapTask != NULL) {
+                                        FUN_00429e80(K_Field_Get()->mapTask, 0);
+                                    }
+                                    if (K_Field_Get()->unk_28 != NULL) {
+                                        func_0018c0c0(K_Field_Get()->unk_28, 0);
+                                    }
+                                    if (K_Field_Get()->footstepOwner != NULL) {
+                                        func_0018eb30(K_Field_Get()->footstepOwner, 0);
+                                    }
+                                    work->eventType = 0x16;
+                                }
+                            }
+                        } else if (talkKind == 2) {
+                            talkB = work->interactableNpc->talkB;
+                            if (talkB->msgId != -1) {
+                                func_003c72d0(work->interactableNpc->heap208);
+                                npc = work->interactableNpc;
+                                FUN_003c7430(func_001b8fd0(npc->talkB, npc->heap200, npc->heap200Size));
+                                func_001e1300(K_Field_Get()->playerPadTask, 1);
+                                func_001da000(K_Field_Get()->unk_20, 1);
+                                anim = mdlAnimGetId(work->interactableNpc->mdl, 0);
+                                work->npcAnimId = anim;
+                                mapMajor = gMtScene->fldMajorId;
+                                if (mapMajor == 7 || mapMajor == 4) {
+                                    talkAnim = anim + 1;
+                                } else if (anim == 0) {
+                                    talkAnim = 3;
+                                } else {
+                                    talkAnim = anim + 1;
+                                }
+                                mdlAnimSet(work->interactableNpc->mdl, 0, talkAnim, 7, 0);
+                                if (work->interactableNpc->unkTask != NULL) {
+                                    func_001dd5e0(work->interactableNpc->unkTask, 0);
+                                }
+                                if (K_Field_Get()->mapTask != NULL) {
+                                    FUN_00429e80(K_Field_Get()->mapTask, 0);
+                                }
+                                if (K_Field_Get()->unk_28 != NULL) {
+                                    func_0018c0c0(K_Field_Get()->unk_28, 0);
+                                }
+                                if (K_Field_Get()->footstepOwner != NULL) {
+                                    func_0018eb30(K_Field_Get()->footstepOwner, 0);
+                                }
+                                work->eventType = 0x15;
+                            } else {
+                                scriptIndex = talkB->scriptIndex;
+                                if (scriptIndex != -1) {
+                                    work->objScrTask = scrCreateTaskFromScriptMemory(0xa, D_007CE23C, D_007CE238, scriptIndex);
+                                    func_001e1300(K_Field_Get()->playerPadTask, 1);
+                                    func_001da000(K_Field_Get()->unk_20, 1);
+                                    anim = mdlAnimGetId(work->interactableNpc->mdl, 0);
+                                    work->npcAnimId = anim;
+                                    mapMajor = gMtScene->fldMajorId;
+                                    if (mapMajor == 7 || mapMajor == 4) {
+                                        talkAnim = anim + 1;
+                                    } else if (anim == 0) {
+                                        talkAnim = 3;
+                                    } else {
+                                        talkAnim = anim + 1;
+                                    }
+                                    mdlAnimSet(work->interactableNpc->mdl, 0, talkAnim, 7, 0);
+                                    if (work->interactableNpc->unkTask != NULL) {
+                                        func_001dd5e0(work->interactableNpc->unkTask, 0);
+                                    }
+                                    if (K_Field_Get()->mapTask != NULL) {
+                                        FUN_00429e80(K_Field_Get()->mapTask, 0);
+                                    }
+                                    if (K_Field_Get()->unk_28 != NULL) {
+                                        func_0018c0c0(K_Field_Get()->unk_28, 0);
+                                    }
+                                    if (K_Field_Get()->footstepOwner != NULL) {
+                                        func_0018eb30(K_Field_Get()->footstepOwner, 0);
+                                    }
+                                    work->eventType = 0x16;
+                                }
+                            }
+                        }
+                        break;
+                    }
+                }
+                hitId = K_FldEvent_FindFldHitAt(&mdlGetMatrix(work->heroRes->mdl)->pos, &fldHit);
+                if (hitId != 0xffff) {
+                    hitIndex = hitId & 0x3ff;
+                    if (hitIndex >= (u32)K_Field_Get()->tableCount) {
+                        K_Assert("k_event.c", 0x756);
+                    }
+                    requiredFlags = K_Field_Get()->tableData[hitIndex].requiredFlags;
+                    for (flagIndex = 0, flagCount = 0; flagIndex < 3; flagIndex++, requiredFlags++) {
+                        if (*requiredFlags != -1) {
+                            flagIds[flagCount] = *requiredFlags;
+                            flagCount++;
+                        }
+                    }
+                    for (flagIndex = 0; flagIndex < flagCount; flagIndex++) {
+                        if (datGetFlag(flagIds[flagIndex]) == 0) {
+                            goto noFldHit; /* shared exit: the nearby-unit check; direct jump: retail 0x001C9DD8 -> 0x001CA404; b210 does not thread (tools/jump_thread_lab.py); structured forms measured: a break 27 edits (it lands on a recomputed sltu) */
+                        }
+                    }
+                    if (flagIndex < flagCount) {
+                        goto noFldHit; /* shared exit: the nearby-unit check; direct jump: retail 0x001C9DF0 -> 0x001CA404, a second bnez on the loop test that is never taken; measured: without this re-test 28 edits (two instructions short), with != 1 (bne) */
+                    }
+                    if (K_Field_Get()->tableData[hitIndex].bgmId != 0) {
+                        if (work->bgmId != K_Field_Get()->tableData[hitIndex].bgmId) {
+                            work->bgmId = K_Field_Get()->tableData[hitIndex].bgmId;
+                            func_001ddca0(work->bgmId);
+                        }
+                    }
+                    if (K_Field_Get()->tableData[hitIndex].mode == 1) {
+                        switch (K_Field_Get()->tableData[hitIndex].areaPoint) {
+                        case 0:
+                            areaCenter = fldHit->center;
+                            break;
+                        case 1:
+                            areaCenter.x = fldHit->vertices[0].x + fldHit->vertices[1].x;
+                            areaCenter.y = fldHit->vertices[0].y + fldHit->vertices[1].y;
+                            areaCenter.z = fldHit->vertices[0].z + fldHit->vertices[1].z;
+                            areaCenter.x = areaCenter.x / 2.0f;
+                            areaCenter.y = areaCenter.y / 2.0f;
+                            areaCenter.z = areaCenter.z / 2.0f;
+                            break;
+                        case 2:
+                            areaCenter.x = fldHit->vertices[0].x + fldHit->vertices[2].x;
+                            areaCenter.y = fldHit->vertices[0].y + fldHit->vertices[2].y;
+                            areaCenter.z = fldHit->vertices[0].z + fldHit->vertices[2].z;
+                            areaCenter.x = areaCenter.x / 2.0f;
+                            areaCenter.y = areaCenter.y / 2.0f;
+                            areaCenter.z = areaCenter.z / 2.0f;
+                            break;
+                        case 3:
+                            areaCenter.x = fldHit->vertices[2].x + fldHit->vertices[3].x;
+                            areaCenter.y = fldHit->vertices[2].y + fldHit->vertices[3].y;
+                            areaCenter.z = fldHit->vertices[2].z + fldHit->vertices[3].z;
+                            areaCenter.x = areaCenter.x / 2.0f;
+                            areaCenter.y = areaCenter.y / 2.0f;
+                            areaCenter.z = areaCenter.z / 2.0f;
+                            break;
+                        case 4:
+                            areaCenter.x = fldHit->vertices[1].x + fldHit->vertices[3].x;
+                            areaCenter.y = fldHit->vertices[1].y + fldHit->vertices[3].y;
+                            areaCenter.z = fldHit->vertices[1].z + fldHit->vertices[3].z;
+                            areaCenter.x = areaCenter.x / 2.0f;
+                            areaCenter.y = areaCenter.y / 2.0f;
+                            areaCenter.z = areaCenter.z / 2.0f;
+                            break;
+                        }
+                        if (K_FldEvent_IsPosWithinFov(mdlGetMatrix(gFldUnitsPc[0].mdl), &areaCenter, 120.0f) == 0) {
+                            goto noFldHit; /* shared exit: the nearby-unit check; direct jump: retail 0x001CA0A4 -> 0x001CA404; b210 does not thread (tools/jump_thread_lab.py); structured forms measured: a visibility flag tested after the block 34 edits */
+                        }
+                    }
+                    if (K_Field_Get()->tableData[hitIndex].showPrompt != 0) {
+                        work->promptShown = 1;
+                    }
+                    if (K_Field_Get()->tableData[hitIndex].scriptIndex == 0xffff) {
+                        if (K_Field_Get()->tableData[hitIndex].showPrompt == 0 || (D_007E094E & 0x40)) {
+                            work->fldHitModel = NULL;
+                            if (K_Field_Get()->tableData[hitIndex].npcResId != 0) {
+                                work->fldHitModel = (ResrcModelFld*)MT_Scene_GetResListHead(0xa);
+                                while (work->fldHitModel != NULL) {
+                                    if (work->fldHitModel->base.resTypeId == K_Field_Get()->tableData[hitIndex].npcResId) {
+                                        break;
+                                    }
+                                    work->fldHitModel = (ResrcModelFld*)work->fldHitModel->base.next;
+                                }
+                                if (work->fldHitModel != NULL) {
+                                    mdlAnimSetSpeed(work->fldHitModel->mdl, 0, 1.0f);
+                                    mdlAnimSet(work->fldHitModel->mdl, 0, K_Field_Get()->tableData[hitIndex].npcAnimId, 0, 0);
+                                }
+                            } else {
+                                work->fldHitModel = NULL;
+                            }
+                            if (K_Field_Get()->tableData[hitIndex].soundId != -1) {
+                                sdkSndStartStream(0, 6, 2, (s16)K_Field_Get()->tableData[hitIndex].soundId);
+                            }
+                            work->promptShown = 0;
+                            work->fldHitId = hitId;
+                            work->eventType = 3;
+                            func_001e1300(K_Field_Get()->playerPadTask, 1);
+                        }
+                    } else if (K_Field_Get()->tableData[hitIndex].showPrompt == 0 || (D_007E094E & 0x40)) {
+                        work->objScrTask = scrCreateTaskFromScriptMemory(0xa, K_Field_Get()->fieldBuffer, K_Field_Get()->fieldBufferSize, K_Field_Get()->tableData[hitIndex].scriptIndex);
+                        func_001d8c60(1);
+                        func_001da000(K_Field_Get()->unk_20, 1);
+                        func_001e1300(K_Field_Get()->playerPadTask, 1);
+                        func_001d37f0(K_Field_Get()->reaperTask, 1);
+                        FUN_004532d0(1);
+                        FUN_004350e0(0, 1);
+                        if (K_Field_Get()->mapTask != NULL) {
+                            FUN_00429e80(K_Field_Get()->mapTask, 0);
+                        }
+                        if (K_Field_Get()->unk_28 != NULL) {
+                            func_0018c0c0(K_Field_Get()->unk_28, 0);
+                        }
+                        if (K_Field_Get()->footstepOwner != NULL) {
+                            func_0018eb30(K_Field_Get()->footstepOwner, 0);
+                        }
+                        FUN_00458890();
+                        work->promptShown = 0;
+                        work->eventType = 2;
+                    }
+                    break;
+                } else if (work->bgmId != 0) {
+                    work->bgmId = 0;
+                    func_001ddca0(-1);
+                }
+noFldHit:
+                partyUnit = func_001c6f50(&gFldUnitsPc[0], 90.0f, 200.0f);
+                if (partyUnit != NULL && FUN_004353f0(partyUnit) == 1) {
+                    if (work->target == NULL) {
+                        work->promptShown = 1;
+                    }
+                    if (D_007E094E & 0x40) {
+                        work->objScrTask = scrCreateTaskFromHeader(0xa, partyUnit->unk_1b4, 9);
+                        func_001e1300(K_Field_Get()->playerPadTask, 1);
+                        func_001d8c60(1);
+                        func_001da000(K_Field_Get()->unk_20, 1);
+                        func_001d37f0(K_Field_Get()->reaperTask, 1);
+                        FUN_004532d0(1);
+                        FUN_004350e0(0, 1);
+                        if (K_Field_Get()->mapTask != NULL) {
+                            FUN_00429e80(K_Field_Get()->mapTask, 0);
+                        }
+                        if (K_Field_Get()->unk_28 != NULL) {
+                            func_0018c0c0(K_Field_Get()->unk_28, 0);
+                        }
+                        if (K_Field_Get()->footstepOwner != NULL) {
+                            func_0018eb30(K_Field_Get()->footstepOwner, 0);
+                        }
+                        FUN_00458890();
+                        work->promptShown = 0;
+                        work->eventType = 2;
+                        break;
+                    }
+                }
+                if (attackPending != 1) {
+                    break;
+                }
+swing:
+                if (func_001a01c0() != 0 &&
+                    (gMtScene->fldMajorId != 0x20 || gMtScene->fldMinorId != 2) &&
+                    (gMtScene->fldMajorId != 0x23 || gMtScene->fldMinorId != 1) &&
+                    (gMtScene->fldMajorId != 0x25 || gMtScene->fldMinorId != 1) &&
+                    gMtScene->fldMajorId != 0x21) {
+                    func_001e1300(K_Field_Get()->playerPadTask, 1);
+                    if (datGetScenarioMode() == 1) {
+                        mdlAnimSetSpeed(gFldUnitsPc[0].mdl, 0, 2.0f);
+                        work->unk_e8 = 0;
+                    }
+                    mdlAnimSet(gFldUnitsPc[0].mdl, 0, 4, 0, 0x20);
+                    work->weaponType = datCalcGetHeldWeaponType(gFldUnitsPc[0].genusBase->unit) & 0xff;
+                    work->weaponTiming = &DAT_007ce294[work->weaponType];
+                    mdlAnim00318770(gFldUnitsPc[0].mdl, 0, work->weaponTiming->startFrame);
+                    switch (work->weaponType) {
+                    case 0:
+                        sdkSndStartStream(1, 8, 1, 0x44);
+                        break;
+                    case 1:
+                        sdkSndStartStream(1, 8, 1, 0x45);
+                        break;
+                    case 2:
+                        sdkSndStartStream(1, 8, 1, 0x46);
+                        break;
+                    case 3:
+                        sdkSndStartStream(1, 8, 1, 0x47);
+                        break;
+                    case 4:
+                        sdkSndStartStream(1, 8, 1, 0x48);
+                        break;
+                    case 5:
+                    case 6:
+                        sdkSndStartStream(1, 8, 1, 0x49);
+                        break;
+                    case 7:
+                        sdkSndStartStream(1, 8, 4, 0xa);
+                        break;
+                    }
+                    work->retreatFrames = work->weaponTiming->retreatEnd - work->weaponTiming->startFrame;
+                    if (work->retreatFrames != 0) {
+                        work->retreatStep = work->weaponTiming->distance / (f32)work->retreatFrames;
+                    } else {
+                        work->retreatStep = 0.0f;
+                    }
+                    work->lungeFrames = work->weaponTiming->endFrame - work->weaponTiming->lungeStart;
+                    if (work->lungeFrames != 0) {
+                        work->lungeStep = work->weaponTiming->distance / (f32)work->lungeFrames;
+                    } else {
+                        work->lungeStep = 0.0f;
+                    }
+                    heroMatrix = mdlGetMatrix(gFldUnitsPc[0].mdl);
+                    work->swingStartPos = heroMatrix->pos;
+                    func_001d8c60(1);
+                    work->cameraType = K_FldCamera_GetType(K_Field_Get()->cameraCtlTask);
+                    func_001d5c10(K_Field_Get()->cameraCtlTask, 1);
+                    if (K_Field_Get()->mapTask != NULL) {
+                        FUN_00429e90(K_Field_Get()->mapTask, 1);
+                    }
+                    work->eventType = 8;
+                }
+            }
+        }
+        break;
+    case 2:
+        if (kwlnTaskExists(work->objScrTask) != 1) {
+            func_001e1300(K_Field_Get()->playerPadTask, 0);
+            func_001d8c60(0);
+            func_001da000(K_Field_Get()->unk_20, 0);
+            func_001d37f0(K_Field_Get()->reaperTask, 0);
+            FUN_004532d0(0);
+            FUN_004350e0(0, 0);
+            if (K_Field_Get()->mapTask != NULL) {
+                FUN_00429e80(K_Field_Get()->mapTask, 1);
+            }
+            if (K_Field_Get()->unk_28 != NULL) {
+                func_0018c0c0(K_Field_Get()->unk_28, 1);
+            }
+            if (K_Field_Get()->footstepOwner != NULL) {
+                func_0018eb30(K_Field_Get()->footstepOwner, 1);
+            }
+            FUN_00458930();
+            work->objScrTask = NULL;
+            work->eventType = 1;
+        }
+        break;
+    case 3:
+        func_001baaa0(K_Field_Get()->rootTask, K_Field_Get()->tableData[work->fldHitId & 0x3ff].destMajorId,
+                      K_Field_Get()->tableData[work->fldHitId & 0x3ff].destMinorId,
+                      K_Field_Get()->tableData[work->fldHitId & 0x3ff].destEntry);
+        work->eventType = 0x20;
+        break;
+    case 4:
+        if (mdlAnimGetCurrentFrame(work->target->mdl, 0) >= 13.0f) {
+            hitEffectPos = mdlGetMatrix(gFldUnitsPc[FUN_00453480()].mdl)->pos;
+            hitEffectPos.y += 100.0f;
+            effectHandle = func_001a91b0(K_Field_Get()->battleEffectTasks[0], &hitEffectPos);
+            func_001a9390(K_Field_Get()->battleEffectTasks[0], effectHandle, 3);
+            H_Pad_StartRumblePattern(3, 0xff, 3, 0);
+            sdkSndStartStream(0, 7, 3, 0);
+            mdlAnimSet(gFldUnitsPc[FUN_00453480()].mdl, 0, 2, 0, 0);
+            FUN_0045a430(1);
+            FUN_003c8f70();
+            func_003c8f20();
+            work->eventType = 5;
+        }
+        break;
+    case 5:
+        if (func_001a93d0(K_Field_Get()->battleEffectTasks[0], -1) >= 5) {
+            btlFadeCreateTask(0);
+            work->eventType = 9;
+        }
+        break;
+    case 6:
+        func_001e1300(K_Field_Get()->playerPadTask, 1);
+        func_001d37f0(K_Field_Get()->reaperTask, 1);
+        FUN_004532d0(1);
+        FUN_004350e0(0, 1);
+        func_001da000(K_Field_Get()->unk_20, 1);
+        mdlAnimSetSpeed(gFldUnitsPc[0].mdl, 0, 0.0f);
+        battleEffectPos = mdlGetMatrix(work->target->mdl)->pos;
+        battleEffectPos.y += 50.0f;
+        if (datGetScenarioMode() == 1) {
+            swingAxis = sFldEventSwingAxis;
+            effectHandle = func_001a91b0(K_Field_Get()->battleEffectTasks[8], &battleEffectPos);
+            effectMatrix = *mdlGetMatrix(gFldUnitsPc[0].mdl);
+            effectMatrix.pos.z = 0.0f;
+            effectMatrix.pos.y = 0.0f;
+            effectMatrix.pos.x = 0.0f;
+            RwMatrixRotate(&effectMatrix, &swingAxis, 180.0f, rwCOMBINEPOSTCONCAT);
+            effectMatrix.pos = battleEffectPos;
+            func_001a9330(K_Field_Get()->battleEffectTasks[8], effectHandle, &effectMatrix);
+            func_001a9390(K_Field_Get()->battleEffectTasks[8], effectHandle, 3);
+        } else {
+            effectHandle = func_001a91b0(K_Field_Get()->battleEffectTasks[0], &battleEffectPos);
+            func_001a9390(K_Field_Get()->battleEffectTasks[0], effectHandle, 3);
+        }
+        sdkSndStartStream(0, 7, 3, 0);
+        mdlAnimSet(work->target->mdl, 0, 2, 0, 0);
+        FUN_0045a430(1);
+        FUN_003c8f70();
+        func_003c8f20();
+        work->eventType = 7;
+        break;
+    case 7:
+        if (datGetScenarioMode() == 1) {
+            if (func_001a93d0(K_Field_Get()->battleEffectTasks[8], -1) < 4) {
+                break;
+            }
+        } else if (func_001a93d0(K_Field_Get()->battleEffectTasks[0], -1) < 5) {
+            break;
+        }
+        mdlAnimSetSpeed(gFldUnitsPc[0].mdl, 0, 1.0f);
+        btlFadeCreateTask(0);
+        work->eventType = 9;
+        break;
+    case 8:
+        frame = (u32)mdlAnimGetCurrentFrame(gFldUnitsPc[0].mdl, 0);
+        heroMatrix = mdlGetMatrix(gFldUnitsPc[0].mdl);
+        swingAt = heroMatrix->at;
+        blend = 4;
+        if (frame < (u32)work->weaponTiming->retreatEnd) {
+            retreat.x = -swingAt.x;
+            retreat.y = -swingAt.y;
+            retreat.z = -swingAt.z;
+            RwV3dNormalize(&retreat, &retreat);
+            retreat.x *= work->retreatStep;
+            retreat.y *= work->retreatStep;
+            retreat.z *= work->retreatStep;
+            mdlTranslate(gFldUnitsPc[0].mdl, &retreat, rwCOMBINEPOSTCONCAT);
+        }
+        if ((u32)work->weaponTiming->lungeStart < frame) {
+            RwV3dNormalize(&swingAt, &swingAt);
+            swingAt.x *= work->lungeStep;
+            swingAt.y *= work->lungeStep;
+            swingAt.z *= work->lungeStep;
+            mdlTranslate(gFldUnitsPc[0].mdl, &swingAt, rwCOMBINEPOSTCONCAT);
+        }
+        if (datGetScenarioMode() == 1 && work->unk_e8 == 0) {
+            if ((f32)frame > 20.0f) {
+                sdkSndStartStream(1, 9, 2, 0xc);
+                work->unk_e8 = 1;
+                if (func_00318d10(gFldUnitsPc[0].mdl->attachedWpns[0].wpnMdl, 0x12c, &weaponMatrix) != 0) {
+                    hitHandle = func_001a91b0(K_Field_Get()->battleEffectTasks[7], &weaponMatrix.pos);
+                    func_001a9330(K_Field_Get()->battleEffectTasks[7], hitHandle, &weaponMatrix);
+                }
+            }
+        }
+        if (datGetScenarioMode() == 1 && frame == work->weaponTiming->hitFrame + 5) {
+            swingMatrix = *mdlGetMatrix(gFldUnitsPc[0].mdl);
+            K_FldEvent_SwingHitLine(work, &swingMatrix, &hitPos, &forward, &hitLine);
+            if (K_FldFrame_Raycast(hitLine, &hitGround) == 0) {
+                hitLine.end = hitPos;
+                hitLine.start = hitLine.end;
+                hitLine.start.y += 1000.0f;
+                hitLine.end.y -= 1000.0f;
+                if (K_FldFrame_Raycast(hitLine, &hitGround) == 1) {
+                    hitPos.y = hitGround.y;
+                }
+                hitHandle = func_001a91b0(K_Field_Get()->battleEffectTasks[9], &hitPos);
+                func_001a9390(K_Field_Get()->battleEffectTasks[9], hitHandle, 3);
+            }
+        }
+        if (frame >= work->weaponTiming->hitFrame && frame < work->weaponTiming->hitFrame + 5 && FUN_004352e0() == 0) {
+            unit = func_001c6a20(&gFldUnitsPc[0], work->weaponTiming->hitRange, work->weaponTiming->hitFov);
+            if (unit != NULL && func_002ff790(unit->genusBase) == 1) {
+                unit = NULL;
+            }
+            work->target = unit;
+            if (unit != NULL) {
+                if (D_007CE210 == 0) {
+                    func_001d37f0(K_Field_Get()->reaperTask, 1);
+                    FUN_004532d0(1);
+                    FUN_004350e0(0, 1);
+                    func_001da000(K_Field_Get()->unk_20, 1);
+                    func_001c7830(&work->startInfo, work->target);
+                    kind = FUN_004353f0(work->target);
+                    if (kind == 3 || kind == 5) {
+                        work->startInfo.openingFlags |= 2;
+                    }
+                    if (func_001d8d80(work->target) != NULL) {
+                        work->startInfo.openingFlags |= 4;
+                    }
+                    if (func_001c65e0(work->target) == 0) {
+                        work->startInfo.openingFlags |= 8;
+                    }
+                    encount = work->target->encount;
+                    if (encount->fldMajorId != 0 || encount->fldMinorId != 0) {
+                        work->startInfo.fldMajorId = encount->fldMajorId;
+                        work->startInfo.fldMinorId = encount->fldMinorId;
+                    } else {
+                        work->startInfo.fldMajorId = gMtScene->fldMajorId + 0xc8;
+                        work->startInfo.fldMinorId = 1;
+                    }
+                    func_001d5c10(K_Field_Get()->cameraCtlTask, work->cameraType);
+                    if (datGetScenarioMode() == 1) {
+                        mdlAnimSetSpeed(gFldUnitsPc[0].mdl, 0, 1.0f);
+                    }
+                    work->eventType = 6;
+                } else {
+                    killEffectPos = mdlGetMatrix(unit->mdl)->pos;
+                    killEffectPos.y += 50.0f;
+                    sdkSndStartStream(1, 8, 2, 8);
+                    func_001a91b0(K_Field_Get()->battleEffectTasks[4], &killEffectPos);
+                    K_FldUnit_Destroy(work->target);
+                    if (work->weaponType == 6) {
+                        blend = 0;
+                    }
+                    if (datGetScenarioMode() == 1) {
+                        mdlAnimSetSpeed(gFldUnitsPc[0].mdl, 0, 1.0f);
+                    }
+                    mdlAnimSet(gFldUnitsPc[0].mdl, 0, func_001dde00(1), blend, 1);
+                    func_001e1300(K_Field_Get()->playerPadTask, 0);
+                    func_001d8c60(0);
+                    func_001d5c10(K_Field_Get()->cameraCtlTask, work->cameraType);
+                    if (K_Field_Get()->mapTask != NULL) {
+                        FUN_00429e90(K_Field_Get()->mapTask, 0);
+                    }
+                    work->eventType = 1;
+                }
+                break;
+            }
+        }
+        if (FUN_00453460() > -1) {
+            work->target = &gFldUnitsEc[FUN_00453460()];
+            if (func_002ff790(work->target->genusBase) != 1) {
+                func_001c7830(&work->startInfo, work->target);
+                work->startInfo.openingFlags |= 1;
+                work->startInfo.openingFlags |= 2;
+                encount = work->target->encount;
+                if (encount->fldMajorId != 0 || encount->fldMinorId != 0) {
+                    work->startInfo.fldMajorId = encount->fldMajorId;
+                    work->startInfo.fldMinorId = encount->fldMinorId;
+                } else {
+                    work->startInfo.fldMajorId = gMtScene->fldMajorId + 0xc8;
+                    work->startInfo.fldMinorId = 1;
+                }
+                func_001e1300(K_Field_Get()->playerPadTask, 1);
+                func_001d37f0(K_Field_Get()->reaperTask, 1);
+                FUN_004532d0(1);
+                FUN_004350e0(0, 1);
+                func_001da000(K_Field_Get()->unk_20, 1);
+                mdlAnimSet(work->target->mdl, 0, 3, 0, 0);
+                func_001d5c10(K_Field_Get()->cameraCtlTask, work->cameraType);
+                if (datGetScenarioMode() == 1) {
+                    mdlAnimSetSpeed(gFldUnitsPc[0].mdl, 0, 1.0f);
+                }
+                work->eventType = 4;
+            }
+        } else if (frame >= (u32)work->weaponTiming->endFrame) {
+            if (work->weaponType == 6) {
+                blend = 0;
+            }
+            if (datGetScenarioMode() == 1) {
+                mdlAnimSetSpeed(gFldUnitsPc[0].mdl, 0, 1.0f);
+            }
+            heroMatrix->pos = work->swingStartPos;
+            mdlAnimSet(gFldUnitsPc[0].mdl, 0, func_001dde00(1), blend, 1);
+            func_001e1300(K_Field_Get()->playerPadTask, 0);
+            func_001d8c60(0);
+            func_001d5c10(K_Field_Get()->cameraCtlTask, work->cameraType);
+            if (K_Field_Get()->mapTask != NULL) {
+                FUN_00429e90(K_Field_Get()->mapTask, 0);
+            }
+            work->eventType = 1;
+        }
+        break;
+    case 9:
+        if (btlFadeAllowsBattleTransition() != 0 && func_001d00b0() != 0) {
+            func_001c00d0();
+            func_001cd790(work->drawCmdTask, 0);
+            if (K_Field_Get()->unk_1c != NULL) {
+                kwlnTaskDestroyWithHierarchy(K_Field_Get()->unk_1c);
+                K_Field_Get()->unk_1c = NULL;
+            }
+            if (K_Field_Get()->mapTask != NULL) {
+                kwlnTaskDestroyWithHierarchy(K_Field_Get()->mapTask);
+                K_Field_Get()->mapTask = NULL;
+            }
+            if (K_Field_Get()->unk_28 != NULL) {
+                kwlnTaskDestroyWithHierarchy(K_Field_Get()->unk_28);
+                K_Field_Get()->unk_28 = NULL;
+            }
+            if (K_Field_Get()->playerPadTask != NULL) {
+                kwlnTaskDestroyWithHierarchy(K_Field_Get()->playerPadTask);
+                K_Field_Get()->playerPadTask = NULL;
+            }
+            if (K_Field_Get()->cameraCtlTask != NULL) {
+                func_001d68e0(&cameraState, K_Field_Get()->cameraCtlTask);
+                work->camera = cameraState;
+                kwlnTaskDestroyWithHierarchy(K_Field_Get()->cameraCtlTask);
+                K_Field_Get()->cameraCtlTask = NULL;
+            }
+            func_001e7410();
+            if (K_Field_Get()->footstepOwner != NULL) {
+                func_0018eb30(K_Field_Get()->footstepOwner, 0);
+            }
+            func_001d4180();
+            FUN_00455b50();
+            func_001ce880();
+            func_001d1780(1);
+            func_001d17f0(1);
+            func_001d8cf0();
+            func_001c07f0();
+            if (K_Scene_001a0250() == 1 || func_001a02c0() == 1) {
+                u32 resIndex;
+
+                for (resIndex = 0; resIndex < 9; resIndex++) {
+                    if (gFldDungeonRcRes[resIndex] != NULL) {
+                        func_001b3c90(gFldDungeonRcRes[resIndex]);
+                        gFldDungeonRcRes[resIndex] = NULL;
+                    }
+                }
+            }
+            func_003b5ab0();
+            FUN_00350080(2);
+            work->eventType = work->eventType + 1;
+        }
+        break;
+    case 10:
+    case 11:
+    case 12:
+    case 13:
+        work->eventType = work->eventType + 1;
+        break;
+    case 14:
+        switch (work->startInfo.enmUnits->encountId) {
+        case 0x1d2:
+            datSetFlag(0xdf6, 0);
+            break;
+        case 0x1d3:
+            datSetFlag(0xdf7, 0);
+            break;
+        case 0x1d4:
+            datSetFlag(0xdf8, 0);
+            break;
+        case 0x1d5:
+            datSetFlag(0xdf9, 0);
+            break;
+        }
+        if (K_Field_Get()->unk_10d4[0] != NULL) {
+            s32 taskIndex;
+            s32 subIndex;
+
+            for (taskIndex = 0; taskIndex < 4; taskIndex++) {
+                kwlnTaskDestroyWithHierarchy(K_Field_Get()->unk_10d4[taskIndex]);
+                K_Field_Get()->unk_10d4[taskIndex] = NULL;
+            }
+            for (subIndex = 0; subIndex < 0x18; subIndex++) {
+                if (K_Field_Get()->unk_10e4[subIndex] != NULL) {
+                    kwlnTaskDestroyWithHierarchy(K_Field_Get()->unk_10e4[subIndex]);
+                    K_Field_Get()->unk_10e4[subIndex] = NULL;
+                }
+            }
+        }
+        work->battleTask = btlStart(&work->startInfo);
+        work->eventType = 0xf;
+        break;
+    case 15:
+        if (kwlnTaskExists(work->battleTask) != 1 && K_Fldrc_IsFldPacLoaded() != 0 && func_001b09b0() != 0) {
+            K_Fldrc_RequestFldPac(K_Field_GetMajorId(K_Field_Get()->rootTask), K_Field_GetMinorId(K_Field_Get()->rootTask));
+            battleResult = FUN_0045af40();
+            if (battleResult == 0) {
+                K_Fldrc_DestroyFldPac();
+                K_Fldrc_DestroyFldFpc();
+                func_00109f60(3, 0);
+                FUN_003952d0(0, 0x87, 3);
+                D_007CE27C = 0;
+                if (work->objScrTask != NULL) {
+                    kwlnTaskDestroyWithHierarchy(work->objScrTask);
+                }
+                datSetFlag(0x141d, 1);
+                work->eventType = 0x1e;
+            } else {
+                if (battleResult > 0) {
+                    FUN_0045a430(0);
+                    FUN_0045af70(0);
+                }
+                if (work->startInfo.enmUnits->encountId != 0x1fa) {
+                    K_FldUnit_Destroy(work->target);
+                    work->target = NULL;
+                }
+                if (func_002ff790(gFldUnitsPc[0].genusBase) == 1) {
+                    Y_TimeLimit_Stop();
+                    K_Fldrc_DestroyFldPac();
+                    K_Fldrc_DestroyFldFpc();
+                    work->objScrTask = scrCreateTaskFromScriptMemory(0xa, gFldScrMemory, gFldScrSize, 1);
+                    datSetFlag(0x141d, 1);
+                    work->eventType = 0x1f;
+                } else {
+                    for (k = 1; k < 4; k++) {
+                        genus = gFldUnitsPc[k].genusBase;
+                        if (genus != NULL && func_002ff790(genus) == 1 && datGetFlag(0xc21) == 1) {
+                            datSetHp(gFldUnitsPc[k].charId, 1);
+                            datClearBadStatus(gFldUnitsPc[k].charId, 0x80000);
+                        }
+                    }
+                    K_FldDungeon_FUN_001c03f0();
+                    func_001d11b0();
+                    work->battleTask = NULL;
+                    work->eventType = 0x10;
+                }
+            }
+        }
+        break;
+    case 16:
+        if (K_Fldrc_IsFldPacLoaded() != 0) {
+            minorId = K_Field_GetMinorId(K_Field_Get()->rootTask);
+            majorId = K_Field_GetMajorId(K_Field_Get()->rootTask);
+            if (majorId == -1) {
+                cdvd = NULL;
+            } else if (K_Fldrc_GetFldPacCdvd() == NULL) {
+                sprintf(path, "field/table/h%03d_%03d.bin", majorId, minorId);
+                if (H_Cdvd_FileExists(path) == 0) {
+                    cdvd = NULL;
+                } else {
+                    cdvd = H_Cdvd_Request(path, 0);
+                }
+            } else {
+                cdvd = (HCdvd*)1;
+            }
+            work->sceneCdvd = cdvd;
+            work->unk_70 = func_001e7200(K_Field_GetMajorId(K_Field_Get()->rootTask));
+            K_Field_Get()->flags38 |= 0x80000000;
+            MT_Scene_Load(K_Field_GetMajorId(K_Field_Get()->rootTask), K_Field_GetMinorId(K_Field_Get()->rootTask));
+            FUN_003b58c0(func_001bab40(K_Field_Get()->rootTask));
+            FUN_003b5980(func_001bab50(K_Field_Get()->rootTask));
+            work->eventType = 0x11;
+        }
+        break;
+    case 17:
+        if (func_001c7f20(work->sceneCdvd) != 0) {
+            work->sceneCdvd = NULL;
+            if (func_001e7290(work->unk_70, K_Field_GetMajorId(K_Field_Get()->rootTask)) != 0) {
+                work->unk_70 = 0;
+                if (func_001c0440() != 0 && func_001c0740() != 0 && func_001d12d0() != 0 && MT_Scene_TryLoadFinish() != 0) {
+                    if (func_001dd600() == 1) {
+                        K_Field_Get()->unk_28 = h_permixefcCreatePartyPanelDrawProcTask(fldEventTask);
+                    }
+                    work->eventType = 0x12;
+                }
+            }
+        }
+        break;
+    case 18:
+        if (func_001dd600() != 1 || func_0018c0a0(K_Field_Get()->unk_28) != 0) {
+            FUN_00453470(-1);
+            func_001c8120(&work->startInfo);
+            func_001d0e50(1);
+            if (func_001dd600() == 1) {
+                func_001dd8e0();
+            }
+            func_001d1360();
+            if (datGetFlag(0x1411) == 1) {
+                func_001d38d0(K_Field_Get()->reaperTask, 2);
+                datSetFlag(0x1411, 0);
+            }
+            if (work->target != NULL) {
+                if (func_002ff790(&work->startInfo.enmUnits->base) == 0) {
+                    func_001d39c0(K_Field_Get()->reaperTask);
+                }
+                K_FldUnit_Destroy(work->target);
+            }
+            func_001d37f0(K_Field_Get()->reaperTask, 0);
+            FUN_004532d0(0);
+            FUN_004350e0(0, 0);
+            func_001da000(K_Field_Get()->unk_20, 0);
+            func_001d2610();
+            func_001d2210();
+            func_001d2a10();
+            if (K_Field_Get()->footstepOwner != NULL) {
+                func_0018eb30(K_Field_Get()->footstepOwner, 1);
+            }
+            K_Field_Get()->cameraCtlTask = K_FldCamera_CreateFieldCameraControlerTask(K_Field_Get()->rootTask);
+            func_001d69e0(K_Field_Get()->cameraCtlTask, &work->camera);
+            K_FldCamera_SetPlayerResrcByTypeid(K_Field_Get()->cameraCtlTask, gFldUnitsPc[0].resrc->base.resTypeId);
+            if (func_001a01c0() == 1) {
+                RwV2d mapPos = {32.0f, 251.0f};
+
+                K_Field_Get()->mapTask = Y_Misc_CreateSmapDrawProcTask(fldEventTask, mapPos);
+            }
+            K_Field_Get()->bgmStreamTask = H_Snd_CreateStreamTask(fldEventTask, (void*)2, NULL, (void*)2, 0x1ea, 1);
+            work->eventType = 0x13;
+        }
+        break;
+    case 19:
+        if (K_Field_Get()->mapTask == NULL || func_0042ba30() != 0) {
+            if (K_Field_Get()->bgmStreamTask != NULL) {
+                if (H_Snd_StreamTaskIsFinished(K_Field_Get()->bgmStreamTask) == 0) {
+                    break;
+                }
+                K_Field_Get()->bgmStreamTask = NULL;
+            }
+            K_FldCamera_SetPlayerResrcByTypeid(K_Field_Get()->cameraCtlTask, gFldUnitsPc[0].resrc->base.resTypeId);
+            if (func_001a01c0() == 1 && K_Field_Get()->mapObjectsEnabled == 0) {
+                FUN_00429e80(K_Field_Get()->mapTask, 1);
+            }
+            K_Field_Get()->playerPadTask = K_VPad_CreateTask(K_Field_Get()->rootTask, gFldUnitsPc[0].resrc->collisCtlTask, gFldUnitsPc[0].mdl);
+            K_Field_Get()->unk_1c = K_FldDungeon_CreateTransWallCtlTask(K_Field_Get()->rootTask, gFldUnitsPc[0].resrc->collisCtlTask);
+            work->heroRes = (ResrcModelChar*)MT_Scene_GetRes(0x400);
+            func_001a9850();
+            if (gMtScene->fldMajorId == 0x1f) {
+                if (datGetFlag(0xe39) != 0) {
+                    FUN_003952d0(0, 0x2cf, 3);
+                } else {
+                    FUN_003952d0(0, 0x2d0, 3);
+                }
+            }
+            func_001c0110();
+            FUN_004533e0(1);
+            H_Fade_FadeIn();
+            work->eventType = 0x14;
+        }
+        break;
+    case 20:
+        if (H_Fade_IsFadeOutDone() != 0) {
+            work->unk_f8 = 0x96;
+            work->eventType = 1;
+        }
+        break;
+    case 21:
+        FUN_003c7b90();
+        if ((gMtScene->fldMajorId != 7 && gMtScene->fldMajorId != 4) ||
+            (gMtScene->fldMajorId == 7 && work->npcAnimId < 4) ||
+            (gMtScene->fldMajorId == 4 && work->npcAnimId < 4)) {
+            npcMdl = work->interactableNpc->mdl;
+            if (npcMdl->animSlots[0].anim.isAnimEnd == 1) {
+                if (work->npcAnimId != mdlAnimGetId(npcMdl, 0)) {
+                    mdlAnimSet(work->interactableNpc->mdl, 0, work->npcAnimId, 7, 1);
+                    printf("---->%d\n", mdlAnimGetId(work->interactableNpc->mdl, 0));
+                }
+            }
+        }
+        if (func_003c7850() == 0) {
+            func_003c7700();
+            FUN_003c77a0();
+            if ((gMtScene->fldMajorId != 7 && gMtScene->fldMajorId != 4) ||
+                (gMtScene->fldMajorId == 7 && work->npcAnimId < 4) ||
+                (gMtScene->fldMajorId == 4 && work->npcAnimId < 4)) {
+                if (work->npcAnimId != mdlAnimGetId(work->interactableNpc->mdl, 0)) {
+                    mdlAnimSet(work->interactableNpc->mdl, 0, work->npcAnimId, 0x10, 1);
+                }
+            }
+            if (work->interactableNpc->unkTask != NULL) {
+                func_001dd5e0(work->interactableNpc->unkTask, 1);
+            }
+            func_001da000(K_Field_Get()->unk_20, 0);
+            func_001e1300(K_Field_Get()->playerPadTask, 0);
+            if (K_Field_Get()->mapTask != NULL) {
+                FUN_00429e80(K_Field_Get()->mapTask, 1);
+            }
+            if (K_Field_Get()->unk_28 != NULL) {
+                func_0018c0c0(K_Field_Get()->unk_28, 1);
+            }
+            if (K_Field_Get()->footstepOwner != NULL) {
+                func_0018eb30(K_Field_Get()->footstepOwner, 1);
+            }
+            work->unk_fc = 0xa;
+            work->eventType = 1;
+        }
+        break;
+    case 22:
+        if ((gMtScene->fldMajorId != 7 && gMtScene->fldMajorId != 4) ||
+            (gMtScene->fldMajorId == 7 && work->npcAnimId < 4) ||
+            (gMtScene->fldMajorId == 4 && work->npcAnimId < 4)) {
+            npcMdl = work->interactableNpc->mdl;
+            if (npcMdl->animSlots[0].anim.isAnimEnd == 1) {
+                if (work->npcAnimId != mdlAnimGetId(npcMdl, 0)) {
+                    mdlAnimSet(work->interactableNpc->mdl, 0, work->npcAnimId, 7, 1);
+                }
+            }
+        }
+        if (kwlnTaskExists(work->objScrTask) != 1) {
+            if ((gMtScene->fldMajorId != 7 && gMtScene->fldMajorId != 4) ||
+                (gMtScene->fldMajorId == 7 && work->npcAnimId < 4) ||
+                (gMtScene->fldMajorId == 4 && work->npcAnimId < 4)) {
+                if (work->npcAnimId != mdlAnimGetId(work->interactableNpc->mdl, 0)) {
+                    mdlAnimSet(work->interactableNpc->mdl, 0, work->npcAnimId, 0x10, 1);
+                }
+            }
+            if (work->interactableNpc->unkTask != NULL) {
+                func_001dd5e0(work->interactableNpc->unkTask, 1);
+            }
+            func_001da000(K_Field_Get()->unk_20, 0);
+            func_001e1300(K_Field_Get()->playerPadTask, 0);
+            work->objScrTask = NULL;
+            if (K_Field_Get()->mapTask != NULL) {
+                FUN_00429e80(K_Field_Get()->mapTask, 1);
+            }
+            if (K_Field_Get()->unk_28 != NULL) {
+                func_0018c0c0(K_Field_Get()->unk_28, 1);
+            }
+            if (K_Field_Get()->footstepOwner != NULL) {
+                func_0018eb30(K_Field_Get()->footstepOwner, 1);
+            }
+            work->unk_fc = 0xa;
+            work->eventType = 1;
+        }
+        break;
+    case 23:
+        if (func_001d1a90() != 0 && func_001d1ce0() != 0 && func_001d00b0() != 0) {
+            kwlnTaskEnableFlags(K_Field_Get()->unk_1c, 0x20, 2);
+            kwlnTaskEnableFlags(K_Field_Get()->cameraCtlTask, 0x20, 2);
+            FUN_00455b50();
+            func_001d1780(1);
+            func_001d17f0(0);
+            work->weaponType = datCalcGetHeldWeaponType(gFldUnitsPc[0].genusBase->unit) & 0xff;
+            work->equipmentId = datGetEquipmentId(1, datGetEquipmentIdx(1, 1)) & 0xffff;
+            work->campTask = h_campCreateTask(fldEventTask);
+            work->eventType = 0x18;
+        }
+        break;
+    case 24:
+        if (kwlnTaskExists(work->campTask) != 1) {
+            if (datGetFlag(0x1417) == 1) {
+                datSetFlag(0x1417, 0);
+                work->objScrTask = scrCreateTaskFromHeader(0xa, gFldScrMemory, 3);
+                work->eventType = 0x1c;
+            } else {
+                weaponType = datCalcGetHeldWeaponType(gFldUnitsPc[0].genusBase->unit) & 0xff;
+                equipmentId = datGetEquipmentId(1, datGetEquipmentIdx(1, 1)) & 0xffff;
+                if (work->weaponType != weaponType ||
+                    (equipmentId == 0x439 && work->equipmentId != 0x439) || (equipmentId != 0x439 && work->equipmentId == 0x439) ||
+                    (equipmentId == 0x452 && work->equipmentId != 0x452) || (equipmentId != 0x452 && work->equipmentId == 0x452) ||
+                    (equipmentId == 0x453 && work->equipmentId != 0x453) || (equipmentId != 0x453 && work->equipmentId == 0x453) ||
+                    (equipmentId == 0x40e && work->equipmentId != 0x40e) || (equipmentId != 0x40e && work->equipmentId == 0x40e) ||
+                    (equipmentId == 0x466 && work->equipmentId != 0x466) || (equipmentId != 0x466 && work->equipmentId == 0x466) ||
+                    (equipmentId == 0x43d && work->equipmentId != 0x43d) || (equipmentId != 0x43d && work->equipmentId == 0x43d) ||
+                    (equipmentId == 0x464 && work->equipmentId != 0x464) || (equipmentId != 0x464 && work->equipmentId == 0x464)) {
+                    K_FldUnit_DestroyPcMdl(0);
+                    func_004c43b0();
+                    gFldUnitsPc[0].mdl = func_001cd9a0(1);
+                } else {
+                    for (k = 0; k < 5; k++) {
+                        func_003196f0(gFldUnitsPc[0].mdl, k);
+                    }
+                    func_004c43b0();
+                    func_0031c1d0(gFldUnitsPc[0].mdl);
+                }
+                work->eventType = 0x19;
+            }
+        }
+        break;
+    case 25:
+        modelReady = 1;
+        if (mdlStreamRead(gFldUnitsPc[0].mdl) != 0) {
+            for (k = 0; k < 5; k++) {
+                if (mdl00319770(gFldUnitsPc[0].mdl, k) == 0) {
+                    modelReady = 0;
+                    break;
+                }
+            }
+            if (modelReady != 0) {
+                if (func_001dd600() == 1) {
+                    K_Field_Get()->unk_28 = h_permixefcCreatePartyPanelDrawProcTask(fldEventTask);
+                }
+                if (K_Field_Get()->footstepOwner != NULL) {
+                    func_0018eb30(K_Field_Get()->footstepOwner, 1);
+                }
+                if ((gMtScene->fldMajorId == 0x20 && gMtScene->fldMinorId == 2) ||
+                    (gMtScene->fldMajorId == 0x27 && gMtScene->fldMinorId == 1) ||
+                    (gMtScene->fldMajorId == 0x27 && gMtScene->fldMinorId == 3)) {
+                    func_0030c440();
+                }
+                work->eventType = 0x1a;
+            }
+        }
+        break;
+    case 26:
+        if (func_001dd600() != 1 || func_0018c0a0(K_Field_Get()->unk_28) != 0) {
+            func_001d0e50(1);
+            func_001d19d0();
+            if (func_001dd600() == 1) {
+                func_001dd8e0();
+            }
+            func_001d1360();
+            func_001d1c20();
+            func_001d37f0(K_Field_Get()->reaperTask, 0);
+            if (func_001a01c0() == 1) {
+                RwV2d mapPos = {32.0f, 251.0f};
+
+                K_Field_Get()->mapTask = Y_Misc_CreateSmapDrawProcTask(fldEventTask, mapPos);
+            }
+            work->eventType = 0x1b;
+        }
+        break;
+    case 27:
+        if (func_001ce960() != 0 && func_001d00b0() != 0 && func_001d1a90() != 0 && func_001d1ce0() != 0 &&
+            (K_Field_Get()->mapTask == NULL || func_0042ba30() != 0)) {
+            work->heroRes = (ResrcModelChar*)MT_Scene_GetRes(0x400);
+            func_001c2000(K_Field_Get()->unk_1c, gFldUnitsPc[0].resrc->collisCtlTask);
+            func_00195710(K_Field_Get()->unk_1c, 0x20, 2);
+            K_FldCamera_SetPlayerResrcByTypeid(K_Field_Get()->cameraCtlTask, gFldUnitsPc[0].resrc->base.resTypeId);
+            func_00195710(K_Field_Get()->cameraCtlTask, 0x20, 2);
+            func_001d1860(0);
+            if (K_Field_Get()->mapTask != NULL && K_Field_Get()->mapObjectsEnabled == 0) {
+                FUN_00429e80(K_Field_Get()->mapTask, 1);
+            }
+            FUN_0045a430(0);
+            FUN_0045af70(0);
+            K_Field_Get()->playerPadTask = K_VPad_CreateTask(K_Field_Get()->rootTask, gFldUnitsPc[0].resrc->collisCtlTask, gFldUnitsPc[0].mdl);
+            K_FldEvent_001cd650(K_Field_Get()->eventTask, 0);
+            FUN_004532d0(0);
+            FUN_004350e0(0, 0);
+            func_001da000(K_Field_Get()->unk_20, 0);
+            work->eventType = 1;
+        }
+        break;
+    case 28:
+        kwlnTaskExists(work->objScrTask);
+        break;
+    case 29:
+        if (H_Fade_IsFadeOutDone() != 0) {
+            Y_TimeLimit_Stop();
+            work->objScrTask = scrCreateTaskFromScriptMemory(0xa, gFldScrMemory, gFldScrSize, 1);
+            work->eventType = 0x1f;
+        }
+        break;
+    case 30:
+        if (D_007CE27C < 0x5a) {
+            Y_TimeLimit_Stop();
+            D_007CE27C = D_007CE27C + 1;
+        } else {
+            work->objScrTask = scrCreateTaskFromScriptMemory(0xa, gFldScrMemory, gFldScrSize, 1);
+            work->eventType = 0x1f;
+        }
+        break;
+    case 32:
+        return KWLNTASK_STOP;
+    }
+    if (work->promptShown == 1) {
+        RwV3d promptPos = mdlGetMatrix(gFldUnitsPc[0].mdl)->pos;
+        promptPos.y += 200.0f;
+        if (gFldUnitsPc[0].unk_174 != NULL) {
+            func_001dd530(gFldUnitsPc[0].unk_174, &promptPos);
+            func_001dd5e0(gFldUnitsPc[0].unk_174, 1);
+        }
+    } else if (gFldUnitsPc[0].unk_174 != NULL) {
+        func_001dd5e0(gFldUnitsPc[0].unk_174, 0);
+    }
+    return KWLNTASK_CONTINUE;
+}
+#pragma pop
+
+// FUN_001cd570
+void K_FldEvent_DestroyFldEventTask(KwlnTask* fldEventTask)
+{
+    RwFree(fldEventTask->workData);
+}
+
+// FUN_001cd5a0. Create 'field event' and 'draw command' tasks
+KwlnTask* K_FldEvent_CreateTasks(KwlnTask* fldRootTask)
+{
+    KwlnTask* fldEventTask;
+    FldEvent* fldEvent;
+
+    fldEvent = (FldEvent*)RwCalloc(1, sizeof(FldEvent), rwMEMHINTDUR_GLOBAL);
+    if (fldEvent == NULL)
+    {
+        return NULL;
+    }
+
+    fldEventTask = kwlnTaskCreateWithAutoPriority(fldRootTask, 10, "field event", K_FldEvent_UpdateFldEventTask, K_FldEvent_DestroyFldEventTask, fldEvent);
+    
+    fldEvent->drawCmdTask = K_FldEvent_CreateDrawCmdTask(fldEventTask);
+
+    return fldEventTask;
+}
+
+// FUN_001cd650
+void K_FldEvent_001cd650(KwlnTask* fldEventTask, u32 locked)
+{
+    if (fldEventTask != NULL)
+    {
+        ((FldEvent*)fldEventTask->workData)->inputLocked = locked;
+    }
+}
+
+// FUN_001cd670
+void K_FldEvent_001cd670(KwlnTask* fldEventTask, u32 locked)
+{
+    if (fldEventTask != NULL)
+    {
+        ((FldEvent*)fldEventTask->workData)->interactionLocked = locked;
+    }
+}
+
+// FUN_001cd690
+void* K_FldEvent_UpdateDrawCmdTask(KwlnTask* drawCmdTask)
+{
+    FUN_003b2cb0(0x140, 0xe0, 0.0f, -1, 0, 0, *(char**)drawCmdTask->workData, 0, 0);
+
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_001cd6e0
+void K_FldEvent_DestroyDrawCmdTask(KwlnTask* drawCmdTask)
+{
+    RwFree(drawCmdTask->workData);
+}
+
+// FUN_001cd710
+KwlnTask* K_FldEvent_CreateDrawCmdTask(KwlnTask* fldEventTask)
+{
+    FldDrawCmd* drawCmd;
+
+    drawCmd = (FldDrawCmd*)RwCalloc(1, sizeof(FldDrawCmd), rwMEMHINTDUR_GLOBAL);
+    if (drawCmd == NULL)
+    {
+        return NULL;
+    }
+
+    return kwlnTaskCreateWithAutoPriority(fldEventTask, 4207, "draw command", K_FldEvent_UpdateDrawCmdTask, K_FldEvent_DestroyDrawCmdTask, drawCmd);
+}
+
+
+// FUN_001cd790
+void func_001cd790(KwlnTask* task, u32 value)
+{
+    *(u32*)task->workData = value;
+}
+
+ 
+ 
+
+
+
+
+
+/* Model resource list node: the successor link sits at 0x1f0 in this list. */
+typedef struct FldModelNode
+{
+    u16 resTypeId;      /* 0x000 */
+    u8 pad_002[0x1ee];
+    struct FldModelNode* next;  /* 0x1f0 */
+} FldModelNode;
+
+// FUN_001CD7A0
+void func_001cd7a0(void)
+{
+    memset(gFldUnitsPcMdl, 0, sizeof(gFldUnitsPcMdl));
+    memset(gFldUnitsPc, 0, sizeof(gFldUnitsPc));
+    memset(gFldUnitsEc, 0, sizeof(gFldUnitsEc));
+    gFldUnitsEcCount = 0;
+    memset(&gFldDungeonTeleport, 0, sizeof(gFldDungeonTeleport));
+    memset(gFldObjects, 0, 0x2700);
+    DAT_007ce288 = 0;
+    gFldScriptObject = NULL;
+    memset(gFldDungeonRcRes, 0, 0x40);
+    gDungeonTpMdl = 0;
+    memset(&gFldEventUnitGrid, 0, sizeof(gFldEventUnitGrid));
+}
+
+/* Removing this loses FUN_001cd8e0 (MATCH nd0 -> MISMATCH nd82) - measured W161. */
+
+
+// Retail offsets 0x21c-0x464 expand the scenario dispatch; offsets 0x684-0xedc re-fetch each PC model cache field per case.
+// The remaining register coloring/layout differences are intentionally NONMATCHING.
+// Measured opt_loop_invariants on: nd2603 -> 2599, object 3784/3808; retained (under window).
+// Measured opt_propagation off: nd2599 -> 2592, object 3800/3808; stacked opt_loop_invariants on + opt_propagation off: nd2599 -> 2592, object 3800/3808; retained (under window).
+#pragma opt_propagation on
+#pragma opt_loop_invariants off
+
+
+
+
+/* Removing this worsens func_001ce960 (nd2894 -> nd3129) - measured W161. */
+
+
+
+
+
+
+
+
+
+static void FldUnit_InitPcUnit(FldUnit* unit, u16 charId, u8* modelNode)
+{
+    unit->genusBase = (DatUnitGenusBase*)datUnitCreatePc(charId);
+    unit->mdl = (Model*)func_001cd9a0(charId);
+    unit->charId = charId;
+    unit->unk_44 = 0;
+    unit->unk_184 = datPersonaGetLevelByPcId(charId) & 0xff;
+    unit->unk_168 = modelNode;
+    if (charId == 1)
+    {
+        unit->unk_188 = datGetLevel(1) & 0xff;
+        unit->unk_174 = (KwlnTask*)K_Support_CreateFieldIconDrawTask(0, 0, 0x106f);
+    }
+    else
+    {
+        unit->scrCdvd = (HCdvd*)H_Cdvd_Request(
+            s__field_script_reserve_xxx_006837af + charId * 0x20 + 1, 0);
+    }
+}
+
+// Measured opt_common_subs off: nd506 -> 418, object 812/816; retained (under window).
+#pragma opt_common_subs reset
+
+
+static inline RwV3d* FldUnit_NodePos(u8* node)
+{
+    return &((FldUnitNode*)node)->pos;
+}
+
+
+/* Removing this worsens func_001d0880 (nd485 -> nd512) - measured W161. */
+
+
+// Measured opt_loop_invariants on: nd491 -> 418, object 804/864; retained (under window).
+
+
+/* Removing this worsens func_001d1360 (nd448 -> nd516) - measured W161. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Removing this worsens func_001d2300 (nd502 -> nd511) - measured W161. */
+
+// Measured opt_dead_assignments off: nd1517 -> 1499, object 2116/2192; retained (under window).
+
+// Measured opt_lifetimes on: nd425 -> 424, object 1024/1056; stacked opt_loop_invariants on + opt_lifetimes on: nd425 -> 424, object 1024/1056; retained (under window).
+/* Removing this worsens func_001d32a0 (nd588 -> nd637) - measured W161. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// Address-expression probe floor: retained nd7 form; typed byte/base-local and postTask shapes measured worse (nd23, nd62-64, nd171). Residuals are offsets 164/168 (task load/branch register) and 196/200 (clear-address addu/reload versus retail base addu/addiu).
+#pragma opt_propagation reset
+#pragma opt_loop_invariants reset

@@ -1,0 +1,2 @@
+# Files a lane is editing right now: tools/rename.py skips a rename whose placeholder is spelled in one of them
+# (one path fragment per line; `#` starts a comment). Remove a line when the lane is done with the file.

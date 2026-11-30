@@ -1,0 +1,2308 @@
+#include "Main/Battle/Data/datPersona.h"
+#include "Main/Battle/Data/datPersonaGetByPcId.h"
+#include "include_asm.h"
+#include "Main/g_data.h"
+#include "temporary.h"
+#include "Kosaka/k_assert.h"
+
+extern u32 func_00176210(DatPersonaWork* persona, u16 level);
+u32 datGetScenarioMode(void);
+u32 FUN_00176600(DatPersonaWork* persona);
+void FUN_00176da0(DatPersonaWork* persona);
+void func_00176fb0(u16 personaId, u16* skills, s32* skillCount);
+s32 func_001770d0(u16 personaId, s16 skillId);
+s16 FUN_001748c0(void);
+DatPersonaWork* FUN_001749a0(s16 heroPersonaIdx);
+u32 FUN_00174c10(s16 heroPersonaIdx);
+DatPersonaWork* FUN_00174e70(u16 personaId);
+u8 FUN_00175200(s16 heroPersonaIdx);
+u16 FUN_001752b0(void);
+static inline void datPersonaCollectValidSkills(DatPersonaLearnEntry* skillData,
+                                                u16* skills, s32* validSkills,
+                                                s32 skillLimit)
+{
+    s32 skillIdx;
+
+    for (skillIdx = 0; skillIdx < skillLimit; skillIdx++)
+    {
+        if (skillData[skillIdx].level == 0 && skillData[skillIdx].type == 1)
+        {
+            skills[*validSkills] = skillData[skillIdx].skillId;
+            (*validSkills)++;
+        }
+    }
+}
+
+static inline u8* datPersonaAddOffset(u32 offset, u8* base)
+{
+    return base + offset;
+}
+
+
+
+#include "Main/Battle/Data/datCalc.h"
+extern s32 func_00306d90(s32 channel, u16 skillId);
+extern s8 FUN_00173c60(DatPersonaWork* persona, u16 statId);
+#include "Script/scrTraceCode.h"
+#include "datCalendar.h"
+#define SOCIAL_LINK_COUNT 30
+#define SOCIAL_DATA_POINTS_OFFSET 0xD2
+#define SOCIAL_DATA_COUNTER_OFFSET 0xD6
+extern char D_007cc078[8]; /* "%s %s"; sized, so it is gp-relative small data as in retail (E.4) */
+extern u32 gSpecialStatusMessage;
+extern u8 D_007CBFA0;
+u8 func_0016d280(s32 exp);
+s16 func_0016e190(s32 socialLink);
+void func_0016e2b0(s16 socialLink, s32 amount);
+u32 func_00170c00(s16 pcId, s16 index, s16 delta);
+u16 func_001712d0(s16 id);
+u8 func_00171550(s16 unused1, s16 unused2, u16 index);
+#include "Camp/h_camp.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "h_cdvd.h"
+#include "h_maestro.h"
+#include "h_snd.h"
+#include "Utils.h"
+typedef u8 undefined1;
+typedef u16 undefined2;
+typedef u32 undefined4;
+typedef u64 undefined8;
+typedef int bool;
+typedef unsigned long ulong;
+#define CAMP_PTR64(value) ((undefined8)(uintptr_t)(value))
+
+
+
+
+
+// FUN_00173220
+const char* datPersonaGetRow(s32 personaId)
+{
+    u16 id;
+
+    K_ASSERT((personaId & 0xffff) < 0x100, 0x18);
+    id = personaId;
+    return gDatPersonaNames[id].text;
+}
+
+// FUN_00173280
+u8 FUN_00173280(s32 personaId)
+{
+    const DatPersonaTableEntry* table;
+    u16 id;
+
+    K_ASSERT((personaId & 0xffff) < 0x100, 0x26);
+    table = gPersonaTable;
+    id = personaId;
+    return table[id].arcana;
+}
+
+// FUN_001732f0
+u8 datPersonaGetLevel(DatPersonaWork* persona)
+{
+    return persona->level;
+}
+
+
+
+// FUN_00173300
+u8 datPersonaGetLevelByPcId(u16 pcId)
+{
+    DatPersonaWork* persona = datPersonaGetByPcId(pcId);
+    return persona->level;
+}
+
+// FUN_00173330
+u32 datPersonaGetNextExp(DatPersonaWork* persona)
+{
+    return persona->nextExp;
+}
+
+// FUN_00173340
+u32 datPersona00173340(DatPersonaWork* persona)
+{
+    return func_00176210(persona, (u16)(persona->level + 1));
+}
+
+#pragma push
+#pragma auto_inline on
+// FUN_00173370
+u16* datPersonaGetSkills(DatPersonaWork* persona)
+{
+    return persona->skills;
+}
+#pragma pop
+
+/* Retail expands this into FUN_0017ca10; callee-scoped auto_inline. */
+#pragma push
+#pragma auto_inline on
+// was probably inlined
+u8 datPersonaGetNaturalStat(DatPersonaWork* persona, u16 statId)
+{
+    K_ASSERT(statId < PERSONA_STAT_MAX, 316);
+
+    return persona->naturalStats[statId];
+}
+#pragma pop
+
+// FUN_00173380
+u16* datPersonaGetSkillsByPcId(u16 pcId)
+{
+    DatPersonaWork* persona = datPersonaGetByPcId(pcId);
+
+    return persona->skills;
+}
+
+/* measured: FUN_001733b0 nd 37 -> 0 */
+#pragma optimization_level 1
+// FUN_001733B0
+void FUN_001733b0(DatPersonaWork* persona, s32 skillIdx)
+{
+    K_ASSERT(persona->id < 0x100, 0x115);
+    K_ASSERT((u16)skillIdx < 0x10, 0x116);
+    func_00306d90(0, gDatPersonaSkillRows[persona->id].skills[(u16)skillIdx]);
+}
+
+#pragma optimization_level 2
+#pragma optimization_level 2
+// FUN_00173460
+s32 FUN_00173460(u16 pcId, s32 skillIdx)
+{
+    DatPersonaWork* persona = datPersonaGetByPcId(pcId);
+
+    K_ASSERT(persona->id < 0x100, 0x115);
+    K_ASSERT((u16)skillIdx < 0x10, 0x116);
+    return func_00306d90(0, gDatPersonaSkillRows[persona->id].skills[(u16)skillIdx]);
+}
+
+// FUN_00173510
+u8 FUN_00173510(u16 pcId, u16 statId)
+{
+    DatPersonaWork* persona = datPersonaGetByPcId(pcId);
+
+    K_ASSERT(statId < PERSONA_STAT_MAX, 0x13C);
+    return persona->naturalStats[statId];
+}
+
+// FUN_00173580
+u8 datPersonaGetTotalStat(DatPersonaWork* persona, u16 statId)
+{
+    s16 naturalStat;
+    s16 bonusStat;
+    s8 stat3;
+    s16 total;
+
+    K_ASSERT(statId < PERSONA_STAT_MAX, 316);
+
+    naturalStat = persona->naturalStats[statId];
+    bonusStat = datPersonaGetBonusStat(persona, statId);
+    stat3 = datPersonaGetStat3(persona, statId);
+    total = naturalStat + bonusStat + stat3;
+
+    if (total >= 99)
+    {
+        total = 99;
+    }
+
+    return total;
+}
+
+// FUN_00173660
+u8 FUN_00173660(DatPersonaWork* persona, u16 statId)
+{
+    s16 natural;
+    s16 bonus;
+    s16 third;
+    s16 total;
+    s8 equipment;
+
+    K_ASSERT(statId < PERSONA_STAT_MAX, 0x13C);
+    natural = persona->naturalStats[statId];
+    bonus = datPersonaGetBonusStat(persona, statId);
+    third = datPersonaGetStat3(persona, statId);
+    equipment = FUN_00173c60(persona, statId);
+    total = natural + bonus + third + equipment;
+    if (total > 99)
+    {
+        total = 99;
+    }
+    else if (total < 0)
+    {
+        total = 0;
+    }
+    return (u8)total;
+}
+
+// FUN_00173780
+u8 FUN_00173780(u16 heroPersonaIdx, u16 statId)
+{
+    DatPersonaWork* persona;
+    s16 natural;
+    s16 bonus;
+    s16 third;
+    s16 total;
+    s8 equipment;
+
+    persona = datPersonaGetHeroPersona(heroPersonaIdx);
+    K_ASSERT(persona != NULL, 0x192);
+    K_ASSERT(statId < PERSONA_STAT_MAX, 0x13C);
+    natural = persona->naturalStats[statId];
+    bonus = datPersonaGetBonusStat(persona, statId);
+    third = datPersonaGetStat3(persona, statId);
+    equipment = FUN_00173c60(persona, statId);
+    total = natural + bonus + third + equipment;
+    if (total > 99)
+    {
+        total = 99;
+    }
+    else if (total < 0)
+    {
+        total = 0;
+    }
+    return (u8)total;
+}
+
+// FUN_001738D0
+u8 FUN_001738d0(u16 pcId, u16 statId)
+{
+    DatPersonaWork* persona;
+    s16 natural;
+    s16 bonus;
+    s16 third;
+    s16 total;
+    s8 equipment;
+
+    persona = datPersonaGetByPcId(pcId);
+    K_ASSERT(statId < PERSONA_STAT_MAX, 0x13C);
+    natural = persona->naturalStats[statId];
+    bonus = datPersonaGetBonusStat(persona, statId);
+    third = datPersonaGetStat3(persona, statId);
+    equipment = FUN_00173c60(persona, statId);
+    total = natural + bonus + third + equipment;
+    if (total > 99)
+    {
+        total = 99;
+    }
+    else if (total < 0)
+    {
+        total = 0;
+    }
+    return (u8)total;
+}
+
+// FUN_00173A00
+s16 FUN_00173a00(DatPersonaWork* persona, u16 statId)
+{
+    s16 natural;
+    s16 bonus;
+    s8 third;
+    s16 total;
+
+    K_ASSERT(statId < PERSONA_STAT_MAX, 0x1A7);
+    K_ASSERT(statId < PERSONA_STAT_MAX, 0x13C);
+    natural = persona->naturalStats[statId];
+    bonus = datPersonaGetBonusStat(persona, statId);
+    third = datPersonaGetStat3(persona, statId);
+    total = natural + bonus + third;
+    if (total >= 99)
+    {
+        total = 99;
+    }
+    return total;
+}
+
+#pragma push
+#pragma auto_inline on
+// FUN_00173b00
+s8 datPersonaGetBonusStat(DatPersonaWork* persona, u16 statId)
+{
+    K_ASSERT(statId < PERSONA_STAT_MAX, 454);
+
+    return persona->bonusStats[statId];
+}
+#pragma pop
+
+// FUN_00173b60
+void datPersonaSetBonusStatByPcId(u16 pcId, u16 statId, u8 amount)
+{
+    DatPersonaWork* persona = datPersonaGetByPcId(pcId);
+
+    persona->bonusStats[statId] = amount;
+}
+// FUN_00173bb0
+void datPersonaAddToBonusStatByPcId(u16 pcId, u16 statId, s8 amount)
+{
+    DatPersonaWork* persona = datPersonaGetByPcId(pcId);
+
+    persona->bonusStats[statId] += amount;
+}
+#pragma push
+#pragma auto_inline on
+// FUN_00173c00
+s8 datPersonaGetStat3(DatPersonaWork* persona, u16 statId)
+{
+    K_ASSERT(statId < PERSONA_STAT_MAX, 503);
+
+    return persona->stats3[statId];
+}
+#pragma pop
+
+/* One equipment-effect term of FUN_00173c60: the count of worn pieces with the effect, scaled, narrowed to s16 (retail masks and
+ * narrows each term; the unscaled terms too). 36 uses. */
+static inline s16 personaEffectBonus(u16 owner, u16 effect, s32 weight)
+{
+    return datCalcCountEquipmentWithEffectById(owner, effect) * weight;
+}
+
+// FUN_00173C60
+s8 FUN_00173c60(DatPersonaWork* persona, u16 statId)
+{
+    s16 total;
+    u16 owner;
+    s16 equipmentIdx;
+    u16 itemId;
+    DatResource3* item;
+    DatPersonaPartyLearnTable* partyLearn;
+
+    K_ASSERT(statId < PERSONA_STAT_MAX, 0x22d);
+    total = 0;
+    if (FUN_00175ca0(persona) != 0)
+    {
+        K_ASSERT(persona->id >= 0xc0 && persona->id <= 0xdf, 0x234);
+        partyLearn = gDatPersonaPartyLearnTable;
+        owner = partyLearn[persona->id - 0xc0].pcId;
+    }
+    else
+    {
+        owner = 1;
+    }
+    K_ASSERT(owner < PC_MAX, 0x239);
+    equipmentIdx = datGetEquipmentIdx(owner, EQUIPMENT_TYPE_ACCESSORY);
+    if (equipmentIdx >= 0)
+    {
+        itemId = datGetEquipmentId(owner, equipmentIdx);
+        item = datGetResource3_impl(itemId);
+        switch (statId)
+        {
+        case PERSONA_STAT_STRENGTH:
+            total += item->strength;
+            break;
+        case PERSONA_STAT_ENDURANCE:
+            total += item->endurance;
+            break;
+        case PERSONA_STAT_MAGIC:
+            total += item->magic;
+            break;
+        case PERSONA_STAT_AGILITY:
+            total += item->agility;
+            break;
+        case PERSONA_STAT_LUCK:
+            total += item->luck;
+            break;
+        }
+    }
+    switch (statId)
+    {
+    case 0:
+        total += personaEffectBonus(owner, 1, 1);
+        total += personaEffectBonus(owner, 2, 2);
+        total += personaEffectBonus(owner, 3, 3);
+        total += personaEffectBonus(owner, 4, 4);
+        total += personaEffectBonus(owner, 5, 5);
+        total += personaEffectBonus(owner, 0x83, 10);
+        break;
+    case 1:
+        total += personaEffectBonus(owner, 0xB, 1);
+        total += personaEffectBonus(owner, 0xC, 2);
+        total += personaEffectBonus(owner, 0xD, 3);
+        total += personaEffectBonus(owner, 0xE, 4);
+        total += personaEffectBonus(owner, 0xF, 5);
+        total += personaEffectBonus(owner, 0x85, 10);
+        break;
+    case 2:
+        total += personaEffectBonus(owner, 6, 1);
+        total += personaEffectBonus(owner, 7, 2);
+        total += personaEffectBonus(owner, 8, 3);
+        total += personaEffectBonus(owner, 9, 4);
+        total += personaEffectBonus(owner, 0xA, 5);
+        total += personaEffectBonus(owner, 0x84, 10);
+        break;
+    case 3:
+        total += personaEffectBonus(owner, 0x10, 1);
+        total += personaEffectBonus(owner, 0x11, 2);
+        total += personaEffectBonus(owner, 0x12, 3);
+        total += personaEffectBonus(owner, 0x13, 4);
+        total += personaEffectBonus(owner, 0x14, 5);
+        total += personaEffectBonus(owner, 0x86, 10);
+        break;
+    case 4:
+        total += personaEffectBonus(owner, 0x15, 1);
+        total += personaEffectBonus(owner, 0x16, 2);
+        total += personaEffectBonus(owner, 0x17, 3);
+        total += personaEffectBonus(owner, 0x18, 4);
+        total += personaEffectBonus(owner, 0x19, 5);
+        total += personaEffectBonus(owner, 0x87, 10);
+        break;
+    }
+    total += personaEffectBonus(owner, 0x88, 1);
+    total += personaEffectBonus(owner, 0x89, 2);
+    total += personaEffectBonus(owner, 0x8A, 3);
+    total += personaEffectBonus(owner, 0x8B, 4);
+    total += personaEffectBonus(owner, 0x8C, 5);
+    total += personaEffectBonus(owner, 0x8D, 10);
+    return total;
+}
+
+// FUN_00174650
+u16 datPersonaAddToNaturalStat(DatPersonaWork* persona, u16 statId, s8 amount)
+{
+    s16 naturalStat;
+    s16 statTotal;
+
+    K_ASSERT(statId < PERSONA_STAT_MAX, 722);
+
+    naturalStat = (s16)(u16)persona->naturalStats[statId];
+    statTotal = naturalStat + amount;
+    if (statTotal > 99)
+    {
+        statTotal = 99;
+    }
+    else if (statTotal < 0)
+    {
+        statTotal = 0;
+    }
+
+
+    persona->naturalStats[statId] = statTotal;
+
+    return (u8)statTotal;
+}
+
+// FUN_00174710
+u16 datPersonaAddToNaturalStatHeroPersona(u16 heroPersonaIdx, u16 statId, s8 amount)
+{
+    s16 naturalStat;
+    s16 statTotal;
+    DatPersonaWork* heroPersona = datPersonaGetHeroPersona(heroPersonaIdx);
+
+    K_ASSERT(heroPersona != NULL, 747);
+    K_ASSERT(statId < PERSONA_STAT_MAX, 722);
+
+    naturalStat = (s16)(u16)heroPersona->naturalStats[statId];
+    statTotal = naturalStat + amount;
+    if (statTotal > 99)
+    {
+        statTotal = 99;
+    }
+    else if (statTotal < 0)
+    {
+        statTotal = 0;
+    }
+
+
+    heroPersona->naturalStats[statId] = statTotal;
+
+    return (u8)statTotal;
+}
+
+// FUN_00174800
+DatPersonaWork* datPersonaGetByPcId(u16 pcId)
+{
+    DatPersonaWork* persona;
+    DatPc* pcsNoReserved;
+    u32 idx;
+
+    if (IS_HERO(pcId))
+    {
+        persona = datPersonaGetHeroPersona(gGlobalWork.heroPersona.equippedPersona);
+    }
+    else 
+    {
+        K_ASSERT(pcId < PC_MAX, 779);
+
+        idx = pcId - PC_YUKARI;
+        pcsNoReserved = &gPcs[PC_YUKARI];
+        persona = &pcsNoReserved[idx].persona;
+    }
+
+    K_ASSERT(persona != NULL, 783);
+
+    return persona;
+}
+
+// FUN_001748c0
+s16 FUN_001748c0(void)
+{
+    u32 personaIdx;
+    DatPersonaWork* persona;
+
+    personaIdx = 0;
+    while ((s32)(personaIdx & 0xffff) < (s32)(FUN_00175410() & 0xffff))
+    {
+        persona = &gGlobalWork.heroPersona.personas[(u16)personaIdx];
+        if ((persona->flags & PERSONA_FLAG_VALID) == 0)
+        {
+            return (s16)personaIdx;
+        }
+
+        personaIdx = (personaIdx + 1) & 0xffff;
+    }
+
+    return -1;
+}
+
+// FUN_00174960
+s32 datPersonaHeroPersonaValid(s16 heroPersonaIdx)
+{
+    return (gGlobalWork.heroPersona.personas[heroPersonaIdx].flags & PERSONA_FLAG_VALID) != 0;
+}
+
+static inline s16 datFindFreeHeroSlot(void)
+{
+    u32 personaIdx;
+    DatPersonaWork* persona;
+
+    personaIdx = 0;
+    while ((s32)(personaIdx & 0xffff) < (s32)(FUN_00175410() & 0xffff))
+    {
+        persona = &gGlobalWork.heroPersona.personas[(u16)personaIdx];
+        if ((persona->flags & PERSONA_FLAG_VALID) == 0)
+        {
+            return (s16)personaIdx;
+        }
+        personaIdx = (personaIdx + 1) & 0xffff;
+    }
+    return -1;
+}
+
+static inline s16 datFindHeroPersonaById(s16 personaId)
+{
+    u32 personaIdx;
+    s32 targetPersonaId;
+
+    personaIdx = 0;
+    targetPersonaId = personaId;
+    while ((s32)(personaIdx & 0xffff) < (s32)(FUN_00175410() & 0xffff))
+    {
+        if ((gGlobalWork.heroPersona.personas[(u16)personaIdx].flags & PERSONA_FLAG_VALID) != 0 &&
+            gGlobalWork.heroPersona.personas[(u16)personaIdx].id == targetPersonaId)
+        {
+            return (s16)personaIdx;
+        }
+        personaIdx = (personaIdx + 1) & 0xffff;
+    }
+    return -1;
+}
+
+// datHeroPersonaMaxCount: the hero persona slot count the current mode allows.
+// Note: FUN_001756f0 keeps its own copy of this chain (MATCH); the helper is shared with func_00175820.
+static inline u16 datHeroPersonaMaxCount(void)
+{
+    u32 modeFlags;
+    u16 maxPersonaCount;
+
+    modeFlags = gGlobalWork.flags[0x90];
+    if (modeFlags & 4)
+    {
+        maxPersonaCount = 0xc;
+    }
+    else if (modeFlags & 2)
+    {
+        maxPersonaCount = 10;
+    }
+    else if (modeFlags & 1)
+    {
+        maxPersonaCount = 9;
+    }
+    else if (modeFlags & 0x2000)
+    {
+        maxPersonaCount = 8;
+    }
+    else if (modeFlags & 0x1000)
+    {
+        maxPersonaCount = 6;
+    }
+    else
+    {
+        maxPersonaCount = 4;
+    }
+    return maxPersonaCount;
+}
+
+/* measured: share the indexed persona base inside the ID lookup (opt_loop_invariants on, nd 111 -> 0). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001749a0
+DatPersonaWork* FUN_001749a0(s16 personaId)
+{
+    s16 foundIdx;
+
+    foundIdx = datFindHeroPersonaById(personaId);
+    if (foundIdx == -1)
+    {
+        return NULL;
+    }
+
+    return datPersonaGetHeroPersona(foundIdx);
+}
+#pragma pop
+
+// FUN_00174a90
+DatPersonaWork* datPersonaGetHeroPersona(s16 heroPersonaIdx)
+{
+    if (heroPersonaIdx < 0 || heroPersonaIdx >= (u16)FUN_00175410())
+    {
+        K_ASSERT(0, 848);
+    }
+
+    if ((gGlobalWork.heroPersona.personas[heroPersonaIdx].flags & PERSONA_FLAG_VALID) == 0)
+    {
+        return NULL;
+    }
+
+    return &gGlobalWork.heroPersona.personas[heroPersonaIdx];
+}
+
+/* measured: opt_loop_invariants on shares the indexed persona base while
+ * keeping flags and ID as separate field loads (direct indexing nd 88 -> 0). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00174b40
+s32 FUN_00174b40(u16 personaId)
+{
+    return FUN_00174c10(datFindHeroPersonaById(personaId));
+}
+
+#pragma pop
+/* measured: share the indexed persona base inside the ID lookup (opt_loop_invariants on, nd 113 -> 0). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00174c10
+u32 FUN_00174c10(s16 heroPersonaIdx)
+{
+    s16 selectedPersonaId;
+    s16 foundPersonaIdx;
+
+    if (heroPersonaIdx < 0 || heroPersonaIdx >= (s32)(FUN_00175410() & 0xffff))
+    {
+        K_ASSERT(false, 0x369);
+    }
+
+    if ((gGlobalWork.heroPersona.personas[heroPersonaIdx].flags & PERSONA_FLAG_VALID) == 0)
+    {
+        return 0;
+    }
+
+    selectedPersonaId = (s16)FUN_001752b0();
+    heroPersonaIdx = (s16)heroPersonaIdx;
+    for (; heroPersonaIdx < 0xb; heroPersonaIdx++)
+    {
+        memcpy(&gGlobalWork.heroPersona.personas[heroPersonaIdx],
+               &gGlobalWork.heroPersona.personas[heroPersonaIdx + 1],
+               sizeof(DatPersonaWork));
+    }
+    memset(&gGlobalWork.heroPersona.personas[11], 0, sizeof(DatPersonaWork));
+    foundPersonaIdx = datFindHeroPersonaById(selectedPersonaId);
+    if (foundPersonaIdx != -1)
+    {
+        FUN_00175200(foundPersonaIdx);
+    }
+
+    return 1;
+}
+#pragma pop
+
+/* Removing this loses FUN_001756f0 (MATCH nd0 -> MISMATCH nd37) - measured W161. */
+// FUN_00174e20
+DatPersonaWork* FUN_00174e20(u16 personaId)
+{
+    DatPersonaWork* persona;
+
+    persona = FUN_00174e70(personaId);
+    if (persona == NULL)
+    {
+        K_ASSERT(false, 0x38c);
+    }
+
+    return persona;
+}
+// FUN_00174e70
+DatPersonaWork* FUN_00174e70(u16 personaId)
+{
+    s16 foundPersonaIdx;
+    DatPersonaWork* persona;
+
+    foundPersonaIdx = datFindFreeHeroSlot();
+    if (foundPersonaIdx == -1)
+    {
+        return NULL;
+    }
+
+    persona = &gGlobalWork.heroPersona.personas[foundPersonaIdx];
+    func_00176680(persona, personaId);
+    gGlobalWork.heroPersona.personas[foundPersonaIdx].flags &= 0xc;
+    gGlobalWork.heroPersona.personas[foundPersonaIdx].flags |= PERSONA_FLAG_VALID;
+    FUN_0017cd30(persona);
+    return persona;
+}
+// FUN_00174fb0
+u8 FUN_00174fb0(DatPersonaWork* source)
+{
+    s16 foundPersonaIdx;
+    DatPersonaWork* persona;
+
+    K_ASSERT(source != NULL, 0x3b0);
+    K_ASSERT(source->id != 0 && source->id < 0x100, 0x3b1);
+
+    foundPersonaIdx = datFindFreeHeroSlot();
+    if (foundPersonaIdx == -1)
+    {
+        return 0;
+    }
+
+    persona = &gGlobalWork.heroPersona.personas[foundPersonaIdx];
+    memcpy(persona, source, sizeof(DatPersonaWork));
+    gGlobalWork.heroPersona.personas[foundPersonaIdx].flags &= 0xc;
+    gGlobalWork.heroPersona.personas[foundPersonaIdx].flags |= PERSONA_FLAG_VALID;
+    FUN_0017cd30(persona);
+    return 1;
+}
+/* measured: opt_loop_invariants on shares the indexed persona base while
+ * keeping flags and ID as separate field loads (direct indexing nd 88 -> 0). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00175130
+void FUN_00175130(u16 personaId)
+{
+    FUN_00175200(datFindHeroPersonaById(personaId));
+}
+#pragma pop
+// FUN_00175200
+u8 FUN_00175200(s16 heroPersonaIdx)
+{
+
+    if (heroPersonaIdx >= 0 && heroPersonaIdx < (u16)FUN_00175410())
+    {
+    }
+    else
+    {
+        K_ASSERT(false, 0x3ca);
+    }
+
+    if ((gGlobalWork.heroPersona.personas[heroPersonaIdx].flags & PERSONA_FLAG_VALID) == 0)
+    {
+        return 0;
+    }
+
+    gGlobalWork.heroPersona.equippedPersona = heroPersonaIdx;
+    return 1;
+}
+// FUN_001752b0
+u16 FUN_001752b0(void)
+{
+    s16 heroPersonaIdx;
+
+    heroPersonaIdx = gGlobalWork.heroPersona.equippedPersona;
+    if (heroPersonaIdx >= 0 && heroPersonaIdx < (u16)FUN_00175410())
+    {
+    }
+    else
+    {
+        K_ASSERT(false, 0x3dd);
+    }
+
+    if ((gGlobalWork.heroPersona.personas[heroPersonaIdx].flags & PERSONA_FLAG_VALID) == 0)
+    {
+        K_ASSERT(false, 0x3de);
+    }
+
+    return gGlobalWork.heroPersona.personas[heroPersonaIdx].id;
+}
+// FUN_00175360
+s16 FUN_00175360(void)
+{
+    s16 heroPersonaIdx;
+
+    heroPersonaIdx = gGlobalWork.heroPersona.equippedPersona;
+    if (heroPersonaIdx >= 0 && heroPersonaIdx < (u16)FUN_00175410())
+    {
+    }
+    else
+    {
+        K_ASSERT(false, 0x3e8);
+    }
+
+    if ((gGlobalWork.heroPersona.personas[heroPersonaIdx].flags & PERSONA_FLAG_VALID) == 0)
+    {
+        K_ASSERT(false, 0x3e9);
+    }
+
+    return heroPersonaIdx;
+}
+// FUN_00175410
+u16 FUN_00175410(void)
+{
+    u32 modeFlags;
+
+    modeFlags = gGlobalWork.flags[0x90];
+    if (modeFlags & 4)
+    {
+        return 0xc;
+    }
+    if (modeFlags & 2)
+    {
+        return 10;
+    }
+    if (modeFlags & 1)
+    {
+        return 9;
+    }
+    if (modeFlags & 0x2000)
+    {
+        return 8;
+    }
+    if (modeFlags & 0x1000)
+    {
+        return 6;
+    }
+
+    return 4;
+}
+
+/* Removing this loses FUN_00176510 (MATCH nd0 -> MISMATCH nd76) - measured W161. */
+// FUN_001754a0
+void func_001754a0(u16 mode)
+{
+
+    gGlobalWork.flags[0x90] &= ~0x1000;
+    gGlobalWork.flags[0x90] &= ~0x2000;
+    gGlobalWork.flags[0x90] &= ~1;
+    gGlobalWork.flags[0x90] &= ~2;
+    gGlobalWork.flags[0x90] &= ~4;
+
+    switch (mode & 0xffff)
+    {
+        case 0:
+            break;
+        case 1:
+            gGlobalWork.flags[0x90] |= 0x1000;
+            break;
+        case 2:
+            gGlobalWork.flags[0x90] |= 0x1000;
+            gGlobalWork.flags[0x90] |= 0x2000;
+            break;
+        case 3:
+            gGlobalWork.flags[0x90] |= 0x1000;
+            gGlobalWork.flags[0x90] |= 0x2000;
+            gGlobalWork.flags[0x90] |= 1;
+            break;
+        case 4:
+            gGlobalWork.flags[0x90] |= 0x1000;
+            gGlobalWork.flags[0x90] |= 0x2000;
+            gGlobalWork.flags[0x90] |= 1;
+            gGlobalWork.flags[0x90] |= 2;
+            break;
+        case 5:
+            gGlobalWork.flags[0x90] |= 0x1000;
+            gGlobalWork.flags[0x90] |= 0x2000;
+            gGlobalWork.flags[0x90] |= 1;
+            gGlobalWork.flags[0x90] |= 2;
+            gGlobalWork.flags[0x90] |= 4;
+            break;
+        default:
+            K_ASSERT(false, 0x42a);
+            break;
+    }
+}
+// FUN_001755c0
+u32 func_001755c0(void)
+{
+    u32 modeFlags;
+    u16 personaCount;
+
+    modeFlags = gGlobalWork.flags[0x90];
+    if (modeFlags & 4)
+    {
+        personaCount = 0xc;
+    }
+    else if (modeFlags & 2)
+    {
+        personaCount = 10;
+    }
+    else if (modeFlags & 1)
+    {
+        personaCount = 9;
+    }
+    else if (modeFlags & 0x2000)
+    {
+        personaCount = 8;
+    }
+    else if (modeFlags & 0x1000)
+    {
+        personaCount = 6;
+    }
+    else
+    {
+        personaCount = 4;
+    }
+
+    switch ((u16)personaCount)
+    {
+        case 4:
+            return 0;
+        case 6:
+            return 1;
+        case 8:
+            return 2;
+        case 9:
+            return 3;
+        case 10:
+            return 4;
+        case 0xc:
+            return 5;
+        default:
+            K_ASSERT(false, 0x43e);
+            return 0xffff;
+    }
+}
+
+/* Removing this loses FUN_001768e0 (MATCH nd0 -> MISMATCH nd28) - measured W161. */
+#pragma opt_loop_invariants on
+// FUN_001756f0
+u16 FUN_001756f0(void)
+{
+    u16 validCount;
+    u32 modeFlags;
+    u16 maxPersonaCount;
+    s32 personaCount;
+    u16 personaIdx;
+    u8 valid;
+
+    validCount = 0;
+    modeFlags = gGlobalWork.flags[0x90];
+    if (modeFlags & 4)
+    {
+        maxPersonaCount = 0xc;
+    }
+    else if (modeFlags & 2)
+    {
+        maxPersonaCount = 10;
+    }
+    else if (modeFlags & 1)
+    {
+        maxPersonaCount = 9;
+    }
+    else if (modeFlags & 0x2000)
+    {
+        maxPersonaCount = 8;
+    }
+    else if (modeFlags & 0x1000)
+    {
+        maxPersonaCount = 6;
+    }
+    else
+    {
+        maxPersonaCount = 4;
+    }
+    personaIdx = 0;
+    personaCount = (u16)maxPersonaCount;
+    for (; personaIdx < personaCount; personaIdx++)
+    {
+        valid = (gGlobalWork.heroPersona.personas[(s16)personaIdx].flags &
+                 PERSONA_FLAG_VALID) != 0;
+        if (valid)
+        {
+            validCount++;
+        }
+    }
+
+    return validCount;
+}
+#pragma opt_loop_invariants reset
+// FUN_001757f0
+void datPersonaClearHeroPersonas(void)
+{
+    memset(gGlobalWork.heroPersona.personas, 0, sizeof(gGlobalWork.heroPersona.personas));
+}
+/* measured: func_00175820 MATCH only with opt_loop_invariants on (MISMATCH nd 468 without). */
+#pragma opt_loop_invariants on
+// FUN_00175820
+u32 func_00175820(u16 mode, u16 personaId)
+{
+    DatPersonaWork* persona;
+    DatPc* pcsNoReserved;
+    s16 selectedIdx;
+
+    if (mode == 1)
+    {
+        selectedIdx = FUN_001748c0();
+        if (selectedIdx == -1)
+        {
+            persona = NULL;
+        }
+        else
+        {
+            persona = &gGlobalWork.heroPersona.personas[selectedIdx];
+            func_00176680(persona, personaId);
+            gGlobalWork.heroPersona.personas[selectedIdx].flags &= 0xc;
+            gGlobalWork.heroPersona.personas[selectedIdx].flags |= PERSONA_FLAG_VALID;
+            FUN_0017cd30(persona);
+        }
+
+        K_ASSERT(persona != NULL, 0x38c);
+        selectedIdx = datFindHeroPersonaById((s16)personaId);
+
+        K_ASSERT(selectedIdx >= 0 && selectedIdx < datHeroPersonaMaxCount(), 0x486);
+        K_ASSERT(selectedIdx >= 0 && selectedIdx < (u16)FUN_00175410(), 0x3ca);
+
+        if ((gGlobalWork.heroPersona.personas[selectedIdx].flags &
+             PERSONA_FLAG_VALID) != 0)
+        {
+            gGlobalWork.heroPersona.equippedPersona = selectedIdx;
+        }
+    }
+    else
+    {
+        if (mode == 1)
+        {
+            selectedIdx = gGlobalWork.heroPersona.equippedPersona;
+            K_ASSERT(selectedIdx >= 0 && selectedIdx < (u16)FUN_00175410(), 0x350);
+
+            persona = (gGlobalWork.heroPersona.personas[selectedIdx].flags &
+                       PERSONA_FLAG_VALID) != 0
+                          ? &gGlobalWork.heroPersona.personas[selectedIdx]
+                          : NULL;
+        }
+        else
+        {
+            K_ASSERT(mode < 11, 0x30b);
+            pcsNoReserved = &gPcs[PC_YUKARI];
+            persona = &pcsNoReserved[mode - PC_YUKARI].persona;
+        }
+
+        K_ASSERT(persona != NULL, 0x30f);
+        func_00176680(persona, personaId);
+        persona->flags = PERSONA_FLAG_VALID;
+    }
+
+    return 1;
+}
+#pragma opt_loop_invariants reset
+
+// FUN_00175be0
+void datInitPersona(s16 pcId)
+{
+    DatPc* pc;
+
+    if (IS_HERO(pcId))
+    {
+        gGlobalWork.heroPersona.equippedPersona = -1;
+        memset(gGlobalWork.heroPersona.personas, 0, sizeof(gGlobalWork.heroPersona.personas));
+
+        return;
+    }
+
+    pc = &gPcs[2];
+
+    memset(&pc[pcId - 2].persona, 0, sizeof(DatPersonaWork));
+}
+
+// FUN_00175c70
+void datCompendiumInit()
+{
+    memset(gGlobalWork.compendium, 0, sizeof(gGlobalWork.compendium));
+}
+
+
+/* measured: func_00175ce0 inlines the party test as retail does (auto_inline on; call kept: nd 580 words 264/266 -> 0). */
+#pragma push
+#pragma auto_inline on
+// FUN_00175ca0
+s32 FUN_00175ca0(DatPersonaWork* persona)
+{
+    s32 result;
+
+    if (persona->id >= 0xc0 && persona->id <= 0xdf)
+    {
+        result = 1;
+    }
+    else
+    {
+        result = 0;
+    }
+
+    return result;
+}
+#pragma pop
+
+/* measured: func_00175ce0 nd 713 -> 0 (hoists the persona row offset and the table row address). */
+#pragma push
+#pragma opt_loop_invariants on
+
+// FUN_00175CE0
+void func_00175ce0(DatPersonaWork* persona, DatPersonaInitBonus* result)
+{
+    u16 stats[PERSONA_STAT_MAX];
+    DatPersonaPartyLearnTable* partyLearn;
+    u16 id;
+    u16 level;
+    u16 statIdx;
+    u16 pointIdx;
+    u16 total;
+    u16 weightIdx;
+    u16 roll;
+    u16 sum;
+    u16 pickIdx;
+    u16 growIdx;
+    u32 exp;
+
+    id = persona->id;
+    if (id != 0 && id < 0x100)
+    {
+    }
+    else
+    {
+        K_ASSERT(false, 0x4c1);
+    }
+    memset(result, 0, sizeof(DatPersonaInitBonus));
+    for (statIdx = 0; statIdx < PERSONA_STAT_MAX; statIdx++)
+    {
+        stats[statIdx] = datPersonaGetNaturalStat(persona, statIdx);
+        stats[statIdx] += datPersonaGetBonusStat(persona, statIdx);
+        stats[statIdx] += datPersonaGetStat3(persona, statIdx);
+    }
+    level = persona->level + 1;
+    exp = persona->nextExp;
+    while (func_00176210(persona, level) <= exp && level <= 99)
+    {
+        if (FUN_00175ca0(persona) == 0)
+        {
+            for (pointIdx = 0; pointIdx < 3; pointIdx++)
+            {
+                total = 0;
+                for (weightIdx = 0; weightIdx < PERSONA_STAT_MAX; weightIdx++)
+                {
+                    if (result->bonusNaturalStats[weightIdx] + stats[weightIdx] < 99)
+                    {
+                        total += gDatPersonaLearnTable[id].statWeight[weightIdx];
+                    }
+                }
+                if (total > 0)
+                {
+                    roll = datCalcRand(total) + 1;
+                    sum = 0;
+                    for (pickIdx = 0; pickIdx < PERSONA_STAT_MAX; pickIdx++)
+                    {
+                        if (result->bonusNaturalStats[pickIdx] + stats[pickIdx] < 99)
+                        {
+                            sum += gDatPersonaLearnTable[id].statWeight[pickIdx];
+                            if (roll <= sum)
+                            {
+                                result->bonusNaturalStats[pickIdx]++;
+                                break;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        else
+        {
+            if (persona->id < 0xc0 || persona->id > 0xdf)
+            {
+                K_ASSERT(false, 0x4f3);
+            }
+            partyLearn = &((DatPersonaPartyLearnTable*)gDatPersonaPartyLearnTable)[persona->id - 0xc0];
+            if (level >= 2)
+            {
+                for (growIdx = 0; growIdx < PERSONA_STAT_MAX; growIdx++)
+                {
+                    if (result->bonusNaturalStats[growIdx] + stats[growIdx] < 99)
+                    {
+                        result->bonusNaturalStats[growIdx] += partyLearn->statGrowth[level - 2][growIdx];
+                        if (result->bonusNaturalStats[growIdx] + stats[growIdx] > 99)
+                        {
+                            result->bonusNaturalStats[growIdx] = 99 - stats[growIdx];
+                        }
+                    }
+                }
+            }
+        }
+        level++;
+        result->bonusLevel++;
+    }
+}
+#pragma pop
+
+// FUN_00176100
+void func_00176100(DatPersonaWork* persona, DatPersonaInitBonus* result)
+{
+    u16 statIdx;
+    u8* growthStat;
+    u8* naturalStat;
+
+    if (persona->id != 0 && persona->id < 0x100)
+    {
+    }
+    else
+    {
+        K_ASSERT(false, 0x552);
+    }
+    persona->level += result->bonusLevel;
+    for (statIdx = 0; statIdx < PERSONA_STAT_MAX; statIdx++)
+    {
+        growthStat = &result->bonusNaturalStats[statIdx];
+        naturalStat = &persona->naturalStats[statIdx];
+        *naturalStat += *growthStat;
+    }
+}
+
+// FUN_001761B0
+
+
+u32 datPersonaCanLevelUp(DatPersonaWork* persona)
+{
+    if (persona->level >= 99)
+    {
+        return false;
+    }
+    return func_00176210(persona, (u16)(persona->level + 1)) <= persona->nextExp;
+}
+
+/* W414 full fndiff/JAL review: retail and candidate call K_ASSERT x3 then datGetScenarioMode once in order; global-first expression and cached-base probes stayed nd24/668B (window 672B), reverted. Remaining rows are commutative products plus address/scheduling differences. */
+
+
+// FUN_00176210
+u32 func_00176210(DatPersonaWork* persona, u16 level)
+{
+    f32 levelF;
+    f32 baseLevelF;
+    DatPersonaPartyLearnTable* partyLearn;
+    u16 pcId;
+
+    if (level < 2)
+    {
+        return 0;
+    }
+    if (level > 99)
+    {
+        level = 99;
+    }
+    if (FUN_00175ca0(persona) == 0)
+    {
+        K_ASSERT(persona->id < 0x100, 0x599);
+        levelF = level;
+        baseLevelF = gPersonaTable[persona->id].baseLevel;
+        if (datGetScenarioMode() == 0)
+        {
+            return (s32)((3.1f - 0.019f * baseLevelF) * (levelF * (1.4f * levelF * levelF)) + 10.0f);
+        }
+        return (s32)((2.5f - 0.015f * baseLevelF) * (levelF * (1.4f * levelF * levelF)) + 10.0f);
+    }
+    K_ASSERT(persona->id >= 0xc0 && persona->id <= 0xdf, 0x5a4);
+    partyLearn = gDatPersonaPartyLearnTable;
+    pcId = partyLearn[persona->id - 0xc0].pcId;
+    if (pcId <= 1 || pcId >= 11)
+    {
+        K_ASSERT(false, 0x5a6);
+    }
+    return gDatPartyExpCurves[pcId - 2][level - 2];
+}
+
+/* Removing this loses func_00176fb0 (MATCH nd0 -> MISMATCH nd62) - measured W161. */
+#pragma opt_loop_invariants on
+
+// FUN_001764b0
+void datPersonaAddExp(DatPersonaWork* persona, s32 exp)
+{
+    K_ASSERT(exp >= 0, 1458);
+
+    persona->nextExp += exp;
+}
+#pragma opt_loop_invariants reset
+/* measured: datPersonaMoveValidSkillsOnTop MATCH only with opt_loop_invariants on (MISMATCH nd 76 without). */
+#pragma opt_loop_invariants on
+// FUN_00176510
+void datPersonaMoveValidSkillsOnTop(DatPersonaWork* persona)
+{
+    DatPersonaWork* persona_p = persona;
+    s32 skillIdx;
+    s32 nextSkillIdx;
+    s32 maxSkills;
+
+    K_ASSERT(persona_p != NULL, 1478);
+    maxSkills = PERSONA_MAX_SKILLS;
+    skillIdx = 0;
+    nextSkillIdx = 0;
+    while (skillIdx < maxSkills)
+    {
+        if (persona_p->skills[skillIdx] == SKILL_SLASH_ATTACK)
+        {
+            nextSkillIdx = skillIdx + 1;
+
+            while (nextSkillIdx < maxSkills)
+            {
+                if (persona_p->skills[nextSkillIdx] != SKILL_SLASH_ATTACK)
+                {
+                    break;
+                }
+                nextSkillIdx++;
+            }
+
+            if (nextSkillIdx == maxSkills)
+            {
+                return;
+            }
+        }
+
+        if (skillIdx != nextSkillIdx)
+        {
+            if (nextSkillIdx < maxSkills)
+            {
+                persona_p->skills[skillIdx] = persona_p->skills[nextSkillIdx];
+            }
+            else
+            {
+                persona_p->skills[skillIdx] = SKILL_SLASH_ATTACK;
+            }
+        }
+        skillIdx++;
+        nextSkillIdx++;
+    }
+}
+#pragma opt_loop_invariants reset
+
+// FUN_00176600
+u32 FUN_00176600(DatPersonaWork* persona)
+{
+    K_ASSERT(persona != NULL, 1497);
+
+    if (persona->flags & PERSONA_FLAG_HEART_ITEM)
+    {
+        if (persona->flags & 8)
+        {
+            return 2;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+
+
+
+
+/* measured: func_00176680 MATCH only with opt_loop_invariants on (MISMATCH nd 6 without). */
+#pragma opt_loop_invariants on
+// FUN_00176680
+void func_00176680(DatPersonaWork* persona, u16 personaId)
+{
+    DatPersonaInitBonus bonus;
+    DatPersonaTableEntry* info;
+    u32 statIdx;
+
+    K_ASSERT(persona != NULL, 1515);
+    K_ASSERT(personaId != 0 && personaId < 0x100, 1516);
+
+    info = &gPersonaTable[(u16)personaId];
+    persona->id = personaId;
+    persona->level = info->baseLevel;
+    persona->unk_05 = info->unk_09;
+    persona->unk_30 = 0;
+    persona->nextExp = func_00176210(persona, info->baseLevel);
+    persona->unk_2c = 0;
+    memcpy(persona->naturalStats,
+           gPersonaTable[(u16)personaId].naturalStats,
+           PERSONA_STAT_MAX);
+    memset(persona->bonusStats, 0, PERSONA_STAT_MAX);
+    memset(persona->stats3, 0, PERSONA_STAT_MAX);
+    memset(persona->skills, 0, sizeof(persona->skills));
+
+    func_00175ce0(persona, &bonus);
+
+    K_ASSERT(persona->id != 0 && persona->id < 0x100, 1362);
+    persona->level = persona->level + bonus.bonusLevel;
+    statIdx = 0;
+    while ((s32)(statIdx & 0xffff) < PERSONA_STAT_MAX)
+    {
+        persona->naturalStats[(u16)statIdx] += bonus.bonusNaturalStats[(u16)statIdx];
+        statIdx = (statIdx + 1) & 0xffff;
+    }
+
+    FUN_00176da0(persona);
+}
+#pragma opt_loop_invariants reset
+
+
+// FUN_00176840
+u8 datPersonaSetSkill(DatPersonaWork* persona, u16 skillId)
+{
+    s32 skillIdx;
+    u16* skillSlot;
+
+    K_ASSERT(persona != NULL && skillId != SKILL_SLASH_ATTACK, 1546);
+
+    for (skillIdx = 0; skillIdx < PERSONA_MAX_SKILLS; skillIdx++)
+    {
+        skillSlot = &persona->skills[skillIdx];
+        if (*skillSlot == SKILL_SLASH_ATTACK)
+        {
+            *skillSlot = skillId;
+            return true;
+        }
+    }
+
+    return false;
+}
+
+/* Removing this loses FUN_001733b0 (MATCH nd0 -> MISMATCH nd37) - measured W161. */
+#pragma opt_loop_invariants on
+// FUN_001768e0
+u8 datPersonaResetSkill(DatPersonaWork* persona, u16 skillId)
+{
+    u16 skillId_p = skillId;
+    DatPersonaWork* personaWork = persona;
+    s32 skillIdx;
+
+    K_ASSERT(personaWork != NULL && skillId_p != SKILL_SLASH_ATTACK, 1560);
+
+    for (skillIdx = 0; skillIdx < PERSONA_MAX_SKILLS; skillIdx++)
+    {
+        if (personaWork->skills[skillIdx] == skillId)
+        {
+            personaWork->skills[skillIdx] = SKILL_SLASH_ATTACK;
+            datPersonaMoveValidSkillsOnTop(personaWork);
+            return true;
+        }
+    }
+
+    return false;
+}
+#pragma opt_loop_invariants off
+
+/* Removing this loses FUN_00176990 (MATCH nd0 -> MISMATCH nd25) - measured W161. */
+/* measured: datPersonaFindSkillIdx MATCH only with opt_loop_invariants on (MISMATCH nd 25 without). */
+#pragma opt_loop_invariants on
+// FUN_00176990
+s32 datPersonaFindSkillIdx(DatPersonaWork* persona, u16 skillId)
+{
+    s32 skillIdx;
+
+    K_ASSERT(persona != NULL && skillId != SKILL_SLASH_ATTACK, 1588);
+
+    for (skillIdx = 0; skillIdx < PERSONA_MAX_SKILLS; skillIdx++)
+    {
+        if (persona->skills[skillIdx] == skillId)
+        {
+            return skillIdx;
+        }
+    }
+
+    return -1;
+}
+#pragma opt_loop_invariants reset
+
+// FUN_00176a30
+u32 datPersonaCountValidSkills(DatPersonaWork* persona)
+{
+    s32 skillIdx;
+    u16* skillSlot;
+    u32 validSkills = 0;
+
+    K_ASSERT(persona != NULL, 1601);
+
+    for (skillIdx = 0; skillIdx < PERSONA_MAX_SKILLS; skillIdx++)
+    {
+        skillSlot = &persona->skills[skillIdx];
+        if (*skillSlot != SKILL_SLASH_ATTACK)
+            validSkills++;
+    }
+
+    return validSkills;
+}
+
+/* measured: FUN_00176ac0 MATCH only with opt_loop_invariants on (MISMATCH nd 2 without); FUN_00176c80 MATCH only with opt_loop_invariants on (MISMATCH nd 8 without); FUN_00176d10 MATCH only with opt_loop_invariants on (MISMATCH nd 4 without); FUN_00176da0 MATCH only with opt_loop_invariants on (MISMATCH nd 4 without); func_00176fb0 MATCH only with opt_loop_invariants on (MISMATCH nd 62 without). */
+#pragma opt_loop_invariants on
+// FUN_00176ac0
+s32 FUN_00176ac0(DatPersonaWork* persona, DatPersonaWork* const* personas, s32 personaCount)
+{
+    s32 totals[PERSONA_STAT_MAX * 2];
+    s32* total_p;
+    u8* stat_p;
+    u8* stat_dest;
+    s32 statIdx;
+    s32 personaIdx;
+    s32 statIdx2;
+    s32 statDelta;
+    u32 currentStat;
+
+    K_ASSERT(persona != NULL && personas != NULL && personaCount != 0, 1671);
+    memset(totals, 0, 0x28);
+
+    for (statIdx = 0; statIdx < PERSONA_STAT_MAX; statIdx++)
+    {
+        personaIdx = 0;
+        total_p = &totals[statIdx * 2];
+        for (; personaIdx < personaCount; personaIdx++)
+        {
+            total_p[0] += personas[personaIdx]->bonusStats[statIdx];
+            total_p[1] += personas[personaIdx]->stats3[statIdx];
+        }
+    }
+
+    for (statIdx2 = 0; statIdx2 < PERSONA_STAT_MAX; statIdx2++)
+    {
+        total_p = &totals[statIdx2 * 2];
+        statDelta = total_p[0] + total_p[1] / (u32)personaCount;
+        K_ASSERT(persona != NULL && (u8)statIdx2 < PERSONA_STAT_MAX, 1623);
+        currentStat = persona->stats3[(u8)statIdx2];
+        if (currentStat + statDelta < 100)
+        {
+            persona->stats3[(u8)statIdx2] = (u8)(currentStat + (u8)statDelta);
+        }
+        else
+        {
+            persona->stats3[(u8)statIdx2] = (u8)(currentStat + (u8)(0x63 - currentStat));
+        }
+    }
+    return 0;
+}
+
+// FUN_00176c80
+s32 FUN_00176c80(DatPersonaWork* persona, DatPersonaWork* source)
+{
+    u8* personaBytes;
+    u8* sourceBytes;
+    s32 statIdx;
+
+    K_ASSERT(persona != NULL && source != NULL, 1691);
+
+    for (statIdx = 0; statIdx < PERSONA_STAT_MAX; statIdx++)
+    {
+        persona->bonusStats[statIdx] = source->bonusStats[statIdx];
+        persona->stats3[statIdx] = source->stats3[statIdx];
+    }
+    return 0;
+}
+
+// FUN_00176d10
+s32 FUN_00176d10(DatPersonaWork* persona, DatPersonaWork* source)
+{
+    s32 statIdx;
+
+    K_ASSERT(persona != NULL && source != NULL, 1704);
+
+    for (statIdx = 0; statIdx < PERSONA_STAT_MAX; statIdx++)
+    {
+        persona->stats3[statIdx] = source->bonusStats[statIdx];
+    }
+    return 0;
+}
+
+// FUN_00176da0
+void FUN_00176da0(DatPersonaWork* persona)
+{
+    u16 personaId;
+    DatPersonaLearnEntry* skillData;
+    u16 skillId;
+    s32 skillIdx;
+    s32 skillSlotIdx;
+    u32 scenarioPersona;
+
+    personaId = persona->id;
+    if (personaId >= 0xc0 && personaId <= 0xdf)
+    {
+        scenarioPersona = 1;
+    }
+    else
+    {
+        scenarioPersona = 0;
+    }
+    if (scenarioPersona)
+    {
+        DatPersonaPartyLearnTable* partyLearn = gDatPersonaPartyLearnTable;
+        skillData = partyLearn[personaId - 0xc0].skills;
+        for (skillIdx = 0; skillIdx < 0x20; skillIdx++)
+        {
+            if (skillData[skillIdx].level == 0 && skillData[skillIdx].type == 1)
+            {
+                skillId = skillData[skillIdx].skillId;
+                K_ASSERT(persona != NULL && skillId != 0, 1546);
+                for (skillSlotIdx = 0; skillSlotIdx < PERSONA_MAX_SKILLS; skillSlotIdx++)
+                {
+                    if (persona->skills[skillSlotIdx] == SKILL_SLASH_ATTACK)
+                    {
+                        persona->skills[skillSlotIdx] = skillId;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+    else
+    {
+        skillData = gDatPersonaLearnTable[personaId].skills;
+        for (skillIdx = 0; skillIdx < 0x10; skillIdx++)
+        {
+            if (skillData[skillIdx].level == 0 && skillData[skillIdx].type == 1)
+            {
+                skillId = skillData[skillIdx].skillId;
+                K_ASSERT(persona != NULL && skillId != 0, 1546);
+                for (skillSlotIdx = 0; skillSlotIdx < PERSONA_MAX_SKILLS; skillSlotIdx++)
+                {
+                    if (persona->skills[skillSlotIdx] == SKILL_SLASH_ATTACK)
+                    {
+                        persona->skills[skillSlotIdx] = skillId;
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// FUN_00176FB0
+void func_00176fb0(u16 personaId, u16* skills, s32* skillCount)
+{
+    DatPersonaLearnEntry* skillData;
+    s32 validSkills;
+
+    validSkills = 0;
+    if (personaId >= 0xc0 && personaId <= 0xdf)
+    {
+        DatPersonaPartyLearnTable* partyLearn = gDatPersonaPartyLearnTable;
+        skillData = partyLearn[personaId - 0xc0].skills;
+        datPersonaCollectValidSkills(skillData, skills, &validSkills, 0x20);
+    }
+    else
+    {
+        skillData = gDatPersonaLearnTable[personaId].skills;
+        datPersonaCollectValidSkills(skillData, skills, &validSkills, 0x10);
+    }
+
+    *skillCount = validSkills;
+}
+#pragma opt_loop_invariants reset
+
+
+/* Removing this loses func_001770d0 (MATCH nd0 -> MISMATCH nd84) - measured W161. */
+#pragma opt_loop_invariants on
+// FUN_001770D0
+s32 FUN_001770D0(u16 personaId, u16 skillId)
+{
+    DatPersonaLearnEntry* skillData;
+    s32 skillIdx;
+    s32 skillOrder;
+
+    skillOrder = 0;
+    if (personaId >= 0xc0 && personaId <= 0xdf)
+    {
+        DatPersonaPartyLearnTable* partyLearn = gDatPersonaPartyLearnTable;
+        skillData = partyLearn[personaId - 0xc0].skills;
+        for (skillIdx = 0; skillIdx < 0x20; skillIdx++)
+        {
+            if (skillData[skillIdx].level != 0 && skillData[skillIdx].type == 1)
+            {
+                if (skillId == skillData[skillIdx].skillId)
+                {
+                    break;
+                }
+                skillOrder++;
+            }
+        }
+
+        if (skillIdx >= 0x10 || skillData[skillIdx].type != 1)
+        {
+            K_Assert(__FILE__, 1829);
+        }
+    }
+    else
+    {
+        skillData = gDatPersonaLearnTable[personaId].skills;
+        for (skillIdx = 0; skillIdx < 0x10; skillIdx++)
+        {
+            if (skillData[skillIdx].level != 0 && skillData[skillIdx].type == 1)
+            {
+                if (skillId == skillData[skillIdx].skillId)
+                {
+                    break;
+                }
+                skillOrder++;
+            }
+        }
+
+        if (skillIdx >= 0x10 || skillData[skillIdx].type != 1)
+        {
+            K_Assert(__FILE__, 1848);
+        }
+    }
+
+    return skillOrder;
+}
+#pragma opt_loop_invariants reset
+
+// FUN_00177270
+void func_00177270(void)
+{
+    return;
+}
+
+
+/* Removing this loses func_00177280 (MATCH nd0 -> MISMATCH nd26) and 2 more - measured W161. */
+#pragma opt_loop_invariants on
+// FUN_00177280
+s16 datGetAcademicLevel(s16 academicPoint)
+{
+    s16 idx;
+
+    for (idx = 5; ; idx--)
+    {
+        if (academicLevelThreshold[idx] <= academicPoint)
+        {
+            return idx + 1;
+        }
+    }
+}
+
+// FUN_001772f0
+s16 datGetCharmLevel(s16 charmPoint)
+{
+    s16 idx;
+
+    for (idx = 5; ; idx--)
+    {
+        if (charmLevelThreshold[idx] <= charmPoint)
+        {
+            return idx + 1;
+        }
+    }
+}
+
+// FUN_00177360
+s16 datGetCourageLevel(s16 couragePoint)
+{
+    s16 idx;
+
+    for (idx = 5; ; idx--)
+    {
+        if (courageLevelThreshold[idx] <= couragePoint)
+        {
+            return idx + 1;
+        }
+    }
+}
+#pragma opt_loop_invariants off
+
+// FUN_001773D0
+void func_001773d0(void)
+{
+    DAT_00830000_a[0x3bb0] = 0;
+    DAT_00830000_b[0x3bd0] = 0;
+    DAT_00830000_c[0x3bf0] = 0;
+    datSetHeroNameParts(&D_007CBFA0, &D_007CBFA0);
+}
+/* Removing this loses func_00177410 (MATCH nd0 -> MISMATCH nd89) - measured W161. */
+#pragma opt_loop_invariants on
+// FUN_00177410
+void datSetHeroNameParts(u8* first,u8* second)
+{
+    s32 index;
+    s8 value;
+
+    memset(&gGlobalWork, 0, 0x24);
+    index = 0;
+
+    for (; index < 0x12; index = index + 1)
+    {
+        value = *(s8*)(first + index);
+        if (value == '\0')
+        {
+            break;
+        }
+        ((u8*)&gGlobalWork)[index] = value;
+    }
+
+    index = 0;
+    for (; index < 0x12; index = index + 1)
+    {
+        value = *(s8*)(second + index);
+        if (value == '\0')
+        {
+            break;
+        }
+        ((u8*)&gGlobalWork)[index + 0x12] = value;
+    }
+
+    datBuildPersonaDisplayName();
+}
+#pragma opt_loop_invariants off
+// FUN_001774E0
+
+
+void datBuildPersonaDisplayName(void)
+
+
+
+{
+
+  memset(gDatNameWork.firstName, 0, 0x12);
+
+  memset(gDatNameWork.secondName, 0, 0x12);
+
+  memset(gDatNameWork.fullName, 0, 0x24);
+
+  memcpy(gDatNameWork.firstName, gGlobalWork.heroName, 0x12);
+
+  memcpy(gDatNameWork.secondName, &gGlobalWork.heroName[0x12], 0x12);
+
+  sprintf(gDatNameWork.fullName, D_007cc078, gDatNameWork.secondName, gDatNameWork.firstName);
+
+  return;
+
+}
+static const char *const sDatPcFullNames[104] = // 005e35e0
+{
+    "Metis",
+    "Main Char",
+    "Yukari Takeba",
+    "Aigis",
+    "Mitsuru Kirijo",
+    "Junpei Iori",
+    "Fuuka Yamagishi",
+    "Akihiko Sanada",
+    "Ken Amada",
+    "Shinjiro Aragaki",
+    "Koromaru",
+    "Shuji Ikutsuki",
+    "Pharos",
+    "Ryoji Mochizuki",
+    "Takeharu Kirijo",
+    "Takaya",
+    "Jin",
+    "Chidori",
+    "Natsuki Moriyama",
+    "Bully Girl",
+    "Bully Girl",
+    "Bully Girl",
+    "Punk",
+    "Punk",
+    "Punk",
+    "Punk",
+    "Kazushi Miyamoto",
+    "Yuko Nishiwaki",
+    "Track Team",
+    "Track Team",
+    "Kendo Team",
+    "Kendo Team",
+    "Kendo Team",
+    "Swim Team",
+    "Swim Team",
+    "Swim Team",
+    "Other School's Athlete",
+    "Other School's Athlete",
+    "Other School's Athlete",
+    "Other School's Athlete",
+    "Other School's Athlete",
+    "Other School's Athlete",
+    "Other School's Athlete",
+    "Other School's Athlete",
+    "Keisuke Hiraga",
+    "Music Club",
+    "Music Club",
+    "Music Club",
+    "Music Club",
+    "Music Club",
+    "Music Club",
+    "Music Club",
+    "Music Club",
+    "Music Club",
+    "Music Club",
+    "Music Club",
+    "Music Club",
+    "Music Club",
+    "Music Club",
+    "Music Club",
+    "Art Club",
+    "Art Club",
+    "Art Club",
+    "Photography Club",
+    "Hidetoshi Odagiri",
+    "Chihiro Fushimi",
+    "Student Council",
+    "Student Council",
+    "Kenji Tomochika",
+    "Bebe",
+    "Mamoru Hayase",
+    "Bunkichi",
+    "Maiko",
+    "Mitsuko",
+    "Maya",
+    "Punk",
+    "President Tanaka",
+    "Nozomi Suemitsu",
+    "Not Used",
+    "Not Used",
+    "Not Used",
+    "Monk",
+    "Not Used",
+    "Not Used",
+    "Akinari Kamiki",
+    "Male Teacher",
+    "Male Teacher",
+    "Male Teacher",
+    "Male Teacher",
+    "Ms. Toriumi",
+    "Male Teacher",
+    "Male Teacher",
+    "Male Teacher",
+    "Female Teacher",
+    "Female Teacher",
+    "Health Teacher",
+    "Student Shop",
+    "Lottery Stand",
+    "Officer Kurosawa",
+    "Accessory Shop",
+    "Antique Shop",
+    "Pharmacy",
+    "Igor",
+    "Elizabeth",
+};
+
+// FUN_001775A0
+const char* func_001775a0(s16 pcId)
+{
+    const char* result;
+    s32 mode;
+
+    mode = datGetScenarioMode();
+    if (mode == 0)
+    {
+        if (pcId == 1)
+        {
+            result = gDatNameWork.fullName;
+        }
+        else
+        {
+            result = sDatPcFullNames[pcId];
+        }
+        return result;
+    }
+    else
+    {
+        if (pcId == 1)
+        {
+            result = sDatPcFullNames[3];
+        }
+        else if (pcId == 9)
+        {
+            result = sDatPcFullNames[0];
+        }
+        else
+        {
+            result = sDatPcFullNames[pcId];
+        }
+    }
+    return result;
+}
+static const char *const sDatPcFamilyNames[12] = // 005e3790
+{
+    "Metis",
+    "Main Char",
+    "Takeba",
+    "Aigis",
+    "Kirijo",
+    "Iori",
+    "Yamagishi",
+    "Sanada",
+    "Amada",
+    "Aragaki",
+    "Koromaru",
+    0,
+};
+
+// FUN_00177670
+const char* func_00177670(s16 pcId)
+{
+    const char* result;
+    s32 mode;
+
+    mode = datGetScenarioMode();
+    if (mode == 0)
+    {
+        if (pcId == 1)
+        {
+            return gDatNameWork.firstName;
+        }
+        else if (pcId < 0xb)
+        {
+            result = sDatPcFamilyNames[pcId];
+        }
+        else
+        {
+            result = sDatPcFullNames[pcId];
+        }
+        return result;
+    }
+    else
+    {
+        if (pcId == 1)
+        {
+            result = sDatPcFamilyNames[3];
+        }
+        else if (pcId < 0xb)
+        {
+            if (pcId == 9)
+            {
+                result = sDatPcFamilyNames[0];
+            }
+            else
+            {
+                result = sDatPcFamilyNames[pcId];
+            }
+            return result;
+        }
+        else
+        {
+            result = sDatPcFullNames[pcId];
+        }
+    }
+    return result;
+}
+static const char *const sDatPcGivenNames[12] = // 005e37d0
+{
+    "Metis",
+    "Main Char",
+    "Yukari",
+    "Aigis",
+    "Mitsuru",
+    "Junpei",
+    "Fuuka",
+    "Akihiko",
+    "Ken",
+    "Shinjiro",
+    "Koromaru",
+    0,
+};
+
+// FUN_00177790
+const char* func_00177790(s16 pcId)
+{
+    const char* result;
+    s32 mode;
+
+    mode = datGetScenarioMode();
+    if (mode == 0)
+    {
+        if (pcId == 1)
+        {
+            return gDatNameWork.secondName;
+        }
+        else if (pcId < 0xb)
+        {
+            result = sDatPcGivenNames[pcId];
+        }
+        else
+        {
+            result = sDatPcFullNames[pcId];
+        }
+        return result;
+    }
+    else
+    {
+        if (pcId == 1)
+        {
+            result = sDatPcGivenNames[3];
+        }
+        else if (pcId < 0xb)
+        {
+            if (pcId == 9)
+            {
+                result = sDatPcGivenNames[0];
+            }
+            else
+            {
+                result = sDatPcGivenNames[pcId];
+            }
+            return result;
+        }
+        else
+        {
+            result = sDatPcFullNames[pcId];
+        }
+    }
+    return result;
+}
+// FUN_001778B0
+const char* func_001778b0(s16 pcId)
+{
+    const char* result;
+
+    switch (pcId)
+    {
+    case 1:
+        result = func_00177790(pcId);
+        break;
+    case 2:
+        result = func_00177790(pcId);
+        break;
+    case 3:
+        result = func_00177670(pcId);
+        break;
+    case 4:
+        result = func_00177790(pcId);
+        break;
+    case 5:
+        result = func_00177790(pcId);
+        break;
+    case 6:
+        result = func_00177790(pcId);
+        break;
+    case 7:
+        result = func_00177790(pcId);
+        break;
+    case 8:
+        result = func_00177790(pcId);
+        break;
+    case 9:
+        result = func_00177790(pcId);
+        break;
+    case 10:
+        result = func_00177670(pcId);
+        break;
+    default:
+        result = func_00177670(pcId);
+        break;
+    }
+    return result;
+}
+
+
+/* measured: func_001779a0 nd 121 -> 30 with opt_loop_invariants (W161 measured 121 -> 14 on an earlier untyped draft). */
+/* W389 classification: register-colouring/loop-index allocation floor; six singles and all 15 knob pairs were neutral, declaration-order trial nd19 vs baseline nd14. */
+#pragma opt_loop_invariants on
+// FUN_001779A0 NONMATCHING
+#ifdef NON_MATCHING
+void func_001779a0(void)
+{
+    // Residual: nd 30 (39/39 insns), pure colouring: retail keeps the hoisted &gPcs[2] in $a0, the row in $a2, the two slot counters in $a3 and $a1 and the pc counter in $t0 (loaded before the base); ours colours them $a1/$a0/$a2 and the pc counter $a3. 168 local-order and pointer-form variants did not move it.
+    DatPc *pcs;
+    s32 i;
+    s32 j;
+    s32 k;
+
+    pcs = &gPcs[2];
+    for (i = 0; i < 10; i++) {
+        for (j = 0; j < 4; j++) {
+            pcs[i].savedEquipments[j].id = 0;
+        }
+        for (k = 0; k < 4; k++) {
+            pcs[i].slotFlags[k] = 0;
+        }
+    }
+}
+#else
+void func_001779a0(void);
+INCLUDE_ASM("Main/Battle/Data/datPersona", func_001779a0);
+#endif
+#pragma opt_loop_invariants reset
+// FUN_00177A40
+u8 func_00177a40(u32 pcId, s32 slot)
+{
+    return gPcs[pcId & 0xffff].savedEquipments[slot].id != 0;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Camp/data bridge functions at retail 0x001675B0-0x0016C2F0. */
+
+
+/* Retail globals shared by the Camp bridge state machines. */
+/* Retail accesses these flag words by absolute address. */
+
+/* Data bridge globals initialized by FUN_0016C010/FUN_0016C2F0. */
+
+/* Unresolved retail helpers. Old-style declarations preserve the mixed-width
+ * call ABI recovered from the stripped executable. */
+
+/* These task archive names are addressed absolutely by retail. */
+
+/* Target entry prototypes keep all callbacks visible before their first use. */
+
+
+
+/* Work area for the 0x14-byte state task (the first five words overlap the
+ * screen work above but carry different meanings). */
+
+/* Work area allocated by h_campFrStatusUpdatePersonaDrawTask for the persona display child. */
+
+/* Work area allocated by h_campFrStatusCreateFrStatusFlashDrawTask (0x1c bytes). */
+
+
+/* Work area used by FUN_00168810/FUN_00169040. */
+
+/* Work area used by FUN_00169470/FUN_00169AE0. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* opt_loop_invariants on: baseline nd1045/2096B -> on nd1038/2096B; retained. */
+
+#pragma opt_loop_invariants reset
+
+
+
+
+/* opt_loop_invariants on: baseline nd1082/1628B -> on nd1079/1628B; opt_propagation off nd1070/1600B; stacked nd1045/1596B; retained. */
+
+#pragma opt_propagation reset
+#pragma opt_loop_invariants reset
+/* Existing lifetime/propagation scope: baseline nd555/812B; single probes nd552/812B and nd552/808B; stacked probe nd551/808B; retained. */
+
+/* opt_lifetimes on and opt_propagation off are both active for this draw helper. */
+
+#pragma opt_propagation reset
+#pragma opt_lifetimes reset
+/* opt_lifetimes on: baseline nd1098/1576B -> on nd1087/1576B; propagation off nd1093/1576B; stacked nd1099/1576B; lifetimes retained. */
+
+
+
+/* opt_lifetimes on: baseline nd1526/2180B -> on nd1518/2180B; retained. */
+
+/* opt_propagation off: baseline nd1935/2576B -> off nd1912/2464B; retained. */

@@ -1,0 +1,235 @@
+#include "Main/Battle/Panel/bp_tex.h"
+#include "Main/Battle/Cmd/bp_res.h"
+#include "Utils.h"
+#include "Kosaka/k_assert.h"
+#include "Main/OpEd/op_fade_mid.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Main/Battle/Panel/bp_panelWork.h"
+#include "rw/rwcore.h"
+#include "Main/OpEd/bp_select.h"
+
+/* GP-owned work records are shared with the adjacent opening/ending TU. */
+#define sOpTailG (*(u32 **)(uintptr_t)0x007ce3e8)
+#define OP_F80BC (*(volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ float*)(uintptr_t)0x007cadac)
+#define OP_F80D8 (*(volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ float*)(uintptr_t)0x007cadc8)
+#define OP_F81F8 (*(volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ float*)(uintptr_t)0x007caee8)
+#define OP_F82BC (*(volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ float*)(uintptr_t)0x007cafac)
+#define OP_F82C0 (*(volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ float*)(uintptr_t)0x007cafb0)
+#define OP_F82C4 (*(volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ float*)(uintptr_t)0x007cafb4)
+#define OP_F82FC (*(volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ float*)(uintptr_t)0x007cafec)
+#define OP_F839C (*(volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ float*)(uintptr_t)0x007cb08c)
+
+extern void func_003b0e54(u32 resource, u32 color);
+extern s32 func_003b19d0(u32 resource);
+extern void memcpy(void* dst, const void* src, u32 size);
+extern s32 func_00524388(const char* text);
+extern void strncpy(char* dst, const char* src, s32 size);
+extern void printf(const void* text, ...);
+#include "h_cdvd.h"
+extern void func_003af770(s32 slot, void* data);
+extern void* func_0010bce0(void* task, u32 id);
+extern void FUN_003c9850(s32 a, s32 b, s32 c, s32 d);
+extern void fclMisc003c9b00(u32 resource, const void* data, s32 mode);
+extern void fclMesWindowSetUserData(u32 resource, s32 value);
+extern void FUN_003c9d00(u32 resource, s32 value);
+extern void FUN_003c9e00(u32 resource, s32 value);
+extern s32 fclMisc003c9ab0(u32 resource);
+extern void memset(void* dst, s32 value, u32 size);
+
+void func_0027b6c0(void);
+void func_0027b5b0(u32* work);
+void func_0027b6c0(void);
+
+/* 0x14 bytes. Frame info of an atlas entry (func_0021cca0 result). */
+typedef struct OpTailFrame
+{
+    u32 unk_00; // 0x00
+    u32 unk_04; // 0x04
+    u32 unk_08; // 0x08
+    s32 width;  // 0x0c
+    s32 height; // 0x10
+} OpTailFrame;
+void func_0027bae0(const OpTailPosition* value);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// FUN_0027b5d0
+void func_0027b5d0(void)
+{
+    K_ASSERT(gBpSelectWork != NULL, 0x27);
+    gBpSelectWork = NULL;
+}
+
+// FUN_0027b610
+void func_0027b610(void)
+{
+    OpTailWork* work;
+    u32 flags;
+
+    K_ASSERT(gBpSelectWork != NULL, 0x27);
+    work = gBpSelectWork;
+    flags = work->flags;
+    if ((~flags & 1) == 0) {
+        if ((flags & 2) != 0) {
+            if (work->timer < 0x14) {
+                work->timer++;
+            } else {
+                work->flags = flags & ~1u;
+            }
+        } else if (work->timer < 0x14) {
+            work->timer++;
+        }
+        func_0027b6c0();
+    }
+}
+
+// FUN_0027b6c0
+void func_0027b6c0(void)
+{
+    typedef struct {
+        u8 scratch[0x1c];
+        u8 rgba[4];
+    } ColorWorkspace;
+    OpTailWork* work;
+    void*texture;
+    void*descriptor;
+    ColorWorkspace color;
+    f32 values[4];
+    f32 alpha;
+
+    K_ASSERT(gBpSelectWork != NULL, 0x27);
+    work = gBpSelectWork;
+    texture = func_0021c3f0(2);
+    descriptor = func_0021cca0(texture, 0x3a);
+    values[0] = work->position.x;
+    values[1] = work->position.y;
+    values[2] = (f32)((OpTailFrame*)descriptor)->width;
+    values[3] = (f32)((OpTailFrame*)descriptor)->height;
+    func_0021d8e0(&work->quad, values);
+    if ((work->flags & 2) != 0) {
+        if (work->timer < 0x14) {
+            alpha = 1.0f - (f32)work->timer / 20.0f;
+        } else {
+            alpha = 0.0f;
+        }
+    } else if (work->timer < 0x14) {
+        alpha = (f32)work->timer / 20.0f;
+    } else {
+        alpha = 1.0f;
+    }
+    color.rgba[0] = 0xff;
+    color.rgba[1] = 0xff;
+    color.rgba[2] = 0xff;
+    color.rgba[3] = (u8)(alpha * 255.0f);
+    func_0021d950(&work->quad, color.rgba);
+}
+
+// FUN_0027b880
+void func_0027b880(void)
+{
+    OpTailWork* work;
+    void*texture;
+    RwRaster* descriptor;
+
+    K_ASSERT(gBpSelectWork != NULL, 0x27);
+    work = gBpSelectWork;
+    texture = func_0021c3f0(2);
+    if ((~work->flags & 1) == 0) {
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+        RwRenderStateSet(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, NULL);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, NULL);
+        descriptor = func_0021cce0(func_0021cca0(texture, 0x3a));
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, descriptor);
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        RwIm2DRenderTriangle(work->quad.vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->quad.vertices, 4, 0, 2, 3);
+    }
+}
+
+// FUN_0027b9f0
+void func_0027b9f0(void)
+{
+    OpTailWork* work;
+    void*texture;
+
+    K_ASSERT(gBpSelectWork != NULL, 0x27);
+    work = gBpSelectWork;
+    texture = func_0021cca0(func_0021c3f0(2), 0x3a);
+    func_0021d3b0(&work->quad, texture);
+    work->timer = 0;
+    work->flags &= ~2u;
+    func_0027b6c0();
+    work->flags |= 1;
+}
+
+// FUN_0027ba90
+void func_0027ba90(void)
+{
+    OpTailWork* work;
+
+    K_ASSERT(gBpSelectWork != NULL, 0x27);
+    work = gBpSelectWork;
+    work->timer = 0;
+    work->flags |= 2;
+}
+
+// FUN_0027bae0
+void func_0027bae0(const OpTailPosition* value)
+{
+    OpTailWork* work;
+
+    K_ASSERT(gBpSelectWork != NULL, 0x27);
+    work = gBpSelectWork;
+    work->position = *value;
+    if ((work->flags & 1) != 0) {
+        func_0027b6c0();
+    }
+}

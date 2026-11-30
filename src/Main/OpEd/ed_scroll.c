@@ -1,0 +1,568 @@
+#include "Utils.h"
+#include "Kosaka/k_assert.h"
+#include "Main/OpEd/op_fade_mid.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Main/OpEd/ed_scrollTwinTypes.h"
+#include "Kernel/Kwln/kwln.h"
+#include "Main/g_data.h"
+#include "Main/OpEd/ed_scroll.h"
+#include "Main/OpEd/ed_res.h"
+
+/* Work area of the ending scroll list (gEdScrollWork). */
+typedef struct EdScrollListWork
+{
+    u32 flags;                  // 0x0000
+    EdScrollRecord records[32]; // 0x0004
+    s32 phaseFrame;             // 0x1204
+    u32 textIndex;              // 0x1208
+    u32 streamOffset;           // 0x120c. Read position in the credits command stream
+    u8  unk_1210[0x0c];         // 0x1210
+    f32 height;                 // 0x121c
+    EdScrollRecord* active;     // 0x1220
+    s32 state;                  // 0x1224
+    f32 currentHeight;          // 0x1228
+    u8  color[4];               // 0x122c
+} EdScrollListWork;             // 0x1230
+
+/* GP-owned work records are shared with the adjacent opening/ending TU. */
+#define sOpTailG (*(u32 **)(uintptr_t)0x007ce3e8)
+#define OP_F80BC (*(volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ float*)(uintptr_t)0x007cadac)
+#define OP_F80D8 (*(volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ float*)(uintptr_t)0x007cadc8)
+#define OP_F81F8 (*(volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ float*)(uintptr_t)0x007caee8)
+#define OP_F82BC (*(volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ float*)(uintptr_t)0x007cafac)
+#define OP_F82C0 (*(volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ float*)(uintptr_t)0x007cafb0)
+#define OP_F82C4 (*(volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ float*)(uintptr_t)0x007cafb4)
+extern volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ s32 iGpffff97f0;
+extern u8 sLine0Fmt[1];
+#define OP_F82FC (*(volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ float*)(uintptr_t)0x007cafec)
+#define OP_F839C (*(volatile /* Removing this file's qualifier batch loses 2 MATCH(es) and worsens 0 other function(s) - measured W170. */ float*)(uintptr_t)0x007cb08c)
+
+extern void memcpy(void* dst, const void* src, u32 size);
+extern s32 func_00524388(const char* text);
+extern void strncpy(char* dst, const char* src, s32 size);
+extern void printf(const void* text, ...);
+#include "h_cdvd.h"
+#include "frFont.h"
+extern void func_003af770(s32 slot, void* data);
+extern void* func_0010bce0(void* task, u32 id);
+extern void FUN_003c9850(s32 a, s32 b, s32 c, s32 d);
+extern void fclMisc003c9b00(u32 resource, const void* data, s32 mode);
+extern void fclMesWindowSetUserData(u32 resource, s32 value);
+extern void FUN_003c9d00(u32 resource, s32 value);
+extern void FUN_003c9e00(u32 resource, s32 value);
+extern s32 fclMisc003c9ab0(u32 resource);
+extern void memset(void* dst, s32 value, u32 size);
+
+void func_0027b6c0(void);
+void func_0027b5b0(u32* work);
+void func_0027b6c0(void);
+void func_0027bae0(const OpTailPosition* value);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// FUN_00279bf0
+void func_00279bf0(void)
+{
+    s32 i;
+    u32* work;
+
+    K_ASSERT(gEdScrollWork != NULL, 0x58);
+    work = gEdScrollWork;
+    for (i = 0; i < 0x20; i++) {
+        u32* record = work + i * 0x24 + 1;
+        if ((~record[0] & 1) == 0) {
+            edScrollFreeRecord(record);
+        }
+    }
+    gEdScrollWork = NULL;
+}
+
+// FUN_00279c90
+void func_00279c90(void)
+{
+    u32* work;
+
+    K_ASSERT(gEdScrollWork != NULL, 0x58);
+    work = gEdScrollWork;
+    work[0x484] = 0;
+    work[0x485] = 0;
+    work[0x486] = 0x43e00000;
+    work[0x487] = 0x43e00000;
+    work[0x481] = 0;
+    work[0x482] = 0;
+    work[0x483] = 0;
+    func_0027a5d0();
+    work[0] |= 1;
+    work[0x489] = 0;
+}
+
+// FUN_00279d10
+u32 func_00279d10(void)
+{
+    K_ASSERT(gEdScrollWork != NULL, 0x58);
+    return gEdScrollWork[0] & 1;
+}
+
+// FUN_00279d60
+void func_00279d60(void)
+{
+    EdScrollListWork* work;
+    EdScrollRecord* entry;
+    EdScrollRecord* record;
+    u32 text;
+    const u32* stream;
+    u32 frame;
+    s32 i;
+    s32 segmentFrames;
+    s32 phaseEnd;
+    s32 parse;
+    s32 align;
+    u32 type;
+    f32 step;
+    f32 drift;
+    f32 height;
+    f32 fade;
+
+    K_ASSERT(gEdScrollWork != NULL, 0x58);
+    work = (EdScrollListWork*)gEdScrollWork;
+    if ((~work->flags & 1) == 0) {
+        if ((work->flags & 4) != 0) {
+            work->currentHeight = work->active->y;
+            work->phaseFrame = 0;
+            work->state = 1;
+            work->flags &= ~4u;
+            kwlnSetClearColor(0, 0, 0, 0xff);
+        }
+        if (datGetScenarioMode() == 0) {
+            iGpffff97f0 = 0x1e;
+        } else {
+            iGpffff97f0 = 0x3c;
+        }
+        switch (work->state) {
+        case 0:
+            if (datGetScenarioMode() == 0) {
+                drift = 2.1f;
+            } else {
+                drift = 1.9864641f;
+            }
+            break;
+        case 1:
+            if (datGetScenarioMode() == 0) {
+                step = 4.4099994f / ((work->currentHeight - 208.0f) * 2.0f);
+                segmentFrames = (s32)(2.1f / step);
+            } else {
+                step = 3.9460397f / ((work->currentHeight - 208.0f) * 2.0f);
+                segmentFrames = (s32)(1.9864641f / step);
+            }
+            frame = work->phaseFrame;
+            if ((s32)frame < segmentFrames) {
+                work->phaseFrame = frame + 1;
+                if (datGetScenarioMode() == 0) {
+                    f32 elapsed = (f32)work->phaseFrame;
+                    drift = 2.1f - step * elapsed;
+                    work->active->y = work->currentHeight -
+                        (2.1f * elapsed - (step * 0.5f) * elapsed * elapsed);
+                } else {
+                    f32 elapsed = (f32)work->phaseFrame;
+                    drift = 1.9864641f - step * elapsed;
+                    work->active->y = work->currentHeight -
+                        (1.9864641f * elapsed - (step * 0.5f) * elapsed * elapsed);
+                }
+            } else {
+                phaseEnd = segmentFrames + iGpffff97f0;
+                if ((s32)frame < phaseEnd) {
+                    work->phaseFrame = frame + 1;
+                    drift = 0.0f;
+                    work->active->y = 208.0f;
+                } else if ((s32)frame < phaseEnd + 0x2d) {
+                    work->phaseFrame = frame + 1;
+                    fade = ((f32)(segmentFrames + iGpffff97f0 + 0x2d -
+                                  (s32)(frame + 1)) *
+                            255.0f) /
+                           45.0f;
+                    work->color[3] = (u8)fade;
+                    drift = 0.0f;
+                    work->active->y = 208.0f;
+                } else {
+                    drift = 0.0f;
+                    work->active->y = 208.0f;
+                    work->flags &= ~1u;
+                }
+            }
+            break;
+        default:
+            break;
+        }
+        stream = func_0027b070();
+        if ((~work->flags & 2) != 0) {
+            height = work->height - drift;
+            parse = 1;
+            align = 0;
+            while ((!(height < 448.0f)) == 0 && parse != 0) {
+                type = func_0027aaa0();
+                switch (type) {
+                case 0:
+                    work->flags |= 2;
+                    parse = 0;
+                    work->height += drift;
+                    break;
+                case 1:
+                {
+                    entry = (EdScrollRecord*)func_0027a4a0();
+                    align = align != 0;
+                    text = brpParamGetEntry(stream, work->textIndex);
+                    func_0027a6a0((u32*)entry, (char*)(uintptr_t)text, align);
+                    frame = work->textIndex;
+                    work->textIndex = frame + 1;
+                    if (frame + 1 == brpParamReadWord1(stream)) {
+                        work->active = entry;
+                        work->flags |= 4;
+                    }
+                    entry->y = work->height;
+                    work->height += 24.0f;
+                    align = 0;
+                    printf("regist string\n");
+                    break;
+                }
+                case 2:
+                    align = 1;
+                    printf("caption\n");
+                    break;
+                case 3:
+                    work->height =
+                        (f32)func_0027ab10() * 24.0f +
+                        work->height + 0.0f;
+                    printf("empty line\n");
+                    break;
+                case 4:
+                    work->height += 12.0f;
+                    printf(sLine0Fmt);
+                    break;
+                default:
+                    break;
+                }
+                func_0027ab80();
+                height = work->height - drift;
+            }
+        }
+        for (i = 0; i < 0x20; i++) {
+            record = &work->records[i];
+            if ((~record->flags & 1) == 0) {
+                if ((record->y - drift) + 24.0f < 0.0f) {
+                    edScrollFreeRecord((u32*)record);
+                }
+                record->y -= drift;
+            }
+        }
+        work->height -= drift;
+        func_0027a5d0();
+    }
+}
+
+// FUN_0027a3b0
+void func_0027a3b0(void)
+{
+    s32 i;
+    s32 j;
+    EdScrollListWork* work;
+
+    K_ASSERT(gEdScrollWork != NULL, 0x58);
+    work = (EdScrollListWork*)gEdScrollWork;
+    if ((~work->flags & 1) != 0) {
+        return;
+    }
+    for (i = 0; i < 0x20; i++) {
+        EdScrollRecord* record = &work->records[i];
+        if ((~record->flags & 1) == 0) {
+            for (j = 0; j < (s32)record->count; j++) {
+                EdScrollGlyph* glyph = &record->glyphs[j];
+                FUN_003b1360(glyph->handle, 1, 0);
+            }
+        }
+    }
+}
+
+// FUN_0027a4a0
+u32* func_0027a4a0(void)
+{
+    s32 i;
+    u32* work;
+    u32* record;
+
+    K_ASSERT(gEdScrollWork != NULL, 0x58);
+    work = gEdScrollWork;
+    for (i = 0; i < 0x20; i++) {
+        record = work + i * 0x24 + 1;
+        if ((record[0] & 1) == 0) {
+            break;
+        }
+    }
+    K_ASSERT(i < 0x20, 0x197);
+    record[0] |= 1;
+    return record;
+}
+
+// FUN_0027a560
+void edScrollFreeRecord(u32* record)
+{
+    EdScrollRecord* entry = (EdScrollRecord*)record;
+    s32 i;
+
+    for (i = 0; i < (s32)entry->count; i++) {
+        EdScrollGlyph* glyph = &entry->glyphs[i];
+        FUN_003b0170(glyph->handle);
+    }
+    entry->flags &= ~1u;
+}
+
+// FUN_0027a5d0
+void func_0027a5d0(void)
+{
+    EdScrollListWork* work;
+    EdScrollRecord* record;
+    s32 i;
+    f32 pos[2];
+
+    K_ASSERT(gEdScrollWork != NULL, 0x58);
+    work = (EdScrollListWork*)gEdScrollWork;
+    for (i = 0; i < 0x20; i++) {
+        record = &work->records[i];
+        if ((~record->flags & 1) == 0) {
+            pos[0] = 57.0f;
+            pos[1] = record->y;
+            edScrollMoveRecord((u32*)record, pos);
+            edScrollSetRecordColor((u32*)record, work->color);
+        }
+    }
+}
+// FUN_0027a6a0
+void func_0027a6a0(u32* work, char* text, s32 align)
+{
+    EdScrollRecord* record;
+    EdScrollGlyph* glyph;
+    char* cursor;
+    s32 length;
+    char* start;
+    s32 count;
+    s32 tokenLength;
+    f32 width;
+    s32 i;
+    s32 inToken;
+    char style;
+    s32 mode;
+    char token[256];
+
+    record = (EdScrollRecord*)work;
+    cursor = text;
+    start = text;
+    length = func_00524388(text);
+    count = 0;
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    inToken = 0;
+    width = 0.0f;
+    for (i = 0; i < length + 1; i++, cursor++) {
+        char c = *cursor;
+        switch (c) {
+        case ' ':
+        case '\0':
+        case '\t':
+            if (inToken != 0) {
+                tokenLength = (s32)(cursor - start);
+                strncpy(token, start, tokenLength);
+                token[tokenLength] = 0;
+                switch (align) {
+                case 0:
+                    style = 6;
+                    mode = 0;
+                    break;
+                case 1:
+                    style = 7;
+                    mode = 1;
+                    break;
+                default:
+                    break;
+                }
+                {
+                    FrFontLineLayout* handle = FUN_003b0970(token, style, (s8)mode, 0, 0);
+                    frFontSetTextScale(handle, 0.0f);
+                    thunk_FUN_003b0e54(handle, 0xffffffff);
+                    glyph = &record->glyphs[count];
+                    glyph->handle = handle;
+                    glyph->x = width;
+                    count++;
+                    start += tokenLength;
+                    width += (f32)frFontNodeWidth(handle);
+                    inToken = 0;
+                }
+            }
+            break;
+        default:
+            inToken = 1;
+            break;
+        }
+        c = *cursor;
+        switch (c) {
+        case '\0':
+            break;
+        case ' ':
+            width += 10.0f;
+            break;
+        case '\t':
+            width += 40.0f;
+            break;
+        default:
+            break;
+        }
+        switch (c) {
+        case '\0':
+            break;
+        case ' ':
+            start++;
+            break;
+        case '\t':
+            start++;
+            break;
+        default:
+            break;
+        }
+    }
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+    record->count = count;
+}
+
+// FUN_0027a930
+void edScrollMoveRecord(u32* work, const f32* pos)
+{
+    EdScrollRecord* record = (EdScrollRecord*)work;
+    s32 i;
+
+    for (i = 0; i < (s32)record->count; i++) {
+        EdScrollGlyph* glyph = &record->glyphs[i];
+        FUN_003b0d70(glyph->handle, (s32)((pos[0] + glyph->x) * 16.0f),
+                      (s32)(pos[1] * 8.0f));
+        frFontSetTextScale(glyph->handle, 0.0f);
+    }
+}
+
+// FUN_0027AA00
+void edScrollSetRecordColor(u32* work, const u8* color)
+{
+    s32 i;
+    u32 packed;
+
+    packed = (u32)color[0] << 24 | (u32)color[1] << 16 |
+             (u32)color[2] << 8 | (u32)color[3];
+    for (i = 0; i < (s32)((EdScrollRecord *)work)->count; i++) {
+        thunk_FUN_003b0e54(((EdScrollRecord *)work)->glyphs[i].handle, packed);
+    }
+}
+
+// FUN_0027aaa0
+u32 func_0027aaa0(void)
+{
+    EdScrollListWork* work;
+    const u32* stream;
+    u32 base;
+
+    K_ASSERT(gEdScrollWork != NULL, 0x58);
+    work = (EdScrollListWork*)gEdScrollWork;
+    stream = func_0027b070();
+    base = brpParamReadWord4(stream);
+    return *(u8*)(uintptr_t)(base + work->streamOffset);
+}
+
+// FUN_0027ab10
+s32 func_0027ab10(void)
+{
+    EdScrollListWork* work;
+    const u32* stream;
+    u32 base;
+
+    K_ASSERT(gEdScrollWork != NULL, 0x58);
+    work = (EdScrollListWork*)gEdScrollWork;
+    stream = func_0027b070();
+    base = brpParamReadWord4(stream);
+    return *(u8*)(uintptr_t)(work->streamOffset + base + 1);
+}
+
+// FUN_0027ab80
+void func_0027ab80(void)
+{
+    EdScrollListWork* work;
+    const u32* stream;
+    u32 base;
+    s32 offset;
+    u8 command;
+
+    K_ASSERT(gEdScrollWork != NULL, 0x58);
+    work = (EdScrollListWork*)gEdScrollWork;
+    stream = func_0027b070();
+    base = brpParamReadWord4(stream);
+    offset = work->streamOffset;
+    command = *(u8*)(uintptr_t)(base + offset);
+    switch (command) {
+    case 0:
+        break;
+    case 1:
+        work->streamOffset = offset + 1;
+        break;
+    case 2:
+        work->streamOffset = offset + 1;
+        break;
+    case 3:
+        work->streamOffset = offset + 2;
+        break;
+    case 4:
+        work->streamOffset = offset + 1;
+        break;
+    }
+}
+// FUN_0027AC60
+void func_0027ac60(u32* work)
+{
+    work[0] = 0;
+    work[1] = 0;
+    gEdResWork = work;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

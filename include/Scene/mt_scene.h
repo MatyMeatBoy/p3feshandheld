@@ -1,0 +1,93 @@
+#ifndef MT_SCENE_H
+#define MT_SCENE_H
+
+#include "Utils.h"
+#include "rw/rwplcore.h"
+
+#define MTSCENE_FLAG_CACHE (1 << 0) // 0x01
+#define MTSCENE_FLAG_UNK02 (1 << 1) // 0x02
+#define MTSCENE_FLAG_UNK04 (1 << 2) // 0x04
+
+typedef struct ResrcManager ResrcManager;
+typedef struct Resrc Resrc;
+typedef struct HCdvd HCdvd;
+typedef struct KwlnTask KwlnTask;
+typedef struct Model Model;
+
+/* Scene transform builders shared by the scene, event and resource units. */
+void MT_Scene_BuildResMatrix(u32 *matrixOut, RwV3d *position, RwV3d *rotation);
+void FUN_003b7460(Resrc *res, RwV3d *position, RwV3d *rotation, RwV3d *scaleInput);
+void MT_Scene_WrapAngles(float *angles);
+void func_003b7ac0(const RwMatrix* matrix, RwV3d* rotation, RwV3d* position);
+
+// 40 bytes
+typedef struct
+{
+    s32 fldMajorId;           // 0x00
+    s32 fldMinorId;           // 0x04
+    ResrcManager* resManager; // 0x08
+    u32 flags;                // 0x0c
+    HCdvd* cmrCdvd;           // 0x10. Cdvd of "field/env/f*.CMR". Path doesn't exist, so never used
+    s16 unk_14;               // 0x14
+    s16 unk_16;               // 0x16
+    u32 shouldSortChars;      // 0x18
+    u32 shouldSortNpcs;       // 0x1c
+    KwlnTask* sceneMngTask;   // 0x20
+    KwlnTask* fldFilterTask;  // 0x24
+    u8 unk_28[8];             // 0x28
+    f32 shakeOffset[2];       // 0x30. Current screen-shake offset
+    u32 shakeReserved38;     // Reset with the offset
+    u32 shakeReserved3c;     // Reset with the offset
+    u8 unk_40[0x70];          // 0x40
+} MtScene;
+typedef char MtScene_sizeof[(sizeof(MtScene) == 0xb0) ? 1 : -1];
+
+extern MtScene gMtSceneData;
+extern MtScene* gMtScene;
+
+void MT_Scene_Load(s32 fldMajorId, s32 fldMinorId);
+u32 MT_Scene_TryLoadFinish();
+void MT_Scene_Destroy(void);
+MtScene* MT_Scene_GetScene(void);
+
+Resrc* MT_Scene_GetRes(u16 resTypeId);
+Resrc* MT_Scene_GetResListHead(u32 resType);
+Resrc* MT_Scene_GetResTail(u32 resType);
+u32 MT_Scene_GetTotalResInList(u32 resType);
+u16 MT_Scene_CreateResModelChar(u16 resId, u8 shadowParam, Model* mdl);
+u16 MT_Scene_CreateResLightChar(u16 resId);
+u16 MT_Scene_CreateResLightNpc(u16 resId);
+u16 MT_Scene_CreateResModelFld(u16 resId, Model* mdl);
+u16 FUN_003b6790(u16 resId, void* data);
+u32 MT_Scene_SetResEnabled(Resrc* res, int enabled);
+u32 MT_Scene_SetResEnabledById(u16 resTypeId, int enabled);
+s32 MT_Scene_IsResEnabled(Resrc* res);
+ResrcManager* MT_Scene_GetResManager(void);
+u16 FUN_003b5f70(u16 resId);
+void MT_Scene_SetResPlacement(u16 resId, RwV3d* position, RwV3d* rotation);
+void MT_Scene_OffsetPointByRotation(f32* input, f32 scale, f32 angleY, f32 angleX,
+                                    f32 angleZ, f32* output);
+u16 MT_Scene_003b6000(u16 resId, Model* mdl);
+u16 FUN_003b6180(u16 resId, Model* mdl);
+u32 FUN_003b87f0(u16 resId, RwV3d* target, u32 duration, s8 flag);
+u16 FUN_003b5e90(u16 resId);
+void* FUN_003bf370(KwlnTask* task);
+void* FUN_003bf510(KwlnTask* task);
+void* FUN_003bf610(KwlnTask* task);
+u16 FUN_003b6870(u16 resId, RwV3d* center, f32 extentX, f32 extentY, f32 extentZ, RwRGBA color);
+u16 FUN_003b6b90(u16 resId, RwV3d* vec, f32 value);
+u16 FUN_003b6c50(u16 resId, RwV3d* vec, f32 value);
+u16 FUN_003b6d10(u16 resId, RwV3d* vec, f32 value);
+u16 FUN_003b6dd0(u32 resId, RwV3d* vec, f32 value);
+u16 FUN_003b66b0(u16 resId, void* handle);
+void FUN_003b58c0(s16 value);
+void FUN_003b5980(short minorId);
+u16 FUN_003b69a0(u16 resId, RwV3d* center, f32 extentX, f32 extentY, f32 extentZ, RwRGBA color);
+u16 FUN_003b6ad0(u32 resId, RwV3d* vec, f32 value);
+u16 FUN_003b6e90(u32 resId, RwV3d* vec, f32 value);
+u16 FUN_003b6f50(u32 resId, u32 state, f32 value, RwMatrix* matrix, RwV3d* vec, f32 value118, f32 value11c);
+u32 FUN_003b8730(u16 resId, RwV3d* target, f32 speed);
+u32 FUN_003b8470(u16 dstResId, u16 srcResId);
+void FUN_003b83d0(u32 value);
+
+#endif

@@ -1,0 +1,74 @@
+#ifndef MT_EVTCUTIN_H
+#define MT_EVTCUTIN_H
+
+#include "Utils.h"
+
+// 12 bytes (0x0c)
+typedef struct EvtCutinSlot
+{
+    s32 state;    // 0x00
+    u32 active;   // 0x04
+    s32 resource; // 0x08
+} EvtCutinSlot;
+
+typedef char EvtCutinSlot_size_must_be_0x0c[sizeof(EvtCutinSlot) == 0x0c ? 1 : -1];
+
+// 8 bytes
+typedef struct EvtCutinQuad
+{
+    u16 a; // 0x00
+    u16 b; // 0x02
+    u16 c; // 0x04
+    u16 d; // 0x06
+} EvtCutinQuad;
+
+// 2 bytes
+typedef struct EvtCutinPair
+{
+    u8 first;  // 0x00
+    u8 second; // 0x01
+} EvtCutinPair;
+
+// 0x8c bytes (140 bytes)
+typedef struct EvtCutinSequenceEntry
+{
+    u16 values00[5];            // 0x00
+    u16 idA;                    // 0x0a
+    u16 unk_0c;                 // 0x0c
+    u16 idB;                    // 0x0e
+    u16 unk_10;                 // 0x10
+    u16 idC;                    // 0x12
+    u16 unk_14;                 // 0x14
+    u8 byteArr16[10];           // 0x16
+    EvtCutinPair pairs20[10];   // 0x20
+    EvtCutinQuad quads34[10];   // 0x34
+    u8 unk_84[8];               // 0x84
+} EvtCutinSequenceEntry;
+
+typedef char EvtCutinSequenceEntry_size_must_be_0x8c[sizeof(EvtCutinSequenceEntry) == 0x8c ? 1 : -1];
+
+typedef struct EvtCutinSequenceTable
+{
+    u16 unk_00;                      // 0x00
+    u16 count;                       // 0x02
+    EvtCutinSequenceEntry* entries;  // 0x04
+} EvtCutinSequenceTable;
+
+typedef struct EvtCutinData
+{
+    u8 unk_00[0x60];               // 0x00
+    EvtCutinSequenceTable* table;  // 0x60
+} EvtCutinData;
+
+typedef struct EvtCutinWork
+{
+    u8 unk_00[0x08];       // 0x000
+    EvtCutinData* data;    // 0x008
+    u8 unk_00c[0x964];     // 0x00c
+    s32 sequenceIndex;     // 0x970
+} EvtCutinWork;
+
+u32 FUN_00397580(EvtCutinWork* work, s32 subIndex, u16* outValue);
+void FUN_00397450(void);
+
+#endif

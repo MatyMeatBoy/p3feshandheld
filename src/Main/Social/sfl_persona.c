@@ -1,0 +1,160 @@
+#include "rw/rwcore.h"
+#include "Utils.h"
+#include "Kosaka/k_assert.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Main/Social/sfl_persona.h"
+#include "Event/Fcl/fclMiscTypes.h"
+extern void sflPersonaShutdown();
+
+
+typedef struct SflPersonaWork
+{
+    u32 flags;      // 0x00
+    KwlnTask* resource; // 0x04
+    u16 personaId;  // 0x08
+    u16 reserved;   // 0x0a
+    u32 timer;      // 0x0c
+} SflPersonaWork;
+
+static SflPersonaWork* sSflPersona; // 007ce3e8
+
+
+extern void memset(void* dst, s32 value, u32 size);
+extern void* FUN_001749a0(u32 id);
+extern void func_00176680(void* dst, u32 id);
+
+// FUN_0027BB50
+void sflPersonaInit(u32* work)
+{
+    K_ASSERT(sSflPersona == NULL, 0x30);
+    work[0] = 0;
+    sSflPersona = (SflPersonaWork*)work;
+}
+
+// FUN_0027BBA0
+void sflPersonaShutdown(void)
+{
+    K_ASSERT(sSflPersona != NULL, 0x29);
+    if ((sSflPersona->flags & 1u) != 0) {
+        sflPersonaDestroy();
+    }
+    sSflPersona = NULL;
+}
+
+// FUN_0027BC00
+void sflPersonaLoad(u32 id)
+{
+    SflPersonaWork* work;
+    void* data;
+    u8 fallback[0x40];
+
+    K_ASSERT(sSflPersona != NULL, 0x29);
+    work = sSflPersona;
+    work->personaId = (u16)id;
+    data = FUN_001749a0((u32)id);
+    if (data == NULL) {
+        memset(fallback, 0, 0x34);
+        func_00176680(fallback, (u32)id);
+        data = fallback;
+    }
+    work->resource = FUN_003c9850(NULL, 0, 5, 5);
+    fclMisc003c9b00(work->resource, data, NULL);
+    fclMesWindowSetUserData(work->resource, (u32)-1);
+    FUN_003c9d00(work->resource, 8);
+    FUN_003c9e00(work->resource, 1);
+    work->flags |= 2;
+    work->flags |= 1;
+}
+
+// FUN_0027BD10
+void sflPersonaSetPersona(u32 id)
+{
+    SflPersonaWork* work;
+    void* data;
+    u8 fallback[0x34];
+
+    K_ASSERT(sSflPersona != NULL, 0x29);
+    work = sSflPersona;
+    if (work->personaId == (u16)id) {
+        K_ASSERT(false, 0x6b);
+    }
+    work->personaId = (u16)id;
+    data = FUN_001749a0(id);
+    if (data == NULL) {
+        memset(fallback, 0, 0x34);
+        func_00176680(fallback, id);
+        data = fallback;
+    }
+    fclMisc003c9b00(work->resource, data, NULL);
+    work->flags |= 2;
+}
+
+// FUN_0027BDF0
+void sflPersonaDestroy(void)
+{
+    SflPersonaWork* work;
+
+    K_ASSERT(sSflPersona != NULL, 0x29);
+    work = sSflPersona;
+    kwlnTaskDestroyWithHierarchy(work->resource);
+    work->flags &= ~1u;
+}
+
+// FUN_0027BE50
+void sflPersonaUpdate(void)
+{
+    SflPersonaWork* work;
+
+    K_ASSERT(sSflPersona != NULL, 0x29);
+    work = sSflPersona;
+    if (((~work->flags) & 1) == 0) {
+        if ((work->flags & 2) != 0 && fclMisc003c9ab0(work->resource) != 0) {
+            work->flags &= ~2u;
+            work->timer = 0;
+            work->flags |= 4;
+        }
+        if ((work->flags & 4) != 0) {
+            if ((s32)work->timer < 5) {
+                work->timer++;
+            } else {
+                work->flags &= ~4u;
+            }
+        }
+        if ((work->flags & 8) != 0) {
+            if ((s32)work->timer < 5) {
+                work->timer++;
+            } else {
+                work->flags &= ~8u;
+            }
+        }
+    }
+}
+
+// FUN_0027BF60
+u32 sflPersonaIsLoading(void)
+{
+    K_ASSERT(sSflPersona != NULL, 0x29);
+    return sSflPersona->flags & 2;
+}
+
+// FUN_0027BFB0
+void sflPersonaStartExitTransition(void)
+{
+    SflPersonaWork* work;
+
+    K_ASSERT(sSflPersona != NULL, 0x29);
+    work = sSflPersona;
+    FUN_003c9d00(work->resource, 0x10);
+    work->timer = 0;
+    work->flags |= 8;
+}
+
+// FUN_0027C020
+u32 sflPersonaIsTransitioning(void)
+{
+    u32 flags;
+
+    K_ASSERT(sSflPersona != NULL, 0x29);
+    flags = sSflPersona->flags;
+    return (flags & 4u) != 0 || (flags & 8u) != 0;
+}

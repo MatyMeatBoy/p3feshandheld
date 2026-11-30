@@ -1,0 +1,363 @@
+#include "Main/Battle/Panel/bp_tex.h"
+#include "Main/Battle/Panel/bp_panelWork.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "include_asm.h"
+#include "Kosaka/k_assert.h"
+
+#include "Utils.h"
+#include "rw/rwcore.h"
+#include "Main/Battle/Cmd/bai_main.h"
+#include "Main/Battle/Cmd/bp_res.h"
+#include "h_snd.h"
+static u32* sBpEffect;
+
+/* Work area of the battle-result effect panel (sBpEffect). */
+typedef struct BaiEffectWork
+{
+    u32 mode;            // 0x000
+    u32 flags;           // 0x004
+    u32 unk_008;         // 0x008
+    s32 timer;           // 0x00c
+    BcmPanelSlot slot0;   // 0x010
+    BcmPanelSlot slot1;   // 0x110
+    BcmPanelSlot slot2;   // 0x210
+    RwIm2DVertex slot3[4]; // 0x310
+} BaiEffectWork;         // 0x410
+
+/* 0x14 bytes. Frame info of an atlas entry (func_0021c790 result). */
+typedef struct BaiEffectFrame
+{
+    u32 unk_00; // 0x00
+    u32 unk_04; // 0x04
+    u32 unk_08; // 0x08
+    s32 width;  // 0x0c
+    s32 height; // 0x10
+} BaiEffectFrame;
+
+
+
+
+
+#define BAI_MAIN_ACTIVE 1
+
+static inline f32 baiMul(f32 left, f32 right)
+{
+    return left * right;
+}
+
+typedef struct
+{
+    u32 unk0;  // 0x00
+    u32 flags; // 0x04. See BAI_MAIN_*
+} BaiMainWork;
+
+static BaiMainWork* sBaiMain; // DAT_007ce338
+
+/* measured: opt_loop_invariants on hoists the quad centre (x + w / 2, y + h / 2), written inline in the three corner loops, into one pair of registers
+ * before the first loop (nd 108 without it: the loop counter is set before the hoisted code, as retail). The centre must not be a named local (with
+ * one the counter is set after it) and the corners are plain subscripts. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0024C110
+void func_0024c110(void)
+{
+    BaiEffectWork* work;
+    f32 rect[4];
+    RwV2d corners[4];
+    u8 color[4];
+    f32 alpha;
+    f32 offsetX;
+    f32 offsetY;
+    f32 moveX;
+    f32 moveY;
+    f32 t;
+    f32 scale;
+    f32 fade;
+    f32 bandAlpha;
+    s32 i;
+
+    K_ASSERT(sBpEffect != NULL, 0x37);
+    work = (BaiEffectWork*)sBpEffect;
+    if (~(work->flags) & 1) {
+        return;
+    }
+    if (work->timer < 0x3C) {
+        work->timer = work->timer + 1;
+    } else {
+        work->flags &= ~1;
+        return;
+    }
+    if (work->timer == 0xE) {
+        sdkSndStartStream(1, 0, 7, 5);
+    }
+
+    switch (work->mode) {
+    case 0:
+        offsetX = 60.0f;
+        offsetY = -40.0f;
+        break;
+    case 1:
+        offsetX = -60.0f;
+        offsetY = 40.0f;
+        break;
+    }
+
+    if (work->timer < 10) {
+        alpha = 0.0f;
+        moveX = 0.0f;
+        moveY = 0.0f;
+    } else if (work->timer < 15) {
+        alpha = (f32)(work->timer - 10) / 5.0f;
+        moveX = offsetX * (1.0f - alpha);
+        moveY = offsetY * (1.0f - alpha);
+    } else if (work->timer < 0x2A) {
+        alpha = 1.0f;
+        moveX = 0.0f;
+        moveY = 0.0f;
+    } else if (work->timer < 0x32) {
+        t = (f32)(work->timer - 0x2A) / 8.0f;
+        alpha = 1.0f - t;
+        moveX = 1.2f * (3.5f * -offsetX);
+        moveX *= t;
+        moveY = 1.2f * (3.0f * -offsetY);
+        moveY *= t;
+    } else {
+        alpha = 0.0f;
+        moveX = 0.0f;
+        moveY = 0.0f;
+    }
+    rect[0] = 210.0f + moveX;
+    rect[1] = 178.0f + moveY;
+    switch (work->mode) {
+    case 0:
+        rect[2] = 417.0f;
+        rect[3] = 250.0f;
+        break;
+    case 1:
+        rect[2] = 428.0f;
+        rect[3] = 256.0f;
+        break;
+    }
+    func_0021d8e0(&work->slot1, rect);
+    color[0] = 0xFF;
+    color[1] = 0xFF;
+    color[2] = 0xFF;
+    color[3] = (u8)(255.0f * alpha);
+    func_0021d950(&work->slot1, color);
+
+    if (work->timer < 10) {
+        bandAlpha = 0.0f;
+        fade = 1.0f;
+        scale = 1.0f;
+    } else if (work->timer < 15) {
+        bandAlpha = (f32)(work->timer - 10) / 5.0f;
+        fade = 1.0f;
+        scale = 1.0f + 0.2f * (1.0f - bandAlpha);
+    } else if (work->timer < 0x2D) {
+        fade = 1.0f;
+        bandAlpha = 1.0f;
+        scale = 1.0f;
+    } else if (work->timer < 0x37) {
+        t = (f32)(work->timer - 0x2D) / 10.0f;
+        bandAlpha = 1.0f - t;
+        fade = 1.0f;
+        scale = 1.0f;
+    } else {
+        bandAlpha = 0.0f;
+        fade = 1.0f;
+        scale = 1.0f;
+    }
+    rect[0] = 210.0f;
+    rect[1] = 178.0f;
+    switch (work->mode) {
+    case 0:
+        rect[2] = 417.0f;
+        rect[3] = 250.0f;
+        break;
+    case 1:
+        rect[2] = 428.0f;
+        rect[3] = 256.0f;
+        break;
+    }
+    corners[0].x = rect[0];
+    corners[0].y = rect[1];
+    corners[1].x = rect[0] + rect[2];
+    corners[1].y = rect[1];
+    corners[2].x = rect[0] + rect[2];
+    corners[2].y = rect[1] + rect[3];
+    corners[3].x = rect[0];
+    corners[3].y = rect[1] + rect[3];
+    for (i = 0; i < 4; i++) {
+        corners[i].x -= rect[0] + rect[2] / 2.0f;
+        corners[i].y -= rect[1] + rect[3] / 2.0f;
+    }
+    for (i = 0; i < 4; i++) {
+        corners[i].x *= scale;
+        corners[i].y *= scale;
+    }
+    for (i = 0; i < 4; i++) {
+        corners[i].x += rect[0] + rect[2] / 2.0f;
+        corners[i].y += rect[1] + rect[3] / 2.0f;
+    }
+    func_0021d890(&work->slot2, (const f32*)corners);
+    color[0] = 0xFF;
+    color[1] = 0xFF;
+    color[2] = 0xFF;
+    color[3] = (u8)(255.0f * bandAlpha);
+    func_0021d950(&work->slot2, color);
+
+    if (work->timer < 0xC) {
+        fade = (f32)work->timer / 12.0f;
+    } else if (work->timer < 0x30) {
+        fade = 1.0f;
+    } else {
+        fade = 1.0f - (f32)(work->timer - 0x30) / 12.0f;
+    }
+    rect[0] = 0.0f;
+    rect[1] = 0.0f;
+    rect[2] = 640.0f;
+    rect[3] = 448.0f;
+    func_0021d8e0(&work->slot0, rect);
+    switch (work->mode) {
+    case 0:
+        color[0] = 0;
+        color[1] = 0x11;
+        color[2] = 0x48;
+        break;
+    case 1:
+        color[0] = 0x37;
+        color[1] = 0;
+        color[2] = 3;
+        break;
+    }
+    color[3] = (u8)(153.0f * fade);
+    func_0021d950(&work->slot0, color);
+
+    work->slot3[0].u.els.scrVertex.x = -360.0f;
+    work->slot3[0].u.els.scrVertex.y = 448.0f;
+    work->slot3[1].u.els.scrVertex.x = 640.0f;
+    work->slot3[1].u.els.scrVertex.y = 148.0f;
+    work->slot3[2].u.els.scrVertex.x = 640.0f;
+    work->slot3[2].u.els.scrVertex.y = 448.0f;
+    switch (work->mode) {
+    case 0:
+        color[0] = 0;
+        color[1] = 0x44;
+        color[2] = 0xC8;
+        break;
+    case 1:
+        color[0] = 0x2D;
+        color[1] = 2;
+        color[2] = 8;
+        break;
+    }
+    color[3] = 0;
+    work->slot3[0].u.els.color.r = (f32)color[0];
+    work->slot3[0].u.els.color.g = (f32)color[1];
+    work->slot3[0].u.els.color.b = (f32)color[2];
+    work->slot3[0].u.els.color.a = (f32)color[3];
+    work->slot3[1].u.els.color.r = (f32)color[0];
+    work->slot3[1].u.els.color.g = (f32)color[1];
+    work->slot3[1].u.els.color.b = (f32)color[2];
+    work->slot3[1].u.els.color.a = (f32)color[3];
+    color[3] = (u8)(255.0f * fade);
+    work->slot3[2].u.els.color.r = (f32)color[0];
+    work->slot3[2].u.els.color.g = (f32)color[1];
+    work->slot3[2].u.els.color.b = (f32)color[2];
+    work->slot3[2].u.els.color.a = (f32)color[3];
+}
+#pragma pop
+
+
+
+/* DAT_007CE348: panel effect work installed by FUN_0024C100. */
+
+
+
+
+// FUN_0024CCA0
+void FUN_0024cca0(void)
+{
+    BaiEffectWork* work;
+
+    K_ASSERT(sBpEffect != NULL, 0x37);
+    work = (BaiEffectWork*)sBpEffect;
+    if (~(work->flags) & 1)
+    {
+        return;
+    }
+
+    RpSkyRenderStateSet(3, (void*)0x717fb);
+    RpSkyRenderStateSet(2, (void*)0x44);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, NULL);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, NULL);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+    RwIm2DRenderTriangle(work->slot0.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->slot0.vertices, 4, 0, 2, 3);
+
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+    RwIm2DRenderTriangle(work->slot3, 3, 0, 1, 2);
+
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021c790(work->mode));
+    RpSkyRenderStateSet(3, (void*)0x717fb);
+    RpSkyRenderStateSet(2, (void*)0x44);
+    RwIm2DRenderTriangle(work->slot1.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->slot1.vertices, 4, 0, 2, 3);
+
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021c790(work->mode));
+    RpSkyRenderStateSet(3, (void*)0x71801);
+    RpSkyRenderStateSet(2, (void*)0x48);
+    RwIm2DRenderTriangle(work->slot2.vertices, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->slot2.vertices, 4, 0, 2, 3);
+}
+
+// FUN_0024CF00
+void FUN_0024cf00(s32 mode)
+{
+    BaiEffectWork* work;
+    RwRaster* metrics;
+    f32 layout[4];
+    s32 width;
+    s32 height;
+
+    K_ASSERT(sBpEffect != NULL, 0x37);
+    work = (BaiEffectWork*)sBpEffect;
+    metrics = func_0021c790(mode);
+    width = metrics->width;
+    height = metrics->height;
+
+    switch (mode)
+    {
+    case 0:
+        layout[0] = 1.0f / width;
+        layout[1] = 1.0f / height;
+        layout[2] = 417.0f / width;
+        layout[3] = 250.0f / height;
+        break;
+    case 1:
+        layout[0] = 0.0f / width;
+        layout[1] = 0.0f / height;
+        layout[2] = 428.0f / width;
+        layout[3] = 256.0f / height;
+        break;
+    }
+    func_0021eb80(&work->slot1, layout);
+    func_0021eac0(&work->slot1, 0.0f);
+    func_0021eb80(&work->slot2, layout);
+    func_0021eac0(&work->slot2, 0.0f);
+    func_0021eac0(&work->slot0, 0.0f);
+    work->slot3[0].u.els.scrVertex.z = 0.0f;
+    work->slot3[0].u.els.scrVertex.z = 0.0f;
+    work->slot3[0].u.els.scrVertex.z = 0.0f;
+    work->mode = mode;
+    work->unk_008 = 0;
+    work->timer = 0;
+    work->flags |= 1;
+}
+
+// FUN_0024d0c0
+u32 baiMainIsActive(void)
+{
+    K_ASSERT(sBaiMain != NULL, 0x37);
+    return sBaiMain->flags & BAI_MAIN_ACTIVE;
+}

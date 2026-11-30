@@ -1,0 +1,909 @@
+#include "Kosaka/k_assert.h"
+#include "Main/datSocialLink.h"
+void FUN_003a4220();
+#include "temporary.h"
+#include "temporary.h"
+#include "Event/mt_evtMessage.h"
+#include "Event/mt_evtDraw.h"
+#include "h_sfd_async.h"
+#include "rw/rwcore.h"
+#include "rw/std/math.h"
+#include "Graphics/Model/mdlManager.h"
+#include "Graphics/Model/mdlEffect.h"
+#include "Scene/resrcManager.h"
+#include "Scene/mt_scene.h"
+#include "Kernel/Kwln/kwln.h"
+#include "Kernel/Kwln/kwlnTask.h"
+
+#include "Kernel/Kwln/kwlnTask.h"
+
+// Message work helpers defined in this unit.
+void FUN_0039f2a0(void);
+void FUN_0039f350(void);
+void FUN_003a3060(s32 stream);
+
+extern u8 *FUN_003c3f40(u32 param_1);
+extern s8 FUN_0016df30(s16 param_1);
+extern int FUN_0030bbb0(u8 param_1);
+extern u8 *comuDataGetUltimatePersonaName(int param_1);
+extern void FUN_0039f2a0_narg(void);
+extern void FUN_0039f350_narg(void);
+void FUN_003a25f0(s32 stream, s32 enable);
+void FUN_003a2a30(s32 stream);
+void FUN_003a3420(s32 stream, s32 enable);
+void FUN_003a3e90(s32 stream, u32 mask);
+extern u8 *FUN_003c3f80(int param_1);
+extern u8 *func_0013bcb0(s32 param_1, s32 param_2);
+extern void FUN_003189f0(f32 param_3, u32 param_1, int param_2);
+extern void FUN_003189f0_f32_evtmsg(float param_1, u32 param_2, float param_3);
+extern s8 FUN_0016dba0(s16 param_1);
+extern u32 FUN_003a51a0(int param_1);
+extern void FUN_003a4010(); // unprototyped in retail callers (arguments keep their own widths)
+extern s8 datGetSocialLinkLevel(s16 socialLink);
+extern u32 FUN_003a5120(int param_1, int param_2);
+extern void FUN_003b7090(u16 param_1);
+
+#ifndef CONCAT44
+#define CONCAT44(hi,lo) ((((u64)(hi)) << 32) | (u32)(lo))
+#endif
+
+/* Region 0x390000-0x3CFFFF recovered prototypes */
+s32 func_0039ec70(EvtMessageWindow* window, u32 resource);
+s32 FUN_0039ed20(EvtMessageWindow* window, u32 resource);
+s32 func_0039edd0(EvtMessageWindow* window, u32 resource);
+void FUN_0039ee80(EvtMessageWindow* window);
+void FUN_0039eef0(EvtMessageWindow* window, s32 channel, s32 value);
+void FUN_0039ef70(EvtMessageWindow* window, u32 channel, s32 id);
+void FUN_0039efd0(EvtMessageWindow* window, s32 channel, s32 id);
+void FUN_0039f050(EvtMessageWindow* window, u32 channel, u16 socialLink);
+void FUN_0039f0c0(EvtMessageWindow* window, u32 channel, u8 id);
+void FUN_0039f120(EvtMessageWindow* window, s32 channel, s32 eventNo, s32 arcana);
+void FUN_0039f190(EvtMessageWindow* window, s32 channel, s32 id);
+extern int FUN_0039ec70_call(int *param_1, u32 param_2);
+extern int FUN_0039ed20_call(int *param_1, u32 param_2);
+extern void FUN_0039eef0_call(int *param_1, int param_2, int param_3);
+extern void FUN_0039ef70_call(int *param_1, int param_2, int param_3);
+extern void FUN_0039efd0_call(int *param_1, int param_2, int param_3);
+extern void FUN_0039f120_call(int *param_1, int param_2, int param_3, int param_4);
+extern void FUN_0039f190_call(int *param_1, int param_2, int param_3);
+void evtMessageWindowReset(EvtMessageWindow* window);
+void evtMessageWindowResetTyped(EvtMessageWindow* window);
+void FUN_0039f7c0(EvtMessageWindow* window, u32 hiddenMask);
+s32 FUN_0039f800(EvtMessageWindow* window);
+u32 FUN_0039f850(EvtMessageWork* work);
+void FUN_0039fb10(void);
+u32 evtCardEffectCreateEffTask(KwlnTask* task);
+u32 FUN_003a0b50(EvtMessageWork* work);
+extern int FUN_0039f850_call(int param_1);
+extern void FUN_0039fb10_call(void);
+extern void FUN_003a05b0_call(int param_1, int param_2);
+extern u16 FUN_003b64c0(u32 resId, u32 effectSrc, u8 mode);
+extern u32 FUN_003b9550(u64 id, int enabled);
+extern void mdlEffectGetPackedColor(void* effect, void* color);
+void FUN_003a1f30(KwlnTask* task);
+
+/* Region call-cast macros */
+
+// FUN_0039EC70
+s32 func_0039ec70(EvtMessageWindow* window, u32 resource)
+{
+    s32 handle;
+    u32 wasOpen;
+
+    wasOpen = window->opened != 0;
+    if (wasOpen == 1) {
+        K_Assert("mt_evtMessage.c", 0x1f);
+    }
+    window->type = 0;
+    handle = FUN_003a2d80(resource);
+    FUN_003a4990(handle, 4, 0);
+    window->handle = handle;
+    if (handle < 0) {
+        K_Assert("mt_evtMessage.c", 0x27);
+    }
+    window->opened = 1;
+    return handle;
+}
+// FUN_0039ED20
+s32 FUN_0039ed20(EvtMessageWindow* window, u32 resource)
+{
+    s32 handle;
+    u32 wasOpen;
+
+    wasOpen = window->opened != 0;
+    if (wasOpen == 1) {
+        K_Assert("mt_evtMessage.c", 0x1f);
+    }
+    window->type = 1;
+    handle = FUN_003a2d80(resource);
+    FUN_003a4990(handle, 4, 0);
+    window->handle = handle;
+    if (handle < 0) {
+        K_Assert("mt_evtMessage.c", 0x27);
+    }
+    window->opened = 1;
+    return handle;
+}
+// FUN_0039EDD0
+s32 func_0039edd0(EvtMessageWindow* window, u32 resource)
+{
+    s32 handle;
+    u32 wasOpen;
+
+    wasOpen = window->opened != 0;
+    if (wasOpen == 1) {
+        K_Assert("mt_evtMessage.c", 0x1f);
+    }
+    window->type = 2;
+    handle = FUN_003a2d80(resource);
+    FUN_003a4990(handle, 4, 0);
+    window->handle = handle;
+    if (handle < 0) {
+        K_Assert("mt_evtMessage.c", 0x27);
+    }
+    window->opened = 1;
+    return handle;
+}
+
+
+// FUN_0039EE80
+void FUN_0039ee80(EvtMessageWindow* window)
+{
+  if (evtMessageWindowOpenTest(window)) {
+    FUN_0039f350();
+    FUN_003a3060(window->handle);
+    window->opened = 0;
+    memset(window,0,sizeof(EvtMessageWindow));
+  }
+  return;
+}
+
+// FUN_0039EEE0
+u32 evtMessageWindowIsOpen(EvtMessageWindow *window)
+{
+    return window->opened != 0;
+}
+// FUN_0039EEF0
+void FUN_0039eef0(EvtMessageWindow* window, s32 channel, s32 value)
+{
+    if (evtMessageWindowOpenTest(window)) {
+        FUN_003a4010(window->handle, channel, value, 0);
+    }
+}
+// FUN_0039EF30
+void FUN_0039ef30(EvtMessageWindow* window, s32 slot, const void* text)
+{
+    if (evtMessageWindowOpenTest(window)) {
+        FUN_003a4220(window->handle, slot, text);
+    }
+}
+// FUN_0039EF70
+void FUN_0039ef70(EvtMessageWindow* window, u32 channel, s32 id)
+{
+    u8* data;
+
+    data = FUN_003c3f80(id);
+    if (evtMessageWindowOpenTest(window)) {
+        FUN_003a4220(window->handle, channel, data);
+    }
+}
+// FUN_0039EFD0
+void FUN_0039efd0(EvtMessageWindow* window, s32 channel, s32 id)
+{
+    s8 index;
+    u32 value;
+
+    index = FUN_0016df30(id);
+    value = FUN_0030bbb0(index);
+    if (evtMessageWindowOpenTest(window)) {
+        FUN_003a4220(window->handle, channel, value);
+    }
+}
+// FUN_0039F050
+void FUN_0039f050(EvtMessageWindow* window, u32 channel, u16 socialLink)
+{
+    s32 level;
+
+    level = datGetSocialLinkLevel(socialLink);
+    if (evtMessageWindowOpenTest(window)) {
+        FUN_003a4010(window->handle, channel, level, 0);
+    }
+}
+// FUN_0039F0C0
+void FUN_0039f0c0(EvtMessageWindow* window, u32 channel, u8 id)
+{
+    u8* data;
+
+    data = FUN_003c3f40(id);
+    if (evtMessageWindowOpenTest(window)) {
+        FUN_003a4220(window->handle, channel, data);
+    }
+}
+// FUN_0039F120
+void FUN_0039f120(EvtMessageWindow* window, s32 channel, s32 eventNo, s32 arcana)
+{
+    u8* data;
+
+    data = func_0013bcb0(eventNo, arcana);
+    if (evtMessageWindowOpenTest(window)) {
+        FUN_003a4220(window->handle, channel, data);
+    }
+}
+// FUN_0039F190
+void FUN_0039f190(EvtMessageWindow* window, s32 channel, s32 id)
+{
+    s8 index;
+    u8* data;
+
+    index = FUN_0016df30(id);
+    data = comuDataGetUltimatePersonaName(index);
+    if (evtMessageWindowOpenTest(window)) {
+        FUN_003a4220(window->handle, channel, data);
+    }
+}
+// FUN_0039F210
+void FUN_0039f210(EvtMessageWindow* window,s32 first,s32 second,s32 third)
+{
+  if (evtMessageWindowOpenTest(window)) {
+    if (window->resetPending != 0) {
+      FUN_0039f2a0();
+    }
+    window->resetPending = 1;
+    window->pendingArgs[0] = first;
+    window->pendingArgs[1] = second;
+    window->pendingArgs[2] = third;
+    window->result = -1;
+  }
+  return;
+}
+// FUN_0039F2A0
+void evtMessageWindowReset(EvtMessageWindow* window)
+{
+  s32 stream;
+
+  stream = window->handle;
+  if ((u8)(window->opened != 0)) {
+    if (window->resetPending != 0) {
+      FUN_003a25f0(stream,0);
+      FUN_003a2a30(stream);
+      FUN_003a3420(stream,0);
+      FUN_003a3e90(stream,0x800000);
+      FUN_003a3e90(stream,0x100000);
+      FUN_003a25f0(stream,1);
+      window->resetPending = 0;
+    }
+  }
+  return;
+}
+
+
+// FUN_0039F350
+void evtMessageWindowResetTyped(EvtMessageWindow* window)
+{
+  s32 stream;
+  u8 open;
+
+  open = window->opened != 0;
+  if (open && (window->resetPending != 0)) {
+    stream = window->handle;
+    if (open && (window->resetPending != 0)) {
+      FUN_003a25f0(stream,0);
+      FUN_003a2a30(stream);
+      FUN_003a3420(stream,0);
+      FUN_003a3e90(stream,0x800000);
+      FUN_003a3e90(stream,0x100000);
+      FUN_003a25f0(stream,1);
+      window->resetPending = 0;
+    }
+  }
+  return;
+}
+
+// FUN_0039F410
+void FUN_0039f410(EvtMessageWindow* window)
+{
+    s32 type;
+    s32 stream;
+    s32 status;
+    u32 selection;
+    s32 argument;
+    s32 quarter;
+
+    if (evtMessageWindowOpenTest(window) != 0) {
+        stream = window->handle;
+        switch (window->resetPending) {
+        case 0:
+            break;
+        case 1:
+            argument = window->pendingArgs[0];
+            if (argument >= 0) {
+                type = window->type;
+                switch (type) {
+                case 0:
+                    FUN_003a3e10(stream, 0x200000);
+                    break;
+                case 1:
+                    stream = FUN_003a4b90(stream, argument, 0);
+                    quarter = stream >> 4;
+                    argument = quarter >> 1;
+                    if (quarter < 0) {
+                        argument = (quarter + 1) >> 1;
+                    }
+                    FUN_003a3ce0(window->handle, (0x140 - argument) * 0x10, 0x8a0);
+                    break;
+                case 2:
+                    stream = FUN_003a4b90(stream, argument, 0);
+                    quarter = stream >> 4;
+                    argument = quarter >> 1;
+                    if (quarter < 0) {
+                        argument = (quarter + 1) >> 1;
+                    }
+                    FUN_003a3ce0(window->handle, (0x140 - argument) * 0x10, 0x5f0);
+                    break;
+                }
+                FUN_003a30c0(window->handle, window->pendingArgs[0], 0);
+                FUN_003a27c0(window->handle, -1);
+                window->resetPending = 2;
+            } else {
+                window->resetPending = 3;
+            }
+            break;
+        case 2:
+            status = FUN_003a2580(stream);
+            if (status < 0) {
+                window->resetPending = 3;
+            }
+            break;
+        case 3:
+            if (window->pendingArgs[1] >= 0) {
+                FUN_003a3c10(stream, 0);
+                FUN_003a37c0(stream, window->pendingArgs[1]);
+                window->resetPending = 4;
+            } else {
+                window->resetPending = 5;
+            }
+            break;
+        case 4:
+            status = FUN_003a2750(stream);
+            if (status < 0) {
+                selection = FUN_003a3f20(stream);
+                stream = window->pendingArgs[2];
+                if (stream >= 0 && stream < 10) {
+                    FUN_0038d6b0(stream, selection);
+                }
+                window->result = selection;
+                window->resetPending = 5;
+            }
+            break;
+        case 5:
+            if (evtMessageWindowOpenTest(window) != 0 && window->resetPending != 0) {
+                FUN_003a25f0(stream, 0);
+                FUN_003a2a30(stream);
+                FUN_003a3420(stream, 0);
+                FUN_003a3e90(stream, 0x800000);
+                FUN_003a3e90(stream, 0x100000);
+                FUN_003a25f0(stream, 1);
+                window->resetPending = 0;
+            }
+            break;
+        }
+    }
+}
+
+// FUN_0039F6E0
+s32 evtMessageWindowIsDone(EvtMessageWindow* window)
+{
+  if (evtMessageWindowOpenTest(window) == 0) {
+    return 1;
+  }
+  return window->resetPending == 0;
+}
+// FUN_0039F710
+s32 evtMessageWindowRecordCount(EvtMessageWindow* window)
+{
+  if (evtMessageWindowOpenTest(window) == 0) {
+    return 0;
+  }
+  return FUN_003a51a0(window->handle);
+}
+// FUN_0039F750
+u32 FUN_0039f750(EvtMessageWindow* window, u32 arg)
+{
+    if (!evtMessageWindowOpenTest(window)) {
+        K_Assert("mt_evtMessage.c", 0x15f);
+    }
+    return FUN_003a5120(window->handle, arg);
+}
+// FUN_0039F7C0
+void FUN_0039f7c0(EvtMessageWindow* window, u32 hiddenMask)
+{
+    if (evtMessageWindowOpenTest(window)) {
+        FUN_003a3ba0(window->handle, hiddenMask);
+    }
+}
+// FUN_0039F800
+s32 FUN_0039f800(EvtMessageWindow* window)
+{
+    if (!evtMessageWindowOpenTest(window)) {
+        K_Assert("mt_evtMessage.c", 0x173);
+    }
+    return window->result;
+}
+// FUN_0039F850
+u32 FUN_0039f850(EvtMessageWork* work)
+{
+  u32 ready;
+  s32 i;
+  s32 j;
+  u32 state;
+  RwTexture* texture;
+  RwTexture** load;
+  struct HSfdAsyncEntry** source;
+
+  for (i = 0; i < work->loadCount; i++) {
+    load = &work->textures[i];
+    if (*load == NULL) {
+      source = &work->textureRequests[i];
+      texture = func_0010c3a0(*source, &state, NULL);
+      if (state == 1) {
+        *load = texture;
+        *source = NULL;
+      }
+    }
+  }
+  ready = 1;
+  for (j = 0; j < work->loadCount; j++) {
+    load = &work->textures[j];
+    if (*load == NULL) {
+      ready = 0;
+      break;
+    }
+  }
+  if (ready == 1) {
+    return 1;
+  }
+  return 0;
+}
+/* measured: default nd 12 -> nd 0 with opt_loop_invariants on. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0039F950
+void FUN_0039f950(EvtMessageWork* work)
+{
+    Resrc* nodeA;
+    Resrc* nodeB;
+    ResrcModelChar* resA;
+    ResrcModelChar* resB;
+    s32 count;
+    s32 index;
+
+    nodeA = MT_Scene_GetResListHead(1);
+    count = 0;
+    index = 0;
+    while (nodeA != NULL) {
+        count++;
+        nodeA = nodeA->next;
+    }
+    for (nodeB = MT_Scene_GetResListHead(3); nodeB != NULL; nodeB = nodeB->next) {
+        count++;
+    }
+    if (count != 0) {
+        work->resStates = RwMalloc(count * sizeof(EvtMessageResState), 0x40000);
+        for (resA = (ResrcModelChar*)MT_Scene_GetResListHead(1); resA != NULL; resA = (ResrcModelChar*)resA->base.next) {
+            work->resStates[index].mdl = resA->mdl;
+            work->resStates[index].enabled = MT_Scene_IsResEnabled(&resA->base);
+            work->resStates[index].animSpeed = resA->mdl->animSlots[0].anim.speed;
+            work->resStates[index].res = resA;
+            index++;
+        }
+        for (resB = (ResrcModelChar*)MT_Scene_GetResListHead(3); resB != NULL; resB = (ResrcModelChar*)resB->base.next) {
+            work->resStates[index].mdl = resB->mdl;
+            work->resStates[index].enabled = MT_Scene_IsResEnabled(&resB->base);
+            work->resStates[index].animSpeed = resB->mdl->animSlots[0].anim.speed;
+            work->resStates[index].res = resB;
+            index++;
+        }
+        work->sceneResourceCount = count;
+    }
+}
+#pragma pop
+// FUN_0039FB10
+void FUN_0039fb10(void)
+{
+  ResrcModelChar* res;
+  f32 speed;
+
+  MT_Scene_GetResListHead(1);
+  for (res = (ResrcModelChar *)MT_Scene_GetResListHead(1); res != NULL; res = (ResrcModelChar *)res->base.next) {
+    speed = 0.0f;
+    FUN_003189f0(speed,(u32)res->mdl,0);
+    MT_Scene_SetResEnabledById(res->base.resTypeId,1);
+  }
+  for (res = (ResrcModelChar *)MT_Scene_GetResListHead(3); res != NULL; res = (ResrcModelChar *)res->base.next) {
+    speed = 0.0f;
+    FUN_003189f0(speed,(u32)res->mdl,0);
+    MT_Scene_SetResEnabledById(res->base.resTypeId,1);
+  }
+  return;
+}
+
+// FUN_0039FBD0
+void FUN_0039fbd0(EvtMessageWork* work)
+{
+    EvtMessageCard* card = &work->card;
+    RwRGBA color = { 128, 128, 128, 255 };
+    RwV2d positions[4] = { {32.0f, 32.0f}, {132.0f, 32.0f}, {32.0f, 132.0f}, {132.0f, 132.0f} };
+    RwV2d uv[4] = { {0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 1.0f} };
+    RwV3d splitDirection;
+    f32 dx;
+    f32 dy;
+    f32 halfWidth;
+    f32 left;
+    f32 right;
+    s32 i;
+
+    color = card->tint;
+    color.a = card->alpha;
+    splitDirection.x = 127.0f;
+    splitDirection.y = -130.0f;
+    splitDirection.z = 0.0f;
+    RwV3dNormalize(&splitDirection, &splitDirection);
+    dx = (f32)((50.0f * splitDirection.x) * (1.0 - cos(3.1415927f * ((f32)card->splitAngle / 180.0f))));
+    dy = (f32)((50.0f * splitDirection.y) * (1.0 - cos(3.1415927f * ((f32)card->splitAngle / 180.0f))));
+
+    halfWidth = 127.0f;
+    halfWidth /= 2.0f;
+    left = 320.0f - halfWidth;
+    positions[0].x = left;
+    positions[0].y = 96.0f;
+    right = 320.0f + halfWidth;
+    positions[1].x = right;
+    positions[1].y = 96.0f;
+    positions[2].x = left;
+    positions[2].y = 243.0f;
+    positions[3].x = right;
+    positions[3].y = 113.0f;
+    for (i = 0; i < 4; i++) {
+        RwV2d* corner = &positions[i];
+        corner->x += dx;
+        corner->y += dy;
+    }
+    uv[0].x = 0.0f;
+    uv[0].y = 0.0f;
+    uv[1].x = 1.0f;
+    uv[1].y = 0.0f;
+    uv[2].x = 0.0f;
+    uv[2].y = 0.57421875f;
+    uv[3].x = 1.0f;
+    uv[3].y = 0.06640625f;
+    FUN_003877c0(positions, uv, work->textures[1], &color, 10.0f, 40.0f);
+
+    halfWidth = 127.0f;
+    halfWidth /= 2.0f;
+    left = 320.0f - halfWidth;
+    positions[0].x = left;
+    positions[0].y = 243.0f;
+    right = 320.0f + halfWidth;
+    positions[1].x = right;
+    positions[1].y = 113.0f;
+    positions[2].x = left;
+    positions[2].y = 260.0f;
+    positions[3].x = right;
+    positions[3].y = 260.0f;
+    for (i = 0; i < 4; i++) {
+        RwV2d* corner = &positions[i];
+        corner->x -= dx;
+        corner->y -= dy;
+    }
+    uv[0].x = 0.0f;
+    uv[0].y = 0.57421875f;
+    uv[1].x = 1.0f;
+    uv[1].y = 0.06640625f;
+    uv[2].x = 0.0f;
+    uv[2].y = 0.63671875f;
+    uv[3].x = 1.0f;
+    uv[3].y = 0.63671875f;
+    FUN_003877c0(positions, uv, work->textures[1], &color, 9.0f, 40.0f);
+}
+
+extern RwRGBA sEvtMessageCardColor;
+
+// FUN_0039FFC0
+void FUN_0039ffc0(EvtMessageWork* work, f32* angle, s32 frame, u32* texture)
+{
+    f32 position[2];
+    f32 size[2];
+    EvtMessageCard* card = &work->card;
+    f32 uv0[2];
+    f32 uv1[2];
+    RwRGBA color;
+    f32 flip;
+    f32 scale;
+
+    color = sEvtMessageCardColor;
+    flip = (f32)sin(3.1415927f * (*angle / 180.0f));
+    scale = 1.0f + flip / 4.0f;
+    size[0] = (f32)((127.0f * scale) * sin(3.1415927f * ((card->angle - 90.0f) / 180.0f)));
+    size[1] = 164.0f * scale;
+    position[0] = 320.0f - size[0] / 2.0f;
+    position[1] = 178.0f - size[1] / 2.0f;
+    uv0[0] = 0.0f;
+    uv0[1] = 0.0f;
+    uv1[0] = 1.0f;
+    uv1[1] = 0.640625f;
+    color.a = (u8)(128.0f * (1.0f - flip));
+    FUN_00388000(position, size, uv0, uv1, texture, &color, 4.0f, card->depth, 0);
+    *angle = 1.6363636f * frame;
+}
+/* The card effect's draw task: the screen fade, the card face (the front texture before 90 degrees, the back one after) and the per-card turn animation. */
+/* measured: evtMessageUpdateCardEffDrawProcTask opt_loop_invariants on: nd 2 -> 0 (the flipFrame address is formed turn + i * 4 once per iteration). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_003A0220
+void* evtMessageUpdateCardEffDrawProcTask(KwlnTask* task)
+{
+    static f32 sCardTime;
+    EvtMessageWork* work = (EvtMessageWork*)task->workData;
+    EvtMessageCard* card = &work->card;
+    RwRGBA color = { 255, 255, 255, 255 };
+    RwV2d position;
+    RwV2d drawSize;
+    RwV2d uv0;
+    RwV2d uv1;
+    f32 cardWidth = 127.0f;
+    EvtMessageCard* turn;
+    s32 i;
+
+    sCardTime += 0.5f;
+    if (card->shown != 0) {
+        RwV2d origin = { 0.0f, 0.0f };
+        RwV2d screenSize = { 640.0f, 448.0f };
+        RwRGBA fadeColor = { 0, 0, 0, 255 };
+
+        fadeColor.a = card->slide;
+        FUN_00386f70(100.0f, &origin, &screenSize, &fadeColor);
+        color = card->tint;
+        color.a = card->alpha;
+        if ((f32)card->splitAngle == 0.0f) {
+            uv0.x = 0.0f;
+            uv0.y = 0.0f;
+            uv1.x = 1.0f;
+            uv1.y = 0.640625f;
+            if (card->angle < 90.0f) {
+                drawSize.x = (f32)(cardWidth * cos(3.1415927f * (card->angle / 180.0f)));
+                drawSize.y = 164.0f;
+                position.x = 320.0f - drawSize.x / 2.0f;
+                position.y = 96.0f;
+                FUN_00388000(&position.x, &drawSize.x, &uv0.x, &uv1.x, (u32*)work->textures[0], &color, 5.0f, card->depth, 0);
+            } else {
+                drawSize.x = (f32)(cardWidth * sin(3.1415927f * ((card->angle - 90.0f) / 180.0f)));
+                drawSize.y = 164.0f;
+                position.x = 320.0f - drawSize.x / 2.0f;
+                position.y = 96.0f;
+                FUN_00388000(&position.x, &drawSize.x, &uv0.x, &uv1.x, (u32*)work->textures[1], &color, 5.0f, card->depth, 0);
+            }
+            turn = &work->card;
+            for (i = 0; i < 1; i++) {
+                if (turn->flipFrame[i] > 0) {
+                    turn->flipFrame[i]++;
+                }
+                if (turn->flipFrame[i] > 0x37) {
+                    if (turn->flag3c == 1) {
+                        turn->flipFrame[i] = 0;
+                    } else {
+                        turn->flipFrame[i] = 1;
+                    }
+                }
+                if (turn->flipFrame[i] > 0) {
+                    FUN_0039ffc0(work, &turn->flipAngle[i], turn->flipFrame[i], (u32*)work->textures[1]);
+                }
+            }
+        } else {
+            FUN_0039fbd0(work);
+        }
+    }
+    return KWLNTASK_CONTINUE;
+}
+#pragma pop
+/* The card effect's scene effect: the camera's world matrix places it 800 units ahead and 240 (85 for kind 3) units below the view,
+ * facing the camera's rotation; kind 6 clears the effect colour's alpha. */
+// FUN_003A05B0
+void FUN_003a05b0(EvtMessageWork* work, s32 kind)
+{
+    RwRGBA colorIn;
+    RwRGBA colorOut;
+    RwV3d direction;
+    RwV3d up;
+    RwV3d position;
+    RwV3d target;
+    RwV3d scratch;
+    RwV3d rotation;
+    RwMatrix camera;
+    ResrcEffect* effect;
+    u16* effectId;
+    u32 source;
+    u16* resourceIds;
+
+    source = work->messages[kind];
+    if (source != 0) {
+        resourceIds = work->resIds;
+        effectId = &resourceIds[kind];
+        *effectId = FUN_003b64c0((u16)(kind + 250), source, 1);
+        camera = *RwFrameGetLTM((RwFrame*)kwlnGetMainCamera()->object.object.parent);
+        direction = camera.at;
+        up = camera.up;
+        position = camera.pos;
+        RwV3dNormalize(&direction, &direction);
+        target.x = position.x + direction.x * 800.0f;
+        target.y = position.y + direction.y * 800.0f;
+        target.z = position.z + direction.z * 800.0f;
+        printf("cp =%f %f %f  sp= %f %f %f d =%f %f %f\n", position.x, position.y, position.z, target.x, target.y, target.z,
+               target.x - position.x, target.y - position.y, target.z - position.z);
+        switch (kind) {
+        case 3:
+            target.x -= up.x * 85.0f;
+            target.y -= up.y * 85.0f;
+            target.z -= up.z * 85.0f;
+            break;
+        default:
+            target.x -= up.x * 240.0f;
+            target.y -= up.y * 240.0f;
+            target.z -= up.z * 240.0f;
+            break;
+        }
+        func_003b7ac0(&camera, &rotation, &scratch);
+        MT_Scene_SetResPlacement(*effectId, &target, &rotation);
+        switch (kind) {
+        case 6:
+            effect = (ResrcEffect*)MT_Scene_GetRes(*effectId);
+            mdlEffectGetPackedColor(effect->handle, &colorIn);
+            colorOut = colorIn;
+            colorOut.a = 0;
+            mdlEffectSetPackedColor(effect->handle, (s32*)&colorOut);
+            break;
+        }
+        FUN_003b9550(*effectId, 1);
+    }
+}
+/* measured: evtMessageAttachSceneEffect nd 320 -> 0; keep creation and placement slot lookups separate. */
+#pragma push
+#pragma opt_common_subs off
+// FUN_003A0960
+void evtMessageAttachSceneEffect(EvtMessageWork *work, s32 slot, u16 actorId)
+{
+    Resrc *actor;
+    u32 source;
+    u16 *effectId;
+
+    source = work->messages[slot];
+    if (source != 0) {
+        u16 *resourceIds = work->resIds;
+        effectId = &resourceIds[slot];
+        *effectId = FUN_003b64c0((u16)(slot + 250), source, 0);
+        actor = MT_Scene_GetRes(actorId);
+        {
+            RwV3d position = {0};
+            if (actor != NULL) {
+                u16 *placementIds;
+                switch (RESRC_GET_TYPE(actor->resTypeId)) {
+                case RESRC_TYPE_MODELCHAR:
+                    /* The character path looks up the model matrix before checking the attachment. */
+                    mdlGetMatrix(((ResrcModelChar *)actor)->mdl);
+                    if (!func_00318ed0(((ResrcModelChar *)actor)->mdl, 2, &position)) {
+                        position = mdlGetMatrix(((ResrcModelChar *)actor)->mdl)->pos;
+                        position.y += 175.0f;
+                    }
+                    break;
+                case RESRC_TYPE_MODELNPC:
+                    if (!func_00318ed0(((ResrcModelNpc *)actor)->mdl, 2, &position)) {
+                        position = mdlGetMatrix(((ResrcModelNpc *)actor)->mdl)->pos;
+                        position.y += 175.0f;
+                    }
+                    break;
+                }
+                placementIds = work->resIds;
+                effectId = &placementIds[slot];
+                MT_Scene_SetResPlacement(*effectId, &position, NULL);
+                FUN_003b9550(*effectId, 1);
+            }
+        }
+    }
+}
+#pragma pop
+
+// FUN_003A0B50
+u32 FUN_003a0b50(EvtMessageWork* work)
+{
+  s32 messageIndex;
+  u32* phase = &work->card.dialogPhase;
+
+  switch (*phase) {
+  case 0:
+    switch (work->kind) {
+    case 0:
+      *phase = 1;
+      break;
+    case 1:
+      if (FUN_0016dba0(work->eventNo) == 0x0a) {
+        *phase = 7;
+      }
+      else {
+        *phase = 3;
+      }
+      break;
+    case 2:
+    case 3:
+      *phase = 0xf;
+      break;
+    }
+    break;
+  case 1:
+    FUN_0039f210(&work->windowB, 1, -1, -1);
+    *phase = 2;
+    break;
+  case 2:
+    if (evtMessageWindowIsDone(&work->windowB) == 1) {
+      *phase = 0xf;
+    }
+    break;
+  case 3:
+    FUN_0039f210(&work->windowB, 2, -1, -1);
+    *phase = 4;
+    break;
+  case 4:
+    if (evtMessageWindowIsDone(&work->windowB) == 1) {
+      *phase = 5;
+    }
+    break;
+  case 5:
+    FUN_0039f210(&work->windowB, 3, -1, -1);
+    *phase = 6;
+    break;
+  case 6:
+    if (evtMessageWindowIsDone(&work->windowB) == 1) {
+      *phase = 0xf;
+    }
+    break;
+  case 7:
+    FUN_0039f210(&work->windowB, 4, -1, -1);
+    *phase = 8;
+    break;
+  case 8:
+    if (evtMessageWindowIsDone(&work->windowB) == 1) {
+      *phase = 9;
+    }
+    break;
+  case 9:
+    FUN_0039f210(&work->windowB, 5, -1, -1);
+    *phase = 10;
+    break;
+  case 10:
+    if (evtMessageWindowIsDone(&work->windowB) == 1) {
+      *phase = 0xb;
+    }
+    break;
+  case 0xb:
+    messageIndex = work->eventNo * 2 + 6;
+    FUN_0039f210(&work->windowB, messageIndex, -1, -1);
+    *phase = 0xc;
+    break;
+  case 0xc:
+    if (evtMessageWindowIsDone(&work->windowB) == 1) {
+      *phase = 0xd;
+    }
+    break;
+  case 0xd:
+    messageIndex = work->eventNo * 2 + 7;
+    FUN_0039f210(&work->windowB, messageIndex, -1, -1);
+    *phase = 0xe;
+    break;
+  case 0xe:
+    if (evtMessageWindowIsDone(&work->windowB) == 1) {
+      *phase = 0xf;
+    }
+    break;
+  case 0xf:
+    return 1;
+  }
+  return 0;
+}

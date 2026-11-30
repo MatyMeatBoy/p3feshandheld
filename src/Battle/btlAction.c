@@ -1,0 +1,7492 @@
+#include "Kosaka/k_assert.h"
+#include "Battle/battle.h"
+#include "Battle/btlCastMessage.h"
+#include "Battle/btlPacketCreators.h"
+#include "include_asm.h"
+#include "Battle/btlAction.h"
+#include "Battle/btlEffect.h"
+#include "Battle/btlCalls.h"
+#include "pcId.h"
+#include "Battle/btlMain.h"
+#include "Battle/btlOrder.h"
+#include "Battle/btlUnit.h"
+#include "Battle/btlPacket.h"
+#include "Battle/btlFormation.h"
+#include "Battle/btlSkillData.h"
+#include "Battle/btlBoss.h"
+#include "Battle/btlSound.h"
+#include "Battle/btlVoice.h"
+#include "Graphics/Effect/effMisc.h"
+#include "Graphics/Model/mdlManager.h"
+#include "Scene/mt_scene.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Kernel/Kwln/kwln.h"
+#include "Main/Battle/Data/datCalc.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "Main/Battle/Data/datPersonaGetByPcId.h"
+#include "Main/Battle/Panel/bp_root.h"
+#include "Main/g_data.h"
+#include "temporary.h"
+#include "h_pad.h"
+#include "h_snd.h"
+#include "Battle/btlEfficacy.h"
+#include "Battle/btlSupport.h"
+#include "Battle/btlAIScript.h"
+#include "Battle/btlAICommand.h"
+#include "Battle/btlBossElizabeth.h"
+#include "Kosaka/Field/k_sceneDraw.h"
+#include "Battle/btlActorRecord.h"
+
+extern u32 func_002e4430(BtlAction* action, s32 skillId, u32 param_3);
+
+
+
+#define BTLACTION_IDMAX 0xFFFFFFF
+/* Retail action scratch remains intentionally opaque until packet-result layouts are named. */
+#define ACTION_U64(action, offset) (*(u64*)((u8*)(action) + (offset)))
+#define BATTLE_U16(offset) (*(u16*)((u8*)gBtl + (offset)))
+/* Packet constructors not yet assigned public subsystem names. */
+/* u16 on purpose: retail's callers here pass the pose with lhu, unnarrowed (a u16 parameter); the definition in btlUnit.c
+ * takes s16 and normalises it itself. */
+extern BtlPacket* btlUnit002843e0(BtlUnit* unit, u16 pose);
+u32 FUN_002dbb00(BtlUnit* unit);
+/* Old-style on purpose: retail passes the survivor count to func_002b7060, which btlFormation.c defines with no parameter (config/defuse_allowlist.txt). */
+extern s16 func_002b7060();
+s16 func_002838d0(BtlUnit* unit, u16 animation, f32 speed);
+
+/* The "formation change pending" test shared by btlActionInitStateStart and btlActionInitStateRoundUpMes: both
+ * inline it with the same early-exit value chain (a materialized 0/1 result). */
+static inline u32 btlActionFormationChangePending(BtlAction* action)
+{
+    u16 survivors;
+
+    if (action->unit->genus != UNIT_GENUS_PC)
+    {
+        return 0;
+    }
+    if (gBtl->formSelected != -1)
+    {
+        survivors = FUN_002d4e10(2, UNIT_BADSTATUS_DEAD);
+        if ((u32)(gBtl->formResult >> 1) >= survivors && gBtl->formSelected != (s16)func_002b7060(survivors))
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* The "counter voice would end the formation" test shared by btlActionUpdateStateAttack and btlActionUpdateStateSkill:
+ * retail carries an inlined copy of it in each function's counter-voice choice. */
+static inline u32 btlActionCounterEndsFormation(BtlAction* action, s32 survivors, s32 counter)
+{
+    s16 remaining;
+    u16 alive;
+
+    if (action->unit->genus != UNIT_GENUS_PC)
+    {
+        return 0;
+    }
+    if (gBtl->formSelected != -1)
+    {
+        remaining = survivors - counter;
+        if (remaining <= 0)
+        {
+            alive = FUN_002d4e10(2, UNIT_BADSTATUS_DEAD);
+            if ((u32)(gBtl->formResult >> 1) >= alive && gBtl->formSelected != (s16)func_002b7060(alive))
+            {
+                return 1;
+            }
+        }
+        else if ((gBtl->formResult >> 1) >= remaining)
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+void func_002e2d00(u16 result);
+BtlPacket* FUN_002bddd0(void);
+extern f32 D_00693300[];
+s16 FUN_002dc670(BtlAction* action);
+BtlPacket* func_002e3fe0(u16 voiceId);
+BtlPacket* func_002e40d0();
+BtlPacket* func_002e41d0();
+u32 func_002e43a0();
+BtlPacket* btlMainCreateColorSetPacket(s32 param_1);
+
+u32 FUN_002d5bf0(BtlUnit* unit);
+
+void FUN_002899e0(BtlAction* action);
+void FUN_00289b50(BtlAction* action);
+u32 FUN_00289f40(BtlAction* action);
+u32 FUN_0028a0f0(BtlAction* action);
+u32 FUN_0028a200(BtlAction* action);
+u32 FUN_0028a3e0(BtlAction* action);
+void FUN_0028a540(BtlAction* action, u16 id, s16* out1, s16* out2, s16* out3, s16* out4);
+
+
+void btlActionInitStateNon(BtlAction* action);
+void btlActionUpdateStateNon(BtlAction* action);
+void btlActionInitStateStandBy(BtlAction* action);
+void btlActionUpdateStateStandBy(BtlAction* action);
+void btlActionInitStateStart(BtlAction* action);
+void btlActionUpdateStateStart(BtlAction* action);
+u32 FUN_002dc070(BtlAction* action);
+void btlActionInitStateStartHome(BtlAction* action);
+void btlActionUpdateStateStartHome(BtlAction* action);
+void btlActionInitStateChangeFormation(BtlAction* action);
+void btlActionUpdateStateChangeFormation(BtlAction* action);
+void btlActionInitStateCommand(BtlAction* action);
+void btlActionUpdateStateCommand(BtlAction* action);
+void btlActionInitStateTarget(BtlAction* action);
+void btlActionUpdateStateTarget(BtlAction* action);
+void btlActionInitStateAnalyze(BtlAction* action);
+void btlActionUpdateStateAnalyze(BtlAction* action);
+void btlActionInitStateAI(BtlAction* action);
+void btlActionUpdateStateAI(BtlAction* action);
+void btlActionInitStateAuto(BtlAction* action);
+void btlActionUpdateStateAuto(BtlAction* action);
+void btlActionInitStateSupport(BtlAction* action);
+void btlActionUpdateStateSupport(BtlAction* action);
+void btlActionInitStateBad(BtlAction* action);
+void btlActionUpdateStateBad(BtlAction* action);
+void btlActionInitStateReady(BtlAction* action);
+void btlActionUpdateStateReady(BtlAction* action);
+extern void FUN_002d15e0(BtlTarget* target);
+extern void func_002d6620(BtlAction* action);
+void btlActionInitStateMoveTarget(BtlAction* action);
+void btlActionUpdateStateMoveTarget(BtlAction* action);
+void btlActionInitStateMoveHome(BtlAction* action);
+void btlActionUpdateStateMoveHome(BtlAction* action);
+void btlActionInitStateAttack(BtlAction* action);
+void btlActionUpdateStateAttack(BtlAction* action);
+void btlActionInitStateSkill(BtlAction* action);
+void btlActionUpdateStateSkill(BtlAction* action);
+void btlActionInitStateReinforce(BtlAction* action);
+void btlActionUpdateStateReinforce(BtlAction* action);
+void btlActionInitStateSummon(BtlAction* action);
+void btlActionUpdateStateSummon(BtlAction* action);
+void btlActionInitStateAssist(BtlAction* action);
+void btlActionUpdateStateAssist(BtlAction* action);
+void btlActionInitStateEvent(BtlAction* action);
+void btlActionUpdateStateEvent(BtlAction* action);
+void btlActionInitStateError(BtlAction* action);
+void btlActionUpdateStateError(BtlAction* action);
+void btlActionInitStateEndure(BtlAction* action);
+void btlActionUpdateStateEndure(BtlAction* action);
+void btlActionInitStateWait(BtlAction* action);
+void btlActionUpdateStateWait(BtlAction* action);
+void btlActionInitStatePersona(BtlAction* action);
+void btlActionUpdateStatePersona(BtlAction* action);
+void btlActionInitStateBadDamage(BtlAction* action);
+void btlActionUpdateStateBadDamage(BtlAction* action);
+void btlActionInitStateEscapeMes(BtlAction* action);
+void btlActionUpdateStateEscapeMes(BtlAction* action);
+void btlActionInitStateEscape(BtlAction* action);
+void btlActionUpdateStateEscape(BtlAction* action);
+void btlActionInitStateRoundUpMes(BtlAction* action);
+void btlActionUpdateStateRoundUpMes(BtlAction* action);
+void btlActionInitStateRoundUp(BtlAction* action);
+void btlActionUpdateStateRoundUp(BtlAction* action);
+void btlActionInitStatePacket(BtlAction* action);
+void btlActionUpdateStatePacket(BtlAction* action);
+void btlActionInitStateEnd(BtlAction* action);
+void btlActionUpdateStateEnd(BtlAction* action);
+void btlActionInitStateEndHome(BtlAction* action);
+void btlActionUpdateStateEndHome(BtlAction* action);
+void btlActionInitStateDead(BtlAction* action);
+void btlActionUpdateStateDead(BtlAction* action);
+void btlActionInitStateExit(BtlAction* action);
+void btlActionUpdateStateExit(BtlAction* action);
+void btlActionInitStateTest(BtlAction* action);
+void btlActionUpdateStateTest(BtlAction* action);
+
+void btlAction00299e50(BtlAction* action);
+void FUN_002dc5e0(BtlAction* action);
+u16 func_002bff60(BtlAction* action, BtlTargetSelection* selection, u16 skillId, s32 keepSides);
+u32 func_002e4330(BtlAction* action);
+u32 func_002e43a0();
+BtlAction* func_002c08c0(BtlTargetSelection* selection);
+u32 btlAICommandTryReleaseProc(BtlTarget* target);
+u16 FUN_00308930(DatUnit* unit);
+extern void func_002ddbe0(void);
+
+// 12 bytes
+typedef struct
+{
+    void (*init)(BtlAction* action);   // 0x00
+    void (*update)(BtlAction* action); // 0x04
+    const char* name;                  // 0x08
+} BtlActionStateEntry;
+
+// 00693410
+static const BtlActionStateEntry sActionStateTable[] =
+{
+    {btlActionInitStateNon, btlActionUpdateStateNon, "NON"},
+    {btlActionInitStateStandBy, btlActionUpdateStateStandBy, "STANDBY"},
+    {btlActionInitStateStart, btlActionUpdateStateStart, "START"},
+    {btlActionInitStateStartHome, btlActionUpdateStateStartHome, "START HOME"},
+    {btlActionInitStateChangeFormation, btlActionUpdateStateChangeFormation, "CHANGE FORMATION"},
+    {btlActionInitStateCommand, btlActionUpdateStateCommand, "COMMAND"},
+    {btlActionInitStateTarget, btlActionUpdateStateTarget, "TARGET"},
+    {btlActionInitStateAnalyze, btlActionUpdateStateAnalyze, "ANALYZE"},
+    {btlActionInitStateAI, btlActionUpdateStateAI, "AI"},
+    {btlActionInitStateAuto, btlActionUpdateStateAuto, "AUTO"},
+    {btlActionInitStateSupport, btlActionUpdateStateSupport, "SUPPORT"},
+    {btlActionInitStateBad, btlActionUpdateStateBad, "BAD"},
+    {btlActionInitStateReady, btlActionUpdateStateReady, "READY"},
+    {btlActionInitStateMoveTarget, btlActionUpdateStateMoveTarget, "MOVE TARGET"},
+    {btlActionInitStateMoveHome, btlActionUpdateStateMoveHome, "MOVE HOME"},
+    {btlActionInitStateAttack, btlActionUpdateStateAttack, "ATTACK"},
+    {btlActionInitStateSkill, btlActionUpdateStateSkill, "SKILL"},
+    {btlActionInitStateReinforce, btlActionUpdateStateReinforce, "REINFORCE"},
+    {btlActionInitStateSummon, btlActionUpdateStateSummon, "SUMMON"},
+    {btlActionInitStateAssist, btlActionUpdateStateAssist, "ASSIST"},
+    {btlActionInitStateEvent, btlActionUpdateStateEvent, "EVENT"},
+    {btlActionInitStateError, btlActionUpdateStateError, "ERROR"},
+    {btlActionInitStateEndure, btlActionUpdateStateEndure, "ENDURE"},
+    {btlActionInitStateWait, btlActionUpdateStateWait, "WAIT"},
+    {btlActionInitStatePersona, btlActionUpdateStatePersona, "PERSONA"},
+    {btlActionInitStateBadDamage, btlActionUpdateStateBadDamage, "BAD DAMAGE"},
+    {btlActionInitStateEscapeMes, btlActionUpdateStateEscapeMes, "ESCAPE_MES"},
+    {btlActionInitStateEscape, btlActionUpdateStateEscape, "ESCAPE"},
+    {btlActionInitStateRoundUpMes, btlActionUpdateStateRoundUpMes, "ROUNDUP_MES"},
+    {btlActionInitStateRoundUp, btlActionUpdateStateRoundUp, "ROUNDUP"},
+    {btlActionInitStatePacket, btlActionUpdateStatePacket, "PACKET"},
+    {btlActionInitStateEnd, btlActionUpdateStateEnd, "END"},
+    {btlActionInitStateEndHome, btlActionUpdateStateEndHome, "END HOME"},
+    {btlActionInitStateDead, btlActionUpdateStateDead, "DEAD"},
+    {btlActionInitStateExit, btlActionUpdateStateExit, "EXIT"},
+    {btlActionInitStateTest, btlActionUpdateStateTest, "TEST"}
+};
+
+static u32 sNextId = 1; // 007cc530
+
+// FUN_00289860
+u32 btlActionIdleWeaponAnim(BtlAction* action)
+{
+    BtlPacket* animPacket;
+
+    if (action->idleWeaponAnimTimer < 0)
+    {
+        action->idleWeaponAnimTimer = (effMiscRand(NULL) % 240) + 120; // [120;359]
+    }
+
+    if (action->idleWeaponAnimTimer == 0)
+    {
+        if (!btlUnit00282c60(action->unit))
+        {
+            return false;
+        }
+        if (datCalcChkBadStatus(action->unit->datUnit, UNIT_BADSTATUS_DOWN))
+        {
+            return false;
+        }
+        if (datCalcChkBadStatus(action->unit->datUnit, 0xFFFFF))
+        {
+            return false;
+        }
+        if (datCalcIsLowHp(action->unit->datUnit) || datCalcIsDead(action->unit->datUnit, 0))
+        {
+            return false;
+        }
+
+        if (btlUnitGetAnimFrame(action->unit) < 4)
+        {
+            animPacket = btlUnitCreateAnimPacket(action->unit,
+                                                 BTLUNIT_ANIM_IDLEWEAPON,
+                                                 4,
+                                                 1.0f,
+                                                 BTLUNIT_ANIM_MODE_ONCE);
+            btlPacketRegister(animPacket, BTLPACKET_TYPE_1);
+
+            action->idleWeaponAnimTimer = -1;
+        }
+
+        return true;
+    }
+    else
+    {
+        action->idleWeaponAnimTimer--;
+    }
+
+    return false;
+}
+
+// FUN_002899e0
+void FUN_002899e0(BtlAction* action)
+{
+    BtlAction* current;
+    BtlUnit* unit;
+    RwV3d target;
+
+    for (current = gBtl->actionList.tail; current != NULL; current = current->prev)
+    {
+        if ((current->unk_1a & 1) == 0)
+        {
+            continue;
+        }
+
+        unit = current->unit;
+        if ((unit->flags3 & BTLUNIT_FLAG3_UNK08) == 0 ||
+            btlUnit00282c60(unit) == 0 ||
+            btlUnitIsMoving(unit) != 0 ||
+            datCalcChkBadStatus(unit->datUnit, 0x100000) != 0 ||
+            datCalcChkBadStatus(unit->datUnit, 0xfffff) != 0 ||
+            datCalcIsLowHp(unit->datUnit) != 0 ||
+            datCalcIsDead(unit->datUnit, 0) != 0)
+        {
+            continue;
+        }
+
+        switch (current->currState)
+        {
+            case BTLACTION_STATE_STANDBY:
+            case BTLACTION_STATE_COMMAND:
+            case BTLACTION_STATE_TARGET:
+                break;
+            default:
+                continue;
+        }
+        if (action == current)
+        {
+            continue;
+        }
+
+        btlUnit0027f7c0(unit, NULL, NULL, &target);
+        btlPacketRegister(btlUnitCreateLookAtPacket(unit, &target, 0), BTLPACKET_TYPE_1);
+    }
+}
+
+extern f32 sBtlIdleMoveSpeedYukari;
+extern f32 sBtlIdleMoveSpeedJunpei;
+
+// FUN_00289B50
+void FUN_00289b50(BtlAction* action)
+{
+    BtlPacket* movePacket;
+    BtlAction* current;
+    BtlUnit* unit;
+    BtlPacket* rotatePacket;
+    RwV3d destination;
+    RwV3d home;
+    RwV3d target;
+    RwV3d direction;
+    RwMatrix rotation;
+    f32 distance;
+    f32 angle;
+    f32 speed;
+
+    for (current = gBtl->actionList.tail; current != NULL; current = current->prev)
+    {
+        if ((current->unk_1a & 1) == 0)
+        {
+            continue;
+        }
+
+        unit = current->unit;
+        if (unit->genus != UNIT_GENUS_PC)
+        {
+            FUN_002fd8a0(current);
+            continue;
+        }
+
+        if ((unit->flags3 & BTLUNIT_FLAG3_UNK08) == 0 ||
+            btlUnit00282c60(unit) == 0 ||
+            btlUnitIsMoving(unit) != 0 ||
+            datCalcChkBadStatus(unit->datUnit, UNIT_BADSTATUS_DOWN) != 0 ||
+            datCalcChkBadStatus(unit->datUnit, 0xfffff) != 0 ||
+            datCalcIsLowHp(unit->datUnit) != 0 ||
+            datCalcIsDead(unit->datUnit, 0) != 0)
+        {
+            continue;
+        }
+        switch (current->currState)
+        {
+        case BTLACTION_STATE_STANDBY:
+        case BTLACTION_STATE_COMMAND:
+        case BTLACTION_STATE_TARGET:
+            if (btlActionIdleWeaponAnim(current) != 0 ||
+                (gBtl->flags & BTL_FLAG_MULTIENEMY) == 0)
+            {
+                continue;
+            }
+            break;
+        default:
+            continue;
+        }
+        if (current->rand > 0)
+        {
+            current->rand--;
+            continue;
+        }
+
+        if (action == current || unit->charId == PC_MITSURU)
+        {
+            continue;
+        }
+        btlUnit0027f7c0(unit, &home, NULL, &target);
+        direction.x = home.x - target.x;
+        direction.y = home.y - target.y;
+        direction.z = home.z - target.z;
+        distance = RwV3dNormalize(&direction, &direction);
+
+        if ((++current->idleTurnCount & 1) != 0)
+        {
+            angle = effMiscRandFloat(NULL) * 10.0f + 5.0f;
+        }
+        else
+        {
+            angle = -(effMiscRandFloat(NULL) * 10.0f + 5.0f);
+        }
+        RwMatrixRotate(&rotation, &gBtlAxisY, angle, rwCOMBINEREPLACE);
+        RwV3dTransformVector(&direction, &direction, &rotation);
+
+        direction.x *= distance;
+        direction.y *= distance;
+        direction.z *= distance;
+        destination.x = target.x + direction.x;
+        destination.y = target.y + direction.y;
+        destination.z = target.z + direction.z;
+
+        switch (unit->charId)
+        {
+        case PC_JUNPEI:
+            speed = sBtlIdleMoveSpeedJunpei;
+            break;
+        case PC_AKIHIKO:
+            speed = 0.4f;
+            break;
+        case PC_YUKARI:
+            speed = sBtlIdleMoveSpeedYukari;
+            break;
+        default:
+            speed = 0.4f;
+            break;
+        }
+
+        movePacket = btlUnitCreateMovePacket(unit, &destination, speed, 8);
+        movePacket->actionUID = current->uid;
+        btlPacketRegister(movePacket, BTLPACKET_TYPE_1);
+
+        rotatePacket = btlUnitCreateRotatePacket(unit, &target, 0);
+        rotatePacket->unk_00 = 4;
+        rotatePacket->parentUID = movePacket->uid;
+        rotatePacket->actionUID = current->uid;
+        btlPacketRegister(rotatePacket, BTLPACKET_TYPE_1);
+
+        current->rand = datCalcRand(0xb4) + 0x3c;
+    }
+}
+
+// FUN_00289f40
+u32 FUN_00289f40(BtlAction* action)
+{
+    u16 specificId;
+    u16 unitId;
+    u16 validationResult;
+    u8 allowed;
+
+    specificId = action->target.specificId;
+    validationResult = func_002bff60(action, NULL, specificId, 0);
+    unitId = action->unit->datUnit->id;
+    if (validationResult == 0)
+    {
+        allowed = gBtlSkillTable[(u32)specificId].flags;
+        if ((allowed & 2) != 0)
+        {
+            switch (action->unit->genus)
+            {
+            case 1:
+                if (gBtlEnemyActorRecordTable[unitId].anim[2].first == 1)
+                {
+                    return false;
+                }
+                break;
+            default:
+                break;
+            }
+            return true;
+        }
+
+        if (FUN_002d6370(specificId) != 0)
+        {
+            if ((gBtlCommandRecords[specificId].flags & 1) == 0)
+            {
+                return false;
+            }
+            switch (action->unit->genus)
+            {
+            case 0:
+            default:
+                break;
+            case 1:
+                if (gBtlEnemyActorRecordTable[unitId].anim[3].first == 1)
+                {
+                    return false;
+                }
+                break;
+            }
+            return true;
+        }
+    }
+
+    return false;
+}
+
+// FUN_0028a0f0
+u32 FUN_0028a0f0(BtlAction* action)
+{
+    u16 unitId = action->unit->datUnit->id;
+    u8 genus = action->unit->genus;
+    u8 weaponType;
+
+    switch (genus)
+    {
+    case 0:
+        if (unitId == 2 || unitId == 3 || FUN_002d5bf0(action->unit) != 0)
+        {
+            return 1;
+        }
+        weaponType = (u8)datCalcGetHeldWeaponType(action->unit->datUnit);
+        if (unitId == 1 && (weaponType == 6 || weaponType == 7))
+        {
+            return 1;
+        }
+        break;
+    case 1:
+        if (gBtlEnemyActorRecordTable[unitId].anim[2].first == 1)
+        {
+            return 1;
+        }
+        break;
+    }
+    return 0;
+}
+
+// FUN_0028a200
+u32 FUN_0028a200(BtlAction* action)
+{
+    BtlAction* root = gBtl->actionList.head;
+    BtlAction* current;
+    BtlUnit* unit;
+    u16 enemyCount;
+
+    if (datCalcIsDead(root->unit->datUnit, 0) != 0 ||
+        datCalcChkBadStatus(root->unit->datUnit, 0x100261) != 0)
+    {
+        return false;
+    }
+    if (action->unit->genus == 1 &&
+        datCalcIsDead(action->unit->datUnit, 0) != 0)
+    {
+        return false;
+    }
+
+    gBtl->roundUpCount = 0;
+    enemyCount = 0;
+    for (current = gBtl->actionList.tail; current != NULL; current = current->prev)
+    {
+        if ((current->unk_1a & 1) == 0)
+        {
+            continue;
+        }
+
+        unit = current->unit;
+        if ((unit->flags3 & BTLUNIT_FLAG3_UNK08) == 0 ||
+            datCalcIsDead(unit->datUnit, 0) != 0)
+        {
+            continue;
+        }
+
+        if (unit->genus == 1)
+        {
+            if (datCalcChkBadStatus(unit->datUnit, 0x100000) == 0)
+            {
+                return false;
+            }
+            enemyCount++;
+        }
+        else if (datCalcChkBadStatus(unit->datUnit, 0x100261) == 0 && root != current)
+        {
+            BtlAction** slot = &gBtl->roundUpActions[gBtl->roundUpCount];
+            *slot = current;
+            gBtl->roundUpCount++;
+        }
+    }
+
+    if (enemyCount == 0)
+    {
+        return false;
+    }
+    return gBtl->roundUpCount >= 1;
+}
+
+/* W306: opt_loop_invariants on is required for FUN_0028a3e0 (with nd66, without nd66 -> nd0); measured against the fresh W306 baseline. */
+#pragma opt_loop_invariants on
+// FUN_0028a3e0
+u32 FUN_0028a3e0(BtlAction* action)
+{
+    switch (action->unit->genus)
+    {
+    case 0:
+    {
+        BtlAction* target;
+        s32 targetedCount;
+        u16 i;
+        u16 j;
+        s32 count;
+
+        for (i = 0, targetedCount = action->target.targetedCount; i < targetedCount; i++)
+        {
+            target = action->target.targetedActions[i];
+            count = target->resultCount;
+            for (j = 0; j < count; j++)
+            {
+                if (target->results[j].statusFlags & 0x100000)
+                {
+                    return true;
+                }
+            }
+        }
+        break;
+    }
+    case 1:
+    {
+        BtlAction* target;
+        u16 i;
+        u16 j;
+        s32 count;
+        s32 targetedCount;
+
+        i = 0;
+        targetedCount = action->target.targetedCount;
+        for (; i < targetedCount; i++)
+        {
+            target = action->target.targetedActions[i];
+            count = target->resultCount;
+            for (j = 0; j < count; j++)
+            {
+                if (target->results[j].flags & 4)
+                {
+                    return true;
+                }
+            }
+        }
+        break;
+    }
+    default:
+        break;
+    }
+
+    return false;
+}
+#pragma opt_loop_invariants reset
+
+// FUN_0028a540
+void FUN_0028a540(BtlAction* action, u16 id, s16* out1, s16* out2, s16* out3, s16* out4)
+{
+    s16 type;
+    u8 variant;
+    BtlUnit* unit;
+
+    *out1 = 0;
+    *out2 = 1;
+    *out3 = 7;
+    *out4 = 9;
+
+    if ((gBtlSkillTable[id].flags & 2) == 0)
+    {
+        return;
+    }
+
+    unit = action->unit;
+    if (unit->genus == 0 &&
+        (unit->datUnit->id == 3 || FUN_002d5bf0(unit) != 0))
+    {
+        variant = FUN_003093a0(unit->datUnit);
+        switch (variant)
+        {
+        case 2:
+            *out1 = 0xf;
+            *out2 = 0x12;
+            *out3 = 0x15;
+            *out4 = 0x18;
+            break;
+        case 3:
+            *out1 = 0x10;
+            *out2 = 0x13;
+            *out3 = 0x16;
+            *out4 = 0x19;
+            break;
+        case 1:
+        default:
+            *out1 = 0xe;
+            *out2 = 0x11;
+            *out3 = 0x14;
+            *out4 = 0x17;
+            break;
+        }
+        return;
+    }
+
+    type = FUN_003082f0(unit->datUnit, id);
+    switch (type)
+    {
+    case 0:
+    case 3:
+        *out1 = 2;
+        *out2 = 3;
+        *out3 = 6;
+        *out4 = 8;
+        break;
+    case 2:
+    case 6:
+        *out1 = 4;
+        *out2 = 5;
+        *out3 = 7;
+        *out4 = 9;
+        break;
+    case 1:
+    case 4:
+    case 5:
+    default:
+        *out1 = 0;
+        *out2 = 1;
+        *out3 = 7;
+        *out4 = 9;
+        break;
+    }
+}
+
+// FUN_0028a780
+void btlAction0028a780(BtlAction* action)
+{
+    BtlAction* current;
+    BtlPacket* packet;
+
+    if ((gBtl->flags & 0x400000) == 0)
+    {
+        return;
+    }
+    if (gBtl->unk_18 & 0x20)
+    {
+        packet = btlUnitCreateLookAtDeactivatePacket(NULL, 3);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    }
+    if (gBtl->unk_18 & 2)
+    {
+        packet = btlFormation002b8d60(3, 0xfff);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    }
+    if (gBtl->unk_18 & 1)
+    {
+        for (current = gBtl->actionList.tail; current != NULL; current = current->prev)
+        {
+            if ((current->unk_1a & 1) && datCalcIsDead(current->unit->datUnit, 0) == 0)
+            {
+                packet = btlUnit002843e0(current->unit, 0);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+        }
+    }
+    if (gBtl->unk_18 & 0x10)
+    {
+        packet = btlMainCreateColorSetPacket(0);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    }
+    if (gBtl->unk_18 & 8)
+    {
+        packet = FUN_002bc7e0(8);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    }
+    if (gBtl->unk_18 & 4)
+    {
+        packet = btlCameraCreateSetStatePacket(action, 0x1f);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    }
+    gBtl->unk_18 = 0;
+    gBtl->flags &= ~0x400000;
+}
+
+// FUN_0028a990
+void btlActionInitStateNon(BtlAction* action)
+{
+    // nothing
+}
+// FUN_0028a9a0
+void btlActionUpdateStateNon(BtlAction* action)
+{
+    // nothing
+}
+
+// FUN_0028a9b0
+void btlActionInitStateStandBy(BtlAction* action)
+{
+    // nothing
+}
+// FUN_0028a9c0
+void btlActionUpdateStateStandBy(BtlAction* action)
+{
+    BtlUnit* unit;
+
+    unit = action->unit;
+
+    if (unit->flags3 & BTLUNIT_FLAG3_ENDURE)
+    {
+        btlActionSetState(action, BTLACTION_STATE_ENDURE);
+        return;
+    }
+
+    if (unit->flags3 & BTLUNIT_FLAG3_DEAD)
+    {
+        btlActionSetState(action, BTLACTION_STATE_DEAD);
+    }
+}
+
+/* W373 pragma sweep nd/obj: base 1392/2044; singles LI=1392/2044 CS=1377/2060 LT=1339/1984 PR=1392/2044 SR=1392/2044 DA=1392/2044. */
+/* Pair nd/obj: LI+CS=1377/2060 LI+LT=1339/1984 LI+PR=1392/2044 LI+SR=1392/2044 LI+DA=1392/2044 CS+LT=1334/2000 CS+PR=1377/2060 CS+SR=1377/2060 CS+DA=1377/2060 LT+PR=1339/1984 LT+SR=1339/1984 LT+DA=1339/1984 PR+SR=1392/2044 PR+DA=1392/2044 SR+DA=1392/2044; retain CS+LT. */
+extern s32 func_002e42e0(BtlAction* action);
+extern u32 func_002e4310();
+extern s32 func_001feec0(void);
+extern s32 FUN_002d1a70(void);
+extern BtlPacket* func_002d7e20(BtlAction* source, BtlAction* target, BtlTargetResult* result, u16 first, u16 second);
+// FUN_0028aa20
+void btlActionInitStateStart(BtlAction* action)
+{
+    s32 delay;
+    BtlPacket* movePacket;
+    BtlTargetResult argBlock;
+    s32 seId;
+    BtlPacket* soundPacket;
+    u32 seValue;
+    u32 seCount;
+    char buffer[0x80];
+    BtlPacket* statePacket;
+    BtlPacket* childPacket;
+    BtlPacket* animPacket;
+    BtlPacket* packet;
+    BtlPacket* formPacket;
+    s32 castMessage;
+    BtlUnit* unit;
+    s32 ready;
+    s32 animTime;
+    struct BtlFormationState* formation;
+    BtlUnit* animUnit;
+
+    if (action->flags & 0x8000)
+    {
+        btlActionSetState(action, 0x1f);
+        return;
+    }
+    btlTargetClearWork(&action->resultCount);
+    if (func_002e42e0(action) != 0)
+    {
+        action->evtFunc = func_002e4310;
+        action->stateAfterEvt = 2;
+        btlActionSetState(action, BTLACTION_STATE_EVENT);
+        return;
+    }
+    if (btlActionFormationChangePending(action) && datCalcChkBadStatus(action->unit->datUnit, UNIT_BADSTATUS_DOWN | UNIT_BADSTATUS_DEAD) == 0)
+    {
+        btlActionSetStateWithDelay(action, BTLACTION_STATE_CHANGEFORMA, 1);
+        return;
+    }
+    ready = 1;
+    if (gBtl->flags & 0x80000)
+    {
+        ready = 0;
+    }
+    if (func_001feec0() == 0 && FUN_002d1a70() == 1)
+    {
+        gBtl->flags |= 0x4000;
+    }
+    else
+    {
+        gBtl->flags &= ~0x4000;
+        FUN_002d1a10();
+    }
+    if (action->unk_28 > 0)
+    {
+        if (!(gBtl->scriptFlags & 0x20))
+        {
+            bpRoot001fef30(action->unit->genus != UNIT_GENUS_PC);
+            btlPacketRegister(btlVoice002e2be0(action, 9, 0, 0, 0), BTLPACKET_TYPE_1);
+        }
+    }
+    else
+    {
+        action->flags |= 0x400;
+        action->unk_1a &= ~0x40;
+    }
+    if (action->unk_28 == 0 && action->unk_29 == 0)
+    {
+        action->passiveSkillsFlags = datCalcGetPassiveSkillFlags(action->unit->datUnit);
+    }
+    else
+    {
+        action->passiveSkillsFlags = 0;
+    }
+    if (action->passiveSkillsFlags != 0)
+    {
+        ready = 0;
+    }
+    unit = action->unit;
+    if (unit->genus == UNIT_GENUS_PC)
+    {
+        if (unit->datUnit->aiTactic == 0xa && datCalcChkBadStatus(unit->datUnit, 0x300) == 0)
+        {
+            btlAction0028a780(action);
+            formation = func_002b8f90(0);
+            btlFormationFormatName(0x156, buffer);
+            formPacket = btlFormationCreateNamedPacket(formation, buffer, 0);
+            formPacket->actionUID = action->uid;
+            btlPacketRegister(formPacket, BTLPACKET_TYPE_1);
+            soundPacket = btlSoundCreateSkillSEPacket(0x156, 0);
+            soundPacket->unk_00 = 4;
+            soundPacket->parentUID = formPacket->uid;
+            soundPacket->actionUID = action->uid;
+            btlPacketRegister(soundPacket, BTLPACKET_TYPE_1);
+            FUN_0029ea60(0x156, &seValue, &seCount);
+            packet = btlMainCreateColorLerpPacket(seValue, seCount, 0x10);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            seId = FUN_0029ec00(0x156);
+            FUN_0029ec80(0x156, &seValue, &seCount);
+            packet = btlMainCreateColorWorkPacket(seId, seValue, seCount, 0x10, 0);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet = btlMainCreateTintPacket(FUN_0029ec50(0x156), 0x10);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet = btlCameraCreateSetStatePacket(action, 9);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            animUnit = action->unit;
+            if (animUnit->genus == UNIT_GENUS_PC)
+            {
+                castMessage = 0x88;
+            }
+            else
+            {
+                castMessage = 0x89;
+            }
+            packet = btlPacketCreateCastMessage(animUnit, castMessage);
+            packet->preUpdateDelay += 0x12;
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            animTime = func_002838d0(action->unit, 0xc, 1.0f);
+            packet = btlVoice002e2be0(action, 0x15, 0, 0, 0);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            animPacket = btlUnitCreateAnimPacket(action->unit, 0xc, 6, 1.0f, 4);
+            animPacket->postUpdateDelay = animTime + 6;
+            animPacket->actionUID = action->uid;
+            btlPacketRegister(animPacket, BTLPACKET_TYPE_1);
+            animUnit = action->unit;
+            movePacket = btlFormationCreatePacket(formation, animUnit, animUnit, 1, 0);
+            movePacket->unk_00 = 4;
+            movePacket->parentUID = soundPacket->uid;
+            movePacket->preUpdateWait.type = 4;
+            movePacket->preUpdateWait.value = animPacket->uid;
+            movePacket->actionUID = action->uid;
+            btlPacketRegister(movePacket, BTLPACKET_TYPE_3D);
+            childPacket = btlSoundCreateCueQueuePacket(1);
+            childPacket->unk_00 = 5;
+            childPacket->parentUID = movePacket->uid;
+            btlPacketRegister(childPacket, BTLPACKET_TYPE_1);
+            FUN_002d5dc0(&argBlock);
+            argBlock.statusFlags = 0x100;
+            childPacket = func_002d7e20(action, action, &argBlock, 1, 1);
+            childPacket->unk_00 = 5;
+            childPacket->parentUID = movePacket->uid;
+            childPacket->actionUID = action->uid;
+            btlPacketRegister(childPacket, BTLPACKET_TYPE_1);
+            statePacket = btlCameraCreateSetStatePacket(action, 0x1b);
+            delay = animTime + 6;
+            statePacket->preUpdateDelay = delay - (delay >> 2);
+            statePacket->actionUID = action->uid;
+            btlPacketRegister(statePacket, BTLPACKET_TYPE_0);
+            childPacket = btlUnit002843e0(action->unit, 6);
+            childPacket->unk_00 = 4;
+            childPacket->parentUID = movePacket->uid;
+            childPacket->postUpdateDelay = 0x18;
+            childPacket->actionUID = action->uid;
+            btlPacketRegister(childPacket, BTLPACKET_TYPE_0);
+            childPacket = btlCreateTimingPacket(0x10);
+            childPacket->unk_00 = 4;
+            childPacket->parentUID = movePacket->uid;
+            childPacket->actionUID = action->uid;
+            btlPacketRegister(childPacket, BTLPACKET_TYPE_1);
+            childPacket = btlMainCreateFadePacket(0x10, 0);
+            childPacket->unk_00 = 4;
+            childPacket->parentUID = movePacket->uid;
+            childPacket->actionUID = action->uid;
+            btlPacketRegister(childPacket, BTLPACKET_TYPE_1);
+            childPacket = btlMainCreateColorFadePacket(0x10);
+            childPacket->unk_00 = 4;
+            childPacket->parentUID = movePacket->uid;
+            childPacket->actionUID = action->uid;
+            btlPacketRegister(childPacket, BTLPACKET_TYPE_1);
+            btlFormationSetPlacement(formation);
+            gBtl->flags |= 0x400000;
+            gBtl->unk_18 |= 4;
+            ready = 0;
+        }
+    }
+    if (ready != 0)
+    {
+        if ((s8)FUN_00302f50(action->unit->datUnit) >= 0)
+        {
+            btlActionSetState(action, BTLACTION_STATE_SUPPORT);
+            return;
+        }
+        if (FUN_002dc070(action) != 0)
+        {
+            btlActionSetState(action, BTLACTION_STATE_BAD);
+            return;
+        }
+        btlActionSetState(action, action->state);
+    }
+}
+// FUN_0028b230
+void btlActionUpdateStateStart(BtlAction* action)
+{
+    BtlPacket* packet;
+    BtlPacket* chain;
+    BtlPacket* result;
+    BtlTargetResult work;
+    u16 maxHp;
+    u32 passiveSkills;
+    u16 messageId;
+    u16 formationIndex;
+    s16 voice;
+
+    if (gBtl->flags & 0x80000)
+        return;
+    if (btlPacketCountById(0x700))
+        return;
+    if (btlPacketCountById(0x504))
+        return;
+    if (btlPacketCountById(0x506))
+        return;
+    if (btlPacketCountById(0x301))
+        return;
+    if (btlPacketCountById(0x104))
+        return;
+    if (action->passiveSkillsFlags != 0)
+    {
+        btlAction0028a780(action);
+        FUN_002d5dc0(&work);
+        messageId = 0;
+        formationIndex = 0;
+        maxHp = datCalcGetMaxHp(action->unit->datUnit);
+        /* Retail queries max SP here but only uses max HP (0028b314). */
+        datCalcGetMaxSp(action->unit->datUnit);
+        voice = -1;
+        passiveSkills = action->passiveSkillsFlags;
+        if (passiveSkills & PASSIVESKILL_FLAG_REGENERATE1)
+        {
+            messageId = 0x223;
+            voice = 0xb;
+            formationIndex = 0x2f;
+            work.hpDelta = maxHp * 100 / 5000;
+            action->passiveSkillsFlags = passiveSkills & ~PASSIVESKILL_FLAG_REGENERATE1;
+        }
+        else if (passiveSkills & PASSIVESKILL_FLAG_REGENERATE2)
+        {
+            messageId = 0x224;
+            voice = 0xb;
+            formationIndex = 0x2f;
+            work.hpDelta = maxHp * 100 / 0x9c4;
+            action->passiveSkillsFlags = passiveSkills & ~PASSIVESKILL_FLAG_REGENERATE2;
+        }
+        else if (passiveSkills & PASSIVESKILL_FLAG_REGENERATE3)
+        {
+            messageId = 0x225;
+            voice = 0xb;
+            formationIndex = 0x2f;
+            work.hpDelta = maxHp * 100 / 0x682;
+            action->passiveSkillsFlags = passiveSkills & ~PASSIVESKILL_FLAG_REGENERATE3;
+        }
+        else if (passiveSkills & PASSIVESKILL_FLAG_INVIGORATE1)
+        {
+            messageId = 0x226;
+            voice = 0xb;
+            formationIndex = 0x30;
+            work.spDelta = 3;
+            action->passiveSkillsFlags = passiveSkills & ~PASSIVESKILL_FLAG_INVIGORATE1;
+        }
+        else if (passiveSkills & PASSIVESKILL_FLAG_INVIGORATE2)
+        {
+            messageId = 0x227;
+            voice = 0xb;
+            formationIndex = 0x30;
+            work.spDelta = 5;
+            action->passiveSkillsFlags = passiveSkills & ~PASSIVESKILL_FLAG_INVIGORATE2;
+        }
+        else if (passiveSkills & PASSIVESKILL_FLAG_INVIGORATE3)
+        {
+            messageId = 0x228;
+            voice = 0xb;
+            formationIndex = 0x30;
+            work.spDelta = 7;
+            action->passiveSkillsFlags = passiveSkills & ~PASSIVESKILL_FLAG_INVIGORATE3;
+        }
+        else if (passiveSkills & PASSIVESKILL_FLAG_SPRINGOFLIFE1)
+        {
+            messageId = 0x25f;
+            voice = 10;
+            formationIndex = 0x39;
+            work.hpDelta = maxHp * 100 / 0x4e2;
+            action->passiveSkillsFlags = passiveSkills & ~PASSIVESKILL_FLAG_SPRINGOFLIFE1;
+        }
+        else if (passiveSkills & PASSIVESKILL_FLAG_SPRINGOFLIFE2)
+        {
+            messageId = 0x260;
+            voice = 10;
+            formationIndex = 0x39;
+            work.hpDelta = maxHp * 100 / 0x4e2;
+            action->passiveSkillsFlags = passiveSkills & ~PASSIVESKILL_FLAG_SPRINGOFLIFE2;
+        }
+        if (work.hpDelta != 0 || work.spDelta != 0)
+        {
+            packet = btlEffectCreateSpriteFramePacket(action->unit, messageId);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            packet = btlPacketCreateHpRatio(action->unit);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            chain = btlFormationCreatePacket(gBtl->effectFormations[formationIndex],
+                                 action->unit, action->unit, 1, 0);
+            chain->preUpdateDelay = 3;
+            chain->actionUID = action->uid;
+            btlPacketRegister(chain, BTLPACKET_TYPE_3D);
+            if (voice != -1)
+            {
+                packet = btlSoundCreateChannelCuePacket(0xc, 2, (u16)voice);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+            result = FUN_002d7e20(action, action, &work, 1, 1);
+            result->unk_00 = 0xb;
+            result->parentUID = chain->uid;
+            result->actionUID = action->uid;
+            btlPacketRegister(result, BTLPACKET_TYPE_1);
+            packet = func_002bdbd0(action->unit, action->unit, -1, 0, 0, 0, 1, &work);
+            packet->unk_00 = 4;
+            packet->parentUID = result->uid;
+            packet->unk_47 &= ~0x20;
+            btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            if (work.hpDelta != 0)
+            {
+                packet = btlPacketCreateUnitCounter(action->unit, 0, 0);
+                packet->unk_00 = 4;
+                packet->parentUID = result->uid;
+                packet->unk_47 &= ~0x20;
+                btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            }
+            packet = btlCameraCreateSetStatePacket(action, 9);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            return;
+        }
+    }
+    if ((s8)FUN_00302f50(action->unit->datUnit) >= 0)
+    {
+        btlActionSetState(action, BTLACTION_STATE_SUPPORT);
+    }
+    else if (FUN_002dc070(action))
+    {
+        btlActionSetState(action, BTLACTION_STATE_BAD);
+    }
+    else
+    {
+        btlActionSetState(action, BTLACTION_STATE_STARTHOME);
+    }
+}
+
+// FUN_0028b800
+void btlActionInitStateStartHome(BtlAction* action)
+{
+    BtlPacket* packet;
+    BtlUnit* unit = action->unit;
+    RwV3d homePos;
+    u16 allowMove;
+    u16 speedIndex;
+    const BtlEnemyActorRecord* enemyRecords;
+    u16 unitId;
+    u8 genus;
+    BtlUnit* moveUnit;
+
+    if ((gBtl->flags & 0x2000) && (action->unk_1a & 1) && unit->genus == UNIT_GENUS_PC)
+    {
+        action->state = BTLACTION_STATE_AUTO;
+    }
+    if (FUN_0029a3e0(action) != 0)
+    {
+        btlActionSetState(action, action->state);
+        return;
+    }
+    btlUnit0027f7c0(unit, &homePos, NULL, NULL);
+    if (btlTargetVectorDistance(&unit->pos, &homePos) > 75.0f)
+    {
+        speedIndex = 2;
+        allowMove = !(gBtlSkillTable[(u32)action->target.specificId].flags & 2);
+        moveUnit = action->unit;
+        unitId = moveUnit->datUnit->id;
+        genus = moveUnit->genus;
+        switch (genus)
+        {
+        case UNIT_GENUS_PC:
+            break;
+        case UNIT_GENUS_EC:
+            enemyRecords = gBtlEnemyActorRecordTable;
+            speedIndex = enemyRecords[unitId].anim[2 + allowMove].second;
+            break;
+        default:
+            break;
+        }
+        packet = btlUnitCreateMovePacket(moveUnit, &homePos, D_00693300[speedIndex], 0);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    }
+    else
+    {
+        btlActionSetState(action, action->state);
+    }
+
+}
+// FUN_0028b9c0
+void btlActionUpdateStateStartHome(BtlAction* action)
+{
+    RwV3d rot;
+    BtlPacket* rotPacket;
+
+    if (!btlUnitIsMoving(action->unit))
+    {
+        btlUnit0027f7c0(action->unit, NULL, NULL, &rot);
+
+        rotPacket = btlUnitCreateRotatePacket(action->unit, &rot, 0);
+        rotPacket->actionUID = action->uid;
+        btlPacketRegister(rotPacket, BTLPACKET_TYPE_1);
+
+        btlActionSetState(action, action->state);
+    }
+}
+
+// FUN_0028ba50
+void btlActionInitStateChangeFormation(BtlAction* action)
+{
+    BtlPacket* formPacket1;
+    BtlPacket* voicePacket;
+    BtlUnit* currUnit;
+    u32 hasBadStatus;
+    BtlPacket* unitMovePacket;
+    BtlPacket* formPacket2;
+    BtlPacket* unitPacket1;
+    BtlPacket* rotateTowardUnitPacket;
+    BtlPacket* cameraStatePacket;
+
+    btlAction0028a780(action);
+
+    formPacket1 = btlFormation002b8f40(1);
+    formPacket1->actionUID = action->uid;
+    btlPacketRegister(formPacket1, BTLPACKET_TYPE_0);
+
+    if (!action->unk_28)
+    {
+        voicePacket = btlVoice002e2be0(action, 23, 0, 0, 0);
+        btlPacketRegister(voicePacket, BTLPACKET_TYPE_1);
+    }
+
+    currUnit = gBtl->unitLists[UNIT_GENUS_PC].head;
+    while (currUnit != NULL)
+    {
+        hasBadStatus = datCalcChkBadStatus(currUnit->datUnit, (UNIT_BADSTATUS_DOWN     |
+                                                               UNIT_BADSTATUS_DEAD     |
+                                                               UNIT_BADSTATUS_OVERHEAT |
+                                                               UNIT_BADSTATUS_SHOCK    |
+                                                               UNIT_BADSTATUS_FREEZE   |
+                                                               UNIT_BADSTATUS_RAGE     |
+                                                               UNIT_BADSTATUS_CHARM));
+
+        if (!hasBadStatus && !datCalcIsDead(currUnit->datUnit, 0))
+        {
+            unitMovePacket = btlUnitCreateMovePacket(currUnit, NULL, gUnk_007cadd0, 0x18);
+            unitMovePacket->unk_00 = 4;
+            unitMovePacket->parentUID = formPacket1->uid;
+            unitMovePacket->actionUID = action->uid;
+            btlPacketRegister(unitMovePacket, BTLPACKET_TYPE_1);
+        }
+
+        currUnit = currUnit->next;
+    }
+
+    formPacket2 = btlFormation002b8d60(2, 1);
+    formPacket2->unk_00 = 4;
+    formPacket2->parentUID = formPacket1->uid;
+    formPacket2->actionUID = action->uid;
+    btlPacketRegister(formPacket2, BTLPACKET_TYPE_0);
+    
+    currUnit = gBtl->unitLists[UNIT_GENUS_EC].head;
+    while (currUnit != NULL)
+    {
+        if (datCalcIsDead(currUnit->datUnit, 0))
+        {
+            unitPacket1 = btlUnit00286320(currUnit);
+            unitPacket1->unk_00 = 4;
+            unitPacket1->parentUID = formPacket1->uid;
+            unitPacket1->actionUID = action->uid;
+            btlPacketRegister(unitPacket1, BTLPACKET_TYPE_0);
+        }
+        else
+        {
+            rotateTowardUnitPacket = btlUnitCreateRotateTowardUnitPacket(currUnit, action->unit, 0x22);
+            rotateTowardUnitPacket->unk_00 = 4;
+            rotateTowardUnitPacket->parentUID = formPacket1->uid;
+            rotateTowardUnitPacket->actionUID = action->uid;
+            btlPacketRegister(rotateTowardUnitPacket, BTLPACKET_TYPE_0);
+        }
+
+        currUnit = currUnit->next;
+    }
+
+    cameraStatePacket = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_CHANGEFORM);
+    cameraStatePacket->unk_00 = 4;
+    cameraStatePacket->parentUID = formPacket1->uid;
+    cameraStatePacket->actionUID = action->uid;
+    btlPacketRegister(cameraStatePacket, BTLPACKET_TYPE_0);
+}
+// FUN_0028bca0
+void btlActionUpdateStateChangeFormation(BtlAction* action)
+{
+    if (btlPacketFindFirstByActionUID(action->uid, BTL_UIDMAX) == NULL)
+    {
+        btlActionSetState(action, BTLACTION_STATE_START);
+    }
+}
+
+// FUN_0028bd10
+void btlActionInitStateCommand(BtlAction* action)
+{
+    BtlPacket* packet;
+    BtlUnit* unit;
+    RwV3d rot;
+
+    btlAction0028a780(action);
+    if (action->oldState != BTLACTION_STATE_CHANGEFORMA && action->oldState != BTLACTION_STATE_TARGET &&
+        action->oldState != BTLACTION_STATE_COMMAND && gBtl->camera.state != BTLCAMERA_STATE_ENCOUNT)
+    {
+        btlUnit0027f7c0(action->unit, NULL, NULL, &rot);
+        packet = btlUnitCreateRotatePacket(action->unit, &rot, 2);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_0);
+        for (unit = gBtl->unitLists[UNIT_GENUS_EC].tail; unit != NULL; unit = unit->prev)
+        {
+            if (!btlUnitIsMoving(unit))
+            {
+                btlUnit0027f7c0(unit, NULL, NULL, &rot);
+                packet = btlUnitCreateRotatePacket(unit, &rot, 2);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            }
+        }
+        packet = btlFormation002b8d60(3, 0x8001);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_0);
+        if (FUN_001FEEC0() == 0)
+        {
+            packet = btlTargetCreateTargetPacket(action, 0x1d, 0, 0, 0);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+    }
+    if (action->unit->genus == UNIT_GENUS_PC)
+    {
+        packet = btlUnitCreateLookAtUnitPacket(NULL, action->unit, BTLUNIT_LOOKAT_FLAG_ALLENEMY);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    }
+    else
+    {
+        packet = btlUnitCreateLookAtDeactivatePacket(NULL, BTLUNIT_LOOKAT_FLAG_ALLENEMY);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    }
+    btlPacketRegister(btlUnitCreateLookAtDeactivatePacket(action->unit, 0), BTLPACKET_TYPE_1);
+    packet = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_COMMAND);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    btlTargetReset(&action->target);
+    FUN_002bf3f0(action);
+    FUN_002899e0(action);
+    action->commandTimer = 0;
+    action->unk_488 = 0;
+}
+
+void bpRoot001fef50(void);
+void bpRoot001fe1a0(void);
+void bpRoot001fe120(void);
+void bpRoot001fef70(void);
+void bpRoot001fea70(void);
+u32 func_002e4430(BtlAction* action, s32 skillId, u32 mode);
+u32 func_002e4720(u16 id);
+void FUN_002d19b0(void);
+
+// FUN_0028BF80
+void btlActionUpdateStateCommand(BtlAction* action)
+{
+    u16 command;
+    s32 messageId;
+    u16 voiceId;
+    BtlPacket* packet;
+    BtlAction* iter;
+
+    FUN_00289b50(action);
+    bpRoot001fef50();
+    if (action->unk_488 == 1)
+    {
+        if (action->commandTimer == 0)
+        {
+            func_002bed10();
+            action->unk_488 = 0;
+        }
+        else
+        {
+            action->commandTimer--;
+        }
+        return;
+    }
+    if ((gPads[HPAD_PORT_1].btn[0].pressed & HPAD_BTN_R1) != 0 || (gPads[HPAD_PORT_1].btn[1].justPressed & HPAD_BTN_R1) != 0)
+    {
+        if (FUN_001FE220())
+        {
+            if ((gBtl->flags & 0x20000) == 0)
+            {
+                bpRoot001fe120();
+                gBtl->flags |= 0x20000;
+                packet = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_ORDER);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            }
+            return;
+        }
+    }
+    else if (gBtl->flags & 0x20000)
+    {
+        bpRoot001fe1a0();
+        gBtl->flags &= ~0x20000;
+        packet = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_COMMAND);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    }
+    command = func_002becc0();
+    switch (command)
+    {
+    case 3:
+        switch (action->target.commandId)
+        {
+        case 1:
+        case 2:
+            voiceId = (u16)func_002e4430(action, action->target.specificId, 0);
+            break;
+        case 3:
+            voiceId = (u16)func_002e4430(action, action->target.specificId, 1);
+            break;
+        default:
+            voiceId = 0;
+            break;
+        }
+        messageId = (s16)func_002e4720(voiceId);
+        if (messageId != 0)
+        {
+            sdkSndStartStream(0, 0xf, 0, 8);
+            func_002bccd0(action->unit, messageId);
+            action->commandTimer = 0x18;
+            action->unk_488 = 1;
+        }
+        else
+        {
+            btlActionSetState(action, BTLACTION_STATE_TARGET);
+        }
+        break;
+    case 5:
+        action->flags |= 2;
+        bpRoot001fef70();
+        bpRoot001fea70();
+        timeLimitTaskDestroy();
+        /* Retail retains the empty traversals at 0028c238 and 0028c2c0. */
+        for (iter = gBtl->actionList.tail; iter != NULL; iter = iter->prev)
+        {
+        }
+        btlActionSetState(action, BTLACTION_STATE_READY);
+        break;
+    case 7:
+        FUN_002db420(2);
+        btlActionSetState(action, BTLACTION_STATE_ANALYZE);
+        break;
+    case 8:
+        FUN_002d19b0();
+        bpRoot001fef70();
+        bpRoot001fea70();
+        timeLimitTaskDestroy();
+        for (iter = gBtl->actionList.tail; iter != NULL; iter = iter->prev)
+        {
+        }
+        btlActionSetState(action, BTLACTION_STATE_AUTO);
+        break;
+    }
+}
+
+void func_002bfcb0(BtlAction* action, BtlTargetSelection* selection, u8 sideFlags, u8 filterFlags, u32 statusMask);
+
+/* Measured: btlActionInitStateTarget nd 2 -> 0 with loop invariants. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0028C310
+void btlActionInitStateTarget(BtlAction* action)
+{
+    s32 skillId;
+    u16 i;
+    BtlPacket* packet;
+    BtlAction* selected;
+
+    switch (action->target.commandId) {
+    case 4:
+        func_002bfcb0(action, &action->selection, 2, 0, 0);
+        {
+            s32 selectedSkill = action->target.specificId;
+            if (selectedSkill == 0) {
+                selectedSkill = -1;
+            }
+            // Publish the panel selection after translating its missing-skill marker.
+            skillId = selectedSkill;
+        }
+        break;
+    default:
+        skillId = action->target.specificId;
+        switch (gBtlSkillTable[skillId].kind) {
+        case 1:
+        case 2:
+            func_002bfcb0(action, &action->selection, gBtlSkillTable[skillId].targetKind, gBtlSkillTable[skillId].targetRange, 0);
+            break;
+        default:
+            func_002bff60(action, &action->selection, (u16)skillId, 0);
+            break;
+        }
+        break;
+    }
+    func_002c0970(&action->selection);
+    switch (gBtlSkillTable[action->target.specificId].kind) {
+    case 1:
+    case 2:
+        for (i = 0; i < action->selection.count; i++) {
+            bpRoot001fe7f0(action->selection.entries[i]->unit->id);
+        }
+        selected = NULL;
+        break;
+    default:
+        func_002c0ac0(action, &action->selection);
+        selected = btlFormationCurrentEntry(&action->selection);
+        bpRoot001fe7f0(selected->unit->id);
+        break;
+    }
+    FUN_001FE810(skillId);
+    packet = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_TARGET);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    bpRoot001fef50();
+    FUN_002899e0(action);
+    if (selected != NULL) {
+        btlPacketRegister(btlUnitCreateLookAtUnitPacket(NULL, selected->unit, BTLUNIT_LOOKAT_FLAG_ALLPLAYER), BTLPACKET_TYPE_1);
+        btlPacketRegister(btlUnitCreateLookAtDeactivatePacket(selected->unit, 0), BTLPACKET_TYPE_1);
+    }
+}
+#pragma pop
+/* W417 negative: target input-branch inversion measured nd666 -> 693, object 1084/1120; retained source. */
+/* measured: btlActionUpdateStateTarget nd 2 -> 0 with scoped loop invariants;
+ * reuse the target count read by the loop test when publishing the list. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0028C590
+void btlActionUpdateStateTarget(BtlAction* action)
+{
+    BtlAction* selected;
+    u32 unitId;
+    BtlPacket* packet;
+    u16 voiceId;
+    s32 messageId;
+    u32 buttons;
+    u32 emulatedButtons;
+    BtlAction* iter;
+
+    FUN_00289b50(action);
+    if ((gPads[HPAD_PORT_1].btn[0].pressed & HPAD_BTN_R1) != 0 || (gPads[HPAD_PORT_1].btn[1].justPressed & HPAD_BTN_R1) != 0) {
+        if (FUN_001FE220()) {
+            if ((gBtl->flags & 0x20000) == 0) {
+                bpRoot001fe120();
+                gBtl->flags |= 0x20000;
+                packet = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_ORDER);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            }
+            return;
+        }
+    } else if (gBtl->flags & 0x20000) {
+        bpRoot001fe1a0();
+        gBtl->flags &= ~0x20000;
+        packet = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_TARGET);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    }
+    switch (gBtlSkillTable[action->target.specificId].kind) {
+    case 1:
+    case 2: {
+        u16 i;
+        for (i = 0; i < action->selection.count; i++) {
+            action->target.targetedActions[i] = action->selection.entries[i];
+        }
+        action->target.targetedCount = action->selection.count;
+        break;
+    }
+    default:
+        func_002c0070(action, &action->selection);
+        selected = btlFormationCurrentEntry(&action->selection);
+        action->target.targetedActions[0] = selected;
+        action->target.targetedCount = 1;
+        btlFormationEntrySetSelected(&action->selection, selected);
+        unitId = selected->unit->id;
+        if (unitId != bpRoot001fe990()) {
+            bpRoot001fe970(unitId);
+            btlPacketRegister(btlUnitCreateLookAtUnitPacket(NULL, selected->unit, BTLUNIT_LOOKAT_FLAG_ALLPLAYER), BTLPACKET_TYPE_1);
+            btlPacketRegister(btlUnitCreateLookAtDeactivatePacket(selected->unit, 0), BTLPACKET_TYPE_1);
+        }
+        break;
+    }
+    buttons = gPads[HPAD_PORT_1].btn[0].justPressed;
+    if ((buttons & HPAD_BTN_CIRCLE) != 0 ||
+        ((emulatedButtons = gPads[HPAD_PORT_1].btn[1].released) & HPAD_BTN_CIRCLE) != 0) {
+        btlPacketRegister(btlUnitCreateLookAtDeactivatePacket(NULL, BTLUNIT_LOOKAT_FLAG_ALLPLAYER), BTLPACKET_TYPE_1);
+        bpRoot001fe920();
+        func_002bed10();
+        btlActionSetState(action, BTLACTION_STATE_COMMAND);
+        return;
+    }
+    // The emulated button snapshot is read on every path that did not cancel.
+    if ((buttons & HPAD_BTN_CROSS) == 0 && (emulatedButtons & HPAD_BTN_CROSS) == 0) {
+        return;
+    }
+    switch (action->target.commandId) {
+    case 1:
+    case 2:
+        voiceId = func_002e4520(action, action->target.specificId, 0);
+        break;
+    case 3:
+        voiceId = func_002e4520(action, action->target.specificId, 1);
+        break;
+    default:
+        voiceId = 0;
+        break;
+    }
+    messageId = (s16)func_002e4720(voiceId);
+    if (messageId != 0) {
+        sdkSndStartStream(0, 0xf, 0, 8);
+        func_002bccd0(action->unit, messageId);
+        return;
+    }
+    switch (action->target.commandId) {
+    case 4:
+        bpRoot001fe8d0();
+        func_002bedd0(action->target.targetedActions[0]);
+        btlActionSetState(action, BTLACTION_STATE_COMMAND);
+        break;
+    default:
+        action->flags |= 2;
+        bpRoot001fef70();
+        bpRoot001fea70();
+        bpRoot001fe8d0();
+        timeLimitTaskDestroy();
+        /* Retail keeps this list traversal at 0028c990..0028c9b8. */
+        for (iter = gBtl->actionList.tail; iter != NULL; iter = iter->prev) {
+        }
+        btlActionSetState(action, BTLACTION_STATE_READY);
+        break;
+    }
+}
+#pragma pop
+
+// FUN_0028c9f0
+void btlActionInitStateAnalyze(BtlAction* action)
+{
+    action->movedAwayFromHome = true;
+}
+/* W415 negatives: moving the terminal state call before the two helpers measured nd229/896 and branch inversion nd234/896 versus nd227/896. */
+extern void bpRootCompleteAnalyze(void);
+extern void func_002e2d40(void);
+// FUN_0028CA00
+void btlActionUpdateStateAnalyze(BtlAction* action)
+{
+    BtlPacket* packet;
+    BtlUnit* unit;
+    BtlUnit* unit2;
+    BtlAction* targetAction;
+    u32 unitId;
+    s32 result;
+
+    if (btlPacketCountById(0x800) != 0)
+    {
+        return;
+    }
+    switch (action->analyzeStep)
+    {
+        case 1:
+            unitId = btlGetPreloadTarget();
+            unit = btlUnitFindFromId(unitId);
+            if (unit != NULL && datCalcIsDead(unit->datUnit, 0) == 0 &&
+                (unit->flags3 & 8))
+            {
+                if (datGetFlag(0x140) != 0)
+                {
+                    bpRoot001fe2e0(unitId);
+                }
+                else if (datGetFlag(0x141) != 0)
+                {
+                    bpRoot001fe270(unitId);
+                }
+
+                targetAction = btlActionFindByUnit(unit);
+                btlAction0028a780(action);
+                packet = btlFormation002b8d60(3, 0xfff);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                packet = btlCameraCreateSetStatePacket(targetAction, BTLCAMERA_STATE_ANALYZE);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                FUN_002dba80();
+                func_002ddbe0();
+                if (FUN_002d1a70() == 1)
+                {
+                    gBtl->flags &= ~0x4000;
+                    bpRoot001ff350();
+                }
+                action->analyzeStep = 2;
+            }
+            else
+            {
+                FUN_002dba80();
+                action->analyzeStep = 4;
+            }
+            break;
+        case 2:
+            if (bpRoot001febb0() == 0)
+            {
+                unit2 = btlUnitFindFromId(btlGetPreloadTarget());
+                if (unit2 != NULL)
+                {
+                    result = FUN_002dbb00(unit2);
+                    if (result >= 0)
+                    {
+                        func_002e2d00(result);
+                    }
+                }
+                action->analyzeStep = 3;
+            }
+            break;
+        case 3:
+        {
+            u16 justPressed = gPads[HPAD_PORT_1].btn[0].justPressed;
+            if ((justPressed & HPAD_BTN_CROSS) ||
+                (gPads[HPAD_PORT_1].btn[1].released & HPAD_BTN_CROSS) ||
+                (justPressed & HPAD_BTN_CIRCLE) ||
+                (gPads[HPAD_PORT_1].btn[1].released & HPAD_BTN_CIRCLE))
+            {
+                bpRoot001fe350();
+                if (FUN_002d1a70() == 1)
+                {
+                    gBtl->flags |= 0x4000;
+                    FUN_001FF370();
+                }
+                action->analyzeStep = 5;
+            }
+            break;
+        }
+        case 4:
+            packet = btlTargetCreateTargetPacket(action, 10, 0, 0, 0);
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            action->analyzeStep = 6;
+            break;
+        case 5:
+            if (bpRoot001febb0() == 0 && bpRoot001feb70() == 0)
+            {
+                action->analyzeStep = 6;
+            }
+            break;
+        case 6:
+            func_002e2d40();
+            if ((action->flags & 4) != 0)
+            {
+                gBtl->flags |= 0x400000;
+                gBtl->unk_18 |= 0xc;
+                btlActionSetState(action, BTLACTION_STATE_PACKET);
+            }
+            else
+            {
+                bpRootCompleteAnalyze();
+                func_002bed10();
+                btlActionSetState(action, action->state);
+            }
+            action->analyzeStep = 0;
+            break;
+    }
+}
+
+// FUN_0028cda0
+void btlActionInitStateAI(BtlAction* action)
+{
+    if (action->unit->genus == UNIT_GENUS_PC &&
+        action->unit->datUnit->aiTactic == 7 &&
+        func_002c08c0(&action->selection) == NULL)
+    {
+        action->unit->datUnit->aiTactic = 1;
+        btlPacketRegister(btlVoice002e2be0(action, 0xb, 0, 0, 0), BTLPACKET_TYPE_1);
+    }
+
+    btlTargetReset(&action->target);
+}
+// FUN_0028ce50
+void btlActionUpdateStateAI(BtlAction* action)
+{
+    if (func_002c7250(&action->target) == 0)
+    {
+        btlAICommandSetUnitAction(action, &action->target);
+    }
+
+    if (btlAICommandTryReleaseProc(&action->target) != 0)
+    {
+        if ((gBtl->flags & 0x2000) &&
+            (gBtl->flags & 0x4000000) &&
+            action->unit->genus == UNIT_GENUS_EC &&
+            action->target.commandId == 1)
+        {
+            action->flags |= 0x4000;
+        }
+
+        action->flags |= 2;
+        btlActionSetState(action, BTLACTION_STATE_READY);
+    }
+}
+
+// FUN_0028cf20
+void btlActionInitStateAuto(BtlAction* action)
+{
+    btlTargetReset(&action->target);
+    func_002bff60(action, &action->selection, 0, 0);
+    func_002c0970(&action->selection);
+}
+// FUN_0028cf80
+void btlActionUpdateStateAuto(BtlAction* action)
+{
+    BtlPacket* packet;
+
+    action->target.commandId = 1;
+    action->target.specificId = FUN_00308930(action->unit->datUnit);
+    action->target.targetedActions[0] = btlFormationCurrentEntry(&action->selection);
+    action->target.targetedCount = 1;
+    btlFormationEntrySetSelected(&action->selection, action->target.targetedActions[0]);
+
+    if (action->unit->genus == UNIT_GENUS_PC && action->unit->charId == 1)
+    {
+        packet = btlTargetCreateTargetPacket(action, 1, 0, 0, 0);
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    }
+
+    if (gBtl->flags & 0x4000000)
+    {
+        action->flags |= 0x4000;
+    }
+
+    action->flags |= 2;
+    btlActionSetState(action, BTLACTION_STATE_READY);
+}
+
+// FUN_0028d070
+void btlActionInitStateSupport(BtlAction* action)
+{
+    // nothing
+}
+/* W373 pragma sweep nd/obj: base 846/1228; singles LI=846/1228 CS=846/1228 LT=846/1228 PR=839/1232 SR=846/1228 DA=846/1228; retain PR off. */
+u32 FUN_002dc070(BtlAction* action);
+
+// FUN_0028D080
+void btlActionUpdateStateSupport(BtlAction* action)
+{
+    BtlPacket* packet;
+    s32 messageId;
+    s32 drainOnExpiry;
+    BtlTargetResult work;
+    u8 status;
+    BtlUnit* unit;
+
+    if (btlPacketCountById(0x506) != 0)
+    {
+        return;
+    }
+    unit = action->unit;
+    status = FUN_00302f50(unit->datUnit);
+    drainOnExpiry = 0;
+    // Retail stores the result in a byte, so the negative-result guard cannot fire.
+    if (status >= 0)
+    {
+        switch (status)
+        {
+        case 0:
+        case 1:
+            messageId = unit->genus == UNIT_GENUS_PC ? 0x16 : 0x17;
+            FUN_00301540(unit->datUnit, 0);
+            FUN_00301540(unit->datUnit, 1);
+            break;
+        case 2:
+        case 4:
+            messageId = unit->genus == UNIT_GENUS_PC ? 0x18 : 0x19;
+            FUN_00301540(unit->datUnit, 4);
+            FUN_00301540(unit->datUnit, 2);
+            break;
+        case 3:
+            messageId = unit->genus == UNIT_GENUS_PC ? 0x1a : 0x1b;
+            FUN_00301540(unit->datUnit, 3);
+            break;
+        case 5:
+            messageId = unit->genus == UNIT_GENUS_PC ? 0x1c : 0x1d;
+            FUN_00301540(unit->datUnit, 5);
+            break;
+        case 6:
+            messageId = unit->genus == UNIT_GENUS_PC ? 0x1e : 0x1f;
+            FUN_00301540(unit->datUnit, 6);
+            break;
+        case 7:
+            messageId = unit->genus == UNIT_GENUS_PC ? 0x20 : 0x21;
+            FUN_00301540(unit->datUnit, 7);
+            break;
+        case 8:
+            messageId = unit->genus == UNIT_GENUS_PC ? 0x22 : 0x23;
+            FUN_00301540(unit->datUnit, 8);
+            break;
+        case 9:
+            messageId = unit->genus == UNIT_GENUS_PC ? 0x24 : 0x25;
+            FUN_00301540(unit->datUnit, 9);
+            drainOnExpiry = 1;
+            break;
+        case 10:
+            messageId = unit->genus == UNIT_GENUS_PC ? 0x26 : 0x27;
+            FUN_00301540(unit->datUnit, 10);
+            break;
+        case 11:
+            messageId = unit->genus == UNIT_GENUS_PC ? 0x46 : 0x47;
+            FUN_00301540(unit->datUnit, 11);
+            break;
+        case 13:
+            messageId = unit->genus == UNIT_GENUS_PC ? 0x5a : 0x5b;
+            FUN_00301540(unit->datUnit, 13);
+            break;
+        case 14:
+            messageId = unit->genus == UNIT_GENUS_PC ? 0x5c : 0x5d;
+            FUN_00301540(unit->datUnit, 14);
+            break;
+        case 15:
+            messageId = unit->genus == UNIT_GENUS_PC ? 0x5e : 0x5f;
+            FUN_00301540(unit->datUnit, 15);
+            break;
+        case 16:
+            messageId = unit->genus == UNIT_GENUS_PC ? 0x60 : 0x61;
+            FUN_00301540(unit->datUnit, 16);
+            break;
+        default:
+            messageId = 0;
+            break;
+        }
+        if (messageId != 0)
+        {
+            btlAction0028a780(action);
+            packet = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_OWN);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            packet = btlPacketCreateCastMessage(action->unit, messageId);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            if (drainOnExpiry)
+            {
+                FUN_002d5dc0(&work);
+                work.hpDelta = -((u16)datCalcGetHp(action->unit->datUnit) - 1);
+                if (work.hpDelta >= 0)
+                {
+                    work.hpDelta = 0;
+                }
+                work.spDelta = -((u16)datCalcGetSp(action->unit->datUnit) - 1);
+                if (work.spDelta >= 0)
+                {
+                    work.spDelta = 0;
+                }
+                packet = FUN_002d7e20(action, action, &work, 1, 1);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+            return;
+        }
+    }
+    if (FUN_002dc070(action))
+    {
+        btlActionSetState(action, BTLACTION_STATE_BAD);
+    }
+    else
+    {
+        btlActionSetState(action, BTLACTION_STATE_STARTHOME);
+    }
+}
+
+// FUN_0028d560
+void btlActionInitStateBad(BtlAction* action)
+{
+    FUN_002dc5e0(action);
+    action->movedAwayFromHome = true;
+    action->unk_488 = 0;
+}
+BtlPacket* btlUnit00284c90(BtlUnit* unit);
+u32 FUN_002dc180(BtlAction* action);
+s32 FUN_002dca60(BtlAction* action);
+s32 FUN_002dc830(BtlAction* action);
+
+// FUN_0028D5A0
+void btlActionUpdateStateBad(BtlAction* action)
+{
+    BtlPacket* packet;
+    BtlPacket* cameraPacket;
+    BtlPacket* animPacket;
+    u32 badStatus;
+    BtlTargetResult work;
+    s32 result;
+    s32 playAnim;
+    s32 threshold;
+    BtlUnit* unit;
+    s32 messageId;
+
+    if (btlPacketCountById(0x506) != 0)
+    {
+        return;
+    }
+    if (btlPacketCountById(0x105) != 0)
+    {
+        return;
+    }
+    btlAction0028a780(action);
+    badStatus = datCalcGetBadStatus(action->unit->datUnit);
+    if (datCalcChkBadStatus(action->unit->datUnit, UNIT_BADSTATUS_DOWN) != 0 && action->unk_488 == 0)
+    {
+        playAnim = 1;
+        if ((u16)FUN_003005a0(action->unit->datUnit) == 3)
+        {
+            if (datGetFlag(0x1319) != 0)
+            {
+                threshold = 10;
+            }
+            else
+            {
+                threshold = 0x1e;
+            }
+            if ((s32)datCalcRand(0x64) < threshold)
+            {
+                playAnim = 0;
+            }
+        }
+        cameraPacket = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_OWN);
+        cameraPacket->actionUID = action->uid;
+        btlPacketRegister(cameraPacket, BTLPACKET_TYPE_0);
+        if (playAnim != 0)
+        {
+            animPacket = btlUnitCreateAnimPacket(action->unit, 10, 0, 1.0f, BTLUNIT_ANIM_MODE_ONCE);
+            animPacket->unk_00 = 4;
+            animPacket->parentUID = cameraPacket->uid;
+            animPacket->preUpdateDelay = 0x1e;
+            animPacket->actionUID = action->uid;
+            btlPacketRegister(animPacket, BTLPACKET_TYPE_1);
+            packet = btlVoice002e2be0(action, 8, 0, 0, 0);
+            packet->unk_00 = 4;
+            packet->parentUID = animPacket->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            FUN_002d5dc0(&work);
+            work.otherStatusFlags = UNIT_BADSTATUS_DOWN;
+            packet = FUN_002d7e20(action, action, &work, 1, 1);
+            packet->unk_00 = 4;
+            packet->parentUID = animPacket->uid;
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet = btlUnit00284c90(action->unit);
+            packet->unk_00 = 4;
+            packet->parentUID = animPacket->uid;
+            packet->postUpdateDelay = 0xc;
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet = btlTargetCreateTargetPacket(action, 0x14, 0, 0, 0);
+            packet->unk_00 = 4;
+            packet->parentUID = animPacket->uid;
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+        else
+        {
+            unit = action->unit;
+            if (unit->genus == UNIT_GENUS_PC)
+            {
+                messageId = 0xa2;
+            }
+            else
+            {
+                messageId = 0xa3;
+            }
+            packet = btlPacketCreateCastMessage(unit, messageId);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            packet = btlTargetCreateTargetPacket(action, 0x15, 0, 0, 0);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+        btlPacketRegister(btlUnitCreateLookAtUnitPacket(NULL, action->unit, BTLUNIT_LOOKAT_FLAG_ALLPLAYER), BTLPACKET_TYPE_1);
+        btlPacketRegister(btlUnitCreateLookAtDeactivatePacket(action->unit, 0), BTLPACKET_TYPE_1);
+        action->flags |= 0x200;
+        action->movedAwayFromHome = 0;
+        action->unk_488 = 1;
+        return;
+    }
+    result = FUN_002dc180(action);
+    if (result != 0)
+    {
+        packet = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_OWN);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_0);
+        FUN_002d5dc0(&work);
+        if (result & 0x100)
+        {
+            work.statusFlags = UNIT_BADSTATUS_OVERHEAT;
+            packet = btlVoice002e2be0(action, 0x16, 0, 0, 0);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+        work.otherStatusFlags = result;
+        packet = FUN_002d7e20(action, action, &work, 1, 1);
+        packet->preUpdateDelay = 0x12;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        if (result & 0x200)
+        {
+            action->unit->datUnit->aiTactic = 1;
+        }
+        messageId = FUN_002dca60(action);
+        if (messageId > 0)
+        {
+            packet = btlPacketCreateCastMessage(action->unit, messageId);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+        }
+        return;
+    }
+    if (action->movedAwayFromHome != 0)
+    {
+        if ((badStatus & (UNIT_BADSTATUS_CHARM | UNIT_BADSTATUS_FEAR | UNIT_BADSTATUS_RAGE |
+                          UNIT_BADSTATUS_FREEZE | UNIT_BADSTATUS_SHOCK | UNIT_BADSTATUS_OVERHEAT)) != 0)
+        {
+            FUN_002d1660(action, &action->target, badStatus);
+            action->flags |= 2;
+            result = FUN_002dc830(action);
+            if (result > 0)
+            {
+                packet = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_OWN);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                packet = btlPacketCreateCastMessage(action->unit, result);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            }
+            packet = btlTargetCreateTargetPacket(action, 0x1e, 0, 0, 0);
+            packet->preUpdateDelay = 0x25;
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            switch (badStatus)
+            {
+            case UNIT_BADSTATUS_RAGE:
+                if (action->unk_28 == 0 && action->unk_29 == 0)
+                {
+                    action->unk_29 = datCalcRand(1) + 2;
+                }
+                break;
+            }
+            btlActionSetState(action, BTLACTION_STATE_READY);
+            return;
+        }
+        else
+        {
+            btlActionSetStateWithDelay(action, BTLACTION_STATE_STARTHOME, 1);
+            return;
+        }
+    }
+    if (FUN_002dc130(action) != 0)
+    {
+        btlActionSetState(action, BTLACTION_STATE_BADDMG);
+    }
+    else
+    {
+        btlActionSetState(action, BTLACTION_STATE_PACKET);
+    }
+}
+
+// FUN_0028dbe0
+void btlActionInitStateReady(BtlAction* action)
+{
+    // nothing
+}
+// FUN_0028dbf0
+void btlActionUpdateStateReady(BtlAction* action)
+{
+    BtlAction* target;
+    u16 slot;
+    s32 checkTargetResults;
+
+    if (btlPacketCountById(0x506) != 0) {
+        return;
+    }
+    for (slot = 0; slot < action->target.targetedCount; slot++) {
+        /* Retail forms the target slot as a pointer value, base first. */
+        BtlAction** entry = &action->target.targetedActions[slot];
+
+        target = *entry;
+        if (action == target) {
+            continue;
+        }
+        if ((target->unk_1a & 1) != 0 &&
+            datCalcIsDead(target->unit->datUnit, 0) == 0 &&
+            target->currState != BTLACTION_STATE_STANDBY) {
+            break;
+        }
+    }
+    if (slot != action->target.targetedCount) {
+        return;
+    }
+    if ((action->flags & 4) == 0) {
+        FUN_002d15e0(&action->target);
+    }
+    action->flags &= ~2;
+    checkTargetResults = 0;
+    switch (action->target.commandId) {
+    case 1:
+    case 2:
+    case 3:
+        checkTargetResults = 1;
+        /* fall through */
+    case 9:
+        func_002d6620(action);
+        if (gBtlSkillTable[action->target.specificId].unk_24 == 10) {
+            btlActionSetState(action, BTLACTION_STATE_PACKET);
+        } else if (action->unk_d8 == 0) {
+            if (FUN_00289f40(action) != 0) {
+                action->flags &= ~0x10;
+                btlActionSetState(action, BTLACTION_STATE_MOVETARGET);
+            } else {
+                action->flags |= 0x10;
+                btlActionSetState(action, BTLACTION_STATE_MOVEHOME);
+            }
+        } else {
+            btlActionSetState(action, BTLACTION_STATE_ERROR);
+        }
+        break;
+    case 7:
+    case 8:
+    case 11:
+        btlActionSetState(action, BTLACTION_STATE_WAIT);
+        break;
+    case 6:
+        if (action->unit->genus == UNIT_GENUS_PC && action->unit->charId != 1) {
+            btlActionSetState(action, BTLACTION_STATE_ESCAPEMES);
+        } else {
+            btlActionSetState(action, BTLACTION_STATE_ESCAPE);
+        }
+        break;
+    case 12:
+        btlActionSetState(action, BTLACTION_STATE_ESCAPE);
+        break;
+    case 5:
+        btlActionSetState(action, BTLACTION_STATE_PERSONA);
+        break;
+    case 10:
+        btlActionSetState(action, BTLACTION_STATE_ANALYZE);
+        break;
+    default:
+        K_ASSERT(false, 0xaec);
+        break;
+    }
+    if (checkTargetResults && FUN_0028a3e0(action) != 0) {
+        action->flags |= 8;
+    } else {
+        action->flags &= ~8;
+    }
+}
+
+/* W373 pragma sweep nd/obj: base 1396/1948; singles LI=1444/1992 CS=1459/2020 LT=1362/1936 PR=1397/1948 SR=1396/1948 DA=1396/1964; retain LT on. */
+#pragma opt_lifetimes on
+/* Retail algorithm: target distance/facing, helper-offset chain, camera dispatch, and move-speed packet; implemented 1976/2112 bytes (94%); remaining register/layout differences. */
+extern s32 func_002d63b0(BtlUnit* persona, s16 id, s32 mode);
+extern void func_0027f940(BtlUnit* persona, BtlUnit* unit, BtlUnit* target, s16 id, RwV3d* out, s32 first, s32 second);
+/* Residual: 32 edits at 526/526 instructions (was 203): retail spills `usesUnit` (a word at 0xCC) and keeps the placement mode in $fp, this body the
+ * reverse (the mode is spilled and reloaded); the persona branch's one `mula.s` sits one word later. Moved it: the camera-state pair with its own
+ * packet tail per arm, `moveSlot` (the skill-flag test) and `unitId` formed before the genus switch, `moveFlags |= 8`, the distance-minus-radii
+ * chain as two statements (`gap = distance - a; gap -= b;`; the other two chains as `gap += a; gap += b;` / `scale = 300.0f; scale += ...`)
+ * so each radius pair loads right before its fused op, the skill id as `s16`, then a declaration-order climb. Measured, not kept: a narrow
+ * `usesUnit` or `doMove` (u16/u8) makes the allocator spill the flag instead of the mode (18-21 edits) but the slot is then a halfword where retail's is a word. */
+// FUN_0028df00 NONMATCHING
+void btlActionInitStateMoveTarget(BtlAction* action)
+{
+    u16 speedIndex;
+    u16 unitId;
+    RwV3d homePos;
+    s32 special;
+    f32 distance;
+    f32 reach;
+    BtlUnit* personaUnit;
+    BtlPacket* movePacket;
+    BtlPacket* packet;
+    BtlUnit* unit;
+    u16 pose;
+    s32 doMove;
+    s32 closeIn;
+    f32 scale;
+    s32 usesUnit;
+    f32 speed;
+    u16 specific;
+    RwV3d moveTarget;
+    f32 gap;
+    s16 id;
+    u32 moveFlags;
+    RwV3d offset;
+    RwV3d delta;
+    u16 moveSlot;
+    s32 canReach;
+    u16 reachKind;
+    s32 mode;
+    RwV3d center;
+    RwV3d targetCenter;
+    u16 estimate;
+    BtlUnit* targetUnit;
+
+    specific = action->target.specificId;
+    usesUnit = 1;
+    doMove = 1;
+    closeIn = 0;
+    special = 0;
+    packet = btlUnitCreateLookAtUnitPacket(NULL, action->unit, 3);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    packet = btlUnitCreateLookAtDeactivatePacket(action->unit, 0);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    action->flags |= 0x200;
+    if (gBtlSkillTable[(u32)specific].flags & 2)
+    {
+        switch (action->unit->genus)
+        {
+        case UNIT_GENUS_PC:
+            if (FUN_0028a0f0(action) != 0)
+            {
+                if (FUN_002fdb70() == 0)
+                {
+                    doMove = 0;
+                }
+                else
+                {
+                    unit = action->unit;
+                    targetUnit = action->target.targetedActions[0]->unit;
+                    btlUnitGetSphereWorldCenter(unit, &center);
+                    btlUnitGetGridSphereCenterTowardTarget(targetUnit, unit, &targetCenter);
+                    if (btlTargetVectorDistance(&center, &targetCenter) < 500.0f)
+                    {
+                        closeIn = 1;
+                        doMove = 0;
+                    }
+                    else
+                    {
+                        reach = 500.0f;
+                    }
+                }
+                break;
+            }
+        default:
+            if (action->unit->genus == UNIT_GENUS_EC && FUN_002fde40(action, &homePos.x) != 0)
+            {
+                usesUnit = 0;
+            }
+            else
+            {
+                reachKind = FUN_002d5e10(action) != 0 ? 0xb : 4;
+                reach = func_002812d0(action->unit, action->target.targetedActions[0]->unit, reachKind);
+            }
+            break;
+        }
+        if (action->flags & 0x4000)
+        {
+            special = 1;
+        }
+    }
+    else
+    {
+        switch (action->unit->genus)
+        {
+        case UNIT_GENUS_PC:
+            unit = action->unit;
+            targetUnit = action->target.targetedActions[0]->unit;
+            personaUnit = unit->personaUnit;
+            mode = btlActionHasNoTargetClass(action);
+            id = (s16)specific;
+            estimate = btlCommandGetPlacementCategory(personaUnit, unit, id, mode);
+            canReach = func_002d63b0(personaUnit, id, mode);
+            btlUnitGetSphereWorldCenter(unit, &center);
+            btlUnitGetGridSphereCenterTowardTarget(targetUnit, unit, &targetCenter);
+            distance = btlTargetVectorDistance(&center, &targetCenter);
+            gap = distance - unit->sphereRadius * unit->scale;
+            gap -= targetUnit->sphereRadius * targetUnit->scale;
+            if (canReach == 0 || FUN_002fdb90() == 0 || gap < 300.0f || gap - 300.0f < 200.0f)
+            {
+                action->flags |= 0x10;
+                doMove = 0;
+            }
+            else
+            {
+                gap += unit->sphereRadius * unit->scale;
+                gap += targetUnit->sphereRadius * targetUnit->scale;
+                func_0027f940(personaUnit, unit, targetUnit, (s16)estimate, &moveTarget, 0, 2);
+                reach = btlTargetVectorDistance(&moveTarget, &targetCenter);
+                scale = 300.0f;
+                scale += unit->sphereRadius * unit->scale;
+                scale += targetUnit->sphereRadius * targetUnit->scale;
+                if (reach < scale)
+                {
+                    reach = scale;
+                }
+                func_0027f940(personaUnit, unit, NULL, -1, &moveTarget, 0, 0);
+                delta.x = moveTarget.x - center.x;
+                delta.z = moveTarget.z - center.z;
+                delta.y = 0.0f;
+                reach = reach + RwV3dLength(&delta);
+                if (gap < reach)
+                {
+                    action->flags |= 0x10;
+                    doMove = 0;
+                }
+            }
+            break;
+        case UNIT_GENUS_EC:
+            reachKind = FUN_002d5e10(action) != 0 ? 0xb : 4;
+            reach = func_002812d0(action->unit, action->target.targetedActions[0]->unit, reachKind);
+            break;
+        }
+    }
+    if (doMove != 0)
+    {
+        btlAction0028a780(action);
+        movePacket = NULL;
+        moveFlags = 0;
+        speedIndex = 2;
+        moveSlot = !(gBtlSkillTable[(u32)action->target.specificId].flags & 2);
+        unit = action->unit;
+        unitId = unit->datUnit->id;
+        switch (unit->genus)
+        {
+        case UNIT_GENUS_PC:
+            break;
+        case UNIT_GENUS_EC:
+            speedIndex = gBtlEnemyActorRecordTable[unitId].anim[2 + moveSlot].second;
+            break;
+        }
+        speed = D_00693300[speedIndex];
+        if (special == 1)
+        {
+            if (closeIn == 0)
+            {
+                targetUnit = action->target.targetedActions[0]->unit;
+                btlUnitGetSphereWorldCenter(unit, &center);
+                btlUnitGetGridSphereCenterTowardTarget(targetUnit, unit, &targetCenter);
+                offset.x = center.x - targetCenter.x;
+                offset.z = center.z - targetCenter.z;
+                offset.y = 0.0f;
+                RwV3dNormalize(&offset, &offset);
+                scale = unit->sphereRadius * unit->scale + targetUnit->sphereRadius * targetUnit->scale + reach + 50.0f;
+                offset.x *= scale;
+                offset.y *= scale;
+                offset.z *= scale;
+                moveTarget.x = targetCenter.x + offset.x;
+                moveTarget.y = targetCenter.y + offset.y;
+                moveTarget.z = targetCenter.z + offset.z;
+                moveTarget.y = unit->pos.y;
+                packet = btlUnitCreatePosRotColPacket(unit, &moveTarget, NULL, NULL);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                speed *= 1.4f;
+                moveFlags |= 8;
+            }
+            else
+            {
+                speed *= 1.25f;
+            }
+        }
+        if (usesUnit == 1)
+        {
+            movePacket = btlUnitCreateMoveToUnitPacket(action->unit, action->target.targetedActions[0]->unit, reach, speed, moveFlags | 0x40);
+            movePacket->actionUID = action->uid;
+            btlPacketRegister(movePacket, BTLPACKET_TYPE_0);
+        }
+        else if (btlTargetVectorDistance(&action->unit->pos, &homePos) > 75.0f)
+        {
+            movePacket = btlUnitCreateMovePacket(action->unit, &homePos, speed, moveFlags);
+            movePacket->actionUID = action->uid;
+            btlPacketRegister(movePacket, BTLPACKET_TYPE_0);
+        }
+        if (movePacket != NULL && closeIn == 0)
+        {
+            if (special == 0)
+            {
+                packet = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_MOVETARGET);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            }
+            else
+            {
+                packet = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_MOVETARET_A);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            }
+        }
+        action->flags &= ~0x10;
+    }
+}
+#pragma opt_lifetimes reset
+// FUN_0028E740
+void btlActionUpdateStateMoveTarget(BtlAction* action)
+{
+    u16 nextState;
+    u16 commandId;
+
+    if (btlUnitIsMoving(action->unit) == 0)
+    {
+        commandId = action->target.commandId;
+        switch (commandId)
+        {
+        case 1:
+            nextState = BTLACTION_STATE_ATTACK;
+            break;
+        case 2:
+        case 3:
+            nextState = BTLACTION_STATE_SKILL;
+            break;
+        case 9:
+            nextState = BTLACTION_STATE_SUMMON;
+            break;
+        default:
+            nextState = BTLACTION_STATE_NON;
+            break;
+        }
+        btlActionSetState(action, nextState);
+    }
+}
+
+/* W111: reconstructed MoveHome, RoundUpMes, and RoundUp packet/state paths from retail. */
+
+// FUN_0028e7f0
+void btlActionInitStateMoveHome(BtlAction* action)
+{
+    BtlUnit* unit = action->unit;
+    BtlPacket* packet;
+    RwV3d homePos;
+    u16 commandId;
+    u16 nextState;
+    u16 allowMove;
+    u16 unitDatId;
+    u16 speedIdx;
+    u8 genus;
+    f32 speed;
+    BtlUnit* moveUnit;
+    const BtlEnemyActorRecord* enemyRecords;
+
+    if ((gBtl->flags & 0x400000) && (gBtl->unk_18 & 2))
+    {
+        commandId = action->target.commandId;
+        switch (commandId)
+        {
+        case 1:
+            nextState = BTLACTION_STATE_ATTACK;
+            break;
+        case 2:
+        case 3:
+            nextState = BTLACTION_STATE_SKILL;
+            break;
+        case 9:
+            nextState = BTLACTION_STATE_SUMMON;
+            break;
+        default:
+            nextState = BTLACTION_STATE_NON;
+            break;
+        }
+        btlActionSetState(action, nextState);
+        return;
+    }
+
+    btlUnit0027f7c0(unit, &homePos, NULL, NULL);
+    if (btlTargetVectorDistance(&unit->pos, &homePos) > 75.0f)
+    {
+        btlAction0028a780(action);
+        speedIdx = 2;
+        allowMove = !(gBtlSkillTable[(u32)action->target.specificId].flags & 2);
+        moveUnit = action->unit;
+        unitDatId = moveUnit->datUnit->id;
+        genus = moveUnit->genus;
+        switch (genus)
+        {
+        case UNIT_GENUS_PC:
+            break;
+        case UNIT_GENUS_EC:
+            enemyRecords = gBtlEnemyActorRecordTable;
+            speedIdx = enemyRecords[unitDatId].anim[2 + allowMove].second;
+            break;
+        default:
+            break;
+        }
+        speed = D_00693300[speedIdx];
+        speed *= 1.075f;
+        packet = btlUnitCreateMovePacket(moveUnit, &homePos, speed, 0);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        packet = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_MOVEHOME);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    }
+    else
+    {
+        commandId = action->target.commandId;
+        switch (commandId)
+        {
+        case 1:
+            nextState = BTLACTION_STATE_ATTACK;
+            break;
+        case 2:
+        case 3:
+            nextState = BTLACTION_STATE_SKILL;
+            break;
+        case 9:
+            nextState = BTLACTION_STATE_SUMMON;
+            break;
+        default:
+            nextState = BTLACTION_STATE_NON;
+            break;
+        }
+        btlActionSetState(action, nextState);
+    }
+}
+// FUN_0028EA90
+void btlActionUpdateStateMoveHome(BtlAction* action)
+{
+    u16 nextState;
+    u16 commandId;
+
+    if (btlUnitIsMoving(action->unit) == 0)
+    {
+        commandId = action->target.commandId;
+        switch (commandId)
+        {
+        case 1:
+            nextState = BTLACTION_STATE_ATTACK;
+            break;
+        case 2:
+        case 3:
+            nextState = BTLACTION_STATE_SKILL;
+            break;
+        case 9:
+            nextState = BTLACTION_STATE_SUMMON;
+            break;
+        default:
+            nextState = BTLACTION_STATE_NON;
+            break;
+        }
+        btlActionSetState(action, nextState);
+    }
+}
+
+// FUN_0028eb40
+void btlActionInitStateAttack(BtlAction* action)
+{
+    (void)action;
+}
+
+/* Attack timing tables: two entries (first and second hit) per weapon type, per party character and for enemies. */
+extern BtlAttackTiming iGpffff9838[2];
+extern s16 D_00690E20[];
+extern s16 func_00283750(BtlUnit* unit, u16 animation, f32 speed);
+extern s16 func_00283c70(BtlUnit* unit, u16 animation);
+extern s16 func_00283e40(BtlUnit* unit, u16 animation);
+extern s16* func_00283fe0(BtlUnit* unit, u16 animation);
+extern s16 func_002f8eb0(BtlUnit* unit, s16 id);
+extern struct BtlFormationState* func_002fd160(BtlAction* action);
+extern s32 func_00308ed0(DatUnit* unit, u16 id);
+/* measured: btlActionUpdateStateAttack opt_lifetimes on 528 -> 0 (each packet keeps its own register), opt_loop_invariants on 93 -> 0. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_0028eb50
+void btlActionUpdateStateAttack(BtlAction* action)
+{
+    s16 hitForm;
+    s16 critForm;
+    s16 finishForm;
+    s16 critFinishForm;
+    BtlAction* hitAction;
+    BtlAction* targetAction;
+    BtlTargetResult scratch;
+    s32 mainDuration;
+    BtlPacket* animPacket;
+    BtlAttackTiming* timing;
+    u64 hitUID;
+    u64 firstHitUID;
+    s32 part;
+    s32 resultIndex;
+    s32 nextDelay;
+    s32 partCount;
+    s32 resultCount;
+    s32 animMode;
+    f32 damagePerHit;
+    s32 hitFrames;
+    BtlUnit* actionUnit;
+    s32 combo;
+    f32 damageAcc;
+    s32 critical;
+    s16 recoverAnim;
+    s32 hit;
+    s32 damageAnim;
+    s16 mainDelay;
+    s32 partDuration;
+    s32 counter;
+    BtlPacket* packet;
+    f32 timeScale;
+    s32 hitDuration;
+    s16 hitDelay;
+    s16 totalDelay;
+    s32 hitCountAlt;
+    BtlPacket* hitPacket;
+    s32 hitCount;
+    s16 resultDelay;
+    s32 knockdown;
+    s16 formIndexA;
+    s16 unitCue;
+    s32 survivors;
+    u16 state;
+    struct BtlFormationState* formation;
+    s16 unitCueGroup;
+    u64 actionUID;
+    s32 anim;
+    BtlUnit* effectUnit;
+    s16 recoverDelay;
+    s16 cueGroup;
+    s16 cueId;
+    s16* hitTiming;
+    s32 reaction;
+    u8 weaponType;
+
+
+    btlAction0028a780(action);
+    actionUID = action->uid;
+    hitUID = 0;
+    resultDelay = 0;
+    firstHitUID = 0;
+    cueGroup = -1;
+    cueId = -1;
+    combo = (action->flags & 0x4000) != 0;
+    if (combo != 0) {
+        timeScale = 1.75f;
+    } else {
+        timeScale = 1.0f;
+    }
+    actionUnit = action->unit;
+    targetAction = action->target.targetedActions[0];
+    if (targetAction->unk_d4 != 0) {
+        hitAction = action;
+    } else {
+        hitAction = targetAction;
+    }
+    if (targetAction->unk_d0 != 0 && actionUnit->genus != hitAction->unit->genus) {
+        counter = 1;
+    } else {
+        counter = 0;
+    }
+    btlPacketRegister(btlEffectCreateSpriteFramePacket(actionUnit, action->target.specificId), BTLPACKET_TYPE_2D);
+    packet = btlUnitCreateRotateTowardUnitPacket(action->unit, targetAction->unit, 0);
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    totalDelay = 0;
+    resultCount = targetAction->resultCount;
+    if (combo != 0) {
+        hitCount = 1;
+    } else {
+        hitCount = targetAction->unk_c9;
+    }
+    if (combo != 0) {
+        hitCountAlt = 1;
+    } else {
+        hitCountAlt = FUN_00308f80(actionUnit->datUnit) & 0xff;
+    }
+    damagePerHit = (f32)targetAction->results[0].hpDelta / (f32)hitCount;
+    damageAcc = 0.0f;
+    if (targetAction->unk_ce & 6) {
+        damagePerHit *= 0.8f;
+    }
+    packet = btlPacketCreateHpRatio(hitAction->unit);
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    weaponType = datCalcGetHeldWeaponType(actionUnit->datUnit);
+    if (actionUnit->genus == UNIT_GENUS_PC) {
+        if (actionUnit->charId == 1) {
+            timing = gBtlWeaponAttackTimings[weaponType];
+        } else {
+            timing = gBtlPartyAttackTimings[actionUnit->charId - 2];
+        }
+    } else {
+        timing = iGpffff9838;
+    }
+    knockdown = (targetAction->results[0].statusFlags & 0x100000) != 0;
+    critical = (targetAction->unk_ce & 6) != 0;
+    if (FUN_0028a0f0(action) != 0 && (combo == 1 || (critical == 0 && knockdown == 0))) {
+        packet = btlCameraCreateSetStatePacket(action, 0xb);
+        packet->actionUID = actionUID;
+        btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    }
+    packet = btlUnitCreateLookAtUnitPacket(NULL, targetAction->unit, 3);
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    if (!(targetAction->results[0].flags & 4)) {
+        packet = btlUnitCreateLookAtUnitPacket(targetAction->unit, action->unit, 0);
+        packet->actionUID = actionUID;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    }
+    packet = btlUnitCreateLookAtDeactivatePacket(action->unit, 0);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    action->flags |= 0x200;
+    for (resultIndex = 0; resultIndex < resultCount; resultIndex++) {
+        nextDelay = 4;
+        for (hit = 0; hit < hitCount; hit++) {
+            reaction = 1;
+            if (!(targetAction->results[resultIndex].flags & 4)) {
+                if (actionUnit->genus == UNIT_GENUS_PC) {
+                    if (weaponType != 7) {
+                        anim = gBtlWeaponTable->animation[weaponType][hit];
+                        if (targetAction->unk_cc & 4) {
+                            switch (actionUnit->charId) {
+                            case 1:
+                                if ((datCalcGetHeldWeaponType(actionUnit->datUnit) & 0xff) == 3) {
+                                    anim = 5;
+                                }
+                                break;
+                            case 4:
+                                anim = 6;
+                                break;
+                            case 7:
+                                anim = 5;
+                                break;
+                            case 8:
+                                anim = 5;
+                                break;
+                            }
+                        }
+                    } else {
+                        cueGroup = 2;
+                        switch (FUN_003093a0(actionUnit->datUnit) & 0xff) {
+                        case 2:
+                            anim = 5;
+                            cueId = 0xd;
+                            break;
+                        case 3:
+                            anim = 6;
+                            cueId = 0xe;
+                            break;
+                        default:
+                        case 1:
+                            anim = 4;
+                            cueId = 0xc;
+                            break;
+                        }
+                    }
+                } else {
+                    anim = func_002f8eb0(action->unit, action->target.specificId);
+                    if (anim == -1) {
+                        anim = 4;
+                    }
+                }
+            } else {
+                anim = 0xb;
+            }
+            switch (anim) {
+            case 4:
+            case 5:
+            case 6:
+                hitTiming = func_00283fe0(actionUnit, anim);
+                if (hitTiming == NULL) {
+                    hitFrames = func_00283e40(actionUnit, anim);
+                } else {
+                    hitFrames = 0;
+                }
+                partCount = func_00283c70(actionUnit, anim);
+                break;
+            default:
+                hitTiming = NULL;
+                hitFrames = 0;
+                partCount = 1;
+                break;
+            }
+            if (hitTiming == NULL) {
+                hitDuration = func_002835e0(action->unit, anim, timeScale);
+            } else {
+                hitDuration = hitTiming[0];
+            }
+            hitDuration += nextDelay;
+            switch (anim) {
+            case 0xb:
+                animMode = 2;
+                break;
+            default:
+                animMode = 0;
+                break;
+            }
+            animPacket = btlUnitCreateAnimPacket(action->unit, anim, nextDelay, timeScale, animMode);
+            animPacket->preUpdateDelay = totalDelay;
+            animPacket->actionUID = actionUID;
+            btlPacketRegister(animPacket, BTLPACKET_TYPE_1);
+            if (resultIndex == 0 && hit == 0 && (critical == 1 || knockdown == 1) && combo == 0) {
+                if (actionUnit->genus == UNIT_GENUS_PC) {
+                    if (knockdown != 0) {
+                        packet = btlFormationCreateMovePacket(actionUnit, targetAction->unit, 400.0f, 3);
+                        packet->unk_00 = 5;
+                        packet->parentUID = animPacket->uid;
+                        packet->actionUID = actionUID;
+                        btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                    }
+                    packet = btlCameraCreateSetStatePacket(action, 0xc);
+                    packet->unk_00 = 5;
+                    packet->parentUID = animPacket->uid;
+                    packet->actionUID = actionUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                } else if (knockdown != 0) {
+                    packet = btlCameraCreateSetStatePacket(action, 0xd);
+                    packet->unk_00 = 5;
+                    packet->parentUID = animPacket->uid;
+                    packet->actionUID = actionUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                    gBtl->flags = gBtl->flags | 0x400000;
+                    gBtl->unk_18 = gBtl->unk_18 | 0xe;
+                } else if (FUN_0028a0f0(action) != 0) {
+                    packet = btlCameraCreateSetStatePacket(action, 0xb);
+                    packet->unk_00 = 5;
+                    packet->parentUID = animPacket->uid;
+                    packet->actionUID = actionUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                } else {
+                    packet = btlCameraCreateSetStatePacket(action, 0xa);
+                    packet->unk_00 = 5;
+                    packet->parentUID = animPacket->uid;
+                    packet->actionUID = actionUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                }
+            }
+            FUN_0028a540(action, action->target.specificId, &hitForm, &critForm, &finishForm, &critFinishForm);
+            packet = btlFormationCreatePacket(gBtl->effectFormations[hitForm], action->unit, targetAction->unit, 0, 0);
+            packet->unk_00 = 5;
+            packet->parentUID = animPacket->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+            if (resultIndex == 0 && hit == 0 && FUN_0028a0f0(action) == 0 && critical == 0 && knockdown == 0 && combo == 0) {
+                packet = btlCameraCreateSetStatePacket(action, 0xa);
+                packet->unk_00 = 5;
+                packet->parentUID = animPacket->uid;
+                packet->preUpdateDelay = hitDuration < 0xf ? 0 : hitDuration - 0xf;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            }
+            if (hit == hitCount - 1 || (mainDuration = timing[hit].duration) == -1) {
+                mainDuration = func_002838d0(action->unit, anim, timeScale);
+            }
+            mainDelay = mainDuration + (s16)nextDelay;
+            totalDelay += mainDelay;
+            if (hit == hitCount - 1 || (nextDelay = timing[hit].delay) == -1) {
+                nextDelay = 4;
+            }
+            if (hitDuration < mainDelay) {
+                hitDelay = (0.8f * (f32)(mainDelay - hitDuration));
+            } else {
+                hitDelay = 0;
+            }
+            if (targetAction->unk_d0 != 0 || targetAction->unk_d4 != 0) {
+                hitDelay += 0xc;
+            }
+            if (targetAction->unk_d4 != 0 && targetAction->unk_cc != 0x400) {
+                partCount = 1;
+            } else if (targetAction->unk_cc == 0x400) {
+                partCount = 1;
+                reaction = 0;
+            }
+            if ((targetAction->unk_cc & 4) || (targetAction->results[resultIndex].flags & 4)) {
+                reaction = 0;
+            }
+            if (targetAction->results[resultIndex].flags & 4) {
+                recoverDelay = hitDuration > 6 ? hitDuration - 6 : 0;
+                recoverAnim = func_00283750(action->unit, anim, timeScale);
+                if (actionUnit->genus == UNIT_GENUS_PC) {
+                    packet = btlCameraCreateSetStatePacket(action, 0xe);
+                    packet->unk_00 = 4;
+                    packet->parentUID = animPacket->uid;
+                    packet->preUpdateDelay = recoverDelay;
+                    packet->actionUID = actionUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                }
+                packet = btlSoundCreateChannelCuePacket(0xc, 2, 9);
+                packet->unk_00 = 4;
+                packet->parentUID = animPacket->uid;
+                packet->preUpdateDelay = recoverAnim > 8 ? recoverAnim - 8 : 0;
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                effectUnit = action->unit;
+                packet = btlFormationCreatePacket(gBtl->effectFormations[0x35], effectUnit, effectUnit, 1, 0);
+                packet->unk_00 = 4;
+                packet->parentUID = animPacket->uid;
+                packet->preUpdateDelay = recoverAnim;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+                effectUnit = action->unit;
+                packet = btlFormationCreatePacket(gBtl->effectFormations[0x33], effectUnit, effectUnit, 1, 0);
+                packet->unk_00 = 4;
+                packet->parentUID = animPacket->uid;
+                packet->preUpdateDelay = recoverDelay;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+                FUN_002d5dc0(&scratch);
+                scratch.statusFlags = 0x100000;
+                packet = FUN_002d7e20(action, action, &scratch, 1, 1);
+                packet->unk_00 = 4;
+                packet->parentUID = animPacket->uid;
+                packet->preUpdateDelay = mainDelay - (mainDelay >> 2);
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                if (action->unit->genus == UNIT_GENUS_EC && combo == 0) {
+                    BtlPacket* voicePacket;
+
+                    voicePacket = btlTargetCreateTargetPacket(targetAction, 0x18, 0, 0, 0);
+                    voicePacket->unk_00 = 4;
+                    voicePacket->parentUID = packet->uid;
+                    voicePacket->actionUID = actionUID;
+                    btlPacketRegister(voicePacket, BTLPACKET_TYPE_1);
+                }
+                packet = btlPacketCreatePostUpdatePacket();
+                packet->unk_00 = 5;
+                packet->parentUID = animPacket->uid;
+                packet->preUpdateDelay = mainDelay;
+                packet->postUpdateDelay = 0xc;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                if (combo == 0) {
+                    BtlPacket* voicePacket;
+
+                    voicePacket = btlVoice002e2be0(action, 0xa, 0, 0, 0);
+                    voicePacket->unk_00 = 4;
+                    voicePacket->parentUID = packet->uid;
+                    btlPacketRegister(voicePacket, BTLPACKET_TYPE_1);
+                }
+                gBtl->flags = gBtl->flags | 0x400000;
+                gBtl->unk_18 = gBtl->unk_18 | 0xf;
+            }
+            for (part = 0; part < partCount; part++) {
+                damageAnim = targetAction->results[resultIndex].callbackResult;
+                switch (damageAnim) {
+                case 8:
+                case 0x12:
+                    if (hit != hitCount - 1 || part != partCount - 1) {
+                        damageAnim = 2;
+                    }
+                    break;
+                }
+                hitPacket = btlUnitCreateAnimPacket(hitAction->unit, damageAnim, 0, 1.0f, 0);
+                hitPacket->unk_00 = 4;
+                hitPacket->parentUID = animPacket->uid;
+                switch (damageAnim) {
+                case 0x16:
+                case -3:
+                    hitPacket->preUpdateDelay = hitDuration > 6 ? hitDuration - 6 : 0;
+                    break;
+                default:
+                    hitPacket->preUpdateDelay = hitDuration;
+                    break;
+                }
+                if (targetAction->unk_d4 != 0) {
+                    hitPacket->preUpdateDelay += 5;
+                }
+                hitPacket->actionUID = actionUID;
+                btlPacketRegister(hitPacket, BTLPACKET_TYPE_1);
+                hitUID = hitPacket->uid;
+                if (resultIndex == 0 && hit == 0 && part == 0) {
+                    firstHitUID = hitUID;
+                }
+                if ((targetAction->unk_cc & 4) && !(targetAction->results[resultIndex].flags & 4) && combo == 0) {
+                    packet = btlVoice002e2be0(action, 0x18, 0, 0, 0);
+                    packet->unk_00 = 5;
+                    packet->parentUID = hitPacket->uid;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                }
+                if (part != partCount - 1 || hit != hitCount - 1) {
+                    if (gBtl->flags & 0x10) {
+                        damageAcc += damagePerHit / (f32)partCount;
+                    }
+                    packet = btlPacketCreateUnitCounter(hitAction->unit, 0, damageAcc);
+                    packet->unk_00 = 5;
+                    packet->parentUID = hitPacket->uid;
+                    packet->unk_47 &= 0xdf;
+                    packet->actionUID = actionUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+                }
+                if (targetAction->unk_d4 != 0) {
+                    formation = func_002fd160(targetAction);
+                    if (formation == NULL) {
+                        formation = gBtl->effectFormations[0x1a];
+                    }
+                    packet = btlFormationCreatePacket(formation, action->unit, targetAction->unit, 1, 0);
+                    packet->unk_00 = 4;
+                    packet->parentUID = animPacket->uid;
+                    packet->preUpdateDelay = hitDuration;
+                    packet->preUpdateDelay += 5;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                    packet = btlSoundCreateChannelCuePacket(0xd, 2, 6);
+                    packet->unk_00 = 4;
+                    packet->parentUID = animPacket->uid;
+                    packet->preUpdateDelay = hitDuration;
+                    packet->preUpdateDelay += 5;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                }
+                if (targetAction->unk_cc == 0x400) {
+                    packet = btlFormationCreatePacket(gBtl->effectFormations[0x1b], action->unit, hitAction->unit, 1, 0);
+                    packet->unk_00 = 5;
+                    packet->parentUID = hitPacket->uid;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                    packet = btlSoundCreateChannelCuePacket(0xc, 2, 7);
+                    packet->unk_00 = 5;
+                    packet->parentUID = hitPacket->uid;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                    resultDelay = 0xa;
+                }
+                if (cueGroup >= 0 && cueId >= 0) {
+                    packet = btlSoundCreateChannelCuePacket(0xc, cueGroup, cueId);
+                    packet->unk_00 = 5;
+                    packet->parentUID = hitPacket->uid;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                    cueGroup = -1;
+                    cueId = -1;
+                }
+                if (reaction != 0) {
+                    if ((knockdown == 1 || critical == 1) && hitCount == hitCountAlt && part == partCount - 1 && hit == hitCount - 1) {
+                        packet = btlFormationCreatePacket(gBtl->effectFormations[0xd], action->unit, hitAction->unit, 1, 0);
+                        packet->unk_00 = 5;
+                        packet->parentUID = hitPacket->uid;
+                        packet->actionUID = actionUID;
+                        btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+                    } else if (hitCount > 1 && (hit != 0 || part != 0)) {
+                        packet = btlFormationCreatePacket(gBtl->effectFormations[0xc], action->unit, hitAction->unit, 1, 0);
+                        packet->unk_00 = 5;
+                        packet->parentUID = hitPacket->uid;
+                        btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+                        if (knockdown != 1 && critical != 1) {
+                            packet = btlCameraCreateSetStatePacket(action, 0xf);
+                            packet->unk_00 = 5;
+                            packet->parentUID = hitPacket->uid;
+                            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                        }
+                    }
+                    packet = btlFormationCreatePacket(gBtl->effectFormations[hitForm], action->unit, hitAction->unit, 1, 0);
+                    packet->unk_00 = 5;
+                    packet->parentUID = hitPacket->uid;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+                    if (actionUnit->genus == UNIT_GENUS_PC) {
+                        unitCueGroup = 0;
+                        unitCue = 0;
+                        switch (actionUnit->charId) {
+                        case 4:
+                            if (hit == 2 && part == partCount - 1) {
+                                unitCue = 4;
+                            }
+                            break;
+                        case 8:
+                            if (hit == 1 && part == partCount - 1) {
+                                unitCue = 4;
+                            }
+                            break;
+                        case 9:
+                            if (hit == 1 && part == partCount - 1) {
+                                unitCue = 4;
+                            }
+                            break;
+                        }
+                        if (unitCue == 0) {
+                            unitCue = D_00690E20[func_00308ed0(actionUnit->datUnit, actionUnit->charId) & 0xffff];
+                        }
+                    } else {
+                        unitCueGroup = 0;
+                        unitCue = 0;
+                    }
+                    if (unitCueGroup >= 0 && unitCue >= 0) {
+                        packet = btlSoundCreateChannelCuePacket(0xa, unitCueGroup, unitCue);
+                        packet->unk_00 = 5;
+                        packet->parentUID = hitPacket->uid;
+                        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                    }
+                    packet = btlFormationCreatePacket(gBtl->effectFormations[0xa], action->unit, hitAction->unit, 1, 0);
+                    packet->unk_00 = 5;
+                    packet->parentUID = hitPacket->uid;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+                    if (hit == hitCount - 1 && part == partCount - 1 && (targetAction->unk_ce & 6)) {
+                        packet = btlFormationCreatePacket(gBtl->effectFormations[critForm], action->unit, hitAction->unit, 1, 0);
+                        packet->unk_00 = 5;
+                        packet->parentUID = hitPacket->uid;
+                        btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+                        packet = btlSoundCreateChannelCuePacket(0xc, 0, 9);
+                        packet->unk_00 = 5;
+                        packet->parentUID = hitPacket->uid;
+                        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                    }
+                    if (part == partCount - 1 && hit == hitCount - 1) {
+                        formIndexA = -1;
+                        if (targetAction->unk_ce & 6) {
+                            formIndexA = critFinishForm;
+                        } else if (hitCount > 1 || (action->unit->genus == UNIT_GENUS_PC && FUN_0028a0f0(action) != 0)) {
+                            formIndexA = finishForm;
+                        }
+                        if (formIndexA >= 0) {
+                            packet = btlFormationCreatePacket(gBtl->effectFormations[formIndexA], action->unit, hitAction->unit, 1, 0);
+                            packet->unk_00 = 5;
+                            packet->parentUID = hitPacket->uid;
+                            btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+                        }
+                    }
+                }
+                packet = btlUnitCreateRotateTowardUnitPacket(targetAction->unit, action->unit, 2);
+                packet->unk_00 = 5;
+                packet->parentUID = hitUID;
+                packet->unk_47 &= 0xdf;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                if (part != partCount - 1) {
+                    if (hitTiming != NULL) {
+                        partDuration = hitTiming[part + 1] - hitTiming[part];
+                    } else {
+                        partDuration = hitFrames;
+                    }
+                    if (timeScale != 1.0f) {
+                        partDuration = (f32)partDuration / timeScale;
+                    }
+                    hitDuration += partDuration;
+                    if (partDuration < hitDelay) {
+                        hitDelay -= partDuration;
+                    } else {
+                        hitDelay = 0;
+                    }
+                }
+            }
+        }
+        if ((targetAction->results[resultIndex].statusFlags & 0x100000) && combo == 0) {
+            BtlPacket* recoverPacket;
+
+            recoverPacket = func_00282130(hitAction->unit, 0x10);
+            recoverPacket->unk_00 = 5;
+            recoverPacket->parentUID = hitUID;
+            recoverPacket->preUpdateDelay = 1;
+            recoverPacket->postUpdateDelay = 0xc;
+            recoverPacket->actionUID = actionUID;
+            btlPacketRegister(recoverPacket, BTLPACKET_TYPE_1);
+            if (targetAction->unk_d0 == 0) {
+                effectUnit = hitAction->unit;
+                packet = btlFormationCreatePacket(gBtl->effectFormations[0x34], effectUnit, effectUnit, 1, 0);
+                packet->unk_00 = 5;
+                packet->parentUID = recoverPacket->uid;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+            }
+            packet = btlUnit00284c90(hitAction->unit);
+            packet->unk_00 = 5;
+            packet->parentUID = recoverPacket->uid;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+        packet = FUN_002d7e20(action, hitAction, &targetAction->results[resultIndex], targetAction->unk_cc, targetAction->unk_ce);
+        packet->unk_00 = 5;
+        packet->parentUID = hitUID;
+        packet->preUpdateDelay = resultDelay;
+        packet->postUpdateDelay = hitDelay;
+        packet->actionUID = actionUID;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        packet = btlTargetCreateRecordPacket(targetAction);
+        packet->unk_00 = 5;
+        packet->parentUID = hitUID;
+        packet->preUpdateDelay = resultDelay;
+        packet->actionUID = actionUID;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        if (resultIndex == resultCount - 1) {
+            packet = btlTargetCreateRecordPacket(action);
+            packet->unk_00 = 5;
+            packet->parentUID = hitUID;
+            packet->preUpdateDelay = resultDelay;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+        if (resultIndex == 0 && !(action->flags & 4)) {
+            packet = btlTargetCreateActionPacket(action, action->unk_ca);
+            packet->unk_00 = 5;
+            packet->parentUID = hitUID;
+            packet->preUpdateDelay = resultDelay;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+        if (resultIndex == resultCount - 1) {
+            if (action->messageId != 0) {
+                packet = btlPacketCreateCastMessage(action->unit, action->messageId);
+                packet->unk_00 = 5;
+                packet->parentUID = hitUID;
+                packet->unk_47 &= 0xdf;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            } else if (targetAction->messageId != 0) {
+                packet = btlPacketCreateCastMessage(targetAction->unit, targetAction->messageId);
+                packet->unk_00 = 5;
+                packet->parentUID = hitUID;
+                packet->unk_47 &= 0xdf;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            }
+        }
+        packet = func_002bdbd0(action->unit, hitAction->unit, action->target.specificId, targetAction->unk_cc,
+                               targetAction->unk_ce, 0, 1, &targetAction->results[resultIndex]);
+        packet->unk_00 = 5;
+        packet->parentUID = hitPacket->uid;
+        packet->preUpdateDelay = resultDelay;
+        packet->unk_47 &= 0xdf;
+        packet->actionUID = actionUID;
+        btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+        if (resultIndex == 0 && targetAction->results[resultIndex].hpDelta != 0) {
+            packet = btlPacketCreateUnitCounter(hitAction->unit, 0, 0);
+            packet->unk_00 = 5;
+            packet->parentUID = hitPacket->uid;
+            packet->preUpdateDelay = resultDelay;
+            packet->unk_47 &= 0xdf;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+        }
+        if (combo == 0 && hitAction->unit->genus == UNIT_GENUS_EC) {
+            if (counter > 0) {
+                if (action->unit->genus == UNIT_GENUS_PC) {
+                    survivors = FUN_002d4e10(2, 0x80000);
+                    if (action->unk_28 > 0 || action->unit->charId == 1 || datCalcRand(100) >= 50 ||
+                        btlActionCounterEndsFormation(action, survivors, counter) != 0) {
+                        packet = btlTargetCreateTargetPacket(action, 0x16, counter, 0, 0);
+                        packet->unk_00 = 5;
+                        packet->parentUID = hitUID;
+                        packet->actionUID = actionUID;
+                        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                    } else {
+                        packet = btlVoice002e2be0(action, 0xd, counter, 0, 0);
+                        packet->unk_00 = 5;
+                        packet->parentUID = hitUID;
+                        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                    }
+                }
+            } else if (targetAction->results[resultIndex].statusFlags & 0x100000) {
+                packet = btlTargetCreateTargetPacket(action, 0x17, targetAction->unk_ce, 0, 0);
+                packet->unk_00 = 5;
+                packet->parentUID = hitUID;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            } else if (counter == 0) {
+                if (FUN_002d6130(action) != 0) {
+                    packet = btlVoice002e2be0(action, 0xe, 0, 0, 0);
+                    packet->unk_00 = 5;
+                    packet->parentUID = hitUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                } else if (FUN_002d6210(action) == 1 && FUN_002d5f50(action) == 0) {
+                    packet = btlVoice002e2be0(action, 0xf, FUN_003082f0(action->unit->datUnit, action->target.specificId), 0, 0);
+                    packet->unk_00 = 5;
+                    packet->parentUID = hitUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                }
+            }
+        }
+        if (targetAction->results[resultIndex].flags & 1) {
+            FUN_002d5dc0(&scratch);
+            scratch.otherStatusFlags = 0x100000;
+            packet = FUN_002d7e20(targetAction, targetAction, &scratch, 1, 1);
+            packet->unk_00 = 4;
+            packet->parentUID = firstHitUID;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            if (targetAction->results[resultIndex].flags & 2) {
+                packet = btlUnitCreateAnimPacket(targetAction->unit, 0xa, 0, 1.0f, 0);
+                packet->unk_00 = 4;
+                packet->parentUID = firstHitUID;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                packet = btlUnit00284c90(targetAction->unit);
+                packet->unk_00 = 4;
+                packet->parentUID = firstHitUID;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+        }
+    }
+    if (FUN_002dc130(action) != 0) {
+        btlActionSetState(action, BTLACTION_STATE_BADDMG);
+        return;
+    }
+    switch (action->target.commandId) {
+    case 1:
+    case 3:
+    case 2:
+        state = BTLACTION_STATE_PACKET;
+        break;
+    default:
+        state = BTLACTION_STATE_PACKET;
+        break;
+    }
+    btlActionSetState(action, state);
+}
+#pragma pop
+// FUN_00290bd0
+void btlActionInitStateSkill(BtlAction* action)
+{
+    (void)action;
+}
+
+
+/* This skill path keeps the u32 argument live; other callers intentionally use u16. */
+
+
+/* Skill state externs. */
+typedef struct BtlPartyRecord
+{
+    u8 flags; // 0x00
+    u8 unk_01[0x4b];
+} BtlPartyRecord;
+extern BtlPartyRecord* gBtlPartyRecords;
+extern BtlPacket* btlUnit00284f50(BtlUnit* unit, s32 first, s32 second, f32 speed);
+extern BtlPacket* btlUnit002857f0(BtlUnit* unit);
+extern BtlPacket* btlUnit002860b0(BtlUnit* unit);
+extern BtlPacket* btlUnit00286240(BtlUnit* unit);
+extern BtlPacket* func_0027f410(s32 id, BtlAction* action);
+extern f32 func_002b9590(BtlUnit* unit);
+extern s32 func_002b9640(u8* resultCount);
+extern BtlPacket* func_002d8330(BtlAction* action);
+/* Old-style on purpose: btlTargetGetUnitIndex (btlTarget.c, u16) has no header prototype yet because btlCamera.c's
+ * func_002acf90 needs the wider return view (retail masks only after its if/else join). */
+extern u16 btlTargetGetUnitIndex();
+extern s32 func_002fcaa0(BtlAction* action, struct BtlFormationState** formations);
+extern struct BtlFormationState* func_002fd060(BtlAction* action);
+extern s32 func_002fded0(s16 skillId);
+extern s32 func_00308a50(u16 id);
+/* Typed port of the whole skill state (cast, weapon and persona variants, per-target packet chains, the voice selection and the
+ * survive-at-1-HP tail).
+ * measured: btlActionUpdateStateSkill opt_lifetimes on 1696 -> 0 (each packet keeps its own register), opt_loop_invariants on 447 -> 0. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_00290BE0
+void btlActionUpdateStateSkill(BtlAction* action)
+{
+    struct BtlFormationState* castFormation[3];
+    BtlTargetResult scratch;
+    s32 buildup;
+    char buffer[0x80];
+    RwV3d lookPoint;
+    BtlPacket* leadPacket;
+    s16 castDelay;
+    u16 mode2;
+    u16 hitSpacing;
+    struct BtlFormationState* formation2;
+    u16 state;
+    s32 gateId;
+    BtlAction* targetAction;
+    f32 distance;
+    u16 kind;
+    BtlPacket* packet2;
+    u64 parentUID;
+    BtlAction* firstTarget;
+    BtlUnit* personaUnit;
+    s32 rollIndex;
+    BtlPacket* effectPacket;
+    BtlPacket* soundPacket;
+    BtlPacket* cameraPacket;
+    s32 guardFlag;
+    BtlAction* hitAction;
+    BtlPacket* contactPacket;
+    BtlPacket* tailPacket;
+    BtlPacket* modelPacket;
+    BtlPacket* rowPacket;
+    s32 work;
+    struct BtlFormationState* formation;
+    u64 personaUID;
+    u64 castUID;
+    u64 hitUID;
+    u64 leadUID;
+    u64 chainUID;
+    s32 cameraState;
+    s16 animId;
+    s8 actorKind;
+    s16 hitStepDelay;
+    s16 resultDelay;
+    s16 maxDelay;
+    s32 weaponAnim;
+    s16 cutInVoice;
+    s32 waitFrames;
+    BtlPacket* cutInEffect;
+    s32 counter;
+    s32 downCount;
+    u16 targetIndex;
+    u32 seValue;
+    BtlPacket* formPacket;
+    u16 resultIndex;
+    u16 resultCount;
+    u16 resultDelay2;
+    u16 hitAccum;
+    s16 skillId;
+    u16 playedMask;
+    u16 mode;
+    s32 animMode;
+    u16 pose;
+    s32 hasCharge;
+    s32 usesWeapon;
+    u16 mask;
+    s32 delay;
+    s32 skillFlag;
+    s16 selfDelay;
+    s32 hasTarget;
+    s32 forceCamera;
+    s32 hitFlag20;
+    s32 weaponFlag;
+    u32 seCount;
+    s32 stepFrames;
+    s32 totalFrames;
+    BtlPacket* cutInPacket;
+    s32 noWeapon;
+    s32 hitFlag40;
+    u64 actionUID;
+    s32 lastFlag;
+    s32 revive;
+    s32 rowCount;
+    s32 skillClass;
+    BtlUnit* unit;
+    u64 chargeUID;
+    u64 waitUID;
+    s32 isMagic;
+    s32 isPersona;
+    BtlPacket* packet;
+    s16 blendFrames;
+    s32 survivors;
+
+
+    unit = action->unit;
+    actorKind = unit->genus;
+    personaUnit = unit->personaUnit;
+    /* s16: retail keeps it in $s7 from an lh and passes it unnarrowed to s16 parameters (FUN_002d6370), masking it only for
+     * u16 ones (btlFormationCreateTurnPacket). */
+    skillId = action->target.specificId;
+    firstTarget = action->target.targetedActions[0];
+    castUID = 0;
+    chainUID = 0;
+    counter = 0;
+    downCount = 0;
+    playedMask = 0;
+    resultDelay = 0;
+    waitFrames = 0;
+    hasCharge = 0;
+    forceCamera = 0;
+    hitFlag20 = 0;
+    weaponFlag = 0;
+    noWeapon = 0;
+    hitFlag40 = 0;
+    lastFlag = 0;
+    revive = 0;
+    pose = 6;
+    usesWeapon = (gBtlSkillTable[skillId].flags & 2) != 0;
+    isMagic = (action->unk_1a & 0x10) != 0 && usesWeapon == 0;
+    isPersona = action->target.commandId == 3;
+    hasTarget = btlActionHasNoTargetClass(action);
+    skillFlag = FUN_002d6370(skillId);
+    skillClass = func_00308a50(action->target.originalSpecificId);
+    contactPacket = NULL;
+    actionUID = action->uid;
+    btlAction0028a780(action);
+    formation = func_002b8f90(1);
+    if (action->flags & 0x100) {
+        actorKind = -1;
+    }
+    mode = 1;
+    if (actorKind == 0) {
+        unit = action->unit;
+        switch (unit->charId) {
+        case 3:
+        case 0xa:
+            mode = 0x10;
+            break;
+        }
+        if (FUN_002d5bf0(unit) != 0 || FUN_002d5c70(action->unit) != 0) {
+            mode = 0x10;
+        }
+    } else if (actorKind == 1) {
+        switch (action->unit->charId) {
+        case 0x10b:
+        case 0x110:
+        case 0x126:
+        case 0xe9:
+        case 0xee:
+            mode = 0x10;
+            break;
+        }
+    }
+    if (actorKind >= 0) {
+        if (hasTarget != 0) {
+            packet = btlUnitCreateRotateTowardUnitPacket(action->unit, action->target.targetedActions[0]->unit, 0);
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+        } else if (actorKind == 0) {
+            func_00280870(btlTargetGetUnitIndex(&action->target), 1, &lookPoint, NULL, NULL, 1);
+            packet = btlUnitCreateRotatePacket(action->unit, &lookPoint, 0);
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+        } else if (FUN_002fdcb0(action->unit) != 0) {
+            FUN_002fddb0(action->unit, &lookPoint);
+            packet = btlUnitCreateRotatePacket(action->unit, &lookPoint, 0);
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+        }
+        packet = btlUnitCreateLookAtUnitPacket(NULL, action->unit, 3);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        packet = btlUnitCreateLookAtDeactivatePacket(action->unit, 0);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        action->flags |= 0x200;
+        packet = func_002d8330(action);
+        packet->actionUID = actionUID;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    }
+    if (gBtlCommandRecords[skillId].flags & 0x100) {
+        delay = 3;
+    } else {
+        delay = 1;
+    }
+    castDelay = delay;
+    if (isPersona == 0) {
+        packet = btlEffectCreateSpriteFramePacket(action->unit, skillId);
+        packet->preUpdateDelay = castDelay;
+        packet->actionUID = actionUID;
+        btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+    } else {
+        packet = btlPacketCreateSpriteStep(action->unit, action->target.unk_38);
+        packet->preUpdateDelay = castDelay;
+        packet->actionUID = actionUID;
+        btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+    }
+    if (isMagic == 1 && actorKind != -1) {
+        if (isPersona == 0 && skillClass == 0) {
+            if (actorKind == 0) {
+                if (!(action->flags & 0x40)) {
+                    rollIndex = func_002ddc80(action->unit->charId);
+                    if (FUN_002d5eb0(action) != 0 || rollIndex != 0) {
+                        cutInVoice = func_002e33f0(action);
+                        if (cutInVoice != -1 && (datCalcRand(100) < 0x14 || rollIndex != 0)) {
+                            hasCharge = 1;
+                            action->flags |= 0x40;
+                        }
+                    }
+                }
+            } else if (actorKind == 1 && !(action->flags & 0x40)) {
+                cutInVoice = func_002e33f0(action);
+                if (cutInVoice != -1) {
+                    hasCharge = 1;
+                    action->flags |= 0x40;
+                }
+            }
+            if (func_002fcaa0(action, &castFormation[0]) == 0) {
+                castFormation[0] = gBtl->effectFormations[0x1c];
+                castFormation[1] = gBtl->effectFormations[0x1d];
+                castFormation[2] = gBtl->effectFormations[0x1e];
+            }
+            if (FUN_002d6370(skillId) == 0 && FUN_002d5f50(action) == 0) {
+                mask = btlTargetGetUnitIndex(&action->target);
+                if (actorKind == 0 && mask == 2) {
+                    forceCamera = (effMiscRand(NULL) & 1) != 0;
+                } else if (actorKind == 1 && mask == 1) {
+                    forceCamera = 1;
+                }
+            }
+            if (FUN_002fdbb0(action, personaUnit) != 0 || (gBtl->scriptFlags & 0x40)) {
+                forceCamera = 1;
+            }
+            if (gBtlCommandRecords[skillId].flags & 0x4000) {
+                forceCamera = 1;
+                waitFrames = 0xc;
+            }
+            if (actorKind == 0 && FUN_002d62d0(action) != 0 && skillId != 0xea) {
+                lastFlag = 1;
+                forceCamera = 1;
+                hasCharge = 0;
+                packet = btlUnitCreateLookAtDeactivatePacket(NULL, 3);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                gBtl->flags = gBtl->flags | 0x400000;
+                gBtl->unk_18 = gBtl->unk_18 | 6;
+            }
+            if (actorKind == 0 && FUN_002d5fb0(action) != 0) {
+                btlPacketRegister(btlVoice002e2be0(action, 0x10, 0, 0, 0), BTLPACKET_TYPE_1);
+            } else if (hasCharge != 0) {
+                packet = btlSoundCreateUnitFlagSetPacket(action->unit);
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+            if (actorKind == 1) {
+                blendFrames = func_002f9690(action->unit);
+                if (blendFrames == -1) {
+                    blendFrames = 6;
+                }
+            } else {
+                blendFrames = 6;
+            }
+            leadPacket = btlUnitCreateAnimPacket(action->unit, 0xc, blendFrames, 1.0f, 4);
+            leadPacket->actionUID = actionUID;
+            btlPacketRegister(leadPacket, BTLPACKET_TYPE_1);
+            leadUID = leadPacket->uid;
+            if (actorKind == 0) {
+                packet = btlUnit00286240(action->unit);
+                packet->unk_00 = 4;
+                packet->parentUID = leadUID;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                packet = btlUnit002860b0(action->unit);
+                packet->unk_00 = 4;
+                packet->parentUID = leadUID;
+                packet->preUpdateDelay = 6;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+            stepFrames = func_002838d0(action->unit, 0xc, 1.0f) + 6;
+            if (actorKind == 0) {
+                cameraState = 0x10;
+            } else {
+                cameraState = 0x11;
+            }
+            packet = btlCameraCreateSetStatePacket(action, cameraState);
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            hitUID = packet->uid;
+            if (hasCharge != 0) {
+                packet = func_002e35d0(cutInVoice, personaUnit->charId);
+                packet->unk_00 = 4;
+                packet->parentUID = leadUID;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                cutInPacket = func_002e36f0();
+                cutInPacket->unk_00 = 4;
+                cutInPacket->parentUID = packet->uid;
+                cutInPacket->actionUID = actionUID;
+                btlPacketRegister(cutInPacket, BTLPACKET_TYPE_1);
+                packet = btlVoice002e2be0(action, 0xc, personaUnit->charId, 0, 0);
+                packet->unk_00 = 5;
+                packet->parentUID = cutInPacket->uid;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                packet = btlSoundCreateChannelCuePacket(0xa, 2, 0x12);
+                packet->unk_00 = 5;
+                packet->parentUID = cutInPacket->uid;
+                packet->preUpdateDelay = 5;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                packet = btlSoundCreateUnitFlagClearPacket(action->unit);
+                packet->unk_00 = 4;
+                packet->parentUID = cutInPacket->uid;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                leadUID = cutInPacket->uid;
+                chainUID = leadUID;
+                stepFrames = 0;
+                packet = func_002e37e0();
+                packet->unk_00 = 4;
+                packet->parentUID = leadUID;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+            packet = btlFormationCreateStepPacket(action, (action->flags & 0x10) != 0, 1);
+            packet->unk_00 = 4;
+            packet->parentUID = leadUID;
+            packet->preUpdateDelay = stepFrames - (stepFrames >> 3);
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            castUID = packet->uid;
+            if (hasTarget != 0) {
+                hitAction = action->target.targetedActions[0];
+            } else {
+                hitAction = NULL;
+            }
+            packet = btlFormationCreateTurnPacket(personaUnit, action, hitAction, skillId);
+            packet->unk_00 = 5;
+            packet->parentUID = castUID;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            if (hasCharge != 0) {
+                modelPacket = btlUnitCreateModelPacket(personaUnit, personaUnit->charId, 0x1d);
+                modelPacket->unk_00 = 5;
+                modelPacket->parentUID = chainUID;
+                modelPacket->postUpdateWaits[0].type = 5;
+                modelPacket->postUpdateWaits[0].value = castUID;
+            } else {
+                modelPacket = btlUnitCreateModelPacket(personaUnit, personaUnit->charId, 0xd);
+                modelPacket->preUpdateDelay = stepFrames;
+            }
+            modelPacket->actionUID = actionUID;
+            btlPacketRegister(modelPacket, BTLPACKET_TYPE_1);
+            packet = btlPacketCreatePostUpdatePacket();
+            packet->unk_00 = 4;
+            packet->parentUID = modelPacket->uid;
+            packet->preUpdateDelay = 0xc;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet = func_002bb2f0(castFormation[0], action->unit, 0, packet->uid, 0x100);
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+            packet = btlSoundCreateChannelCuePacket(0xa, 2, 0);
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            unit = action->unit;
+            animId = btlCommandGetPlacementCategory(unit->personaUnit, unit, skillId, hasTarget);
+            weaponAnim = func_002835e0(action->unit->personaUnit, animId, 1.0f);
+            pose = func_00283a70(action->unit, 0xf);
+            parentUID = modelPacket->uid;
+            buildup = weaponAnim + 0x12;
+            if (waitFrames < buildup) {
+                totalFrames = buildup - waitFrames;
+            } else {
+                totalFrames = 0;
+            }
+            packet = btlUnitCreateAnimPacket(action->unit, 0xe, 0, 1.0f, 5);
+            packet->unk_00 = 4;
+            packet->parentUID = parentUID;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            work = func_002835e0(action->unit, 0xe, 1.0f);
+            packet = func_002bb2f0(castFormation[1], action->unit, 0, 0, 0x100);
+            packet->unk_00 = 4;
+            packet->parentUID = parentUID;
+            packet->preUpdateDelay = work;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+            packet = btlSoundCreateChannelCuePacket(0xc, 2, mode);
+            packet->unk_00 = 4;
+            packet->parentUID = parentUID;
+            packet->preUpdateDelay = work;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet = func_002bb2f0(castFormation[2], action->unit, 0, 0, 0x100);
+            packet->unk_00 = 4;
+            packet->parentUID = parentUID;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+            packet = btlSoundCreateChannelCuePacket(0xd, 2, 2);
+            packet->unk_00 = 4;
+            packet->parentUID = parentUID;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet = btlUnit00285d30(action->unit, 0xff808080, 0, 0xc, 4, 0);
+            packet->unk_00 = 4;
+            packet->parentUID = parentUID;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            leadPacket = btlUnitCreateAnimPacket(personaUnit, animId, 0, 1.0f, 2);
+            leadPacket->unk_00 = 4;
+            leadPacket->parentUID = parentUID;
+            leadPacket->preUpdateDelay = 0xf;
+            leadPacket->actionUID = actionUID;
+            btlPacketRegister(leadPacket, BTLPACKET_TYPE_1);
+            packet = btlUnit00285d30(personaUnit, func_0027fc80(personaUnit), 8, 0, 3, 1);
+            packet->unk_00 = 4;
+            packet->parentUID = leadPacket->uid;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            if (forceCamera == 1 && lastFlag == 0 && !(gBtlCommandRecords[skillId].flags & 0x40)) {
+                if (actorKind == 0) {
+                    cameraState = 0x15;
+                } else {
+                    cameraState = 0x16;
+                }
+                packet = btlCameraCreateSetStatePacket(action, cameraState);
+                packet->unk_00 = 4;
+                packet->parentUID = leadPacket->uid;
+                packet->preUpdateDelay = weaponAnim >= waitFrames ? weaponAnim - waitFrames : 0;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            }
+            personaUID = leadPacket->uid;
+        } else if (isPersona == 0 && skillClass == 1) {
+            leadPacket = btlUnitCreateAnimPacket(action->unit, 0xc, 6, 1.0f, 4);
+            leadPacket->actionUID = actionUID;
+            btlPacketRegister(leadPacket, BTLPACKET_TYPE_1);
+            parentUID = leadPacket->uid;
+            work = func_002838d0(action->unit, 0xc, 1.0f);
+            packet = btlCameraCreateSetStatePacket(action, 0x10);
+            packet->unk_00 = 4;
+            packet->parentUID = parentUID;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            hitUID = packet->uid;
+            cutInPacket = func_002e3de0(action->unit->charId, action->target.originalSpecificId);
+            cutInPacket->unk_00 = 4;
+            cutInPacket->parentUID = parentUID;
+            cutInPacket->preUpdateDelay = work + 6;
+            cutInPacket->actionUID = actionUID;
+            btlPacketRegister(cutInPacket, BTLPACKET_TYPE_1);
+            cutInEffect = func_002e3f20();
+            cutInEffect->unk_00 = 4;
+            cutInEffect->parentUID = cutInPacket->uid;
+            cutInEffect->preUpdateDelay = 0x17;
+            cutInEffect->actionUID = actionUID;
+            btlPacketRegister(cutInEffect, BTLPACKET_TYPE_1);
+            packet = btlSoundCreateStreamPacket(3, "SK_FLASH.ADX");
+            packet->unk_00 = 5;
+            packet->parentUID = cutInEffect->uid;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            if (action->target.originalSpecificId != 0x11d && action->target.originalSpecificId != 0x11c &&
+                action->target.originalSpecificId != 0x117 && action->target.originalSpecificId != 0x114 &&
+                action->target.originalSpecificId != 0x113) {
+                sprintf(buffer, "SK_%03X.ADX", action->target.originalSpecificId);
+                packet = btlSoundCreateStreamPacket(3, buffer);
+                packet->unk_00 = 0xa;
+                packet->waitPacketId = 0x400;
+                packet->preUpdateWait.type = 0xa;
+                packet->preUpdateWait.packetId = 0x903;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+            chainUID = cutInPacket->uid;
+            hasCharge = 1;
+            if (gBtlCommandRecords[skillId].flags & 0x400) {
+                animMode = 2;
+                animId = 0x18;
+            } else {
+                animMode = 2;
+                animId = 0x19;
+            }
+            if (gBtlCommandRecords[skillId].flags & 0x1000) {
+                revive = FUN_002d62d0(action);
+                if (revive != 0) {
+                    lastFlag = 1;
+                }
+                packet = btlUnitCreateLookAtDeactivatePacket(NULL, 3);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                gBtl->flags = gBtl->flags | 0x400000;
+                gBtl->unk_18 = gBtl->unk_18 | 6;
+            }
+            packet = btlUnitCreateAnimPacket(action->unit, 0x17, 0, 1.0f, animMode);
+            packet->unk_00 = 4;
+            packet->parentUID = chainUID;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet2 = btlPacketCreatePostUpdatePacket();
+            packet2->unk_00 = 4;
+            packet2->parentUID = packet->uid;
+            packet2->preUpdateDelay = 0xc;
+            packet2->actionUID = actionUID;
+            btlPacketRegister(packet2, BTLPACKET_TYPE_1);
+            packet2 = func_002bb2f0(gBtl->effectFormations[0x1c], action->unit, 0, packet2->uid, 0x100);
+            packet2->actionUID = actionUID;
+            btlPacketRegister(packet2, BTLPACKET_TYPE_3D);
+            packet2 = btlSoundCreateChannelCuePacket(0xa, 2, 0);
+            packet2->actionUID = actionUID;
+            btlPacketRegister(packet2, BTLPACKET_TYPE_1);
+            packet2 = func_002bb2f0(gBtl->effectFormations[0x1d], action->unit, 0, 0, 0x100);
+            packet2->unk_00 = 4;
+            packet2->parentUID = packet->uid;
+            packet2->actionUID = actionUID;
+            btlPacketRegister(packet2, BTLPACKET_TYPE_3D);
+            packet2 = btlSoundCreateChannelCuePacket(0xc, 2, mode);
+            packet2->unk_00 = 4;
+            packet2->parentUID = packet->uid;
+            packet2->actionUID = actionUID;
+            btlPacketRegister(packet2, BTLPACKET_TYPE_1);
+            packet2 = func_002bb2f0(gBtl->effectFormations[0x1e], action->unit, 0, 0, 0x100);
+            packet2->unk_00 = 4;
+            packet2->parentUID = packet->uid;
+            packet2->actionUID = actionUID;
+            btlPacketRegister(packet2, BTLPACKET_TYPE_3D);
+            packet2 = btlSoundCreateChannelCuePacket(0xd, 2, 2);
+            packet2->unk_00 = 4;
+            packet2->parentUID = packet->uid;
+            packet2->actionUID = actionUID;
+            btlPacketRegister(packet2, BTLPACKET_TYPE_1);
+            leadPacket = btlUnitCreateAnimPacket(action->unit, animId, 0, 1.0f, 2);
+            leadPacket->unk_00 = 4;
+            /* The func_002e3f20 packet, not the func_002e3de0 one: 0x00292004 reads 0x58 of $s2 (set at 0x00291c44). */
+            leadPacket->parentUID = cutInEffect->uid;
+            leadPacket->preUpdateDelay = func_002838d0(action->unit, 0x17, 1.0f);
+            leadPacket->actionUID = actionUID;
+            btlPacketRegister(leadPacket, BTLPACKET_TYPE_1);
+            parentUID = leadPacket->uid;
+            totalFrames = 0;
+            totalFrames += func_002835e0(action->unit, animId, 1.0f);
+            packet = btlPacketCreatePostUpdatePacket();
+            packet->unk_00 = 4;
+            packet->parentUID = leadPacket->uid;
+            packet->preUpdateDelay = 0xc;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet = func_002bb2f0(gBtl->effectFormations[0x1c], action->unit, 0, packet->uid, 0x100);
+            packet->unk_00 = 4;
+            packet->parentUID = chainUID;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+            packet = btlSoundCreateChannelCuePacket(0xa, 2, 0);
+            packet->unk_00 = 4;
+            packet->parentUID = chainUID;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet = func_002bb2f0(gBtl->effectFormations[0x3a], action->unit, 0, 0, 0x100);
+            packet->unk_00 = 4;
+            packet->parentUID = leadPacket->uid;
+            packet->preUpdateDelay = 0;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+            packet = btlSoundCreateChannelCuePacket(0xe, 2, 3);
+            packet->unk_00 = 4;
+            packet->parentUID = leadPacket->uid;
+            packet->preUpdateDelay = 0;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet = btlUnit00285d30(action->unit, 0xff808080, 0, 0xc, 4, 0);
+            packet->unk_00 = 4;
+            packet->parentUID = leadPacket->uid;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            if ((gBtlCommandRecords[skillId].flags & 0x1000) && revive == 0) {
+                firstTarget = action->target.targetedActions[0];
+                packet = btlCameraCreateSetStatePacket(action, 0x15);
+                packet->unk_00 = 4;
+                packet->parentUID = parentUID;
+                packet->preUpdateDelay = totalFrames;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                packet = btlUnitCreateRotateTowardUnitPacket(firstTarget->unit, action->unit, 2);
+                packet->unk_00 = 4;
+                packet->parentUID = parentUID;
+                packet->preUpdateDelay = totalFrames;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            }
+            castUID = leadPacket->uid;
+        } else if (isPersona == 1 && skillClass == 0) {
+            if (actorKind == 0 && FUN_002d62d0(action) != 0 && skillId != 0xea) {
+                lastFlag = 1;
+                forceCamera = 1;
+                packet = btlUnitCreateLookAtDeactivatePacket(NULL, 3);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                gBtl->flags = gBtl->flags | 0x400000;
+                gBtl->unk_18 = gBtl->unk_18 | 6;
+            }
+            leadPacket = btlUnitCreateAnimPacket(action->unit, 0x15, 6, 1.0f, 0);
+            leadPacket->actionUID = actionUID;
+            btlPacketRegister(leadPacket, BTLPACKET_TYPE_1);
+            hitUID = leadPacket->uid;
+            parentUID = 0;
+            totalFrames = func_002838d0(action->unit, 0x15, 1.0f) + 6;
+            if (!(gBtlCommandRecords[skillId].flags & 0x40)) {
+                if (btlActionHasNoTargetClass(action) == 1) {
+                    packet = btlFormationCreateStepPacket(action, 0, 1);
+                    packet->unk_00 = 4;
+                    packet->parentUID = leadPacket->uid;
+                    packet->actionUID = actionUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                }
+                if (forceCamera == 0) {
+                    packet = btlCameraCreateSetStatePacket(action, 0x15);
+                    packet->unk_00 = 4;
+                    packet->parentUID = leadPacket->uid;
+                    packet->actionUID = actionUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                } else {
+                    packet = btlCameraCreateSetStatePacket(action, 0x17);
+                    packet->unk_00 = 4;
+                    packet->parentUID = leadPacket->uid;
+                    packet->actionUID = actionUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                }
+            }
+            /* Through the scratch local: retail computes $a2 (0x0029247c) before it loads gBtl (0x00292480). */
+            work = totalFrames + 6;
+            packet = func_002bb2f0(gBtl->effectFormations[0x38], action->unit, work, 0, 0x100);
+            packet->unk_00 = 4;
+            packet->parentUID = leadPacket->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+    } else if (isMagic == 0 && actorKind != -1) {
+        weaponFlag = 1;
+        if (usesWeapon == 1 || FUN_002d6370(skillId) != 0) {
+            if (usesWeapon == 1 || (animId = func_002f8fd0(action->unit, skillId)) == -1) {
+                animId = 4;
+            }
+            mode2 = 2;
+        } else {
+            animId = func_002f8fd0(action->unit, skillId);
+            if (animId == -1) {
+                animId = 7;
+            }
+            mode2 = 3;
+        }
+        unit = action->unit;
+        if (unit->genus == 1 && (gBtlEnemyActorRecordTable[unit->charId].modelFlags & 1)) {
+            mode2 = 0;
+            noWeapon = 1;
+            weaponFlag = 0;
+        }
+        if (!(gBtlCommandRecords[skillId].flags & 0x100)) {
+            leadPacket = btlUnitCreateAnimPacket(unit, animId, 6, 1.0f, mode2);
+            leadPacket->actionUID = actionUID;
+            btlPacketRegister(leadPacket, BTLPACKET_TYPE_1);
+            packet = btlCameraCreateSetStatePacket(action, 0x11);
+            packet->unk_00 = 4;
+            packet->parentUID = leadPacket->uid;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+        } else {
+            leadPacket = btlPacketCreatePostUpdatePacket();
+            leadPacket->actionUID = actionUID;
+            btlPacketRegister(leadPacket, BTLPACKET_TYPE_1);
+        }
+        hitUID = leadPacket->uid;
+        parentUID = 0;
+        totalFrames = func_002835e0(action->unit, animId, 1.0f) + 6;
+        if (!(gBtlCommandRecords[skillId].flags & 0x40)) {
+            packet = btlFormationCreateStepPacket(action, (action->flags & 0x10) != 0, 1);
+            packet->unk_00 = 4;
+            packet->parentUID = leadPacket->uid;
+            packet->preUpdateDelay = totalFrames > 0xc ? totalFrames - 0xc : 0;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            castUID = packet->uid;
+            packet = btlCameraCreateSetStatePacket(action, 0x16);
+            packet->unk_00 = 4;
+            packet->parentUID = castUID;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+        }
+        if (usesWeapon == 0) {
+            formation2 = func_002fd060(action);
+            if (formation2 == NULL) {
+                formation2 = gBtl->effectFormations[0x21];
+            }
+            packet = func_002bb2f0(formation2, action->unit, totalFrames + 6, 0, 0x100);
+            packet->unk_00 = 4;
+            packet->parentUID = leadPacket->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet = btlSoundCreateChannelCuePacket(0xa, 2, 5);
+            packet->unk_00 = 4;
+            packet->parentUID = leadPacket->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+    } else {
+        hitUID = 0;
+        parentUID = 0;
+        totalFrames = 0;
+        if (action->flags & 0x100) {
+            packet = func_002e35d0(6, datPersonaGetByPcId(6)->id);
+            packet->unk_00 = 4;
+            /* Retail bug: leadUID is only assigned in the persona arms, so the cut-in packet gets a stale parent uid here.
+             * 0x00292838 stores $s3 unextended (sd $s3,8($v0): a u64 local, not the packet pointer), and this block is entered
+             * only from 0x002924c8/0x002924d4, reached from 0x00291048/0x00291054 before $s3's first definition at 0x002913dc. */
+            packet->parentUID = leadUID;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            cutInPacket = func_002e36f0();
+            cutInPacket->unk_00 = 4;
+            cutInPacket->parentUID = packet->uid;
+            cutInPacket->actionUID = actionUID;
+            btlPacketRegister(cutInPacket, BTLPACKET_TYPE_1);
+            packet = btlSoundCreateStreamPacket(3, "SK_145.ADX");
+            packet->unk_00 = 5;
+            packet->parentUID = cutInPacket->uid;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            parentUID = cutInPacket->uid;
+            packet = func_002e37e0();
+            packet->unk_00 = 4;
+            packet->parentUID = parentUID;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet = btlCameraCreateSetStatePacket(action, 4);
+            packet->unk_00 = 4;
+            packet->parentUID = parentUID;
+            packet->preUpdateDelay = 4;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            lastFlag = 1;
+            packet = btlUnitCreateLookAtDeactivatePacket(NULL, 3);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            gBtl->flags = gBtl->flags | 0x400000;
+            gBtl->unk_18 = gBtl->unk_18 | 6;
+        } else {
+            packet = btlCameraCreateSetStatePacket(action, 0x25);
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+        }
+    }
+    FUN_0029ea60(skillId, &seValue, &seCount);
+    packet = btlMainCreateColorLerpPacket(seValue, seCount, 0x10);
+    packet->unk_00 = 4;
+    packet->parentUID = hitUID;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    /* The colour reuses the scratch local: retail homes it at 0x1fc, below every other spilled local, the slot of a later live
+     * range of an already used variable (slots follow the live-range numbering). */
+    work = FUN_0029ec00(skillId);
+    FUN_0029ec80(skillId, &seValue, &seCount);
+    packet = btlMainCreateColorWorkPacket(work, seValue, seCount, 0x10, (gBtlCommandRecords[skillId].flags & 2) ? 1 : 0);
+    packet->unk_00 = 4;
+    packet->parentUID = hitUID;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    packet = btlMainCreateTintPacket(FUN_0029ec50(skillId), 0x10);
+    packet->unk_00 = 4;
+    packet->parentUID = hitUID;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    packet = btlMainCreateUnitTintPacket(action, skillId, 8);
+    packet->unk_00 = 4;
+    packet->parentUID = hitUID;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    btlFormationFormatName(skillId, buffer);
+    if (hasCharge != 0) {
+        packet = btlPacketCreatePostUpdatePacket();
+        packet->unk_00 = 4;
+        packet->parentUID = parentUID;
+        packet->preUpdateDelay = totalFrames;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        effectPacket = btlFormationCreateNamedPacket(formation, buffer, 1);
+        effectPacket->unk_00 = 5;
+        effectPacket->parentUID = chainUID;
+        effectPacket->postUpdateWaits[0].type = 5;
+        effectPacket->postUpdateWaits[0].value = packet->uid;
+        effectPacket->actionUID = actionUID;
+        btlPacketRegister(effectPacket, BTLPACKET_TYPE_1);
+        soundPacket = btlSoundCreateSkillSEPacket(skillId, 1);
+        soundPacket->unk_00 = 5;
+        soundPacket->parentUID = chainUID;
+        btlPacketRegister(soundPacket, BTLPACKET_TYPE_1);
+    } else {
+        effectPacket = btlFormationCreateNamedPacket(formation, buffer, 0);
+        effectPacket->unk_00 = 4;
+        effectPacket->parentUID = parentUID;
+        effectPacket->preUpdateDelay = totalFrames;
+        effectPacket->actionUID = actionUID;
+        btlPacketRegister(effectPacket, BTLPACKET_TYPE_1);
+        soundPacket = btlSoundCreateSkillSEPacket(skillId, 0);
+        soundPacket->unk_00 = 4;
+        soundPacket->parentUID = effectPacket->uid;
+        btlPacketRegister(soundPacket, BTLPACKET_TYPE_1);
+    }
+    if (action->target.targetedCount == 1) {
+        unit = firstTarget->unit;
+    } else {
+        unit = action->unit;
+    }
+    formPacket = btlFormationCreatePacket(formation, action->unit, unit, 0, 0);
+    formPacket->unk_00 = 4;
+    formPacket->parentUID = effectPacket->uid;
+    formPacket->preUpdateWait.type = 4;
+    formPacket->preUpdateWait.value = soundPacket->uid;
+    if (gBtlCommandRecords[skillId].flags & 0x80) {
+        formPacket->actionUID = actionUID;
+    }
+    btlPacketRegister(formPacket, BTLPACKET_TYPE_3D);
+    waitUID = formPacket->uid;
+    packet = btlSoundCreateCueQueuePacket(0);
+    packet->unk_00 = 5;
+    packet->parentUID = formPacket->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    gateId = func_002fded0(skillId);
+    if (gateId != 0) {
+        packet = func_0027f410(gateId, action);
+        packet->unk_00 = 5;
+        packet->parentUID = formPacket->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    }
+    cameraPacket = NULL;
+    hitStepDelay = 0x1e;
+    hitAccum = 0;
+    hitSpacing = FUN_002d4cc0(skillId);
+    maxDelay = 0;
+    resultDelay2 = 0;
+    for (targetIndex = 0; targetIndex < action->target.targetedCount; targetIndex++) {
+        targetAction = action->target.targetedActions[targetIndex];
+        resultCount = targetAction->resultCount;
+        resultDelay2 = 0;
+        rowCount = func_002b9640(&targetAction->resultCount);
+        hitAction = targetAction->unk_d4 != 0 ? action : targetAction;
+        if (targetAction->unk_d0 != 0 && action->unit->genus != hitAction->unit->genus) {
+            counter += 1;
+        }
+        if (targetAction->results[resultCount - 1].statusFlags & 0x100000) {
+            downCount += 1;
+            playedMask |= targetAction->unk_ce;
+        }
+        unit = hitAction->unit;
+        guardFlag = unit->genus == 1 ? !(gBtlPartyRecords[unit->charId].flags & 1) : 1;
+        if (targetAction->unk_d0 != 0 || targetAction->unk_d4 != 0) {
+            hitStepDelay = 0x2d;
+        }
+        packet = btlPacketCreateHpRatio(unit);
+        packet->actionUID = actionUID;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        if (targetAction->unk_cc != 0x400 && targetAction->unk_d4 != 1) {
+            formPacket = btlFormationCreatePacket(formation, action->unit, hitAction->unit, 1, rowCount | 0x1000);
+            if (cameraPacket == NULL) {
+                if (!(gBtlCommandRecords[skillId].flags & 0x2000)) {
+                    formPacket->unk_00 = 4;
+                    formPacket->parentUID = effectPacket->uid;
+                    formPacket->preUpdateWait.type = 4;
+                    formPacket->preUpdateWait.value = soundPacket->uid;
+                } else {
+                    formPacket->unk_00 = 4;
+                    formPacket->parentUID = waitUID;
+                }
+                formPacket->preUpdateDelay = hitAccum;
+            } else {
+                formPacket->unk_00 = 4;
+                formPacket->parentUID = cameraPacket->uid;
+            }
+            if (gBtlCommandRecords[skillId].flags & 0x80) {
+                formPacket->actionUID = actionUID;
+            }
+            btlPacketRegister(formPacket, BTLPACKET_TYPE_3D);
+            packet = btlSoundCreateCueQueuePacket(1);
+            packet->unk_00 = 5;
+            packet->parentUID = formPacket->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        } else {
+            formPacket = btlFormationCreatePacket(formation, action->unit, hitAction->unit, 1, rowCount | 0xc00);
+            formPacket->unk_00 = 4;
+            formPacket->parentUID = effectPacket->uid;
+            formPacket->preUpdateWait.type = 4;
+            formPacket->preUpdateWait.value = soundPacket->uid;
+            formPacket->preUpdateDelay = hitAccum;
+            if (gBtlCommandRecords[skillId].flags & 0x80) {
+                formPacket->actionUID = actionUID;
+            }
+            btlPacketRegister(formPacket, BTLPACKET_TYPE_3D);
+            if (targetAction->unk_cc != 0x400 && targetAction->unk_d4 == 1 && targetIndex == 0) {
+                rowPacket = btlFormationCreatePacket(formation, action->unit, hitAction->unit, 1, rowCount | 0x1000);
+                rowPacket->unk_00 = 5;
+                rowPacket->parentUID = formPacket->uid;
+                if (targetAction->unk_d4 != 0 && (gBtlCommandRecords[skillId].flags & 8)) {
+                    rowPacket->preUpdateDelay = 8;
+                }
+                rowPacket->actionUID = actionUID;
+                btlPacketRegister(rowPacket, BTLPACKET_TYPE_3D);
+                packet2 = btlSoundCreateCueQueuePacket(1);
+                packet2->unk_00 = 5;
+                packet2->parentUID = rowPacket->uid;
+                btlPacketRegister(packet2, BTLPACKET_TYPE_1);
+            }
+        }
+        if (hasTarget != 0) {
+            packet = btlUnitCreateLookAtUnitPacket(NULL, hitAction->unit, 3);
+            packet->unk_00 = 5;
+            packet->parentUID = formPacket->uid;
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            if (hitAction != action) {
+                packet = btlUnitCreateLookAtUnitPacket(hitAction->unit, action->unit, 0);
+                packet->unk_00 = 5;
+                packet->parentUID = formPacket->uid;
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            } else {
+                packet = btlUnitCreateLookAtDeactivatePacket(hitAction->unit, 0);
+                packet->unk_00 = 5;
+                packet->parentUID = formPacket->uid;
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+            action->flags |= 0x200;
+        } else if (targetIndex == 0 && actorKind == 0) {
+            mask = btlTargetGetUnitIndex(&action->target);
+            if (mask == 2) {
+                func_00280870(mask, 1, &lookPoint, NULL, NULL, 1);
+                packet = btlUnitCreateLookAtPacket(NULL, &lookPoint, 1);
+                packet->unk_00 = 5;
+                packet->parentUID = formPacket->uid;
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+        }
+        if (lastFlag == 1) {
+            if (cameraPacket == NULL && actorKind != -1) {
+                if (isMagic == 1 && skillClass == 0 && isPersona == 0) {
+                    packet = btlUnit00285d30(personaUnit, 0, 0, 0, 4, 0);
+                    packet->unk_00 = 5;
+                    packet->parentUID = formPacket->uid;
+                    packet->actionUID = actionUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                }
+                if (weaponFlag == 0) {
+                    packet = btlUnit002843e0(action->unit, pose);
+                } else {
+                    packet = btlUnit00284f50(action->unit, 0, 0, 1.0f);
+                }
+                packet->unk_00 = 5;
+                packet->parentUID = formPacket->uid;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                packet = btlUnit00285d30(action->unit, -1, 0, 0, 3, 0);
+                packet->unk_00 = 5;
+                packet->parentUID = formPacket->uid;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+            if (hitAction != action) {
+                packet = btlUnitCreateRotateTowardUnitPacket(hitAction->unit, action->unit, 2);
+                packet->unk_00 = 5;
+                packet->parentUID = formPacket->uid;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            }
+            cameraPacket = btlCameraCreateSetStatePacket(hitAction, 0x18);
+            cameraPacket->unk_00 = 5;
+            cameraPacket->parentUID = formPacket->uid;
+            cameraPacket->postUpdateWaits[0].type = 0xb;
+            cameraPacket->postUpdateWaits[0].value = formPacket->uid;
+            cameraPacket->postUpdateDelay = 0x12;
+            cameraPacket->actionUID = actionUID;
+            btlPacketRegister(cameraPacket, BTLPACKET_TYPE_0);
+        }
+        if (targetAction->unk_d4 != 0) {
+            formation2 = func_002fd160(targetAction);
+            if (formation2 == NULL) {
+                formation2 = gBtl->effectFormations[0x1a];
+            }
+            contactPacket = btlFormationCreatePacket(formation2, action->unit, targetAction->unit, 1, 0);
+            if (gBtlCommandRecords[skillId].flags & 4) {
+                contactPacket->unk_00 = 0xb;
+                contactPacket->parentUID = formPacket->uid;
+            } else {
+                contactPacket->unk_00 = 5;
+                contactPacket->parentUID = waitUID;
+            }
+            btlPacketRegister(contactPacket, BTLPACKET_TYPE_1);
+            packet = btlSoundCreateChannelCuePacket(0xd, 2, 6);
+            packet->unk_00 = 5;
+            packet->parentUID = contactPacket->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+        if (targetAction->unk_cc == 0x400) {
+            contactPacket = btlFormationCreatePacket(gBtl->effectFormations[0x1b], action->unit, hitAction->unit, 1, 0);
+            if (gBtlCommandRecords[skillId].flags & 4) {
+                contactPacket->unk_00 = 0xb;
+                contactPacket->parentUID = formPacket->uid;
+            } else {
+                contactPacket->unk_00 = 5;
+                contactPacket->parentUID = waitUID;
+            }
+            btlPacketRegister(contactPacket, BTLPACKET_TYPE_1);
+            packet = btlSoundCreateChannelCuePacket(0xc, 2, 7);
+            packet->unk_00 = 5;
+            packet->parentUID = contactPacket->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            resultDelay = 0xa;
+        }
+        for (resultIndex = 0; resultIndex < resultCount; resultIndex++) {
+            leadPacket = btlUnitCreateAnimPacket(hitAction->unit, targetAction->results[resultIndex].callbackResult, 0, 1.0f, 0);
+            leadPacket->unk_00 = 0xb;
+            leadPacket->parentUID = formPacket->uid;
+            leadPacket->preUpdateDelay = resultDelay2;
+            if (targetAction->unk_d4 != 0 && (gBtlCommandRecords[skillId].flags & 8)) {
+                leadPacket->preUpdateDelay += 8;
+            }
+            leadPacket->actionUID = actionUID;
+            btlPacketRegister(leadPacket, BTLPACKET_TYPE_1);
+            if (resultIndex == resultCount - 1 && (targetAction->results[resultIndex].statusFlags & 0x100000)) {
+                if (guardFlag != 0) {
+                    if (hasTarget != 0) {
+                        if (castUID != 0) {
+                            distance = 100.0f * func_002b9590(hitAction->unit);
+                            if (FUN_002d6370(skillId) != 0) {
+                                kind = 3;
+                            } else {
+                                kind = 2;
+                            }
+                            packet = btlFormationCreateMovePacket(action->unit, hitAction->unit, distance, kind);
+                            packet->unk_00 = 5;
+                            packet->parentUID = castUID;
+                            packet->actionUID = actionUID;
+                            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                        }
+                        unit = hitAction->unit;
+                        packet = btlFormationCreatePacket(gBtl->effectFormations[0x37], unit, unit, 1, 0);
+                        packet->unk_00 = 5;
+                        packet->parentUID = leadPacket->uid;
+                        packet->preUpdateDelay = 1;
+                        packet->actionUID = actionUID;
+                        btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+                    } else {
+                        unit = hitAction->unit;
+                        packet = btlFormationCreatePacket(gBtl->effectFormations[0x36], unit, unit, 1, 0);
+                        packet->unk_00 = 5;
+                        packet->parentUID = leadPacket->uid;
+                        packet->preUpdateDelay = 1;
+                        packet->actionUID = actionUID;
+                        btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+                    }
+                    if (targetAction->unk_d0 == 0) {
+                        unit = hitAction->unit;
+                        packet = btlFormationCreatePacket(gBtl->effectFormations[0x35], unit, unit, 1, 0);
+                        packet->unk_00 = 5;
+                        packet->parentUID = leadPacket->uid;
+                        packet->preUpdateDelay = 0x10;
+                        packet->actionUID = actionUID;
+                        btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+                    }
+                }
+                packet = btlUnit00284c90(hitAction->unit);
+                packet->unk_00 = 5;
+                packet->parentUID = leadPacket->uid;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+            if (lastFlag == 0 && (targetAction->results[resultIndex].callbackResult != -1 || targetAction->unit->genus != action->unit->genus) &&
+                datCalcChkBadStatus(targetAction->unit->datUnit, 0x180000) == 0) {
+                packet = btlUnitCreateRotateTowardUnitPacket(targetAction->unit, action->unit, 2);
+                if (targetAction->unk_d4 != 0 && contactPacket != NULL) {
+                    packet->unk_00 = 5;
+                    packet->parentUID = contactPacket->uid;
+                } else {
+                    packet->unk_00 = 5;
+                    packet->parentUID = leadPacket->uid;
+                }
+                packet->unk_47 &= 0xdf;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+            packet = FUN_002d7e20(action, hitAction, &targetAction->results[resultIndex], targetAction->unk_cc, targetAction->unk_ce);
+            packet->unk_00 = 5;
+            packet->parentUID = leadPacket->uid;
+            packet->preUpdateDelay = resultDelay;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet = btlTargetCreateRecordPacket(targetAction);
+            packet->unk_00 = 5;
+            packet->parentUID = leadPacket->uid;
+            packet->preUpdateDelay = resultDelay;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            if (targetIndex == action->target.targetedCount - 1 && resultIndex == targetAction->resultCount - 1) {
+                packet = btlTargetCreateRecordPacket(action);
+                packet->unk_00 = 5;
+                packet->parentUID = leadPacket->uid;
+                packet->preUpdateDelay = resultDelay;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+            if (targetIndex == 0 && resultIndex == 0 && !(action->flags & 4)) {
+                packet = btlTargetCreateActionPacket(action, action->unk_ca);
+                packet->unk_00 = 5;
+                packet->parentUID = leadPacket->uid;
+                packet->preUpdateDelay = resultDelay;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+            if (resultIndex == targetAction->resultCount - 1) {
+                if (action->messageId != 0) {
+                    packet = btlPacketCreateCastMessage(action->unit, action->messageId);
+                    packet->unk_00 = 5;
+                    packet->parentUID = leadPacket->uid;
+                    packet->unk_47 &= 0xdf;
+                    packet->actionUID = actionUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+                } else if (targetAction->messageId != 0) {
+                    packet = btlPacketCreateCastMessage(targetAction->unit, targetAction->messageId);
+                    packet->unk_00 = 5;
+                    packet->parentUID = leadPacket->uid;
+                    packet->unk_47 &= 0xdf;
+                    packet->actionUID = actionUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+                }
+            }
+            if (resultIndex == 0 && targetAction->results[resultIndex].hpDelta != 0) {
+                packet = btlPacketCreateUnitCounter(hitAction->unit, 0, 0);
+                packet->unk_00 = 5;
+                packet->parentUID = leadPacket->uid;
+                packet->preUpdateDelay = resultDelay;
+                packet->unk_47 &= 0xdf;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            }
+            if (targetAction->results[resultIndex].flags & 1) {
+                FUN_002d5dc0(&scratch);
+                scratch.otherStatusFlags = 0x100000;
+                packet = FUN_002d7e20(targetAction, targetAction, &scratch, 1, 1);
+                packet->unk_00 = 4;
+                packet->parentUID = leadPacket->uid;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                if (targetAction->results[resultIndex].flags & 2) {
+                    packet = btlUnitCreateAnimPacket(targetAction->unit, 0xa, 0, 1.0f, 0);
+                    packet->unk_00 = 4;
+                    packet->parentUID = leadPacket->uid;
+                    packet->actionUID = actionUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                }
+                packet = btlUnit00284c90(targetAction->unit);
+                packet->unk_00 = 4;
+                packet->parentUID = leadPacket->uid;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+            if (targetAction->results[resultIndex].flags & 0x20) {
+                hitFlag20 = 1;
+                gBtl->endMode = 3;
+            }
+            if (targetAction->results[resultIndex].flags & 0x40) {
+                hitFlag40 = 1;
+            }
+            packet = func_002bdbd0(action->unit, hitAction->unit, skillId, targetAction->unk_cc, targetAction->unk_ce, resultIndex,
+                                   resultCount, &targetAction->results[resultIndex]);
+            packet->unk_00 = 5;
+            packet->parentUID = leadPacket->uid;
+            packet->preUpdateDelay = resultDelay;
+            packet->unk_47 &= 0xdf;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            if (targetAction->results[resultIndex].unk_14 > 0 || targetAction->results[resultIndex].unk_16 > 0) {
+                selfDelay = resultDelay + 0x2b;
+                FUN_002d5dc0(&scratch);
+                scratch.hpDelta = targetAction->results[resultIndex].unk_14;
+                scratch.spDelta = targetAction->results[resultIndex].unk_16;
+                packet = FUN_002d7e20(action, action, &scratch, 1, 1);
+                packet->unk_00 = 4;
+                packet->parentUID = leadPacket->uid;
+                packet->preUpdateDelay = selfDelay;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                unit = action->unit;
+                packet = func_002bdbd0(unit, unit, -1, 1, 1, resultIndex, resultCount, &scratch);
+                packet->unk_00 = 4;
+                packet->parentUID = leadPacket->uid;
+                packet->preUpdateDelay = selfDelay;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+                if (scratch.hpDelta != 0) {
+                    if (resultIndex == 0) {
+                        packet = btlPacketCreateHpRatio(action->unit);
+                        packet->actionUID = actionUID;
+                        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                    }
+                    packet = btlPacketCreateUnitCounter(action->unit, 0, 0);
+                    packet->unk_00 = 4;
+                    packet->parentUID = leadPacket->uid;
+                    packet->preUpdateDelay = selfDelay;
+                    packet->actionUID = actionUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+                }
+            }
+            resultDelay2 += 7;
+        }
+        if (maxDelay < resultDelay2) {
+            maxDelay = resultDelay2;
+        }
+        hitAccum += hitSpacing;
+    }
+    chargeUID = leadPacket->uid;
+    if (action->unk_de != -1) {
+        packet = btlTargetCreateTargetPacket(action, action->unk_de, 0, 0, 0);
+        packet->unk_00 = 5;
+        packet->parentUID = chargeUID;
+        packet->preUpdateDelay = maxDelay;
+        packet->actionUID = actionUID;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    } else if (counter > 0) {
+        if (actorKind == 0) {
+            survivors = FUN_002d4e10(2, 0x80000);
+            if (action->unk_28 > 0 || action->unit->charId == 1 || datCalcRand(100) >= 0x32 ||
+                btlActionCounterEndsFormation(action, survivors, counter) != 0) {
+                packet = btlTargetCreateTargetPacket(action, 0x16, counter, 0, 0);
+                packet->unk_00 = 5;
+                packet->parentUID = chargeUID;
+                packet->preUpdateDelay = maxDelay;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            } else {
+                packet = btlVoice002e2be0(action, 0xd, counter, 0, 0);
+                packet->unk_00 = 5;
+                packet->parentUID = chargeUID;
+                packet->preUpdateDelay = maxDelay;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+        }
+    } else if (downCount > 0 && (action->unk_ca & 1) != 0 && !(action->unk_ca & 2)) {
+        packet = btlTargetCreateTargetPacket(action, 0x17, playedMask, 0, 0);
+        packet->unk_00 = 5;
+        packet->parentUID = chargeUID;
+        packet->preUpdateDelay = maxDelay;
+        packet->actionUID = actionUID;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    } else if (hasTarget != 0 && action->unit->charId == 1 && actorKind == 0 && FUN_002d5fb0(action) != 0 && FUN_002d6090(action) == 0) {
+        packet = btlVoice002e2be0(action->target.targetedActions[0], 0x11, 0, 0, 0);
+        packet->unk_00 = 5;
+        packet->parentUID = chargeUID;
+        packet->preUpdateDelay = maxDelay;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    } else if (counter == 0) {
+        if (FUN_002d6130(action) != 0) {
+            packet = btlVoice002e2be0(action, 0xe, 0, 0, 0);
+            packet->unk_00 = 5;
+            packet->parentUID = chargeUID;
+            packet->preUpdateDelay = maxDelay;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        } else if (FUN_002d6210(action) == 1 && FUN_002d5f50(action) == 0 && hitFlag40 == 0) {
+            packet = btlVoice002e2be0(action, 0xf, FUN_003082f0(action->unit->datUnit, skillId), 0, 0);
+            packet->unk_00 = 5;
+            packet->parentUID = chargeUID;
+            packet->preUpdateDelay = maxDelay;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+    }
+    if (hitFlag40 != 0) {
+        if (lastFlag == 1) {
+            cameraPacket = btlCameraCreateSetStatePacket(action, 0x17);
+            cameraPacket->unk_00 = 0xb;
+            cameraPacket->parentUID = formPacket->uid;
+            cameraPacket->preUpdateDelay = 0x18;
+            cameraPacket->actionUID = actionUID;
+            btlPacketRegister(cameraPacket, BTLPACKET_TYPE_0);
+        }
+        if (action->unit->genus == UNIT_GENUS_PC) {
+            FUN_002d5dc0(&scratch);
+            scratch.hpDelta = -((datCalcGetHp(action->unit->datUnit) & 0xffff) - 1);
+            tailPacket = FUN_002d7e20(action, action, &scratch, 1, 1);
+            if (lastFlag == 1) {
+                tailPacket->unk_00 = 4;
+                tailPacket->parentUID = cameraPacket->uid;
+            } else {
+                tailPacket->unk_00 = 0xb;
+                tailPacket->parentUID = formPacket->uid;
+            }
+            tailPacket->actionUID = actionUID;
+            btlPacketRegister(tailPacket, BTLPACKET_TYPE_1);
+            unit = action->unit;
+            packet = func_002bdbd0(unit, unit, -1, 0, 0, 0, 1, &scratch);
+            packet->unk_00 = 4;
+            packet->parentUID = tailPacket->uid;
+            packet->unk_47 &= 0xdf;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            packet = btlPacketCreateUnitCounter(action->unit, 0, 0);
+            packet->unk_00 = 4;
+            packet->parentUID = tailPacket->uid;
+            packet->unk_47 &= 0xdf;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+        } else {
+            FUN_002d5dc0(&scratch);
+            scratch.statusFlags = 0x80000;
+            tailPacket = FUN_002d7e20(action, action, &scratch, 1, 1);
+            if (lastFlag == 1) {
+                tailPacket->unk_00 = 4;
+                tailPacket->parentUID = cameraPacket->uid;
+            } else {
+                tailPacket->unk_00 = 0xb;
+                tailPacket->parentUID = formPacket->uid;
+            }
+            tailPacket->actionUID = actionUID;
+            btlPacketRegister(tailPacket, BTLPACKET_TYPE_1);
+        }
+        if (noWeapon == 0) {
+            if (weaponFlag == 0) {
+                modelPacket = btlUnit002843e0(action->unit, pose);
+            } else {
+                modelPacket = btlUnit00284f50(action->unit, 0, 0, 1.0f);
+            }
+            modelPacket->unk_00 = 4;
+            modelPacket->parentUID = tailPacket->uid;
+            modelPacket->actionUID = actionUID;
+            btlPacketRegister(modelPacket, BTLPACKET_TYPE_1);
+        } else {
+            modelPacket = btlUnit00284c90(action->unit);
+            modelPacket->unk_00 = 4;
+            modelPacket->parentUID = tailPacket->uid;
+            modelPacket->actionUID = actionUID;
+            btlPacketRegister(modelPacket, BTLPACKET_TYPE_1);
+        }
+        unit = action->unit;
+        if (unit->flags3 & 0x20) {
+            packet = btlPacketCreatePostUpdatePacket();
+            packet->unk_00 = 4;
+            packet->parentUID = tailPacket->uid;
+            packet->postUpdateDelay = 0x3c;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        } else {
+            packet = btlUnit00285d30(unit, 0xffffff, 6, 0, 4, 0);
+            packet->unk_00 = 4;
+            packet->parentUID = tailPacket->uid;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            unit = action->unit;
+            packet = btlFormationCreatePacket(gBtl->effectFormations[0x23], unit, unit, 0, 0);
+            packet->unk_00 = 4;
+            packet->parentUID = tailPacket->uid;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+            packet = btlSoundCreateChannelCuePacket(0xa, 2, 8);
+            packet->unk_00 = 4;
+            packet->parentUID = tailPacket->uid;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            action->unit->flags3 |= 0x100;
+        }
+    } else if (noWeapon == 0) {
+        if (weaponFlag == 0) {
+            modelPacket = btlUnit002843e0(action->unit, pose);
+        } else {
+            modelPacket = btlUnit00284f50(action->unit, 0, 0, 1.0f);
+        }
+        modelPacket->unk_00 = 0xb;
+        modelPacket->parentUID = formPacket->uid;
+        if (actorKind == 0) {
+            modelPacket->preUpdateDelay = hitStepDelay;
+        } else {
+            modelPacket->preUpdateDelay = 8;
+            modelPacket->postUpdateDelay = hitStepDelay;
+        }
+        modelPacket->actionUID = actionUID;
+        btlPacketRegister(modelPacket, BTLPACKET_TYPE_1);
+    } else {
+        modelPacket = btlUnit00284c90(action->unit);
+        modelPacket->unk_00 = 0xb;
+        modelPacket->parentUID = formPacket->uid;
+        modelPacket->preUpdateDelay = hitStepDelay;
+        modelPacket->actionUID = actionUID;
+        btlPacketRegister(modelPacket, BTLPACKET_TYPE_1);
+    }
+    packet = btlCreateTimingPacket(0x10);
+    packet->unk_00 = 4;
+    packet->parentUID = modelPacket->uid;
+    packet->unk_47 &= 0xdf;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    packet = btlMainCreateFadePacket(0x10, hitFlag20 != 0 ? 2 : 0);
+    packet->unk_00 = 4;
+    packet->parentUID = modelPacket->uid;
+    packet->unk_47 &= 0xdf;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    packet = btlMainCreateColorFadePacket(0x10);
+    packet->unk_00 = 4;
+    packet->parentUID = modelPacket->uid;
+    packet->unk_47 &= 0xdf;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    packet = btlMainCreateColorSetPacket(8);
+    packet->unk_00 = 4;
+    packet->parentUID = formPacket->uid;
+    packet->unk_47 &= 0xdf;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    if (isMagic == 1 && actorKind != -1 && isPersona == 0) {
+        if (forceCamera == 0) {
+            if (!(gBtlCommandRecords[skillId].flags & 0x40)) {
+                if (actorKind == 0) {
+                    cameraState = 0x15;
+                } else {
+                    cameraState = 0x16;
+                }
+                packet = btlCameraCreateSetStatePacket(action, cameraState);
+                packet->unk_00 = 5;
+                packet->parentUID = castUID;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            }
+        } else {
+            packet = btlCameraCreateSetStatePacket(action, 0x19);
+            packet->unk_00 = 5;
+            packet->parentUID = castUID;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+        }
+        if (hitFlag20 == 0) {
+            packet = btlUnit00285d30(action->unit, -1, 0, 0xc, 3, 0);
+            packet->unk_00 = 0xb;
+            packet->parentUID = formPacket->uid;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+        if (skillClass == 0) {
+            packet = btlUnit00285d30(personaUnit, 0xffffff, 8, 0, 4, 0);
+            packet->unk_00 = 0xb;
+            packet->parentUID = formPacket->uid;
+            packet->preUpdateDelay = hasTarget != 0 && skillFlag != 0 ? 7 : 0xf;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet2 = func_002bb2f0(gBtl->effectFormations[0x32], personaUnit, weaponAnim, 0, 0x2100);
+            packet2->unk_00 = 4;
+            packet2->parentUID = personaUID;
+            packet2->actionUID = actionUID;
+            btlPacketRegister(packet2, BTLPACKET_TYPE_3D);
+            packet2 = btlUnit002857f0(personaUnit);
+            packet2->unk_00 = 4;
+            packet2->parentUID = packet->uid;
+            packet2->preUpdateDelay = 1;
+            packet2->actionUID = actionUID;
+            btlPacketRegister(packet2, BTLPACKET_TYPE_1);
+        }
+    }
+    if (hitFlag20 == 1) {
+        packet = btlCreateSetFlagsPacket(0x80);
+        packet->unk_00 = 4;
+        packet->parentUID = formPacket->uid;
+        packet->preUpdateDelay = 0xc;
+        packet->actionUID = actionUID;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    }
+    btlFormationSetPlacement(formation);
+    if (FUN_002dc130(action) != 0) {
+        btlActionSetState(action, BTLACTION_STATE_BADDMG);
+        return;
+    }
+    switch (action->target.commandId) {
+    case 1:
+    case 3:
+    case 2:
+        state = BTLACTION_STATE_PACKET;
+        break;
+    default:
+        state = BTLACTION_STATE_PACKET;
+        break;
+    }
+    btlActionSetState(action, state);
+}
+#pragma pop
+/* Warning: struct Model is not defined (only forward-declared) */
+
+// FUN_00294d10
+void btlActionInitStateReinforce(BtlAction* action)
+{
+    action->unit->flags3 |= BTLUNIT_FLAG3_UNK08;
+    gBtl->unk_a06 &= ~(1 << 0);
+}
+extern void func_002d3e00(BtlUnit* unit, s32 param_2);
+extern void func_002b77c0(BtlUnit* unit);
+// FUN_00294d40
+void btlActionUpdateStateReinforce(BtlAction* action)
+{
+    BtlPacket* packet;
+    BtlPacket* voice;
+    BtlUnit* unit;
+    u16 charId;
+    u64 parentUID = 0;
+    RwV3d home, target, spawn;
+    u16 state;
+
+    unit = action->unit;
+    charId = unit->charId;
+    voice = btlVoice002e2be0(action, 0x14, 0, 0, 0);
+    btlPacketRegister(voice, BTLPACKET_TYPE_1);
+    packet = btlTargetCreateTargetPacket(action, 6, 0, 0, 2);
+    packet->unk_00 = 4;
+    packet->parentUID = voice->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    packet = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_REINFORCE);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+
+    unit->mdl = mdlSearch(unit->genus + 1, charId, 0);
+    if (unit->mdl == NULL) {
+        BtlPacket* model = btlUnitCreateModelPacket(unit, charId, 0x7e);
+        BtlPacket* resource;
+        model->actionUID = action->uid;
+        btlPacketRegister(model, BTLPACKET_TYPE_1);
+        resource = btlUnitCreateResourceLoadPacket(unit, charId, 0x10);
+        resource->unk_00 = 4;
+        resource->parentUID = model->uid;
+        btlPacketRegister(resource, BTLPACKET_TYPE_1);
+        parentUID = resource->uid;
+    } else {
+        unit->flags2 |= BTLUNIT_FLAG2_UPDATE;
+        unit->flags2 |= 8;
+        unit->resTypeId = MT_Scene_003b6000(charId, unit->mdl);
+        SceneDraw_SetDirectionalOnly(unit->resTypeId, 1);
+        FUN_00287b20(unit, 1);
+        func_002831c0(unit, 0);
+        btlUnitAnimate(unit, unit->unk_9e0, 0, unit->unk_9e4, unit->unk_9e8);
+        btlUnitSetRandomAnimFrame(unit);
+        if (unit->mdl->runtimeData.cueState.owner.cue == NULL) {
+            BtlPacket* resource = btlUnitCreateResourceLoadPacket(unit, charId, 0x10);
+            resource->actionUID = action->uid;
+            btlPacketRegister(resource, BTLPACKET_TYPE_1);
+            parentUID = resource->uid;
+        }
+        FUN_00287b20(unit, 4);
+        func_002d3e00(unit, 0);
+        unit->cols[0].a = 0;
+        FUN_00287490(unit);
+    }
+    packet = btlUnit00285d30(unit, -1, 0xc, 0, 3, 1);
+    packet->unk_00 = 4;
+    packet->parentUID = parentUID;
+    packet->preUpdateDelay = 1;
+    packet->postUpdateDelay = 0x2d;
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+
+    func_002b77c0(unit);
+    btlUnit0027f7c0(unit, &home, NULL, &target);
+    spawn.x = home.x - target.x;
+    spawn.z = home.z - target.z;
+    spawn.y = 0.0f;
+    RwV3dNormalize(&spawn, &spawn);
+    spawn.x *= 300.0f;
+    spawn.y *= 300.0f;
+    spawn.z *= 300.0f;
+    spawn.x += home.x;
+    spawn.y += home.y;
+    spawn.z += home.z;
+    btlUnitSetPos(unit, &spawn);
+    packet = btlUnitCreateMovePacket(unit, &home, 0.5f, 0);
+    packet->unk_00 = 4;
+    packet->parentUID = parentUID;
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    switch (action->target.commandId) {
+    case 1:
+    case 3:
+    case 2:
+        state = BTLACTION_STATE_PACKET;
+        break;
+    default:
+        state = BTLACTION_STATE_PACKET;
+        break;
+    }
+    btlActionSetState(action, state);
+}
+
+// FUN_00295150
+void btlActionInitStateSummon(BtlAction* action)
+{
+    (void)action;
+}
+/* W373 pragma sweep nd/obj: base 1255/2180; singles LI=1253/2180 CS=1324/2188 LT=1210/2172 PR=1503/2188 SR=1255/2180 DA=1254/2180. */
+/* Pair nd/obj: LI+CS=1324/2188 LI+LT=1210/2172 LI+PR=1531/2196 LI+SR=1253/2180 LI+DA=1252/2180 CS+LT=1270/2180 CS+PR=1325/2188 CS+SR=1324/2188 CS+DA=1324/2188 LT+PR=1446/2180 LT+SR=1210/2172 LT+DA=1210/2172 PR+SR=1503/2188 PR+DA=1503/2188 SR+DA=1254/2180; retain LT on. */
+#pragma opt_loop_invariants on /* measured: FUN_00295160 edits 107 -> 8 (the command-record stride multiply is hoisted out of the spawn loop), then 0 with the source forms below */
+extern BtlPacket* func_002d8330(BtlAction* action);
+extern BtlPacket* func_002bc7e0(s32 flags);
+// FUN_00295160
+void btlActionUpdateStateSummon(BtlAction* action)
+{
+    u16 state;
+    BtlAction* summonAction;
+    BtlPacket* animPacket;
+    u64 animUid;
+    BtlPacket* movePacket;
+    char buffer[0x80];
+    BtlPacket* effectPacket;
+    BtlPacket* spawnPacket;
+    BtlPacket* loadPacket;
+    BtlPacket* packet;
+    BtlPacket* lightPacket;
+    u16 i;
+    BtlPacket* sePacket;
+    u64 actionUID;
+    BtlPacket* modelPacket;
+    u64 parentUID;
+    s32 specific;
+    BtlPacket* lastMove;
+    BtlUnit* summonUnit;
+    BtlPacket* castPacket;
+    BtlPacket* childPacket;
+    BtlPacket* waitPacket;
+    struct BtlFormationState* formation;
+    s32 firstSpawn;
+    BtlPacket* formPacket;
+    u16 summonId;
+    BtlUnit* actionUnit;
+    u16 skillId;
+    u32 seValue;
+    u32 seCount;
+    s32 seId;
+    s32 animTime;
+
+    specific = (s16)action->target.specificId;
+    actionUID = action->uid;
+    btlAction0028a780(action);
+    formation = func_002b8f90(1);
+    skillId = specific & 0xffff;
+    packet = btlEffectCreateSpriteFramePacket(action->unit, skillId);
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+    packet = func_002d8330(action);
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    packet = btlTargetCreateActionPacket(action, 0);
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    animPacket = btlUnitCreateAnimPacket(action->unit, 7, 6, 1.0f, 0);
+    animPacket->actionUID = actionUID;
+    btlPacketRegister(animPacket, BTLPACKET_TYPE_1);
+    packet = btlCameraCreateSetStatePacket(action, 0x11);
+    packet->unk_00 = 4;
+    packet->parentUID = animPacket->uid;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    animUid = animPacket->uid;
+    animTime = func_002835e0(action->unit, 7, 1.0f);
+    FUN_0029ea60(skillId, &seValue, &seCount);
+    packet = btlMainCreateColorLerpPacket(seValue, seCount, 0x10);
+    packet->unk_00 = 4;
+    packet->parentUID = animUid;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    seId = FUN_0029ec00(skillId);
+    FUN_0029ec80(skillId, &seValue, &seCount);
+    packet = btlMainCreateColorWorkPacket(seId, seValue, seCount, 0x10, 0);
+    packet->unk_00 = 4;
+    packet->parentUID = animUid;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    packet = btlMainCreateTintPacket(FUN_0029ec50(skillId), 0x10);
+    packet->unk_00 = 4;
+    packet->parentUID = animUid;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    packet = btlMainCreateUnitTintPacket(action, skillId, 0x10);
+    packet->unk_00 = 4;
+    packet->parentUID = animUid;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    btlFormationFormatName(specific, buffer);
+    effectPacket = btlFormationCreateNamedPacket(formation, buffer, 0);
+    effectPacket->unk_00 = 4;
+    effectPacket->parentUID = 0;
+    effectPacket->preUpdateDelay = animTime + 6;
+    effectPacket->actionUID = actionUID;
+    btlPacketRegister(effectPacket, BTLPACKET_TYPE_1);
+    sePacket = btlSoundCreateSkillSEPacket(skillId, 0);
+    sePacket->unk_00 = 4;
+    sePacket->parentUID = effectPacket->uid;
+    btlPacketRegister(sePacket, BTLPACKET_TYPE_1);
+    actionUnit = action->unit;
+    formPacket = btlFormationCreatePacket(formation, actionUnit, actionUnit, 0, 0);
+    formPacket->unk_00 = 4;
+    formPacket->parentUID = effectPacket->uid;
+    formPacket->preUpdateWait.type = 4;
+    formPacket->preUpdateWait.value = sePacket->uid;
+    btlPacketRegister(formPacket, BTLPACKET_TYPE_3D);
+    packet = btlSoundCreateCueQueuePacket(0);
+    packet->unk_00 = 5;
+    packet->parentUID = formPacket->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    parentUID = effectPacket->uid;
+    waitPacket = btlPacketCreatePostUpdatePacket();
+    waitPacket->unk_00 = 4;
+    waitPacket->parentUID = parentUID;
+    waitPacket->preUpdateDelay = 0x18;
+    waitPacket->actionUID = actionUID;
+    btlPacketRegister(waitPacket, BTLPACKET_TYPE_1);
+    lastMove = func_002bb2f0(gBtl->effectFormations[0x21], action->unit, 0, waitPacket->uid, 0x100);
+    lastMove->unk_00 = 4;
+    lastMove->parentUID = animPacket->uid;
+    lastMove->actionUID = actionUID;
+    btlPacketRegister(lastMove, BTLPACKET_TYPE_1);
+    packet = btlSoundCreateChannelCuePacket(0xa, 2, 5);
+    packet->unk_00 = 4;
+    packet->parentUID = animPacket->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+
+    firstSpawn = 0;
+    for (i = 0; i < 3; i++)
+    {
+        summonId = action->target.unk_3e[i];
+        if (summonId == 0)
+        {
+            break;
+        }
+        summonAction = FUN_00289650(1, summonId, NULL);
+        summonUnit = summonAction->unit;
+        summonUnit->datUnit = datUnitEcAddEnemy(gBtl->startInfo.enmUnits, summonId);
+        btlUnitInitFromCharId(summonUnit, summonId & 0xffff);
+        if (firstSpawn == 0)
+        {
+            spawnPacket = btlFormation002b8f40(0);
+            spawnPacket->unk_00 = 4;
+            spawnPacket->parentUID = parentUID;
+            spawnPacket->actionUID = actionUID;
+            btlPacketRegister(spawnPacket, BTLPACKET_TYPE_0);
+            if (!(gBtlCommandRecords[(s16)specific].flags & 0x40))
+            {
+                packet = func_002bc7e0(8);
+                packet->unk_00 = 4;
+                packet->parentUID = parentUID;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+                packet = btlCameraCreateSetStatePacket(action, 0x26);
+                packet->unk_00 = 4;
+                packet->parentUID = parentUID;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            }
+            firstSpawn = 1;
+        }
+        modelPacket = btlUnitCreateModelPacket(summonUnit, summonId, 0x7e);
+        modelPacket->unk_00 = 4;
+        modelPacket->parentUID = parentUID;
+        modelPacket->actionUID = actionUID;
+        btlPacketRegister(modelPacket, BTLPACKET_TYPE_1);
+        loadPacket = btlUnitCreateResourceLoadPacket(summonUnit, summonId, 0x10);
+        loadPacket->unk_00 = 4;
+        loadPacket->parentUID = modelPacket->uid;
+        btlPacketRegister(loadPacket, BTLPACKET_TYPE_1);
+        lastMove = btlFormationCreatePacket(formation, action->unit, summonAction->unit, 1, 0x100);
+        lastMove->unk_00 = 4;
+        lastMove->parentUID = loadPacket->uid;
+        lastMove->preUpdateWait.type = 4;
+        lastMove->preUpdateWait.value = sePacket->uid;
+        lastMove->actionUID = actionUID;
+        btlPacketRegister(lastMove, BTLPACKET_TYPE_3D);
+        packet = btlSoundCreateCueQueuePacket(1);
+        packet->unk_00 = 5;
+        packet->parentUID = lastMove->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        childPacket = btlUnit00285d30(summonUnit, 0xe0ffffff, 0xc, 0, 3, 1);
+        childPacket->unk_00 = 4;
+        childPacket->parentUID = loadPacket->uid;
+        childPacket->preUpdateWait.type = 0xb;
+        childPacket->preUpdateWait.value = lastMove->uid;
+        childPacket->preUpdateDelay = 1;
+        childPacket->actionUID = actionUID;
+        btlPacketRegister(childPacket, BTLPACKET_TYPE_1);
+        parentUID = loadPacket->uid;
+    }
+    packet = btlTargetCreateTargetPacket(action, 5, 0, 0, 0);
+    packet->unk_00 = 0xb;
+    packet->parentUID = lastMove->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    bpRoot001fdd40();
+    lightPacket = btlCreateTimingPacket(0x10);
+    lightPacket->unk_00 = 4;
+    lightPacket->parentUID = animPacket->uid;
+    lightPacket->unk_47 &= ~0x20;
+    lightPacket->actionUID = actionUID;
+    btlPacketRegister(lightPacket, BTLPACKET_TYPE_1);
+    lightPacket = btlMainCreateFadePacket(0x10, 0);
+    lightPacket->unk_00 = 4;
+    lightPacket->parentUID = animPacket->uid;
+    lightPacket->unk_47 &= ~0x20;
+    lightPacket->actionUID = actionUID;
+    btlPacketRegister(lightPacket, BTLPACKET_TYPE_1);
+    lightPacket = btlMainCreateColorFadePacket(0x10);
+    lightPacket->unk_00 = 4;
+    lightPacket->parentUID = animPacket->uid;
+    lightPacket->unk_47 &= ~0x20;
+    lightPacket->actionUID = actionUID;
+    btlPacketRegister(lightPacket, BTLPACKET_TYPE_1);
+    lightPacket = btlMainCreateColorSetPacket(8);
+    lightPacket->unk_00 = 4;
+    lightPacket->parentUID = lastMove->uid;
+    lightPacket->unk_47 &= ~0x20;
+    lightPacket->actionUID = actionUID;
+    btlPacketRegister(lightPacket, BTLPACKET_TYPE_0);
+    btlFormationSetPlacement(formation);
+    if (FUN_002dc130(action) != 0)
+    {
+        btlActionSetState(action, BTLACTION_STATE_BADDMG);
+        return;
+    }
+    switch (action->target.commandId)
+    {
+    case 1:
+    case 3:
+    case 2:
+        state = BTLACTION_STATE_PACKET;
+        break;
+    default:
+        state = BTLACTION_STATE_PACKET;
+        break;
+    }
+    btlActionSetState(action, state);
+}
+#pragma opt_loop_invariants reset
+
+// FUN_00295a10
+void btlActionInitStateAssist(BtlAction* action)
+{
+    BtlPacket* packet;
+
+    btlAction0028a780(action);
+    btlTargetReset(&action->target);
+    action->target.commandId = 2;
+    action->target.specificId = FUN_002d5bc0();
+    datSetFlag(0x1300, 1);
+    func_002c3770(action, 0);
+    btlAction0028a780(action);
+    packet = btlFormation002b8d60(3, 0xfff);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    packet = btlCameraCreateSetStatePacket(action, 0x25);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    packet = btlTargetCreateTargetPacket(action, 0xb, 0, 0, 2);
+    packet->postUpdateDelay = 100;
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    action->flags |= 2;
+}
+// FUN_00295b20
+void btlActionUpdateStateAssist(BtlAction* action)
+{
+    if (btlPacketCountById(0x506) == 0 && btlPacketCountById(0x800) == 0)
+    {
+        action->flags |= 0x100;
+        btlActionSetState(action, BTLACTION_STATE_READY);
+    }
+}
+
+// FUN_00295b90
+void btlActionInitStateEvent(BtlAction* action)
+{
+    // nothing
+}
+// FUN_00295ba0
+void btlActionUpdateStateEvent(BtlAction* action)
+{
+    if (!action->evtFunc())
+    {
+        btlActionSetState(action, action->stateAfterEvt);
+    }
+}
+
+// FUN_00295bf0
+void btlActionInitStateError(BtlAction* action)
+{
+    (void)action;
+}
+
+// FUN_00295C00
+void btlActionUpdateStateError(BtlAction* action)
+{
+    BtlPacket* packet;
+    BtlPacket* animPacket;
+    u16 animation;
+    u16 formationIndex;
+    u16 cameraState;
+    u16 duration;
+    u16 state;
+    u32 itemCommand;
+    u64 actionUID;
+    f32 speed;
+    btlAction0028a780(action);
+    itemCommand = action->target.commandId == 3;
+    actionUID = action->uid;
+    if (!itemCommand)
+    {
+        packet = btlEffectCreateSpriteFramePacket(action->unit, action->target.specificId);
+        packet->actionUID = actionUID;
+        btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+    }
+    else
+    {
+        packet = btlPacketCreateSpriteStep(action->unit, action->target.unk_38);
+        packet->actionUID = actionUID;
+        btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+    }
+
+    if (action->unit->genus == UNIT_GENUS_PC)
+    {
+        if (!itemCommand)
+        {
+            animation = 0xc;
+            formationIndex = 0x1c;
+        }
+        else
+        {
+            animation = 0x15;
+            formationIndex = 0x38;
+        }
+        cameraState = BTLCAMERA_STATE_SKILLRECITE_P;
+        speed = 1.0f;
+        duration = func_002838d0(action->unit, animation, speed);
+    }
+    else
+    {
+        animation = FUN_002d6370(action->target.specificId) != 0 ? 4 : 7;
+        formationIndex = 0x21;
+        cameraState = BTLCAMERA_STATE_SKILLRECITE_E;
+        speed = 1.0f;
+        duration = func_002835e0(action->unit, animation, speed);
+    }
+
+    animPacket = btlUnitCreateAnimPacket(action->unit, animation, 6, speed, BTLUNIT_ANIM_MODE_ONCE);
+    animPacket->actionUID = actionUID;
+    animPacket->postUpdateDelay = duration + 6;
+    btlPacketRegister(animPacket, BTLPACKET_TYPE_1);
+
+    packet = func_002bb2f0(gBtl->effectFormations[formationIndex], action->unit, 0, animPacket->uid, 0x100);
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+
+    packet = btlCameraCreateSetStatePacket(action, cameraState);
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+
+    packet = btlPacketCreateCastMessage(action->unit, action->messageId);
+    packet->unk_00 = 4;
+    packet->parentUID = animPacket->uid;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+
+    packet = btlTargetCreateActionPacket(action, 0);
+    packet->unk_00 = 4;
+    packet->parentUID = animPacket->uid;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+
+    if (FUN_002dc130(action))
+    {
+        btlActionSetState(action, BTLACTION_STATE_BADDMG);
+        return;
+    }
+    // Retail dispatches active commands separately; both paths now wait for packets.
+    switch (action->target.commandId)
+    {
+    case 1:
+    case 3:
+    case 2:
+        state = BTLACTION_STATE_PACKET;
+        break;
+    default:
+        state = BTLACTION_STATE_PACKET;
+        break;
+    }
+    btlActionSetState(action, state);
+}
+
+// FUN_00295f00
+void btlActionInitStateEndure(BtlAction* action)
+{
+    u16 skillId;
+
+    action->unit->flags3 &= ~BTLUNIT_FLAG3_ENDURE;
+
+    skillId = action->skillId;
+    switch (skillId)
+    {
+        case 0x23b:
+            action->unit->datUnit->flags |= 8;
+            break;
+        case 0x23c:
+            action->unit->datUnit->flags |= 0x400;
+            break;
+    }
+
+    if (action->skillId == 0)
+    {
+        btlActionSetState(action, BTLACTION_STATE_STANDBY);
+    }
+}
+/* W212: template 00297760 suggested restoring actionUID writes after two packet constructors; the honest probe grew 788 to 804 bytes but regressed nd507 to nd548 (window 880), so it was reverted. Residual starts at frame 0x50 versus retail 0x80, confirming broader missing packet-chain structure. */
+// FUN_00295fa0
+void btlActionUpdateStateEndure(BtlAction* action)
+{
+    BtlPacket* packet;
+    BtlPacket* root;
+    BtlPacket* barrier;
+    BtlPacket* animPacket;
+    BtlPacket* messagePacket;
+    BtlUnit* unit;
+    s32 work[7];
+    s32 messageId;
+    u64 messageUID;
+    u64 animUID;
+    s32 count;
+
+    unit = action->unit;
+
+    if (btlPacketCountById(0xff03) != 0)
+    {
+        return;
+    }
+    barrier = btlCreateSetFlagsPacket(0x80000);
+    barrier->actionUID = action->uid;
+    btlPacketRegister(barrier, BTLPACKET_TYPE_0);
+    switch (action->skillId)
+    {
+    case 0x23c:
+        messageId = (s16)(unit->genus == UNIT_GENUS_PC ? 0x42 : 0x43);
+        break;
+    case 0x1b6:
+        messageId = (s16)0xdf;
+        break;
+    default:
+        messageId = (s16)(unit->genus == UNIT_GENUS_PC ? 0x40 : 0x41);
+    }
+    messagePacket = btlPacketCreateCastMessage(action->unit, (s16)messageId);
+    messagePacket->preUpdateDelay = 8;
+    messagePacket->actionUID = action->uid;
+    btlPacketRegister(messagePacket, BTLPACKET_TYPE_2D);
+    messageUID = messagePacket->uid;
+    animPacket = btlUnit00284c90(unit);
+    animPacket->actionUID = action->uid;
+    btlPacketRegister(animPacket, BTLPACKET_TYPE_1);
+    animUID = animPacket->uid;
+    if (action->skillId == 0x1b6)
+    {
+        count = func_00170760((s16)unit->datUnit->id, 0xfc7);
+        if (count > 0)
+        {
+            func_00170860((s16)unit->datUnit->id, 0xfc7, count - 1);
+        }
+    }
+    if (action->skillId == 0x23c)
+    {
+        FUN_002d5dc0(work);
+        work[0] = (datCalcGetMaxHp(unit->datUnit) & 0xffff) -
+                  (FUN_002ffd70(unit->datUnit) & 0xffff);
+        root = FUN_002d7e20(action, action, work, 1, 1);
+        root->unk_00 = 4;
+        root->parentUID = animUID;
+        root->actionUID = action->uid;
+        btlPacketRegister(root, BTLPACKET_TYPE_1);
+        packet = btlPacketCreateHpRatio(unit);
+        packet->unk_00 = 4;
+        packet->parentUID = animUID;
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        packet = func_002bdbd0(unit, unit, -1, 0, 0, 0, 1, work);
+        packet->unk_00 = 4;
+        packet->parentUID = animUID;
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+        packet = btlPacketCreateUnitCounter(unit, 0, 0);
+        packet->unk_00 = 4;
+        packet->parentUID = animUID;
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+        packet = btlFormationCreatePacket(gBtl->effectFormations[0x2f], unit, unit, 1, 0);
+        packet->unk_00 = 4;
+        packet->parentUID = animUID;
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+    }
+    barrier = btlCreateRemoveFlagsPacket(0x80000);
+    barrier->unk_00 = 4;
+    barrier->parentUID = messageUID;
+    barrier->actionUID = action->uid;
+    btlPacketRegister(barrier, BTLPACKET_TYPE_0);
+    btlActionSetState(action, BTLACTION_STATE_STANDBY);
+}
+
+// FUN_00296310
+void btlActionInitStateWait(BtlAction* action)
+{
+    (void)action;
+}
+// FUN_00296320
+void btlActionUpdateStateWait(BtlAction* action)
+{
+    BtlPacket* packet;
+
+    switch (action->target.commandId)
+    {
+        case 7:
+            btlAction0028a780(action);
+            packet = btlUnitCreateLookAtDeactivatePacket(NULL, 3);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            packet = btlCameraCreateSetStatePacket(action, 9);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+            if (action->messageId != 0)
+            {
+                packet = btlPacketCreateCastMessage(action->unit, action->messageId);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            }
+            else
+            {
+                packet = btlPacketCreateSpriteTable(action->unit, action->target.commandId);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            }
+            packet = btlVoice002e2be0(action, 0x1a, 0, 0, 0);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            break;
+        case 8:
+        case 11:
+            break;
+        default:
+            K_Assert("btlAction.c", 0x1bae);
+            break;
+    }
+    btlPacketRegister(btlTargetCreateActionPacket(action, 0), BTLPACKET_TYPE_1);
+    if (FUN_002dc130(action) != 0 && action->target.commandId != 8)
+    {
+        btlActionSetState(action, BTLACTION_STATE_BADDMG);
+    }
+    else
+    {
+        btlActionSetState(action, BTLACTION_STATE_PACKET);
+    }
+}
+
+// FUN_002964f0
+void btlActionInitStateEscapeMes(BtlAction* action)
+{
+    BtlPacket* packet;
+
+    btlAction0028a780(action);
+    packet = btlUnitCreateRotateTowardUnitPacket(action->unit, gBtl->actionList.head->unit, 2);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    packet = btlUnitCreateLookAtUnitPacket(gBtl->actionList.head->unit, action->unit, 0);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    packet = btlUnitCreateLookAtUnitPacket(action->unit, gBtl->actionList.head->unit, 0);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    action->flags |= 0x200;
+    packet = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_ESCAPEMES);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    packet = func_002e3fe0(action->unit->charId);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    if (FUN_002d1a70() == 1)
+    {
+        gBtl->flags &= ~0x4000;
+        bpRoot001ff350();
+    }
+    action->movedAwayFromHome = 0;
+    action->unk_488 = 0;
+    action->escapeTimer = 0xc;
+}
+// FUN_00296660
+void btlActionUpdateStateEscapeMes(BtlAction* action)
+{
+    BtlPacket* packet;
+    if (btlPacketFindFirstByActionUID(action->uid, BTL_UIDMAX) != NULL)
+    {
+        return;
+    }
+    if (action->movedAwayFromHome == 0)
+    {
+        btlPacketRegister(func_002e40d0(), BTLPACKET_TYPE_1);
+        btlPacketRegister(btlVoice002e2be0(action, 1, 0, 0, 0), BTLPACKET_TYPE_1);
+        btlPacketRegister(btlSoundCreateChannelCuePacket(10, 6, 0xb), BTLPACKET_TYPE_1);
+        action->movedAwayFromHome = 1;
+    }
+    if (action->movedAwayFromHome == 1)
+    {
+        if (action->escapeTimer == 0)
+        {
+            FUN_001FF160(action->unit->charId);
+            action->escapeTimer = -1;
+        }
+        else if (action->escapeTimer > 0)
+        {
+            action->escapeTimer -= 1;
+        }
+    }
+    if (action->unk_488 == 0)
+    {
+        if (action->escapeTimer != -1)
+        {
+            return;
+        }
+        if (FUN_001ff2b0() == 0)
+        {
+            return;
+        }
+        FUN_001ff2f0();
+        packet = func_002e41d0();
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        if (FUN_002d1a70() == 1)
+        {
+            gBtl->flags |= 0x4000;
+            FUN_001FF370();
+        }
+        action->unk_488 = 1;
+        return;
+    }
+    if (FUN_001ff2d0() == 0)
+    {
+        btlActionSetState(action, BTLACTION_STATE_ESCAPE);
+    }
+    else
+    {
+        btlPacketRegister(btlVoice002e2be0(action, 3, 0, 0, 0), BTLPACKET_TYPE_1);
+        action->flags |= 0x80;
+        btlActionSetState(action, action->state);
+    }
+}
+
+// FUN_00296880
+void btlActionInitStateEscape(BtlAction* action)
+{
+    (void)action;
+}
+extern BtlPacket* func_002dd1f0(s32 first, s32 second, s32 third);
+extern BtlPacket* func_002bfb50(void);
+extern void btlUnitGetGridSphereCenter(BtlUnit* unit, RwV3d* out);
+extern u32 FUN_0030c2a0(DatUnit* unit);
+/* measured: btlActionUpdateStateEscape nd 0 needs both; without opt_loop_invariants on it is 43 edits, without opt_lifetimes on 97. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+/* Saved-register colours follow the order the declared locals are numbered in (docs/matching-levers.md F.10): `iter`, `count`
+ * and `allDown` are declared in the order retail colours them ($s2, $s1, $s0), `allDown` is set where the party escape
+ * starts (its constant is the one the genus switch compares with), and the last scan's first packet is `packet`
+ * (retail: $s2) with `movePacket` the second ($s6). measured: nd 20 edits -> 0. */
+// FUN_00296890
+void btlActionUpdateStateEscape(BtlAction* action)
+{
+    BtlAction* escapees[12];
+    BtlPacket* fadePacket;
+    s32 noFlee;
+    s32 retreat;
+    BtlPacket* rootPacket;
+    u64 lastUid;
+    BtlPacket* rotPacket;
+    s32 partyEscape;
+    RwV3d target;
+    BtlPacket* movePacket;
+    BtlUnit* unit;
+    RwV3d center;
+    BtlPacket* voicePacket;
+    u16 i;
+    BtlUnit* escapeUnit;
+    RtQuat facing;
+    BtlPacket* packet;
+    BtlAction* iter;
+    u16 count;
+    s32 allDown;
+    RwV3d direction;
+    BtlAction* member;
+
+    btlAction0028a780(action);
+    rootPacket = btlPacketCreateSpriteTable(action->unit, action->target.commandId);
+    rootPacket->actionUID = action->uid;
+    btlPacketRegister(rootPacket, BTLPACKET_TYPE_2D);
+    partyEscape = 0;
+    retreat = 0;
+    noFlee = 0;
+    count = 0;
+    lastUid = 0;
+    unit = action->unit;
+    switch (unit->genus)
+    {
+    case UNIT_GENUS_PC:
+        if (unit->charId == 1)
+        {
+            gBtl->unk_b9e++;
+            allDown = 1;
+            for (iter = gBtl->actionList.tail; iter != NULL; iter = iter->prev)
+            {
+                if ((iter->unk_1a & 1) && iter->unit->genus == UNIT_GENUS_EC && iter->unit->datUnit != NULL &&
+                    datCalcChkBadStatus(iter->unit->datUnit, UNIT_BADSTATUS_DOWN) == 0)
+                {
+                    allDown = 0;
+                    break;
+                }
+            }
+            if (FUN_0030c2a0(action->unit->datUnit) != 0 || allDown != 0 || gBtl->unk_1a == 1)
+            {
+                noFlee = 1;
+            }
+            else
+            {
+                retreat = 1;
+            }
+            for (iter = gBtl->actionList.tail; iter != NULL; iter = iter->prev)
+            {
+                if (iter->unk_1a & 1)
+                {
+                    escapeUnit = iter->unit;
+                    if (escapeUnit->genus == UNIT_GENUS_PC && datCalcIsDead(escapeUnit->datUnit, 0) == 0)
+                    {
+                        if (retreat != 0 && action != iter)
+                        {
+                            iter->flags |= 0x8000;
+                        }
+                        escapees[count] = iter;
+                        count++;
+                    }
+                }
+            }
+            if (gBtl->order.flags & 2)
+            {
+                FUN_0029a750();
+                gBtl->order.flags &= ~2;
+            }
+            partyEscape = 1;
+        }
+        else
+        {
+            escapees[0] = action;
+            count = 1;
+            action->flags |= 0x20;
+            action->unk_1a &= ~8;
+        }
+        break;
+    case UNIT_GENUS_EC:
+        escapees[0] = action;
+        count = 1;
+        action->flags |= 0x20;
+        action->unk_1a &= ~8;
+        break;
+    }
+    if (retreat == 0)
+    {
+        if (partyEscape == 0)
+        {
+            packet = btlCameraCreateSetStatePacket(escapees[0], 9);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+        }
+        else
+        {
+            packet = btlCameraCreateSetStatePacket(action, 7);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+        }
+        if (action->unit->genus == UNIT_GENUS_PC)
+        {
+            packet = func_002dd1f0(0xf, 2, 0);
+            packet->unk_00 = 5;
+            packet->parentUID = rootPacket->uid;
+            packet->preUpdateDelay = 0x20;
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            if (noFlee != 1)
+            {
+                if (action->oldState == BTLACTION_STATE_ESCAPEMES)
+                {
+                    voicePacket = btlVoice002e2be0(action, 2, 0, 0, 0);
+                    voicePacket->actionUID = action->uid;
+                    btlPacketRegister(voicePacket, BTLPACKET_TYPE_1);
+                    packet = btlTargetCreateTargetPacket(action, 3, 0, 0, 0);
+                    packet->unk_00 = 4;
+                    packet->parentUID = voicePacket->uid;
+                    packet->actionUID = action->uid;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                }
+            }
+            else
+            {
+                packet = func_002bfb50();
+                packet->unk_00 = 5;
+                packet->parentUID = rootPacket->uid;
+                packet->preUpdateDelay = 0x16;
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+        }
+        else
+        {
+            packet = btlSoundCreateChannelCuePacket(0xc, 2, 0x16);
+            packet->unk_00 = 5;
+            packet->parentUID = rootPacket->uid;
+            packet->preUpdateDelay = 0x1c;
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet = btlTargetCreateTargetPacket(action, 4, 0, 0, 0);
+            packet->actionUID = action->uid;
+            packet->preUpdateDelay = 0xc;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+        for (i = 0; i < count; i++)
+        {
+            member = escapees[i];
+            btlUnitGetSphereWorldCenter(member->unit, &center);
+            btlUnit0027f7c0(member->unit, NULL, &facing, NULL);
+            RtQuatTransformVectors(&direction, &gBtlAxisNegZ, 1, &facing);
+            if (action->unit->genus == UNIT_GENUS_PC)
+            {
+                direction.x *= 500.0f;
+                direction.y *= 500.0f;
+                direction.z *= 500.0f;
+                target.x = center.x + direction.x;
+                target.y = center.y + direction.y;
+                target.z = center.z + direction.z;
+                movePacket = btlUnitCreateMovePacket(member->unit, &target, 0.5f, 0);
+            }
+            else
+            {
+                if (gBtlEnemyActorRecordTable[member->unit->charId].anim[2].first != 1)
+                {
+                    direction.x *= 129.6f;
+                    direction.y *= 129.6f;
+                    direction.z *= 129.6f;
+                    target.x = center.x + direction.x;
+                    target.y = center.y + direction.y;
+                    target.z = center.z + direction.z;
+                }
+                else
+                {
+                    target = center;
+                }
+                movePacket = btlUnitCreateMovePacket(member->unit, &target, 0.2f, 4);
+            }
+            movePacket->unk_00 = 5;
+            movePacket->parentUID = rootPacket->uid;
+            movePacket->preUpdateDelay = 0x16;
+            movePacket->actionUID = action->uid;
+            btlPacketRegister(movePacket, BTLPACKET_TYPE_1);
+            fadePacket = btlUnit00285d30(member->unit, 0xffffff, 8, 0, 4, 0);
+            fadePacket->unk_00 = 5;
+            fadePacket->parentUID = movePacket->uid;
+            fadePacket->preUpdateDelay = 0xc;
+            fadePacket->actionUID = action->uid;
+            btlPacketRegister(fadePacket, BTLPACKET_TYPE_1);
+            lastUid = fadePacket->uid;
+        }
+        if (noFlee != 0)
+        {
+            packet = btlCreateSetFlagsPacket(0x80);
+            packet->unk_00 = 4;
+            packet->parentUID = lastUid;
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            gBtl->endMode = 3;
+        }
+    }
+    else
+    {
+        packet = btlCameraCreateSetStatePacket(action, 7);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_0);
+        packet = func_002bfb50();
+        packet->unk_00 = 5;
+        packet->parentUID = rootPacket->uid;
+        packet->preUpdateDelay = 0x16;
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        for (i = 0; i < count; i++)
+        {
+            member = escapees[i];
+            btlUnitGetSphereWorldCenter(member->unit, &center);
+            btlUnit0027f7c0(member->unit, NULL, &facing, NULL);
+            RtQuatTransformVectors(&direction, &gBtlAxisNegZ, 1, &facing);
+            direction.x *= 500.0f;
+            direction.y *= 500.0f;
+            direction.z *= 500.0f;
+            target.x = center.x + direction.x;
+            target.y = center.y + direction.y;
+            target.z = center.z + direction.z;
+            movePacket = btlUnitCreateMovePacket(member->unit, &target, 0.5f, 8);
+            movePacket->unk_00 = 5;
+            movePacket->parentUID = rootPacket->uid;
+            movePacket->preUpdateDelay = 0xb;
+            movePacket->actionUID = action->uid;
+            btlPacketRegister(movePacket, BTLPACKET_TYPE_1);
+            fadePacket = btlUnit00285d30(member->unit, 0xffffff, 8, 0, 4, 0);
+            fadePacket->unk_00 = 5;
+            fadePacket->parentUID = movePacket->uid;
+            fadePacket->preUpdateDelay = 0xc;
+            fadePacket->actionUID = action->uid;
+            btlPacketRegister(fadePacket, BTLPACKET_TYPE_1);
+        }
+        packet = func_002bfae0();
+        packet->unk_00 = 4;
+        packet->parentUID = rootPacket->uid;
+        packet->preUpdateDelay = 0xc;
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        packet = btlPacketCreateCastMessage(action->unit, 0xd8);
+        packet->unk_00 = 4;
+        packet->parentUID = rootPacket->uid;
+        packet->preUpdateDelay = 4;
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+        packet = btlTargetCreateTargetPacket(action, 2, 0, 0, 2);
+        packet->unk_00 = 4;
+        packet->parentUID = rootPacket->uid;
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        for (i = 0; i < count; i++)
+        {
+            member = escapees[i];
+            btlUnitGetGridSphereCenter(member->unit, &center);
+            btlUnit0027f7c0(member->unit, NULL, &facing, NULL);
+            RtQuatTransformVectors(&direction, &gBtlAxisNegZ, 1, &facing);
+            direction.x *= 250.0f;
+            direction.y *= 250.0f;
+            direction.z *= 250.0f;
+            target.x = center.x + direction.x;
+            target.y = center.y + direction.y;
+            target.z = center.z + direction.z;
+            packet = btlUnitCreateMovePacket(member->unit, &target, 1.0f, 9);
+            packet->unk_00 = 4;
+            packet->parentUID = rootPacket->uid;
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            movePacket = btlUnitCreateMovePacket(member->unit, &target, 0.5f, 0x18);
+            movePacket->unk_00 = 4;
+            movePacket->parentUID = packet->uid;
+            movePacket->actionUID = action->uid;
+            btlPacketRegister(movePacket, BTLPACKET_TYPE_1);
+            rotPacket = btlUnitCreateRotatePacket(member->unit, NULL, 0x20);
+            rotPacket->unk_00 = 4;
+            rotPacket->parentUID = movePacket->uid;
+            rotPacket->actionUID = action->uid;
+            btlPacketRegister(rotPacket, BTLPACKET_TYPE_1);
+            fadePacket = btlUnit00285d30(member->unit, 0xffffffff, 4, 0, 4, 0);
+            fadePacket->unk_00 = 4;
+            fadePacket->parentUID = rootPacket->uid;
+            fadePacket->preUpdateDelay = 0xc;
+            fadePacket->actionUID = action->uid;
+            btlPacketRegister(fadePacket, BTLPACKET_TYPE_1);
+        }
+    }
+    packet = btlTargetCreateActionPacket(action, 0);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    btlActionSetState(action, BTLACTION_STATE_PACKET);
+}
+#pragma pop
+// FUN_00297480
+void btlActionInitStatePersona(BtlAction* action)
+{
+    BtlPacket* packet;
+    BtlPacket* root;
+    struct BtlFormationState* table;
+
+    btlAction0028a780(action);
+    packet = btlPacketCreateSpriteTable(action->unit, action->target.commandId);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+    packet = btlCameraCreateSetStatePacket(action, BTLCAMERA_STATE_PERSONA);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    if (action->unit->genus == UNIT_GENUS_PC)
+    {
+        packet = btlUnit002843e0(action->unit, 6);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    }
+    else
+    {
+        packet = btlUnitCreateAnimPacket(action->unit, 0x17, 0, 1.0f, BTLUNIT_ANIM_MODE_ONCE);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    }
+    packet = btlVoice002e2be0(action, 0x19, 0, 0, 0);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    if (action->unit->genus == UNIT_GENUS_PC)
+    {
+        u32 personaId;
+
+        FUN_00175130(action->target.unk_3c);
+        personaId = action->target.unk_3c;
+        btlUnitInitPersona(action->unit, personaId);
+    }
+    table = FUN_002fcf50(action);
+    if (table == 0)
+    {
+        table = gBtl->effectFormations[0x20];
+    }
+    root = btlFormationCreatePacket(table, action->unit, action->unit, 0, 0);
+    root->preUpdateDelay = 0xf;
+    root->actionUID = action->uid;
+    btlPacketRegister(root, BTLPACKET_TYPE_3D);
+    packet = btlSoundCreateChannelCuePacket(10, 2, 4);
+    packet->unk_00 = 5;
+    packet->parentUID = root->uid;
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    if (action->unit->genus == UNIT_GENUS_PC)
+    {
+        packet = FUN_002bddd0();
+        packet->unk_00 = 4;
+        packet->parentUID = root->uid;
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+    }
+    gBtl->flags |= 0x400000;
+    gBtl->unk_18 |= 4;
+}
+
+// FUN_002976d0
+void btlActionUpdateStatePersona(BtlAction* action)
+{
+    if (btlPacketFindFirstByActionUID(action->uid, BTL_UIDMAX) == NULL)
+    {
+        if (action->unit->genus == UNIT_GENUS_PC)
+        {
+            action->flags &= ~0x400;
+        }
+
+        btlActionSetState(action, action->state);
+    }
+}
+// FUN_00297750
+void btlActionInitStateBadDamage(BtlAction* action)
+{
+    (void)action;
+}
+
+
+// FUN_00297760
+void btlActionUpdateStateBadDamage(BtlAction* action)
+{
+    BtlPacket* root;
+    BtlPacket* packet;
+    BtlUnit* unit;
+    BtlTargetResult work;
+    s32 damage;
+    u32 badStatus;
+    s64 actionUID;
+    u16 state;
+
+    if (btlPacketCountById(0x700))
+    {
+        return;
+    }
+    if (btlPacketCountById(0x506))
+    {
+        return;
+    }
+    if (btlPacketCountById(0x507))
+    {
+        return;
+    }
+    if (btlPacketCountById(0x301))
+    {
+        return;
+    }
+
+    unit = action->unit;
+    badStatus = datCalcGetBadStatus(unit->datUnit);
+    actionUID = action->uid;
+    switch (badStatus & 0xfffff)
+    {
+    case 0x80:
+        FUN_002d5dc0(&work);
+        damage = FUN_002dc670(action);
+        work.hpDelta = damage;
+        if (damage < 0)
+        {
+            root = FUN_002d7e20(action, action, &work, 1, 1);
+            btlPacketRegister(root, BTLPACKET_TYPE_1);
+            packet = btlPacketCreateHpRatio(unit);
+            packet->unk_00 = 4;
+            packet->parentUID = root->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet = func_002bdbd0(unit, unit, -1, 0, 0, 0, 1, &work);
+            packet->unk_00 = 4;
+            packet->parentUID = root->uid;
+            packet->unk_47 &= ~0x20;
+            btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            packet = btlPacketCreateUnitCounter(unit, 0, 0);
+            packet->unk_00 = 4;
+            packet->parentUID = root->uid;
+            packet->unk_47 &= ~0x20;
+            btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            packet = btlUnitCreateAnimPacket(action->unit, BTLUNIT_ANIM_RESNULLIFIED, 0, 1.0f, BTLUNIT_ANIM_MODE_ONCE);
+            packet->unk_00 = 4;
+            packet->parentUID = root->uid;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            packet = btlSoundCreateChannelCuePacket(10, 6, 0xc);
+            packet->unk_00 = 4;
+            packet->parentUID = root->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+        switch (action->target.commandId)
+        {
+        case 1:
+        case 3:
+        case 2:
+            state = BTLACTION_STATE_PACKET;
+            break;
+        default:
+            state = BTLACTION_STATE_PACKET;
+            break;
+        }
+        btlActionSetState(action, state);
+        break;
+    default:
+        switch (action->target.commandId)
+        {
+        case 1:
+        case 3:
+        case 2:
+            state = BTLACTION_STATE_PACKET;
+            break;
+        default:
+            state = BTLACTION_STATE_PACKET;
+            break;
+        }
+        btlActionSetState(action, state);
+        break;
+    }
+}
+/* W373 pragma sweep nd/obj: base 1683/3052; singles LI=1672/3052 CS=2244/3188(over) LT=1677/3052 PR=1683/3052 SR=1683/3052 DA=1683/3052. */
+/* Pair nd/obj: LI+CS=2224/3188(over) LI+LT=1674/3052 LI+PR=2320/3124(over) LI+SR=1672/3052 LI+DA=1673/3052 CS+LT=2248/3188(over) CS+PR=2244/3188(over) CS+SR=2244/3188(over) CS+DA=2244/3188(over) LT+PR=1677/3052 LT+SR=1677/3052 LT+DA=1677/3052 PR+SR=1683/3052 PR+DA=1683/3052 SR+DA=1683/3052; retain LI on. */
+// FUN_00297a50
+u32 FUN_00297a50(void* data)
+{
+    BtlAction* action = data;
+    return action->unk_48c;
+}
+
+/* W373 pragma sweep nd/obj: base 1024/1492; singles LI=907/1488 CS=1073/1532 LT=1024/1492 PR=1024/1492 SR=1024/1492 DA=1024/1492; retain LI on. */
+#pragma opt_loop_invariants on
+extern BtlPacket* func_002e38a0(u16 charId);
+#pragma opt_lifetimes on /* measured: FUN_00297a60 edits 95 -> 16 with opt_lifetimes on (then 0 with the helper and declaration order below) */
+// FUN_00297a60
+void btlActionInitStateRoundUpMes(BtlAction* action)
+{
+    const BtlEnemyActorRecord* enemyRecords;
+    BtlPacket* formPacket;
+    BtlPacket* unitPacket;
+    BtlUnit* unit;
+    BtlAction* party;
+    u16 speedIndex;
+    BtlPacket* packet;
+    u16 unitId;
+    BtlPacket* movePacket;
+    u16 i;
+    u8 genus;
+    RwV3d targetPos;
+    u16 allowMove;
+    BtlPacket* rotatePacket;
+    BtlPacket* lookPacket;
+    BtlPacket* lookOffPacket;
+    BtlUnit* moveUnit;
+    BtlAction* lead;
+    RwV3d targetRot;
+    BtlAction* iter;
+    BtlPacket* voicePacket;
+
+    lead = NULL;
+    if (action->unit->genus == UNIT_GENUS_PC)
+    {
+        party = action;
+    }
+    else
+    {
+        party = action->target.targetedActions[0];
+    }
+    if (party != NULL)
+    {
+        i = 0;
+        while (i < gBtl->roundUpCount)
+        {
+            if (gBtl->roundUpActions[i] == party)
+            {
+                lead = party;
+                break;
+            }
+            i++;
+        }
+    }
+    if (lead == NULL)
+    {
+        i = datCalcRand(gBtl->roundUpCount);
+        lead = gBtl->roundUpActions[i];
+    }
+
+    voicePacket = func_002e38a0(lead->unit->charId);
+    voicePacket->actionUID = action->uid;
+    btlPacketRegister(voicePacket, BTLPACKET_TYPE_1);
+
+    if (gBtl->actionList.head != NULL)
+    {
+        lookPacket = btlUnitCreateLookAtUnitPacket(NULL, gBtl->actionList.head->unit, BTLUNIT_LOOKAT_FLAG_ALLPLAYER);
+        lookPacket->actionUID = action->uid;
+        btlPacketRegister(lookPacket, BTLPACKET_TYPE_1);
+        lookOffPacket = btlUnitCreateLookAtDeactivatePacket(gBtl->actionList.head->unit, 0);
+        lookOffPacket->actionUID = action->uid;
+        btlPacketRegister(lookOffPacket, BTLPACKET_TYPE_1);
+    }
+
+    if (btlActionFormationChangePending(action))
+    {
+        formPacket = btlFormation002b8f40(1);
+        formPacket->actionUID = action->uid;
+        btlPacketRegister(formPacket, BTLPACKET_TYPE_0);
+        for (unit = gBtl->unitLists[UNIT_GENUS_PC].head; unit != NULL; unit = unit->next)
+        {
+            if (!datCalcChkBadStatus(unit->datUnit, UNIT_BADSTATUS_DOWN | UNIT_BADSTATUS_DEAD) && !datCalcIsDead(unit->datUnit, 0))
+            {
+                movePacket = btlUnitCreateMovePacket(unit, NULL, gUnk_007cadd0, 0x18);
+                movePacket->unk_00 = 4;
+                movePacket->parentUID = formPacket->uid;
+                movePacket->actionUID = action->uid;
+                btlPacketRegister(movePacket, BTLPACKET_TYPE_1);
+            }
+        }
+    }
+    else
+    {
+        formPacket = btlFormation002b8d60(2, 0xfff);
+        formPacket->actionUID = action->uid;
+        btlPacketRegister(formPacket, BTLPACKET_TYPE_0);
+        if ((gBtl->flags & 0x400000) && (gBtl->unk_18 & 2))
+        {
+            packet = btlFormation002b8d60(1, 0xfff);
+            packet->actionUID = action->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_0);
+        }
+        else
+        {
+            btlUnit0027f7c0(action->unit, &targetPos, NULL, &targetRot);
+            if (btlTargetVectorDistance(&action->unit->pos, &targetPos) > 75.0f &&
+                !datCalcChkBadStatus(action->unit->datUnit, UNIT_BADSTATUS_DOWN | UNIT_BADSTATUS_DEAD))
+            {
+                speedIndex = 2;
+                allowMove = !(gBtlSkillTable[(u32)action->target.specificId].flags & 2);
+                moveUnit = action->unit;
+                unitId = moveUnit->datUnit->id;
+                genus = moveUnit->genus;
+                switch (genus)
+                {
+                case UNIT_GENUS_PC:
+                    break;
+                case UNIT_GENUS_EC:
+                    enemyRecords = gBtlEnemyActorRecordTable;
+                    speedIndex = enemyRecords[unitId].anim[2 + allowMove].second;
+                    break;
+                }
+                movePacket = btlUnitCreateMovePacket(moveUnit, &targetPos, D_00693300[speedIndex], 0);
+                movePacket->actionUID = action->uid;
+                btlPacketRegister(movePacket, BTLPACKET_TYPE_1);
+                rotatePacket = btlUnitCreateRotatePacket(action->unit, &targetRot, 0);
+                rotatePacket->unk_00 = 4;
+                rotatePacket->parentUID = movePacket->uid;
+                rotatePacket->actionUID = action->uid;
+                btlPacketRegister(rotatePacket, BTLPACKET_TYPE_1);
+            }
+        }
+    }
+
+    if ((gBtl->flags & 0x400000) && (gBtl->unk_18 & 2))
+    {
+        for (iter = gBtl->actionList.tail; iter != NULL; iter = iter->prev)
+        {
+            if ((iter->unk_1a & 1) && !datCalcIsDead(iter->unit->datUnit, 0))
+            {
+                unitPacket = btlUnit002843e0(iter->unit, 0);
+                unitPacket->actionUID = action->uid;
+                btlPacketRegister(unitPacket, BTLPACKET_TYPE_1);
+            }
+        }
+    }
+
+    packet = btlMainCreateColorSetPacket(0);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+    packet = btlCameraCreateSetStatePacket(action, 6);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_0);
+
+    gBtl->flags &= ~0x400000;
+    gBtl->unk_18 = 0;
+    if (FUN_002d1a70() == 1)
+    {
+        gBtl->flags &= ~0x4000;
+        bpRoot001ff350();
+    }
+    action->roundUpLead = lead;
+    action->unk_488 = 0;
+    action->unk_48c = 0;
+    action->roundUpTimer = 0x12;
+}
+#pragma opt_lifetimes reset
+#pragma opt_loop_invariants reset
+/* measured: FUN_00298060 nd 65 -> 0 with loop invariants enabled for the party scan. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00298060
+void btlActionUpdateStateRoundUpMes(BtlAction* action)
+{
+    BtlPacket* packet;
+    BtlPacket* wait;
+    RwV3d origin;
+    u16 partyIds[3];
+    RwMatrix matrix;
+
+    if (action->unk_488 == 0) {
+        u16 i;
+        if (btlPacketCountById(0xc03) != 0) {
+            return;
+        }
+        for (i = 0; i < gBtl->roundUpCount; ++i) {
+            BtlAction** member = &gBtl->roundUpActions[i];
+            partyIds[i] = (*member)->unit->charId;
+        }
+        for (; i < 3u; ++i) {
+            partyIds[i] = 0;
+        }
+        btlPacketRegister(func_002e3b50(partyIds[0], partyIds[1], partyIds[2]), BTLPACKET_TYPE_1);
+        packet = func_002e3990();
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        btlPacketRegister(btlVoice002e2be0(action->roundUpLead, 4, 0, 0, 0), BTLPACKET_TYPE_1);
+        btlPacketRegister(btlSoundCreateChannelCuePacket(10, 2, 0x12), BTLPACKET_TYPE_1);
+        wait = btlPacketCreateCallbackPacket(FUN_00297a50, action);
+        btlPacketRegister(wait, BTLPACKET_TYPE_1);
+        matrix.right.x = 0.999967992f;
+        matrix.right.y = 1.9141371e-05f;
+        matrix.right.z = 0.00800270587f;
+        matrix.up.x = -0.000380767859f;
+        matrix.up.y = 0.998978376f;
+        matrix.up.z = 0.0451889448f;
+        matrix.at.x = -0.00799366459f;
+        matrix.at.y = -0.0451905467f;
+        matrix.at.z = 0.998946428f;
+        matrix.pos.x = 0.0f;
+        matrix.pos.y = 0.0f;
+        matrix.pos.z = 0.0f;
+        matrix.flags = 3;
+        origin.x = 202.570007f;
+        origin.y = 469.880005f;
+        origin.z = -832.570007f;
+        matrix.pos = origin;
+        func_002b9600(&matrix);
+        btlPacketRegister(func_002bb2f0(gBtl->effectFormations[59], action->unit, 0, wait->uid, 0xc000), BTLPACKET_TYPE_3D);
+        action->unk_488 = 1;
+    }
+    if (action->unk_488 == 1) {
+        s16 timer = action->roundUpTimer;
+        if (timer == 0) {
+            FUN_001FEF90(action->roundUpLead->unit->charId);
+            action->roundUpTimer = -1;
+        } else if (timer > 0) {
+            action->roundUpTimer = timer - 1;
+        }
+    }
+    if (btlPacketFindFirstByActionUID(action->uid, BTL_UIDMAX) == NULL) {
+        if (action->unk_48c == 0) {
+            if (bpRoot001ff100() != 0) {
+                s32 special;
+                if (bpRoot001ff120() == 0) {
+                    packet = btlTargetCreateActionPacket(action, 2);
+                    packet->actionUID = action->uid;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                    gBtl->actionList.head->roundUpTarget = action->roundUpLead;
+                    gBtl->actionList.head->unk_16 = BTLACTION_STATE_ROUNDUP;
+                    FUN_0029a380(gBtl->actionList.head);
+                    special = 0;
+                } else {
+                    btlPacketRegister(btlVoice002e2be0(action->roundUpLead, 6, 0, 0, 0), BTLPACKET_TYPE_1);
+                    packet = func_002e3d10();
+                    packet->unk_00 = BTLPACKET_WAIT_ID_ABSENT;
+                    packet->waitPacketId = 0xc06;
+                    packet->actionUID = action->uid;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                    special = 1;
+                }
+                bpRoot001ff140();
+                {
+                    BtlPacket* stopVoice = func_002e3a90();
+                    if (special != 0) {
+                        stopVoice->actionUID = action->uid;
+                    }
+                    btlPacketRegister(stopVoice, BTLPACKET_TYPE_1);
+                }
+                packet = btlUnitCreateLookAtDeactivatePacket(NULL, 1);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                action->flags &= ~8;
+                if (FUN_002d1a70() == 1) {
+                    gBtl->flags |= 0x4000;
+                    FUN_001FF370();
+                }
+                action->unk_48c = 1;
+            }
+        } else {
+            btlActionSetState(action, BTLACTION_STATE_PACKET);
+        }
+    }
+}
+#pragma pop
+
+// FUN_002984e0
+void btlActionInitStateRoundUp(BtlAction* action)
+{
+    u16 i;
+
+    btlTargetReset(&action->target);
+    action->target.commandId = 2;
+    action->target.specificId = gBtl->roundUpCount + 0x13f;
+    func_002bff60(action, &action->selection, action->target.specificId, 0);
+    i = 0;
+    while (i < action->selection.count)
+    {
+        BtlAction** slot = &action->selection.entries[i];
+        action->target.targetedActions[i] = *slot;
+        i++;
+    }
+    action->target.targetedCount = action->selection.count;
+    func_002d6620(action);
+    {
+        u32 allInactive = 1;
+        u16 j = 0;
+        int count = action->target.targetedCount;
+
+        while (j < count)
+        {
+            BtlAction** slot = &action->target.targetedActions[j];
+            BtlAction* target = *slot;
+            if (target->unk_d0 != 0)
+            {
+                allInactive = 0;
+                break;
+            }
+            j++;
+        }
+        if (allInactive != 0)
+        {
+            action->target.specificId = gBtl->roundUpCount + 0x14b;
+            action->unk_498 = 1;
+            return;
+        }
+        action->unk_498 = 0;
+    }
+}
+/* Round-up (all-out attack) state: camera/voice/area packet chain, per-target loops, final wait packet. The result entry is read in
+ * place (`&targetAction->results[k]`, no `result` pointer local: that fixes the spill slots), and btlFormationFormatName takes a u16 (its
+ * retail callers pass the command id that the earlier u16 argument already masked in place, so the call re-uses `$s3`). */
+#pragma push
+#pragma opt_loop_invariants on /* measured: FUN_00298610 edits 182 -> 108 (then 8 with the source forms below) */
+extern BtlPacket* func_002bc950(BtlUnit* first, BtlUnit* second, BtlUnit* third);
+extern s32 func_002b9640(u8* resultCount);
+// FUN_00298610
+void btlActionUpdateStateRoundUp(BtlAction* action)
+{
+    BtlTargetResult statusResult;
+    u32 seValue;
+    u16 hitDelay;
+    BtlPacket* effectPacket;
+    u64 actionUID;
+    BtlPacket* formPacket;
+    BtlPacket* voicePacket;
+    BtlAction* iter;
+    u64 parentUID;
+    BtlPacket* lightPacket;
+    BtlUnit* roundUpUnits[3];
+    BtlPacket* linkPacket;
+    char buffer[0x80];
+    BtlAction* leader;
+    u16 skillId;
+    s32 resultFlags;
+    u16 skillIndex;
+    BtlAction* resultAction;
+    BtlPacket* movePacket;
+    struct BtlFormationState* formation;
+    BtlPacket* waitFormPacket;
+    s32 effectId;
+    s16 specific;
+    BtlPacket* packet;
+    u32 seCount;
+    BtlPacket* animPacket;
+    u16 i;
+    BtlPacket* waitPacket;
+    BtlPacket* childPacket;
+    u16 k;
+    BtlPacket* hitPacket;
+    u16 delay;
+    BtlAction* targetAction;
+    u16 j;
+
+    actionUID = action->uid;
+    formation = func_002b8f90(1);
+    for (iter = gBtl->actionList.tail; iter != NULL; iter = iter->prev)
+    {
+        if (iter->unk_28 != 0)
+        {
+            packet = btlTargetCreateActionPacket(iter, 2);
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+    }
+    specific = action->target.specificId;
+    leader = action->target.targetedActions[0];
+    i = 0;
+    while (i < gBtl->roundUpCount)
+    {
+        roundUpUnits[i] = gBtl->roundUpActions[i]->unit;
+        i++;
+    }
+    while (i < 3U)
+    {
+        roundUpUnits[i] = NULL;
+        i++;
+    }
+    packet = func_002bc950(roundUpUnits[0], roundUpUnits[1], roundUpUnits[2]);
+    packet->actionUID = action->uid;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    waitPacket = func_002e3c80();
+    waitPacket->unk_00 = 0xa;
+    waitPacket->waitPacketId = 0xc06;
+    waitPacket->preUpdateWait.type = 0xa;
+    waitPacket->preUpdateWait.packetId = 0xc05;
+    waitPacket->actionUID = actionUID;
+    btlPacketRegister(waitPacket, BTLPACKET_TYPE_1);
+    voicePacket = btlVoice002e2be0(action->roundUpTarget, 5, 0, 0, 0);
+    voicePacket->unk_00 = 5;
+    voicePacket->parentUID = waitPacket->uid;
+    voicePacket->actionUID = action->uid;
+    btlPacketRegister(voicePacket, BTLPACKET_TYPE_1);
+    linkPacket = btlSoundCreateStreamPacket(3, "BOKO.ADX");
+    linkPacket->unk_00 = 5;
+    linkPacket->parentUID = waitPacket->uid;
+    linkPacket->actionUID = actionUID;
+    btlPacketRegister(linkPacket, BTLPACKET_TYPE_1);
+    parentUID = waitPacket->uid;
+    skillId = specific;
+    FUN_0029ea60(skillId, &seValue, &seCount);
+    packet = btlMainCreateColorLerpPacket(seValue, seCount, 0x10);
+    packet->unk_00 = 4;
+    packet->parentUID = parentUID;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    effectId = FUN_0029ec00(skillId);
+    FUN_0029ec80(skillId, &seValue, &seCount);
+    packet = btlMainCreateColorWorkPacket(effectId, seValue, seCount, 0x10, (gBtlCommandRecords[specific].flags & 2) ? 1 : 0);
+    packet->unk_00 = 4;
+    packet->parentUID = parentUID;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    packet = btlMainCreateTintPacket(FUN_0029ec50(specific), 0x10);
+    packet->unk_00 = 4;
+    packet->parentUID = parentUID;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    packet = btlMainCreateUnitTintPacket(action, specific, 0x10);
+    packet->unk_00 = 4;
+    packet->parentUID = parentUID;
+    packet->actionUID = actionUID;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+    btlFormationFormatName(specific, buffer);
+    effectPacket = btlFormationCreateNamedPacket(formation, buffer, 0);
+    effectPacket->unk_00 = 4;
+    effectPacket->parentUID = parentUID;
+    effectPacket->actionUID = actionUID;
+    btlPacketRegister(effectPacket, BTLPACKET_TYPE_1);
+    formPacket = btlFormationCreatePacket(formation, action->unit, leader->unit, 0, 0);
+    formPacket->unk_00 = 4;
+    formPacket->parentUID = effectPacket->uid;
+    formPacket->actionUID = actionUID;
+    btlPacketRegister(formPacket, BTLPACKET_TYPE_3D);
+    packet = btlSoundCreateChannelCuePacket(0xc, 2, action->unk_498 != 0 ? 0x13 : 0x14);
+    packet->unk_00 = 5;
+    packet->parentUID = formPacket->uid;
+    packet->preUpdateDelay = 0xf;
+    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+
+    delay = 0;
+    hitDelay = FUN_002d4cc0(skillId);
+    for (j = 0; j < action->target.targetedCount; j++)
+    {
+        targetAction = action->target.targetedActions[j];
+        resultFlags = func_002b9640(&targetAction->resultCount);
+        if (targetAction->unk_d4 != 0)
+        {
+            resultAction = action;
+        }
+        else
+        {
+            resultAction = targetAction;
+        }
+        packet = btlPacketCreateHpRatio(resultAction->unit);
+        packet->actionUID = actionUID;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        movePacket = btlFormationCreatePacket(formation, action->unit, resultAction->unit, 1, resultFlags | 0x1000);
+        movePacket->unk_00 = 4;
+        movePacket->parentUID = effectPacket->uid;
+        movePacket->preUpdateDelay = delay;
+        movePacket->actionUID = actionUID;
+        btlPacketRegister(movePacket, BTLPACKET_TYPE_3D);
+        packet = btlSoundCreateChannelCuePacket(0xa, 0, 4);
+        packet->unk_00 = 0xb;
+        packet->parentUID = movePacket->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        if (targetAction->unk_d4 != 0)
+        {
+            packet = btlFormationCreatePacket(gBtl->effectFormations[0x1a], action->unit, targetAction->unit, 1, 0);
+            packet->unk_00 = 0xb;
+            packet->parentUID = movePacket->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+        if (targetAction->unk_cc == 0x400)
+        {
+            packet = btlFormationCreatePacket(gBtl->effectFormations[0x1b], action->unit, resultAction->unit, 1, 0);
+            packet->unk_00 = 0xb;
+            packet->parentUID = movePacket->uid;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        }
+        for (k = 0; k < targetAction->resultCount; k++)
+        {
+            animPacket = btlUnitCreateAnimPacket(resultAction->unit, targetAction->results[k].callbackResult, 0, 1.0f, 0);
+            animPacket->unk_00 = 0xb;
+            animPacket->parentUID = movePacket->uid;
+            animPacket->actionUID = actionUID;
+            btlPacketRegister(animPacket, BTLPACKET_TYPE_1);
+            packet = btlUnitCreateRotateTowardUnitPacket(targetAction->unit, action->unit, 2);
+            packet->unk_00 = 5;
+            packet->parentUID = animPacket->uid;
+            packet->unk_47 &= ~0x20;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            hitPacket = func_002d7e20(action, resultAction, &targetAction->results[k], targetAction->unk_cc, targetAction->unk_ce);
+            hitPacket->unk_00 = 5;
+            hitPacket->parentUID = animPacket->uid;
+            hitPacket->actionUID = actionUID;
+            btlPacketRegister(hitPacket, BTLPACKET_TYPE_1);
+            packet = btlTargetCreateRecordPacket(targetAction);
+            packet->unk_00 = 5;
+            packet->parentUID = animPacket->uid;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            if (j == action->target.targetedCount - 1 && k == targetAction->resultCount - 1)
+            {
+                packet = btlTargetCreateRecordPacket(action);
+                packet->unk_00 = 5;
+                packet->parentUID = animPacket->uid;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+            if (k == 0 && targetAction->results[k].hpDelta != 0)
+            {
+                packet = btlPacketCreateUnitCounter(resultAction->unit, 0, 0);
+                packet->unk_00 = 5;
+                packet->parentUID = animPacket->uid;
+                packet->unk_47 &= ~0x20;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+            }
+            if (targetAction->results[k].flags & 1)
+            {
+                FUN_002d5dc0(&statusResult);
+                statusResult.otherStatusFlags = 0x100000;
+                packet = func_002d7e20(targetAction, targetAction, &statusResult, 1, 1);
+                packet->unk_00 = 4;
+                packet->parentUID = parentUID;
+                packet->actionUID = actionUID;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                if (targetAction->results[k].flags & 2)
+                {
+                    packet = btlUnitCreateAnimPacket(targetAction->unit, 0xa, 0, 1.0f, 0);
+                    packet->unk_00 = 4;
+                    packet->parentUID = animPacket->uid;
+                    packet->actionUID = actionUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                    packet = btlUnit00284c90(targetAction->unit);
+                    packet->unk_00 = 4;
+                    packet->parentUID = animPacket->uid;
+                    packet->actionUID = actionUID;
+                    btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                }
+            }
+            packet = func_002bdbd0(action->unit, resultAction->unit, specific, targetAction->unk_cc, targetAction->unk_ce, k, targetAction->resultCount, &targetAction->results[k]);
+            packet->unk_00 = 5;
+            packet->parentUID = animPacket->uid;
+            packet->unk_47 &= ~0x20;
+            packet->actionUID = actionUID;
+            btlPacketRegister(packet, BTLPACKET_TYPE_2D);
+        }
+        delay += hitDelay;
+    }
+    lightPacket = btlCreateTimingPacket(0x10);
+    lightPacket->unk_00 = 4;
+    lightPacket->parentUID = animPacket->uid;
+    lightPacket->unk_47 &= ~0x20;
+    lightPacket->actionUID = actionUID;
+    btlPacketRegister(lightPacket, BTLPACKET_TYPE_1);
+    lightPacket = btlMainCreateFadePacket(0x10, 0);
+    lightPacket->unk_00 = 4;
+    lightPacket->parentUID = animPacket->uid;
+    lightPacket->unk_47 &= ~0x20;
+    lightPacket->actionUID = actionUID;
+    btlPacketRegister(lightPacket, BTLPACKET_TYPE_1);
+    lightPacket = btlMainCreateColorFadePacket(0x10);
+    lightPacket->unk_00 = 4;
+    lightPacket->parentUID = animPacket->uid;
+    lightPacket->unk_47 &= ~0x20;
+    lightPacket->actionUID = actionUID;
+    btlPacketRegister(lightPacket, BTLPACKET_TYPE_1);
+    lightPacket = btlMainCreateColorSetPacket(8);
+    lightPacket->unk_00 = 4;
+    lightPacket->parentUID = movePacket->uid;
+    lightPacket->unk_47 &= ~0x20;
+    lightPacket->actionUID = actionUID;
+    btlPacketRegister(lightPacket, BTLPACKET_TYPE_0);
+    waitFormPacket = func_002bc950(NULL, NULL, NULL);
+    waitFormPacket->unk_00 = 4;
+    waitFormPacket->parentUID = movePacket->uid;
+    waitFormPacket->preUpdateWait.type = 4;
+    waitFormPacket->preUpdateWait.value = formPacket->uid;
+    waitFormPacket->actionUID = actionUID;
+    btlPacketRegister(waitFormPacket, BTLPACKET_TYPE_1);
+    btlFormationSetPlacement(formation);
+    btlActionSetState(action, BTLACTION_STATE_PACKET);
+}
+#pragma pop
+#pragma opt_lifetimes reset
+#pragma opt_common_subs reset
+
+// FUN_002990f0
+void btlActionInitStatePacket(BtlAction* action)
+{
+    (void)action;
+}
+// FUN_00299100
+void btlActionUpdateStatePacket(BtlAction* action)
+{
+    if (btlPacketFindFirstByActionUID(action->uid, BTL_UIDMAX) == NULL)
+    {
+        btlActionSetState(action, BTLACTION_STATE_END);
+    }
+}
+
+// FUN_00299170
+void btlActionInitStateEnd(BtlAction* action)
+{
+    if (action->flags & 0x4000)
+    {
+        gBtl->flags |= 0x400000;
+        gBtl->unk_18 |= 6;
+        action->flags &= ~0x4000;
+    }
+    action->flags &= ~0x100;
+
+    if (action->flags & 0x200)
+    {
+        gBtl->flags |= 0x400000;
+        gBtl->unk_18 |= 0x20;
+        action->flags &= ~0x200;
+    }
+
+    if (func_002e4330(action) != 0)
+    {
+        action->evtFunc = func_002e43a0;
+        action->stateAfterEvt = BTLACTION_STATE_END;
+        btlActionSetState(action, BTLACTION_STATE_EVENT);
+    }
+    else
+    {
+        action->flags &= 0xc7ff;
+    }
+}
+// FUN_00299270
+void btlActionUpdateStateEnd(BtlAction* action)
+{
+    if ((gBtl->flags & 0x80) == 0)
+    {
+        if ((action->flags & 8) && FUN_0028a200(action) != 0)
+        {
+            if (btlPacketCountById(0x504) != 0)
+            {
+                return;
+            }
+            if (btlPacketCountById(0x506) != 0)
+            {
+                return;
+            }
+            btlActionSetState(action, 0x1c);
+            return;
+        }
+
+        if ((action->flags & 0x8004) == 0)
+        {
+            action->unk_20++;
+        }
+
+        if (func_0027d380() == 0)
+        {
+            if ((action->flags & 0x8004) == 0)
+            {
+                if ((&action->unk_28)[1] > 0)
+                {
+                    if (action->unk_28 == 0 && datCalcIsDead(action->unit->datUnit, 0) == 0)
+                    {
+                        (&action->unk_28)[1]--;
+                    }
+                    else
+                    {
+                        (&action->unk_28)[1] = 0;
+                    }
+                }
+
+                if (action->unk_28 == 0 && (&action->unk_28)[1] == 0)
+                {
+                    FUN_00302d40(action->unit->datUnit);
+                    FUN_002dae30(1);
+                    FUN_0029abe0(action);
+                }
+                else
+                {
+                    FUN_0029ac70(action);
+                    FUN_002dae30(0);
+                }
+            }
+            else
+            {
+                FUN_0029abe0(action);
+            }
+        }
+        else
+        {
+            gBtl->flags |= 0x80;
+        }
+
+        action->flags &= 0x7fff;
+        if ((gBtl->flags & 0x80) == 0)
+        {
+            if ((action->flags & 0x20) == 0)
+            {
+                btlActionSetState(action, 0x20);
+            }
+            else
+            {
+                FUN_0029a320(action);
+                if (action->unit->genus == UNIT_GENUS_EC)
+                {
+                    datCalcSetBadStatus(action->unit->datUnit, 0x80000);
+                    datCalcSetHp(action->unit->datUnit, 0);
+                }
+
+                if (func_0027d380() != 0)
+                {
+                    gBtl->flags |= 0x80;
+                }
+                btlActionSetState(action, 0x22);
+            }
+        }
+        else
+        {
+            if (datCalcIsDead(action->unit->datUnit, 0) != 0)
+            {
+                FUN_002d7560(action);
+                btlActionSetState(action, BTLACTION_STATE_STANDBY);
+            }
+        }
+    }
+}
+
+// FUN_00299520
+void btlActionInitStateEndHome(BtlAction* action)
+{
+    BtlPacket* packet;
+    BtlUnit* unit = action->unit;
+    BtlUnit* moveUnit;
+    RwV3d homePos;
+    u16 allowMove;
+    u16 unitId;
+    u16 speedIndex;
+    const BtlEnemyActorRecord* enemyRecords;
+
+    action->movedAwayFromHome = 0;
+    if (datCalcIsDead(unit->datUnit, 0) != 0)
+    {
+        if ((unit->flags3 & BTLUNIT_FLAG3_UNK40) != 0)
+        {
+            gBtl->flags |= 0x400000;
+            gBtl->unk_18 |= 6;
+        }
+        btlActionSetState(action, BTLACTION_STATE_STANDBY);
+        return;
+    }
+    if (action == btlOrderGetActionPlaying())
+    {
+        btlActionSetState(action, BTLACTION_STATE_STANDBY);
+        return;
+    }
+    if ((gBtl->flags & 0x400000) != 0 && (gBtl->unk_18 & 2) != 0)
+    {
+        return;
+    }
+    if (datCalcChkBadStatus(action->unit->datUnit, 0x180000) != 0)
+    {
+        return;
+    }
+    btlUnit0027f7c0(unit, &homePos, NULL, NULL);
+    if (action->unit->genus == UNIT_GENUS_PC)
+    {
+        action->movedAwayFromHome = 1;
+    }
+    if (btlTargetVectorDistance(&unit->pos, &homePos) > 75.0f)
+    {
+        speedIndex = 2;
+        allowMove = !(gBtlSkillTable[(u32)action->target.specificId].flags & 2);
+        moveUnit = action->unit;
+        unitId = moveUnit->datUnit->id;
+        switch (moveUnit->genus)
+        {
+        case UNIT_GENUS_PC:
+            break;
+        case UNIT_GENUS_EC:
+            enemyRecords = gBtlEnemyActorRecordTable;
+            speedIndex = enemyRecords[unitId].anim[2 + allowMove].second;
+            break;
+        default:
+            break;
+        }
+        packet = btlUnitCreateMovePacket(moveUnit, &homePos, D_00693300[speedIndex], 0);
+        packet->actionUID = action->uid;
+        btlPacketRegister(packet, BTLPACKET_TYPE_1);
+        action->movedAwayFromHome = 1;
+    }
+}
+// FUN_00299760
+void btlActionUpdateStateEndHome(BtlAction* action)
+{
+    RwV3d rot;
+    BtlPacket* rotPacket;
+
+    if (!btlUnitIsMoving(action->unit))
+    {
+        if (action->movedAwayFromHome == true)
+        {
+            btlUnit0027f7c0(action->unit, NULL, NULL, &rot);
+
+            rotPacket = btlUnitCreateRotatePacket(action->unit, &rot, 0);
+            rotPacket->actionUID = action->uid;
+            btlPacketRegister(rotPacket, BTLPACKET_TYPE_1);
+        }
+
+        btlActionSetState(action, BTLACTION_STATE_STANDBY);
+    }
+}
+
+// FUN_00299800
+void btlActionInitStateDead(BtlAction* action)
+{
+    BtlPacket* packet;
+    BtlUnit* unit;
+    u32 flags;
+
+    unit = action->unit;
+    FUN_0029a320(action);
+    switch (unit->genus)
+    {
+    case UNIT_GENUS_PC:
+        FUN_00301690(unit->datUnit);
+        if (unit->datUnit->aiTactic == AI_TACTIC_ORGIA_MODE)
+        {
+            unit->datUnit->aiTactic = AI_TACTIC_ACT_FREELY;
+        }
+        break;
+    case UNIT_GENUS_EC:
+        FUN_0017c750((s16)unit->charId);
+        FUN_002d7560(action);
+        flags = unit->flags3;
+        if ((flags & 0x20) == 0)
+        {
+            if ((flags & 0x100) == 0)
+            {
+                packet = btlUnit00285d30(unit, 0xffffff, 6, 0, 4, 0);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+                packet = btlFormationCreatePacket(gBtl->effectFormations[0x23], unit, unit, 0, 0);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_3D);
+                packet = btlSoundCreateChannelCuePacket(10, 2, 8);
+                packet->actionUID = action->uid;
+                btlPacketRegister(packet, BTLPACKET_TYPE_1);
+            }
+        }
+        flags = unit->flags3;
+        if ((flags & 0x40) == 0 && (flags & 8) != 0)
+        {
+            unit->flags3 = flags & ~8;
+            bpRoot001fdd40();
+        }
+        break;
+    }
+}
+// FUN_00299990
+void btlActionUpdateStateDead(BtlAction* action)
+{
+    BtlUnit* unit;
+
+    unit = action->unit;
+    switch (unit->genus)
+    {
+        case UNIT_GENUS_PC:
+            if (!datCalcIsDead(unit->datUnit, 0))
+            {
+                unit->flags3 &= ~BTLUNIT_FLAG3_DEAD;
+
+                btlOrderAddAction(action);
+                btlActionSetState(action, BTLACTION_STATE_STANDBY);
+            }
+            break;
+
+        case UNIT_GENUS_EC:
+            if (!(unit->flags3 & BTLUNIT_FLAG3_UNK40))
+            {
+                btlActionSetState(action, BTLACTION_STATE_EXIT);
+            }
+            else
+            {
+                if (!datCalcIsDead(unit->datUnit, 0))
+                {
+                    unit->flags3 &= ~BTLUNIT_FLAG3_DEAD;
+
+                    btlOrderAddAction(action);
+                    btlActionSetState(action, BTLACTION_STATE_STANDBY);
+                }
+            }
+    }
+}
+
+// FUN_00299aa0
+void btlActionInitStateExit(BtlAction* action)
+{
+    if (action->unk_1a & (1 << 0))
+    {
+        if (action->unit->flags3 & BTLUNIT_FLAG3_UNK08)
+        {
+            action->unit->flags3 &= ~BTLUNIT_FLAG3_UNK08;
+            bpRoot001fdd40();
+        }
+    }
+}
+/* measured: btlActionUpdateStateExit nd 298 -> 0 with loop invariants and lifetimes enabled (loop invariants alone: nd 42). */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_00299b00
+void btlActionUpdateStateExit(BtlAction* action)
+{
+    BtlUnit* unit;
+
+    if (action->unk_1a & 1) {
+        unit = action->unit;
+        if (unit->packetCount != 0) {
+            return;
+        }
+        switch (unit->genus) {
+        case UNIT_GENUS_PC:
+            if (action->flags & 0x20) {
+                DatUnitPc* found = NULL;
+                u16 i;
+
+                for (i = 0; i < 4u; i++) {
+                    DatUnitPc* current = gBtl->startInfo.partyUnits[i];
+
+                    if (current != NULL && current->base.unit == unit->datUnit) {
+                        found = gBtl->startInfo.partyUnits[i];
+                        break;
+                    }
+                }
+                if (found == NULL) {
+                    for (i = 0; i < 3u; i++) {
+                        DatUnitGenusBase* group = gBtl->startInfo.extraUnits[i].genus;
+
+                        if (group != NULL && group->unit == unit->datUnit) {
+                            found = (DatUnitPc*)group;
+                            break;
+                        }
+                    }
+                }
+                if (found != NULL) {
+                    found->unk_0a &= ~1;
+                }
+                datCalcClearBadStatus(unit->datUnit, 0xfff7ff7f);
+                FUN_00301690(unit->datUnit);
+                if (unit->datUnit->aiTactic == AI_TACTIC_ORGIA_MODE) {
+                    unit->datUnit->aiTactic = AI_TACTIC_ACT_FREELY;
+                }
+            }
+            break;
+        case UNIT_GENUS_EC:
+            if (datCalcIsDead(unit->datUnit, 0) != 0) {
+                datUnitEcRemoveEnemy(gBtl->startInfo.enmUnits, action->unit->datUnit);
+            }
+            break;
+        }
+        FUN_002878d0(action->unit);
+        action->unit = NULL;
+        action->unk_1a &= ~1;
+        bpRoot001fdd40();
+    }
+    btlAction00299e50(action);
+    FUN_002a3a90(action);
+    action->unk_1a |= 2;
+}
+#pragma pop
+
+// FUN_00299d20
+void btlActionInitStateTest(BtlAction* action)
+{
+    // nothing
+}
+// FUN_00299d30
+void btlActionUpdateStateTest(BtlAction* action)
+{
+    btlActionSetState(action, BTLACTION_STATE_COMMAND);
+}
+
+// FUN_00299d60
+void btlActionSetState(BtlAction* action, u16 btlState)
+{
+    action->oldState = action->currState;
+    action->currState = btlState;
+    action->stateTimer = 0;
+
+    sActionStateTable[btlState].init(action);
+}
+
+// FUN_00299db0. 'delay' = number of frames
+void btlActionSetStateWithDelay(BtlAction* action, u16 btlState, u16 delay)
+{
+    if (delay == 0)
+    {
+        action->pendingState = BTLACTION_STATE_NON;
+        action->pendingStateTimer = 0;
+
+        action->oldState = action->currState;
+        action->currState = btlState;
+        action->stateTimer = 0;
+
+        sActionStateTable[btlState].init(action);
+
+        return;
+    }
+
+    action->pendingState = btlState;
+    action->pendingStateTimer = delay;
+}
+
+// FUN_00299e30
+void btlAction00299e30(BtlAction* action)
+{
+    action->flags |= (1 << 0);
+}
+
+// FUN_00299e50
+void btlAction00299e50(BtlAction* action)
+{
+    action->flags &= ~(1 << 0);
+}
+
+// FUN_00299e70
+void btlActionSetUnit(BtlAction* action, BtlUnit* unit)
+{
+    action->unit = unit;
+    action->unk_1a |= (1 << 0);
+}
+
+// FUN_00299e90
+BtlAction* btlActionCreate()
+{
+    BtlAction* action;
+    u32 id;
+
+    action = RwMalloc(sizeof(BtlAction), rwMEMHINTDUR_GLOBAL);
+    memset(action, 0, sizeof(BtlAction));
+
+    btlTargetInit(&action->target);
+
+    action->pendingState = BTLACTION_STATE_NON;
+    action->state = 8;
+    action->uid = btlGetUID();
+
+    if (sNextId >= BTLACTION_IDMAX)
+    {
+        sNextId = 1;
+    }
+
+    id = sNextId;
+    sNextId++;
+    action->id = id;
+    action->idleWeaponAnimTimer = -1;
+    action->rand = datCalcRand(60);
+    action->next = NULL;
+
+    if (gBtl->actionList.tail != NULL)
+    {
+        gBtl->actionList.tail->next = action;
+        action->prev = gBtl->actionList.tail;
+    }
+    else 
+    {
+        action->prev = NULL;
+    }
+    
+    gBtl->actionList.tail = action;
+
+    action->oldState = action->currState;
+    action->currState = BTLACTION_STATE_NON;
+    action->stateTimer = 0;
+
+    sActionStateTable[BTLACTION_STATE_NON].init(action);
+
+    return action;
+}
+
+// FUN_00299fb0
+void btlActionUpdateAll()
+{
+    BtlAction* curr;
+    BtlAction* prev;
+    u32 canUpdateAction;
+    u32 currState;
+    u32 pendingState;
+    const BtlActionStateEntry* stateEntry;
+
+    curr = gBtl->actionList.tail;
+    while (curr != NULL)
+    {
+        prev = curr->prev;
+        canUpdateAction = true;
+
+        if (curr->pendingState != BTLACTION_STATE_NON &&
+            curr->pendingStateTimer > 0)
+        {
+            if (--curr->pendingStateTimer == 0)
+            {
+                currState = curr->currState;
+                pendingState = curr->pendingState;
+                curr->oldState = currState;
+                curr->currState = pendingState;
+                curr->stateTimer = 0;
+
+                sActionStateTable[pendingState].init(curr);
+
+                curr->pendingState = BTLACTION_STATE_NON;
+            }
+            else 
+            {
+                canUpdateAction = false;
+            }
+        }
+
+        if (canUpdateAction && !(curr->unk_1a & (1 << 2)))
+        {
+            if (curr->flags & (1 << 0))
+            {
+                stateEntry = &sActionStateTable[curr->currState];
+                stateEntry->update(curr);
+
+                curr->stateTimer += 2;
+            }
+            else if (curr->unk_1a & (1 << 1))
+            {
+                if (curr->prev != NULL)
+                {
+                    curr->prev->next = curr->next;
+                }
+
+                if (curr->next != NULL)
+                {
+                    curr->next->prev = curr->prev;
+                }
+                else 
+                {
+                    gBtl->actionList.tail = curr->prev;
+                }
+
+                RwFree(curr);
+            }
+        }
+
+        curr = prev;
+    }
+}
+
+// FUN_0029a140
+void btlActionDestroyAll()
+{
+    BtlAction* currAction;
+    BtlAction* prevAction;
+
+    currAction = gBtl->actionList.tail;
+    while (currAction != NULL)
+    {   
+        prevAction = currAction->prev;
+        if (prevAction != NULL)
+        {
+            prevAction->next = currAction->next;
+        }
+
+        if (currAction->next != NULL)
+        {
+            currAction->next->prev = currAction->prev;
+        }
+        else
+        {
+            gBtl->actionList.tail = currAction->prev;
+        }
+
+        RwFree(currAction);
+
+        currAction = prevAction;
+    }
+}
+
+// FUN_0029a1d0
+BtlAction* btlActionFindByUnit(BtlUnit* unit)
+{
+    BtlAction* action;
+
+    action = gBtl->actionList.tail;
+    while (action != NULL)
+    {
+        if (action->unit == unit)
+        {
+            return action;
+        }
+
+        action = action->prev;
+    }
+
+    return NULL;
+}
+
+// FUN_0029a210
+BtlAction* btlActionFindById(u32 id)
+{
+    BtlAction* action;
+
+    action = gBtl->actionList.tail;
+    while (action != NULL)
+    {
+        if (action->id == id)
+        {
+            return action;
+        }
+
+        action = action->prev;
+    }
+
+    return NULL;
+}

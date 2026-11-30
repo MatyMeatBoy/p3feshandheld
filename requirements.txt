@@ -1,0 +1,12 @@
+# Python dependencies for the Persona 3 FES matching decompilation.
+# Install with:  python -m pip install -r requirements.txt
+# The build and verification tools need these; the compiler, binutils and the
+# retail executable are supplied separately (docs/building.md).
+splat64[mips]>=0.39
+pyelftools>=0.29
+# capstone decodes retail instructions in the census and diff tools
+# (tools/fndiff.py, tools/lever_lib.py, tools/gap_census.py, tools/imm_census.py).
+capstone>=5.0
+
+# Optional: m2c drafts (see docs/CONTRIBUTING.md).
+# m2c @ git+https://github.com/matt-kempster/m2c.git

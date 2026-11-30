@@ -1,0 +1,1195 @@
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Main/datAuxData.h"
+#include "include_asm.h"
+#include "Kosaka/k_assert.h"
+#include "Main/Battle/Result/br_card.h"
+#include "Main/Battle/Result/br_panel.h"
+#include "Main/Battle/Result/br_res.h"
+#include "Main/Social/sfl_res.h"
+#include "Main/Social/sfl_script.h"
+#include "Main/Social/sfl_card.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "Main/Battle/Data/datPersonaGetByPcId.h"
+#include "Main/Battle/Panel/sfl_data.h"
+#include "temporary.h"
+#include "Main/g_data.h"
+#include "h_fade.h"
+#include "rw/rwcore.h"
+#include "rw/rprandom.h"
+#include "nmCmdList.h"
+#include "Main/Social/sfl_count.h"
+#include "Main/Social/sfl_cursor.h"
+#include "Main/Social/sfl_ground.h"
+#include "Main/Battle/Result/sfl_root.h"
+#include "Main/Social/sfl_panel.h"
+#include "Main/Battle/Panel/bp_tex.h"
+#include "Battle/battle.h"
+extern void* sflResGetTutorialFileUnchecked();
+
+
+/* Result-resource and data helpers not yet described by public headers. */
+ 
+extern void brPanel002350f0(void);
+extern void func_00278550(void);
+extern void func_00275cb0(void);
+extern void func_00275a80(void);
+extern void func_00276920(void);
+extern void func_00276d30(void);
+extern void func_00275a90(void);
+extern void func_0010a370(s32, const char *);
+extern s32 func_0016d280(s32);
+
+extern void func_0024da00(void *);
+extern void sflCamera0024d110(void *);
+extern void sflScript00259610(void *);
+extern void func_00215fc0(void);
+extern u32 func_00254f70(void);
+extern u32 func_00259740(void);
+extern u32 sflCount0025b640(void);
+extern void sflCount0025b5f0(void);
+extern SflCardNode *func_00256030(void);
+extern void func_003c7990(s32);
+extern u32 nmMesWindowCloseCurrent(s32);
+extern u32 func_003c78d0(void);
+extern void func_003c94e0(void *);
+extern void func_003c9790(s32);
+extern void sflCamera0024d1c0(void);
+
+extern void func_0023b990(void);
+extern void bpTexSortVisibleNodes(void);
+extern void func_002168f0(void);
+extern void sflPersonaShutdown();
+extern void sflCount0025b4b0(void);
+extern void func_00215aa0(void);
+extern void sflPsel00260a10(void);
+extern void sflScriptClearWork(void);
+extern void sflCamera0024d160(void);
+
+extern void func_0024d8d0(void *);
+extern void sflCamera0024d2e0(s32, void *);
+extern void sflCamera0024d940(void *, void *);
+extern void sflCamera0024d9a0(void *, void *);
+extern void sflCamera0024d280(void *);
+extern void func_0024d4c0(s32);
+extern void sflScript00259690(void *, u32);
+extern void func_0020b250(void *);
+extern f32 pscModelPanelScale(void *, f32);
+extern void func_0020c400(void *, const float *, float, float *);
+extern void sflResSetSpriteScale(void *, const f32 *);
+extern void sflResSetSpriteRotation(void *, const f32 *);
+extern void *sflResGetBaseSpriteData(void);
+extern void func_00217590(u16);
+extern void func_00215b00(void);
+extern void scrReleaseScript(void *);
+extern void *scrStartScriptFirstPrcd(void *header);
+extern void func_0021ab80(u16 id);
+extern void sflResRequestBaseArchive(void);
+extern void *sflResGetBaseDataFile(s32);
+extern void datSetMoney(u32);
+extern void func_001828d0(s16, void *, void *);
+extern void func_001828d0_2arg(s16, void *);
+extern u32 func_003c7c20(s32, u32, u32);
+extern void sdkSndStartStream(s32, s32, s32, s32);
+extern const char *h_camp_getAcademicLevelString(s16);
+extern const char *h_camp_getCharmLevelString(s16);
+extern const char *h_camp_getCourageLevelString(s16);
+static const char *const sSflSuitNames[4] = // 00684610
+{
+    "Sword",
+    "Coin",
+    "Wand",
+    "Cup",
+};
+extern u32 func_0016c6f0(u32);
+extern u32 func_00177280(u32);
+extern u32 func_0011a810(u32);
+extern u32 func_0016c740(u32);
+extern u32 func_001772f0(u32);
+extern u32 func_0011a840(u32);
+extern u32 func_0016c790(u32);
+extern u32 func_00177360(u32);
+extern u32 func_0011a870(u32);
+extern u32 func_0016c920(u32);
+extern void sflResRequestTutorialArchive(void);
+extern u32 func_00255130(void);
+extern void func_0016cfe0(u32, u32);
+extern void func_0016d090(u32, u32);
+extern void func_0016d160(u32, u32);
+
+
+void func_001f13b0(KwlnTask *);
+extern void *func_001f2300_update(KwlnTask *);
+void *brRootUpdateShuffleRootTask(KwlnTask *);
+
+typedef struct BrRootSetupParams {
+    u32 flags;
+    struct {
+        u16 id;
+        u16 pad;
+        u32 value;
+    } entries[3];
+    u32 entryCount;
+    u32 field20;
+    u16 partyIds[4];
+    u32 partyCount;
+    u32 field30;
+    u32 field34;
+    u32 field38;
+    u32 field3c;
+    u32 field40;
+} BrRootSetupParams;
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Retail 0x1f13f0-0x1f1a64: level-up propagation, hero/party EXP, and
+ * newly learned-skill collection. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Level a result card can still be at: by the player's level, per scenario mode (retail 0x684700 and 0x6846e0). */
+static const s16 sScenarioCardLevels[10] = { 23, 23, 24, 24, 25, 25, 26, 27, 28, 29 };
+static const s16 sCardLevels[9] = { 2, 2, 2, 3, 4, 5, 5, 6, 6 };
+/* Result-card picker (retail 0x1f3270-0x1f4650): picks the persona cards the battle result shows (level window, weights, the four reserved
+ * and random "blank" arcana cards), the reward action/value/points and the card count, then creates the card nodes.
+ * measured: opt_loop_invariants on + opt_lifetimes on 666 -> 502 edit instructions (the persona-table base and the player level are hoisted
+ * out of the scan loop, `i` takes temporaries in the call-free loops); the s32 `playerLevel` temp keeps `baseLevel`'s extension at the
+ * assignment (s16 from s16 elides it); `if (a == b) {} else {}` shapes are single-case switches / `cardLevel <= level` forms; the asserts that
+ * follow a printf test `> 6` / `> 4` (the `slti $at` form). `mode` is read unset when `work->variant` is not 0..2 (retail leaves $s4 as it was
+ * at 0x1f368c and reads it at 0x1f36e4, where the default arm asserts line 0x5f2).
+ * The spill slots are closed by the web numbering (slots are handed out in descending vreg order): `first` is declared just before `last`, `j` after `reserved`,
+ * and the first loop (the 0x100 persona scan) uses `j`, so the card-selection loop's `j` is a later web than the hoisted span-row temporary. The blank-card
+ * re-roll's `type = (type == 3) ? type + 1 : type;` keeps the `bne` on the `continue` jump (retail 0x1f4340 targets the `b` at 0x1f434c); the `if (type == 3) type++;`
+ * form is threaded straight to the loop head (15 -> 1 -> 0 edit instructions). */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_001f3270
+void func_001f3270(KwlnTask* task)
+{
+    BrCardWork* work;
+    const SflBlankRanges* blankRanges;
+    const SflSpanWeights* spanWeights;
+    const SflActionRow* actionRows;
+    const SflCardRange* cardRanges;
+    const SflCardRank* rankTable;
+    s32 nextCard;
+    const SflCardRank* rank;
+    const BtlEncountTable* encount;
+    const SflBlankRanges* blank;
+    s32 first;
+    s32 last;
+    const SflCardRange* range;
+    s32 matches;
+    SflResultEntryHeader check;
+    u16 cardIds[5];
+    SflResultEntryHeader entries[6];
+    u32 cardFlags[5];
+    SflCardSlot slots[6];
+    s16 candidates[256];
+    SflCardNode* node;
+    u16 candidateCount;
+    s16 level;
+    s16 baseLevel;
+    s16 threshold;
+    s32 mode;
+    u32 scaled;
+    s16 best;
+    s16 limit;
+    s32 i;
+    s32 cardCount;
+    s32 k;
+    u32 resultFlags;
+    u32 roll;
+    const SflRewardRow* reward;
+    u32 total;
+    u32 value;
+    s32 slotCount;
+    s32 slotLimit;
+    s32 sum;
+    s32 picked;
+    const SflRewardRow* rewardRows;
+    s32 reserved;
+    s32 j;
+    s32 usedCount;
+    s32 type;
+    s32 span;
+    u32 request;
+    u32 chance;
+    s16 upper;
+    s32 selectedCount;
+    u32 noPick;
+    s32 playerLevel;
+    u32 majorId;
+    u32 minorId;
+    s32 minCards;
+    s32 cardLevel;
+    SflResultEntryHeader* out;
+    SflCardSlot* slot;
+    u16 cardId;
+
+    work = task->workData;
+    rewardRows = func_00209e10();
+    blankRanges = func_00209e20();
+    spanWeights = func_00209e60();
+    actionRows = func_00209e70();
+    func_00209dd0();
+    candidateCount = 0;
+    playerLevel = (s16)(datGetLevel(1) & 0xff);
+    if (datGetScenarioMode() != 0) {
+        baseLevel = playerLevel;
+        if (baseLevel >= 0x19 && (u32)baseLevel < 0x23) {
+            threshold = sScenarioCardLevels[baseLevel - 0x19] + 1;
+        } else {
+            threshold = baseLevel - 5;
+        }
+    } else {
+        baseLevel = playerLevel;
+        if (baseLevel > 0 && (u32)baseLevel < 10) {
+            threshold = sCardLevels[baseLevel - 1] + 1;
+        } else {
+            threshold = baseLevel - 5;
+        }
+    }
+    level = work->level;
+    best = -1;
+    upper = 100;
+    noPick = work->flags & 0x200;
+    if (noPick != 0) {
+        limit = 20;
+    } else {
+        limit = (s16)level < 50 ? 10 : 15;
+    }
+    for (j = 0; j < 0x100; j++) {
+        if (!(gPersonaTable[j].flags & 0xdb)) {
+            s16 cardLevel = gPersonaTable[j].baseLevel;
+            if (cardLevel <= level && cardLevel >= level - limit) {
+                if (baseLevel < cardLevel && cardLevel < upper) {
+                    best = j;
+                    upper = cardLevel;
+                }
+                if (cardLevel < threshold) {
+                    candidates[candidateCount] = j;
+                    candidateCount++;
+                }
+            }
+        }
+    }
+    if (best != -1 && noPick == 0 && RpRandom() % 100 < 10) {
+        if (candidateCount >= 0x100) {
+            K_Assert("sfl_root.c", 0x4af);
+        }
+        candidates[0] = best;
+        candidateCount = 1;
+    }
+    if (candidateCount > 0) {
+        for (i = 0; i < 5; i++) {
+            slots[i].id = candidates[RpRandom() % candidateCount];
+            slots[i].weight = 0x14;
+        }
+    } else {
+        for (i = 0; i < 5; i++) {
+            slots[i].id = -1;
+            slots[i].weight = 0;
+        }
+    }
+    slots[5].id = -1;
+    slots[5].weight = 0;
+    work->unk_18 = 0;
+    encount = &gEncountTbl[work->requestCode];
+    rankTable = func_00209dc0();
+    cardRanges = func_00209dd0();
+    resultFlags = 0;
+    if (encount->rewardRank == 0) {
+        K_Assert("sfl_root.c", 0x4cf);
+    }
+    rank = rankTable + encount->rewardRank;
+    blank = blankRanges + rank->rangeRow;
+    switch (work->variant) {
+    case 0:
+        if (work->unk_e4 == 0) {
+            mode = 0;
+        } else {
+            mode = 2;
+        }
+        break;
+    case 1:
+        if (work->unk_e4 == 0) {
+            mode = 1;
+        } else {
+            mode = 2;
+        }
+        break;
+    case 2:
+        mode = 2;
+        break;
+    }
+    switch (mode) {
+    case 0:
+        cardFlags[0] = 0;
+        cardIds[0] = 0x2e;
+        selectedCount = 1;
+        resultFlags |= 1;
+        break;
+    case 1:
+        cardFlags[0] = 0;
+        cardIds[0] = 0x2e;
+        cardFlags[1] = 0;
+        cardIds[1] = 0xe;
+        selectedCount = 2;
+        resultFlags |= 3;
+        break;
+    case 2:
+        if (RpRandom() % 100 < rank->chanceA) {
+            resultFlags |= 1;
+        }
+        if ((resultFlags & 1) && RpRandom() % 100 < rank->chanceB) {
+            resultFlags |= 2;
+        }
+        if (datGetFlag(0xc60) == 0 && datGetFlag(0x1423) == 0) {
+            roll = RpRandom() % 100;
+            chance = rank->chanceC;
+            if (datGetFlag(0x1319) != 0) {
+                scaled = 2.0f * (f32)chance;
+                chance = (u16)scaled;
+            }
+            if (roll < (u16)chance) {
+                resultFlags |= 4;
+            }
+        }
+        if (work->unk_e4 != 0) {
+            if (work->flags & 0x2000) {
+                slotLimit = 4;
+            } else {
+                slotLimit = 5;
+            }
+        } else {
+            slotLimit = 0;
+            if (resultFlags & 1) {
+                slotLimit++;
+            }
+            if (resultFlags & 2) {
+                slotLimit++;
+            }
+        }
+        slotCount = 0;
+        for (i = 0; i < 6; i++) {
+            if (slots[i].id == -1) {
+                break;
+            }
+            slotCount++;
+        }
+        sum = 0;
+        for (i = 0; i < slotCount; i++) {
+            sum += slots[i].weight;
+        }
+        selectedCount = 0;
+        if (sum > 0) {
+            for (j = 0; j < slotLimit; j++) {
+                roll = RpRandom() % (u32)sum;
+                value = 0;
+                for (k = 0; k < slotCount; k++) {
+                    slot = &slots[k];
+                    value += slot->weight;
+                    if (roll < value) {
+                        break;
+                    }
+                }
+                if (k >= slotCount) {
+                    K_Assert("sfl_root.c", 0x59d);
+                }
+                check.type = 0;
+                slot = &slots[k];
+                cardId = slot->id;
+                check.data.card.id = cardId;
+                if (sflResult001f9680(&check) == 0) {
+                    if (selectedCount >= 5) {
+                        K_Assert("sfl_root.c", 0x5ad);
+                    }
+                    cardFlags[selectedCount] = 0;
+                    cardIds[selectedCount] = cardId;
+                    selectedCount++;
+                }
+            }
+        }
+        if (work->flags & 0x2000) {
+            matches = 0;
+            for (i = 0; i < 5; i++) {
+                range = &cardRanges[i];
+                if (work->unk_54 >= range->min && work->unk_54 <= range->max) {
+                    matches++;
+                }
+            }
+            if (matches != 0) {
+                roll = RpRandom() % matches;
+                picked = 0;
+                for (i = 0; i < 5; i++) {
+                    range = &cardRanges[i];
+                    if (work->unk_54 >= range->min && work->unk_54 <= range->max) {
+                        if (roll == picked) {
+                            break;
+                        }
+                        picked++;
+                    }
+                }
+                if (picked >= matches) {
+                    K_Assert("sfl_root.c", 0x5d8);
+                }
+                range = &cardRanges[picked];
+                check.type = 0;
+                check.data.card.id = range->cardId;
+                if (sflResult001f9680(&check) == 0) {
+                    if (selectedCount >= 5) {
+                        K_Assert("sfl_root.c", 0x5e3);
+                    }
+                    cardFlags[selectedCount] = 0;
+                    cardIds[selectedCount] = range->cardId;
+                    cardFlags[selectedCount] |= 2;
+                    selectedCount++;
+                }
+            }
+        }
+        break;
+    default:
+        K_Assert("sfl_root.c", 0x5f2);
+        break;
+    }
+    for (i = 0; i < selectedCount; i++) {
+        cardLevel = gPersonaTable[cardIds[i]].baseLevel;
+        if ((datGetLevel(1) & 0xff) < cardLevel) {
+            cardFlags[i] |= 1;
+        }
+    }
+    for (i = 0; i < selectedCount; i++) {
+        if (~cardFlags[i] & 1) {
+            resultFlags |= 0x10;
+        }
+    }
+    if (resultFlags & 0x10) {
+        slotLimit = 0;
+    } else if (resultFlags & 4) {
+        slotLimit = 1;
+    } else if (work->unk_e4 != 0) {
+        slotLimit = 2;
+    } else {
+        slotLimit = 3;
+    }
+    if (rank->rewardRow - 1 < 0) {
+        K_Assert("sfl_root.c", 0x616);
+    }
+    work->rewardAction = actionRows[slotLimit][rank->rewardRow - 1];
+    reward = &rewardRows[work->rewardAction];
+    total = 0;
+    for (i = 0; i < 6; i++) {
+        total += reward->points[i].weight;
+    }
+    if (total == 0) {
+        K_Assert("sfl_root.c", 0x627);
+    }
+    roll = RpRandom() % total;
+    value = 0;
+    for (i = 0; i < 6; i++) {
+        value += reward->points[i].weight;
+        if (roll < value) {
+            break;
+        }
+    }
+    if (i >= 6) {
+        K_Assert("sfl_root.c", 0x631);
+    }
+    work->rewardValue = reward->points[i].value;
+    total = 0;
+    for (i = 0; i < 3; i++) {
+        total += reward->bonus[i].weight;
+    }
+    if (total == 0) {
+        K_Assert("sfl_root.c", 0x63c);
+    }
+    roll = RpRandom() % total;
+    value = 0;
+    for (i = 0; i < 3; i++) {
+        value += reward->bonus[i].weight;
+        if (roll < value) {
+            break;
+        }
+    }
+    if (i >= 3) {
+        K_Assert("sfl_root.c", 0x646);
+    }
+    work->rewardPoints = reward->bonus[i].value;
+    switch (mode) {
+    case 0:
+        cardCount = 4;
+        break;
+    case 1:
+        cardCount = 2;
+        break;
+    case 2:
+        minCards = reward->minCards;
+        if (reward->maxCards == minCards) {
+            cardCount = minCards;
+        } else {
+            cardCount = minCards + RpRandom() % (reward->maxCards - minCards + 1);
+        }
+        break;
+    }
+    printf("card num %d\n", cardCount);
+    if (cardCount > 6) {
+        K_Assert("sfl_root.c", 0x66b);
+    }
+    reserved = work->unk_e4;
+    if (cardCount - 1 < reserved) {
+        reserved = cardCount - 1;
+    }
+    if (cardCount - reserved < selectedCount) {
+        selectedCount = cardCount - reserved;
+    }
+    nextCard = 0;
+    for (i = 0; i < cardCount; i++) {
+        out = &entries[i];
+        usedCount = 0;
+        if (i < reserved) {
+            printf("card type white\n");
+            out->type = 2;
+            usedCount = 1;
+        } else if (nextCard < selectedCount) {
+            for (j = nextCard; j < selectedCount; j++) {
+                check.type = 0;
+                check.data.card.id = cardIds[j];
+                if (sflResult001f9680(&check) == 0) {
+                    printf("card type persona\n");
+                    out->type = 0;
+                    out->data.card.id = cardIds[j];
+                    nextCard = j + 1;
+                    usedCount = 1;
+                    break;
+                }
+            }
+        }
+        if (usedCount == 0) {
+            printf("card type sarcana\n");
+            out->type = 1;
+            type = RpRandom() & 3;
+            printf("type %d\n", type);
+            for (;;) {
+                switch (type) {
+                case 0:
+                    first = blank->range[0].min;
+                    last = blank->range[0].max;
+                    break;
+                case 1:
+                    first = blank->range[3].min;
+                    last = blank->range[3].max;
+                    break;
+                case 2:
+                    first = blank->range[1].min;
+                    last = blank->range[1].max;
+                    break;
+                case 3:
+                    first = blank->range[2].min;
+                    last = blank->range[2].max;
+                    break;
+                }
+                if (first == last) {
+                    request = first;
+                } else {
+                    span = last + 1 - first;
+                    printf("num %d\n", span);
+                    if (span > 4) {
+                        K_Assert("sfl_root.c", 0x6c4);
+                    }
+                    sum = 0;
+                    for (j = 0; j < span; j++) {
+                        sum += spanWeights[span - 2][j];
+                        printf("%d,", spanWeights[span - 2][j]);
+                    }
+                    printf("\n");
+                    total = RpRandom() % sum;
+                    printf("rnd %d\n", total);
+                    value = 0;
+                    for (j = 0; j < span; j++) {
+                        value += spanWeights[span - 2][j];
+                        if (total < value) {
+                            break;
+                        }
+                    }
+                    printf("j %d\n", j);
+                    if (j >= span) {
+                        K_Assert("sfl_root.c", 0x6da);
+                    }
+                    request = first + j;
+                }
+                if (type == 3 && sflResult001f9170(request) == 0) {
+                    type = RpRandom() % 3;
+                    type = (type == 3) ? type + 1 : type;
+                    continue;
+                }
+                break;
+            }
+            out->data.blank.majorId = type;
+            out->data.blank.minorId = request;
+        }
+    }
+    for (i = 0; i < cardCount; i++) {
+        out = &entries[i];
+        if (out->type != 1) {
+            break;
+        }
+    }
+    if (i == cardCount) {
+        majorId = entries[0].data.blank.majorId;
+        minorId = entries[0].data.blank.minorId;
+        for (j = 0; j < cardCount; j++) {
+            out = &entries[j];
+            if (out->data.blank.majorId != majorId || out->data.blank.minorId != minorId) {
+                break;
+            }
+        }
+        if (j == cardCount) {
+            out = &entries[RpRandom() % cardCount];
+            switch (majorId) {
+            case 0:
+                out->data.blank.majorId = 2;
+                break;
+            case 1:
+                out->data.blank.majorId = 0;
+                break;
+            case 2:
+                out->data.blank.majorId = 1;
+                break;
+            case 3:
+                out->data.blank.majorId = 1;
+                break;
+            }
+        }
+    }
+    for (i = 0; i < selectedCount; i++) {
+        node = sflCard002537f0(cardIds[i]);
+        if (cardFlags[i] & 1) {
+            sflCard00255170(node);
+        } else if (cardFlags[i] & 2) {
+            bpTexSetTransitionPending(&node->flags);
+        }
+    }
+    if (work->unk_e4 == 0) {
+        sflResRequestBaseArchive();
+    }
+    for (i = 0; i < cardCount; i++) {
+        out = &entries[i];
+        switch (out->type) {
+        case 1:
+            node = sflCard002536b0(out->data.blank.majorId, out->data.blank.minorId);
+            if (resultFlags & 4) {
+                if (~resultFlags & 8) {
+                    sflCard00255190(node);
+                    resultFlags |= 8;
+                } else if (RpRandom() % 100 < rank->chanceD) {
+                    sflCard00255190(node);
+                }
+            }
+            break;
+        case 0:
+            break;
+        case 2:
+            sflCard00253920();
+            break;
+        }
+    }
+    bpTexFinishNodeStreams();
+    work->state = 1;
+}
+#pragma pop
+
+// FUN_001f4650
+void func_001f4650(KwlnTask *task, const BrCardSetupParams *params)
+{
+    BrCardWork *work;
+    DatPersonaWork *persona;
+    s32 count;
+    s32 i;
+    u32 code;
+
+    work = task->workData;
+    work->level = params->level;
+    work->unk_54 = params->unk_10;
+    work->requestCode = params->requestCode;
+    code = params->requestCode;
+    switch (code) {
+    case 0x1d4:
+        work->variant = 0;
+        break;
+    case 0x1d5:
+        count = FUN_001756f0() & 0xffff;
+        for (i = 0; i < count; i++) {
+            persona = datPersonaGetHeroPersona((s16)i);
+            if (persona->id == 0x2e) break;
+        }
+        if (i == count) {
+            work->variant = 1;
+        } else {
+            work->variant = 2;
+        }
+        break;
+    default:
+        work->variant = 2;
+        break;
+    }
+}
+
+// FUN_001f4750
+void func_001f4750(KwlnTask *task)
+{
+    BrCardWork *work = task->workData;
+    SflCardNode *card = func_00256030();
+
+    switch (card->header.type) {
+    case 0:
+        if (sflCard002561c0(card) != 0) {
+            FUN_003c7430(2);
+            sdkSndStartStream(1, 15, 6, 11);
+        } else {
+            nmMesWindowSetCurrentString(0, (const void*)datPersonaGetRow(card->header.data.card.id));
+            if (func_001f5760(card->header.data.card.id) != 0) {
+                FUN_003c7430(3);
+            } else {
+                FUN_003c7430(1);
+            }
+        }
+        break;
+    case 1:
+        func_003c7c20(0, card->header.data.blank.minorId, 0);
+        nmMesWindowSetCurrentString(1, (const void*)sSflSuitNames[card->header.data.blank.majorId]);
+        FUN_003c7430(0);
+        break;
+    case 2:
+        FUN_003c7430(4);
+        sdkSndStartStream(1, 15, 6, 11);
+        break;
+    }
+    work->flags |= 0x40;
+    work->state = 0x11;
+}
+
+// FUN_001f48d0
+void func_001f48d0(KwlnTask *task)
+{
+    BrCardWork *work = task->workData;
+    sflResRequestGroundArchive();
+    work->flags |= 0x80;
+}
+
+// FUN_001f4910
+u32 func_001f4910(KwlnTask *task)
+{
+    return ((BrCardWork *)task->workData)->flags & 0x80;
+}
+
+// FUN_001f4930
+void func_001f4930(KwlnTask *task)
+{
+    BrCardWork *work = task->workData;
+    func_0023c280();
+    work->flags |= 0x100;
+}
+
+// FUN_001f4970
+u32 func_001f4970(KwlnTask *task)
+{
+    return ((BrCardWork *)task->workData)->flags & 0x100;
+}
+
+// FUN_001f4990
+u32 func_001f4990(void)
+{
+    K_ASSERT(gBrCard != NULL, 0xfe);
+    if (gBrCard->requestCode != 0x1d4) {
+        return 0;
+    }
+    return gBrCard->unk_e4 == 0;
+}
+
+/* measured: func_001f4a00 opt_lifetimes on (one web per loop of the shared counter `i`) takes it from 19 to 8 edit instructions; the second selection loop tests
+ * `roll < sum + weights[pick]` before adding the weight (the double read makes the element address a value: `addiu`, `lw 0(...)`, as retail), 8 -> 0. */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_001f4a00
+void func_001f4a00(void)
+{
+    BrCardWork* work;
+    const SflShuffleRates* rates;
+    const SflShuffleSpeed* speed;
+    DatPersonaWork* persona;
+    u32 enabled[4];
+    u32 weights[4];
+    s32 openLengths[8];
+    s32 count;
+    s32 i;
+    s32 start;
+    s32 end;
+    u32 jitterRange = 1;
+    u32 total;
+    u32 roll;
+    u32 sum;
+    u32 first;
+    s32 stackCount;
+    s32 lastWasMove;
+    s32 pick;
+    u32 second;
+    u32 last;
+    s32 length;
+    f32 swapCost = 1.0f;
+    f32 closeCost = 1.0f;
+    f32 outCost = 3.0f;
+    f32 swapRate;
+    f32 closeRate;
+    f32 outRate;
+    f32 rateTotal;
+    f32 actions;
+    f32 progress;
+
+    K_ASSERT(gBrCard != NULL, 0xfe);
+    work = gBrCard;
+    func_00209e10();
+    rates = func_00209e80();
+    speed = func_00209e90();
+    work->flags |= 0x20;
+    persona = datPersonaGetByPcId(1);
+    FUN_00173660(persona, 4);
+    datPersonaGetLevel(persona);
+    sflScriptConfigureCommandBuffer((u32)work->card.scriptBuffer, 0x400);
+    printf("sfl_root: start create shuffle command\n");
+    printf("\n");
+    sflScriptQueueWaitCommand(10);
+    printf("sfl : num_root\n", count = func_00255130());
+    printf("\n");
+    rates += work->rewardValue;
+    speed += work->rewardPoints;
+    start = speed->start;
+    end = speed->end;
+    rateTotal = 0.0f;
+    rateTotal += (f32)rates->swap;
+    rateTotal += (f32)rates->out;
+    rateTotal += (f32)rates->close;
+    swapRate = (f32)rates->swap / rateTotal;
+    closeRate = (f32)rates->close / rateTotal;
+    outRate = (f32)rates->out / rateTotal;
+    printf("rate\n");
+    printf("swap  : %f\n", swapRate);
+    printf("close : %f\n", closeRate);
+    printf("out   : %f\n", outRate);
+    printf("\n");
+    printf("value\n");
+    printf("swap  : %f\n", swapCost);
+    printf("close : %f\n", closeCost);
+    printf("out   : %f\n", outCost);
+    printf("\n");
+    printf("act: %f\n", swapCost * swapRate + closeCost * closeRate + outCost * outRate);
+    printf("cnt_act: %d\n", speed->actions);
+    actions = (f32)speed->actions;
+    actions += (f32)(RpRandom() % jitterRange);
+    weights[0] = rates->swap;
+    weights[1] = rates->close;
+    weights[2] = rates->close;
+    weights[3] = rates->out;
+    if (weights[0] == 0 && rates->close != 0)
+    {
+        weights[0] = 1;
+    }
+    stackCount = 0;
+    lastWasMove = 0;
+    K_ASSERT(actions >= 1.0f, 0x871);
+    printf("max_act: %f\n", actions - 0.5f);
+    progress = 0.0f;
+    end -= start;
+    while (progress <= actions - 0.5f)
+    {
+        sflScriptQueueSetCardValueCommand((s32)((f32)start + progress * (f32)end / actions));
+        for (i = 0; i < 4; i++)
+        {
+            enabled[i] = 0;
+        }
+        enabled[0] = 1;
+        enabled[3] = 1;
+        if (count >= 3)
+        {
+            enabled[1] = 1;
+        }
+        if (stackCount != 0 && lastWasMove == 0)
+        {
+            enabled[2] = 1;
+        }
+        total = 0;
+        for (i = 0; i < 4; i++)
+        {
+            if (enabled[i] != 0)
+            {
+                total += weights[i];
+            }
+        }
+        K_ASSERT(total != 0, 0x88b);
+        roll = RpRandom() % total;
+        sum = 0;
+        for (pick = 0; pick < 4; pick++)
+        {
+            if (enabled[pick] != 0)
+            {
+                if (roll < sum + weights[pick])
+                {
+                    break;
+                }
+                sum += weights[pick];
+            }
+        }
+        switch (pick)
+        {
+        case 0:
+            lastWasMove = 0;
+            first = RpRandom() % count;
+            second = RpRandom() % (count - 1);
+            if (second >= first)
+            {
+                last = second + 1;
+            }
+            else
+            {
+                last = first;
+                first = second;
+            }
+            sflScriptQueueSwapCommand(first, last);
+            progress += 1.0f;
+            printf("val_act: %f\n", progress);
+            break;
+        case 1:
+            lastWasMove = 1;
+            length = RpRandom() % (count - 2) + 2;
+            sflScriptQueueCloseCommand(RpRandom() % (count - length + 1), length);
+            progress += 1.0f;
+            printf("val_act: %f\n", progress);
+            openLengths[stackCount] = length;
+            stackCount++;
+            count -= length - 1;
+            break;
+        case 2:
+            sflScriptQueueOpenCommand(0);
+            printf("val_act: %f\n", progress);
+            stackCount--;
+            count += openLengths[stackCount] - 1;
+            break;
+        case 3:
+            break;
+        }
+        switch (pick)
+        {
+        case 0:
+        case 1:
+        case 2:
+            sflScriptQueueStartActionsCommand();
+            sflScriptQueueWaitForActionsCommand();
+            break;
+        }
+        switch (pick)
+        {
+        case 3:
+            sflScriptQueueShuffleCommand();
+            progress += 3.0f;
+            printf("val_act: %f\n", progress);
+            break;
+        }
+    }
+    for (i = 0; i < stackCount; i++)
+    {
+        sflScriptQueueOpenCommand(0);
+        sflScriptQueueStartActionsCommand();
+        sflScriptQueueWaitForActionsCommand();
+    }
+    sflScriptQueueEndCommand();
+    bpTexPrepareNodes();
+    sdkSndStartStream(1, 0, 6, 1);
+    work->state = 7;
+}
+#pragma pop
+
+// FUN_001f53a0
+void func_001f53a0(void)
+{
+    BrCardWork *work;
+    u32 state;
+
+    K_ASSERT(gBrCard != NULL, 0xfe);
+    work = gBrCard;
+    state = work->state;
+    for (;;) {
+        switch (state) {
+        case 21:
+        case 17:
+            if ((work->flags & 0x1000) != 0) {
+                func_001f54a0();
+                return;
+            }
+            state = 24;
+            continue;
+        case 24:
+            K_ASSERT(gBrCard != NULL, 0xfe);
+            work = gBrCard;
+            func_001f59b0();
+            work->state = 22;
+            return;
+        default:
+            K_ASSERT(false, 0x943);
+            continue;
+        }
+    }
+}
+
+// FUN_001f54a0
+void func_001f54a0(void)
+{
+    BrCardWork *work;
+    K_ASSERT(gBrCard != NULL, 0xfe);
+    work = gBrCard;
+    FUN_003c7430(0x32);
+    sdkSndStartStream(1, 15, 6, 12);
+    work->state = 24;
+}
+
+// FUN_001f5510
+void func_001f5510(void)
+{
+    BrCardWork* work;
+    u16 ids[14];
+    s32 count;
+    s32 i;
+
+    K_ASSERT(gBrCard != NULL, 0xfe);
+    work = gBrCard;
+    if ((work->flags & 0x1000) != 0) {
+        datSetFlag(0x1411, 1);
+    }
+    sflResult001f9770(ids, &count);
+    for (i = 0; i < count; i++) {
+        FUN_00174b40(ids[i]);
+    }
+    work->state = 0;
+    work->flags &= ~1u;
+}
+
+// FUN_001f55e0
+void func_001f55e0(void)
+{
+    BrCardWork *work;
+    K_ASSERT(gBrCard != NULL, 0xfe);
+    work = gBrCard;
+    bpTexStartShuffle();
+    FUN_0025a7d0();
+    sflPanel0023f3e0();
+    FUN_0025b4f0();
+    work->state = 11;
+}
+
+// FUN_001f5650
+void func_001f5650(void)
+{
+    BrCardWork *work;
+    K_ASSERT(gBrCard != NULL, 0xfe);
+    work = gBrCard;
+    sflCard00259310();
+    work->state = 25;
+}
+
+// FUN_001f56b0
+void func_001f56b0(void)
+{
+    u32 current = datGetAuxData(0x39);
+    u32 limit = datGetAuxData(0x38);
+    if (current == limit) {
+        current = 24;
+        current += RpRandom() % 5;
+        datSetAuxData(0x39, 0);
+        datSetAuxData(0x38, current);
+    } else {
+        datSetAuxData(0x39, datGetAuxData(0x39) + 1);
+    }
+}
+
+// FUN_001f5760
+u32 func_001f5760(u16 personaId)
+{
+    s32 i;
+    s32 count = FUN_001756f0() & 0xffff;
+    u32 target;
+    i = 0;
+    target = personaId & 0xffff;
+    for (; i < count; i++) {
+        DatPersonaWork *p = datPersonaGetHeroPersona((s16)i);
+        K_ASSERT(p != NULL, 0x99c);
+        if (target == p->id) {
+            break;
+        }
+    }
+    return i < count;
+}
+
+// FUN_001f5810
+u32 func_001f5810(KwlnTask* task)
+{
+    BrCardWork* card;
+    u32 result;
+
+    K_ASSERT(gBrCard != NULL, 0xfe);
+    card = gBrCard;
+    if ((((BrCardWork *)task->workData)->flags & 0x80) != 0) {
+        result = 0;
+    } else if (card->state == 1) {
+        result = 0;
+    } else if (sflResIsBaseArchivePending() != 0 ||
+               bpTexIsReady() != 0 ||
+               sflResIsEffectArchivePending() != 0 ||
+               sflResIsPersonaChangeSpritePending() != 0) {
+        result = 0;
+    } else {
+        result = 1;
+    }
+    return result;
+}
+
+
+
+
+
+
+/* Retail reconstruction spans 0x001f6630-0x001f6a5c: reward reset, card setup, and two indexed animation passes. */
+
+
+
+
+
+
+

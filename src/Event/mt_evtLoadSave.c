@@ -1,0 +1,2712 @@
+#include "Kosaka/k_assert.h"
+#include "temporary.h"
+#include "temporary.h"
+#include "include_asm.h"
+#include "Event/mt_evtNode.h"
+#include "Main/g_data.h"
+#include "comuSasoi.h"
+#include "comuTimerSequence.h"
+#include "Script/scrComuCommand.h"
+#include "Event/mt_evtMenu.h"
+#include "Event/mt_evtMovie.h"
+#include "Scene/mt_scene.h"
+#include "Event/mt_miscTwinTypes.h"
+#include "Event/mt_motionInterp.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Graphics/Model/mdlManager.h"
+#include "rw/ps2/rtfs_abi.h"
+#include "Event/mt_misc.h"
+#include "Event/mt_evtMain.h"
+#include "Event/mt_evtMisc.h"
+#include "Event/mt_evtLoadSave.h"
+#include "Event/mt_evtCustomEvent.h"
+
+
+
+typedef int (*code)(...);
+typedef u32 undefined3;
+typedef u32 int3;
+#define CONCAT13(a,b) ((((u32)(a) & 0xffu) << 24) | ((u32)(b) & 0x00ffffffu))
+#ifndef CONCAT44
+#define CONCAT44(hi,lo) ((((u64)(hi)) << 32) | (u32)(lo))
+#endif
+typedef u8 bool;
+
+
+
+
+
+extern u32 LAB_00391290;
+extern u32 LAB_00392bb0;
+
+
+
+/* Event-work callees used by the typed starters below. */
+void FUN_00386e20(EvtEventWork* work, u32 majorNo);
+void FUN_00386e40(EvtEventWork* work, u32 minorNo);
+void evtCutinSetSequenceIndex(EvtEventWork* work, u32 value);
+s32 FUN_003977c0(EvtEventWork* work, u32* first, u32* second, u32* third);
+
+/* Region 0x390000-0x3CFFFF recovered prototypes */
+void FUN_0038dad0(void* file, s32 mode, EvtEventWork* work);
+void FUN_0038e660(void* file, s32 mode, EvtEventWork* work);
+/* RwFopen and RwFclose of the RenderWare file system (named RwFclose at 0x004c0370; the open call is the unnamed function at 0x004c0240). */
+extern void* func_004c0240(const u8* path, const char* mode);
+extern void RwFclose(void* file);
+void FUN_0038fa10(EvtSceneSource* source, EvtEventWork* work);
+void FUN_003902c0(EvtSceneSource* source, EvtEventWork* work);
+void FUN_00390ef0(EvtEventWork* work, EvtNode* node);
+void* FUN_0039ec10(EvtEventWork* work, s32 index, u32* size, u32* id);
+void FUN_00391080(EvtSceneSource* source, EvtEventWork* work);
+void FUN_0039e700(EvtEventWork* work);
+void FUN_0039eaa0(EvtEventWork* work);
+void FUN_0039eef0(EvtMessageWindow* window, s32 channel, s32 value);
+u8* FUN_00172c50(s16* outValue);
+u8* FUN_003c3f40(u8 index);
+u8* FUN_003c3f80(s32 socialLink);
+u8* FUN_003c3fe0(s32 socialLink);
+u8* FUN_0030bbb0(u8 index);
+void FUN_0038d6b0(s32 index, s32 value);
+
+
+/* Region call-cast macros */
+
+#undef FUN_0038dad0
+/* File header and section table entry of a saved scene event file (written by FUN_0038dad0 ahead of the section data). */
+typedef struct EvtScenePmHeader
+{
+    u8 byte00;             /* 0x00 */
+    u8 byte01;             /* 0x01 */
+    s16 half02;            /* 0x02 */
+    s32 totalSize;         /* 0x04: size of the whole file */
+    u8 magic[3];           /* 0x08: "PMD" */
+    u8 version;            /* 0x0b: '2' for the event file, '3' for the special-record file */
+    s32 word0c;            /* 0x0c */
+    s32 sectionCount;      /* 0x10 */
+    s32 word14;            /* 0x14: 0xc */
+    s32 word18;            /* 0x18 */
+    s32 word1c;            /* 0x1c */
+} EvtScenePmHeader;
+typedef struct EvtScenePmSection
+{
+    s32 id;                /* section number 0..0x1b */
+    s32 size;              /* bytes per element */
+    s32 count;             /* element count */
+    s32 offset;            /* file offset of the first element */
+} EvtScenePmSection;
+extern s32 func_00361ee0(s32 kind, EvtEventWork* work);
+extern s32 func_00361f20(EvtEventWork* work);
+extern s32 func_00361f60(s32 mode, EvtEventWork* work);
+
+/* Scene event file section tables (pm2: all sections, pm3: the special records). Numbers each kind's children, then writes the 0x20-byte file
+ * header and one 0x10-byte table entry per non-empty section.
+ * measured: opt_lifetimes on splits the node/child cursors of the thirteen numbering loops into short ranges ($a0/$v1 instead of saved registers,
+ * 638 -> 191 edits) and opt_loop_invariants on keeps each loop's kind constant in a register (191 -> 79). The remaining differences were three
+ * spellings: the running size starts as `totalSize = 0; totalSize += 0x20;` (an `= 0x20` folds to one instruction), the file's path-block size is
+ * formed before the switch, and `sectionCount++` (not `= 3`) after the first section. The version byte is `(s8)mode + '0'`: retail narrows the mode to
+ * a byte before adding (the compares use the raw register, so the parameter is not narrower than s32: that costs 443 edits). */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_0038DAD0
+void FUN_0038dad0(void* file, s32 mode, EvtEventWork* work)
+{
+    EvtScenePmHeader header;
+    EvtScenePmSection section;
+    EvtNode* node;
+    EvtChildNode* child;
+    s32 sectionCount;
+    s32 offset;
+    s32 totalSize;
+    s32 kind0Count;
+    s32 kind1Count;
+    s32 childCount;
+    s32 recordSize;
+    s32 nameCount;
+    s32 nameSize;
+    s32 kind2Count;
+    s32 kind2Size;
+    s32 slightCount;
+    s32 slightSize;
+    s32 sfogCount;
+    s32 sfogSize;
+    s32 blur2Count;
+    s32 blur2Size;
+    s32 mblurCount;
+    s32 mblurSize;
+    s32 dblurCount;
+    s32 dblurSize;
+    s32 filterCount;
+    s32 filterSize;
+    s32 mfilterCount;
+    s32 mfilterSize;
+    s32 rblurCount;
+    s32 rblurSize;
+    s32 hblurCount;
+    s32 hblurSize;
+    s32 nodeCount;
+    s32 nodeSize;
+    s32 rainCount;
+    s32 rainSize;
+    s32 pathCount;
+    s32 pathSize;
+    s32 id;
+
+    sectionCount = 0;
+    offset = 0;
+    if (mode == 1)
+    {
+        K_Assert("mt_evtLoadSave.c", 0x1fe);
+        return;
+    }
+    kind0Count = func_00361ee0(0, work);
+    kind1Count = func_00361ee0(1, work);
+    childCount = func_00361f60(mode, work);
+    recordSize = childCount * 0x3c;
+    nameCount = work->shortNameCount;
+    nameSize = nameCount << 5;
+    kind2Count = func_00361ee0(2, work);
+    kind2Size = kind2Count << 4;
+
+    slightCount = 0;
+    for (node = work->nodeList; node != NULL; node = node->next)
+    {
+        if (node->kind == 0xa)
+        {
+            for (child = node->childHead; child != NULL; child = child->next)
+            {
+                child->payload.kindSlight.half0a = slightCount;
+                slightCount++;
+            }
+        }
+    }
+    slightSize = slightCount * 0x30;
+
+    sfogCount = 0;
+    for (node = work->nodeList; node != NULL; node = node->next)
+    {
+        if (node->kind == 0xb)
+        {
+            for (child = node->childHead; child != NULL; child = child->next)
+            {
+                child->unk_02 = sfogCount;
+                sfogCount++;
+            }
+        }
+    }
+    sfogSize = sfogCount << 5;
+
+    blur2Count = 0;
+    for (node = work->nodeList; node != NULL; node = node->next)
+    {
+        if (node->kind == 0xd)
+        {
+            for (child = node->childHead; child != NULL; child = child->next)
+            {
+                child->payload.kindBlur2.half02 = blur2Count;
+                blur2Count++;
+            }
+        }
+    }
+    blur2Size = blur2Count * 0x28;
+
+    mblurCount = 0;
+    for (node = work->nodeList; node != NULL; node = node->next)
+    {
+        if (node->kind == 0xe)
+        {
+            for (child = node->childHead; child != NULL; child = child->next)
+            {
+                child->payload.kindMblur.half02 = mblurCount;
+                mblurCount++;
+            }
+        }
+    }
+    mblurSize = mblurCount * 0x2c;
+
+    dblurCount = 0;
+    for (node = work->nodeList; node != NULL; node = node->next)
+    {
+        if (node->kind == 0xf)
+        {
+            for (child = node->childHead; child != NULL; child = child->next)
+            {
+                child->payload.kindDblur.half02 = dblurCount;
+                dblurCount++;
+            }
+        }
+    }
+    dblurSize = dblurCount * 0x2c;
+
+    filterCount = 0;
+    for (node = work->nodeList; node != NULL; node = node->next)
+    {
+        if (node->kind == 0x10)
+        {
+            for (child = node->childHead; child != NULL; child = child->next)
+            {
+                child->payload.kindFilter.half02 = filterCount;
+                filterCount++;
+            }
+        }
+    }
+    filterSize = filterCount * 0x18;
+
+    mfilterCount = 0;
+    for (node = work->nodeList; node != NULL; node = node->next)
+    {
+        if (node->kind == 0x11)
+        {
+            for (child = node->childHead; child != NULL; child = child->next)
+            {
+                child->payload.kindMfilter.half02 = mfilterCount;
+                mfilterCount++;
+            }
+        }
+    }
+    mfilterSize = mfilterCount * 0x24;
+
+    rblurCount = 0;
+    for (node = work->nodeList; node != NULL; node = node->next)
+    {
+        if (node->kind == 0x17)
+        {
+            for (child = node->childHead; child != NULL; child = child->next)
+            {
+                child->payload.kindRblur.half02 = rblurCount;
+                rblurCount++;
+            }
+        }
+    }
+    rblurSize = rblurCount * 0x2c;
+
+    hblurCount = 0;
+    for (node = work->nodeList; node != NULL; node = node->next)
+    {
+        if (node->kind == 0x1b)
+        {
+            for (child = node->childHead; child != NULL; child = child->next)
+            {
+                child->payload.kindHblur.half02 = hblurCount;
+                hblurCount++;
+            }
+        }
+    }
+    hblurSize = hblurCount * 0x28;
+
+    nodeCount = func_00361f20(work);
+    nodeSize = nodeCount * 0x14;
+
+    rainCount = 0;
+    for (node = work->nodeList; node != NULL; node = node->next)
+    {
+        if (node->kind == 0x19)
+        {
+            for (child = node->childHead; child != NULL; child = child->next)
+            {
+                child->payload.kindRain.half02 = rainCount;
+                rainCount++;
+            }
+        }
+    }
+    rainSize = rainCount << 6;
+
+    pathCount = 0;
+    for (node = work->nodeList; node != NULL; node = node->next)
+    {
+        for (child = node->childHead; child != NULL; child = child->next)
+        {
+            if (FUN_0038da10(child) != 0)
+            {
+                child->pathIndex = pathCount;
+                pathCount++;
+            }
+        }
+    }
+    printf("path data no=%d\n", pathCount);
+
+    pathSize = pathCount * 0x130;
+    totalSize = 0;
+    totalSize += 0x20;
+    switch (mode)
+    {
+    case 1:
+        break;
+    case 2:
+        sectionCount = 2;
+        if (nameCount > 0)
+        {
+            sectionCount++;
+        }
+        if (kind2Count > 0)
+        {
+            sectionCount++;
+        }
+        if (slightCount > 0)
+        {
+            sectionCount++;
+        }
+        if (sfogCount > 0)
+        {
+            sectionCount++;
+        }
+        if (blur2Count > 0)
+        {
+            sectionCount++;
+        }
+        if (mblurCount > 0)
+        {
+            sectionCount++;
+        }
+        if (dblurCount > 0)
+        {
+            sectionCount++;
+        }
+        if (filterCount > 0)
+        {
+            sectionCount++;
+        }
+        if (mfilterCount > 0)
+        {
+            sectionCount++;
+        }
+        if (rblurCount > 0)
+        {
+            sectionCount++;
+        }
+        if (hblurCount > 0)
+        {
+            sectionCount++;
+        }
+        if (nodeCount > 0)
+        {
+            sectionCount++;
+        }
+        if (rainCount > 0)
+        {
+            sectionCount++;
+        }
+        if (pathCount > 0)
+        {
+            sectionCount++;
+        }
+        offset = totalSize + sectionCount * 0x10;
+        totalSize = offset;
+        totalSize += nameSize;
+        totalSize += 0x24;
+        totalSize += recordSize;
+        totalSize += kind2Size;
+        totalSize += slightSize;
+        totalSize += sfogSize;
+        totalSize += blur2Size;
+        totalSize += mblurSize;
+        totalSize += dblurSize;
+        totalSize += filterSize;
+        totalSize += mfilterSize;
+        totalSize += rblurSize;
+        totalSize += nodeSize;
+        totalSize += hblurSize;
+        totalSize += rainSize;
+        totalSize += pathSize;
+        break;
+    case 3:
+        sectionCount = 1;
+        offset = totalSize + 0x10;
+        totalSize = offset + recordSize;
+        break;
+    }
+
+    header.byte00 = 0;
+    header.byte01 = 0;
+    header.half02 = 0;
+    header.totalSize = totalSize;
+    header.magic[0] = 'P';
+    header.magic[1] = 'M';
+    header.magic[2] = 'D';
+    header.version = (s8)mode + '0';
+    header.word0c = 0;
+    header.sectionCount = sectionCount;
+    header.word14 = 0xc;
+    header.word18 = 0;
+    header.word1c = 0;
+    RwFwrite(&header, 0x20, 1, file);
+
+    for (id = 0; id < 0x1c; id++)
+    {
+        section.id = id;
+        section.size = 0;
+        section.count = 0;
+        section.offset = 0;
+        switch (id)
+        {
+        case 0:
+            if (mode == 2)
+            {
+                section.size = 0x24;
+                section.count = 1;
+            }
+            break;
+        case 2:
+            if (mode == 1)
+            {
+                section.size = 0x10;
+                section.count = kind0Count;
+            }
+            break;
+        case 3:
+            if (mode == 1)
+            {
+                section.size = 0x20;
+                section.count = kind1Count;
+            }
+            break;
+        case 4:
+            if (mode == 2 || mode == 3)
+            {
+                section.size = 0x3c;
+                section.count = childCount;
+            }
+            break;
+        case 1:
+            if (nameCount > 0 && mode != 3)
+            {
+                section.size = 0x20;
+                section.count = nameCount;
+            }
+            break;
+        case 5:
+            if (kind2Count > 0 && mode == 2)
+            {
+                section.size = 0x10;
+                section.count = kind2Count;
+            }
+            break;
+        case 13:
+            if (slightCount > 0 && mode == 2)
+            {
+                section.size = 0x30;
+                section.count = slightCount;
+            }
+            break;
+        case 14:
+            if (sfogCount > 0 && mode == 2)
+            {
+                section.size = 0x20;
+                section.count = sfogCount;
+            }
+            break;
+        case 15:
+            if (blur2Count > 0 && mode == 2)
+            {
+                section.size = 0x28;
+                section.count = blur2Count;
+            }
+            break;
+        case 16:
+            if (mblurCount > 0 && mode == 2)
+            {
+                section.size = 0x2c;
+                section.count = mblurCount;
+            }
+            break;
+        case 17:
+            if (dblurCount > 0 && mode == 2)
+            {
+                section.size = 0x2c;
+                section.count = dblurCount;
+            }
+            break;
+        case 20:
+            if (rblurCount > 0 && mode == 2)
+            {
+                section.size = 0x2c;
+                section.count = rblurCount;
+            }
+            break;
+        case 24:
+            if (hblurCount > 0 && mode == 2)
+            {
+                section.size = 0x28;
+                section.count = hblurCount;
+            }
+            break;
+        case 18:
+            if (filterCount > 0 && mode == 2)
+            {
+                section.size = 0x18;
+                section.count = filterCount;
+            }
+            break;
+        case 19:
+            if (mfilterCount > 0 && mode == 2)
+            {
+                section.size = 0x24;
+                section.count = mfilterCount;
+            }
+            break;
+        case 21:
+            if (nodeCount > 0 && mode == 2)
+            {
+                section.size = 0x14;
+                section.count = nodeCount;
+            }
+            break;
+        case 25:
+            if (rainCount > 0 && mode == 2)
+            {
+                section.size = 0x40;
+                section.count = rainCount;
+            }
+            break;
+        case 26:
+            if (pathCount > 0 && mode == 2)
+            {
+                section.size = 0x130;
+                section.count = pathCount;
+            }
+            break;
+        case 6:
+        case 7:
+        case 8:
+        case 9:
+        case 10:
+        case 11:
+        case 12:
+        case 22:
+        case 23:
+        case 27:
+            break;
+        default:
+            K_Assert("mt_evtLoadSave.c", 0x324);
+            break;
+        }
+        if (section.size != 0 || section.count != 0)
+        {
+            section.offset = offset;
+            offset += section.size * section.count;
+            RwFwrite(&section, 0x10, 1, file);
+        }
+    }
+}
+#pragma pop
+
+
+
+/* measured: FUN_0038e660 nd 178 -> 0 with propagation disabled (typed payload copy). */
+#pragma push
+#pragma opt_propagation off
+// FUN_0038E660
+void FUN_0038e660(void* file, s32 mode, EvtEventWork* work)
+{
+    EvtNode* node;
+    EvtChildNode* child;
+
+    for (node = work->nodeList; node != NULL; node = node->next) {
+        child = node->childHead;
+        if (mode == 2) {
+            if (node->kind == 5 || node->kind == 0x13) {
+                continue;
+            }
+        } else if (mode == 3) {
+            if (node->kind == 5 || node->kind == 0x13) {
+                /* Include this node in the special-record stream. */
+            } else {
+                continue;
+            }
+        }
+        for (; child != NULL; child = child->next) {
+            EvtSceneRecord record;
+            s32 i;
+
+            record.type = node->kind;
+            record.id = child->start;
+            record.duration = child->unk_02;
+            record.value = child->unk_04;
+            record.key = node->flags;
+            record.blockIndex = child->pathIndex;
+            record.area = child->area;
+            printf("save obj->resid =%d  pathIdx=%d\n", node->flags, record.blockIndex);
+            for (i = 0; i < 10; i++) {
+                const f32* source = child->payload.words + i;
+                f32* dest = record.payload.words + i;
+                *dest = *source;
+            }
+            switch (node->kind) {
+            case 8:
+                if (child->payload.timing.endFrame == 0 && child->payload.timing.alternateEndFrame == 0) {
+                    record.duration = 0;
+                } else if (child->next != NULL) {
+                    record.duration = child->next->start - child->start;
+                } else {
+                    record.duration = work->limitMax - child->start;
+                }
+                break;
+            }
+            RwFwrite(&record, sizeof(record), 1, file);
+        }
+    }
+}
+#pragma pop
+
+
+#undef FUN_0038e860
+/* Writes every child block of the nodes of one kind: the 0x20-0x40 byte records the scene loader reads back. */
+static inline void evtWriteChildBlocks(void* file, EvtEventWork* work, s32 kind, u32 size)
+{
+    EvtNode* node;
+    EvtChildNode* child;
+
+    for (node = work->nodeList; node != NULL; node = node->next) {
+        if (node->kind == kind) {
+            for (child = node->childHead; child != NULL; child = child->next) {
+                RwFwrite(child->ownedBlock48, size, 1, file);
+            }
+        }
+    }
+}
+
+/* The open check of the scene event file writer (assert line 0x536): both handles must be valid. */
+static inline void evtAssertFilesOpen(void* pm2File, void* pm3File)
+{
+    if (pm2File == NULL || pm3File == NULL) {
+        K_Assert("mt_evtLoadSave.c", 0x536);
+    }
+}
+
+/* Scene event file writer: opens the pm2 and pm3 files of the current event, writes the section tables (FUN_0038dad0), the
+ * node-kind sections (header, short names, records, node table, rain and path blocks) and the special-record stream
+ * (FUN_0038e660), and closes both. */
+// FUN_0038E860
+u32 FUN_0038e860(s32 enable, EvtEventWork* work)
+{
+    u8 pm2Path[0x40];
+    u8 pm3Path[0x40];
+    u8 pm1Path[0x40];
+    void* pm2File;
+    void* pm3File;
+    EvtNode* last;
+    EvtNode* owner;
+    EvtNode* node;
+    EvtChildNode* child;
+    s32 section;
+    s32 i;
+
+    last = work->nodeList;
+    while (last != NULL) {
+        last = last->next;
+    }
+    if (enable == 0) {
+        return 1;
+    }
+    FUN_00394e70(gEvtMajorNo, gEvtMinorNo, pm1Path, pm2Path, pm3Path);
+    pm2File = func_004c0240(pm2Path, "wb");
+    /* The second handle is stored and passed on in one expression: retail tests the call's result itself (`bnez $v0` at
+     * 0x0038e90c, after the copy into $s1), where a separate assignment tests the saved copy (1 edit; so do an
+     * assignment inside the condition and every `!` / `== 0` spelling). */
+    evtAssertFilesOpen(pm2File, pm3File = func_004c0240(pm3Path, "wb"));
+    FUN_0038dad0(pm2File, 2, work);
+    for (section = 0; section < 0x1c; section++) {
+        switch (section) {
+        case 0: {
+            EvtSceneInfo header;
+
+            header = work->sceneInfo;
+            header.startFrame = work->startFrame;
+            header.endFrame = work->limitMax;
+            header.frameCount = work->limit;
+            header.word0c = work->word2a4;
+            printf("save cut field majorno=%d minorno=%d\n", header.fieldMajor, header.fieldMinor);
+            RwFwrite(&header, sizeof(header), 1, pm2File);
+            break;
+        }
+        case 1:
+            for (i = 0; i < work->shortNameCount; i++) {
+                RwFwrite(work->shortNames[i], 0x20, 1, pm2File);
+            }
+            break;
+        case 4:
+            FUN_0038e660(pm2File, 2, work);
+            break;
+        case 5:
+            for (node = work->nodeList; node != NULL; node = node->next) {
+                if (node->kind == 2) {
+                    s32 key[4];
+
+                    key[0] = node->word08;
+                    key[1] = 0;
+                    key[2] = 0;
+                    key[3] = 0;
+                    RwFwrite(key, 0x10, 1, pm2File);
+                }
+            }
+            break;
+        case 13:
+            evtWriteChildBlocks(pm2File, work, 0xa, 0x30);
+            break;
+        case 14:
+            evtWriteChildBlocks(pm2File, work, 0xb, 0x20);
+            break;
+        case 15:
+            evtWriteChildBlocks(pm2File, work, 0xd, 0x28);
+            break;
+        case 16:
+            evtWriteChildBlocks(pm2File, work, 0xe, 0x2c);
+            break;
+        case 17:
+            evtWriteChildBlocks(pm2File, work, 0xf, 0x2c);
+            break;
+        case 18:
+            evtWriteChildBlocks(pm2File, work, 0x10, 0x18);
+            break;
+        case 19:
+            evtWriteChildBlocks(pm2File, work, 0x11, 0x24);
+            break;
+        case 20:
+            evtWriteChildBlocks(pm2File, work, 0x17, 0x2c);
+            break;
+        case 24:
+            evtWriteChildBlocks(pm2File, work, 0x1b, 0x28);
+            break;
+        case 21:
+            for (node = work->nodeList; node != NULL; node = node->next) {
+                EvtSceneNodeRecord record;
+
+                memset(&record, 0, sizeof(record));
+                record.kind = node->kind;
+                record.param = node->param04;
+                record.word08 = node->word08;
+                record.frameOffset = node->half20;
+                record.mode = node->byte22;
+                record.byte07 = node->byte23;
+                record.targetResourceId = node->targetResourceId;
+                RwFwrite(&record, sizeof(record), 1, pm2File);
+            }
+            printf("save object table\n");
+            break;
+        case 25:
+            evtWriteChildBlocks(pm2File, work, 0x19, 0x40);
+            printf("save rain data\n");
+            break;
+        case 26:
+            for (owner = work->nodeList; owner != NULL; owner = owner->next) {
+                for (child = owner->childHead; child != NULL; child = child->next) {
+                    if (FUN_0038da10(child) != 0) {
+                        RwFwrite(child->ownedBlock40, 0x130, 1, pm2File);
+                    }
+                }
+            }
+            printf("save path data\n");
+            break;
+        }
+    }
+    if (pm2File != NULL) {
+        RwFclose(pm2File);
+    }
+    FUN_0038dad0(pm3File, 3, work);
+    for (section = 0; section < 0x1c; section++) {
+        switch (section) {
+        case 4:
+            FUN_0038e660(pm3File, 3, work);
+            break;
+        }
+    }
+    if (pm3File != NULL) {
+        RwFclose(pm3File);
+    }
+    printf("save pm3 file\n");
+    return 1;
+}
+
+
+// FUN_0038F0F0
+void FUN_0038f0f0(EvtEventWork* work)
+{
+    ResrcModelChar* hero;
+    s32 count;
+    s32 i;
+    ResrcManager* manager;
+    ResrcModelNpc* npc;
+    const ResrcLightNpc* light;
+    const RwRGBA* color;
+    EvtNode* node;
+    const u16 heroResId = RESRC_MAKE_TYPEID(0, RESRC_TYPE_MODELCHAR);
+
+    manager = MT_Scene_GetResManager();
+    if (manager != NULL) {
+        hero = (ResrcModelChar*)MT_Scene_GetRes(heroResId);
+        if (hero != NULL) {
+            node = FUN_00361ca0(1, work);
+            FUN_00361d60(node, heroResId, &hero->base);
+            node->word08 = -1;
+            node->word14 = 0;
+            node->position = hero->base.position;
+            node->rotation = hero->base.rotation;
+            /* Retail promotes each position to double (fptodp at 0038f1b0/1c0/1d0)
+             * but uses integer conversions in the debug format. Preserve that bug. */
+            printf("x=%d y=%d z=%d\n", (double)hero->base.position.x,
+                   (double)hero->base.position.y, (double)hero->base.position.z);
+            color = mdlGetColor(hero->mdl);
+            node->color = *color;
+        } else {
+            FUN_00361d60(FUN_00361ca0(1, work), heroResId, NULL);
+        }
+        count = resrcMngGetTotalResInList(manager, RESRC_TYPE_MODELNPC);
+        npc = (ResrcModelNpc*)resrcMngGetListHead(manager, RESRC_TYPE_MODELNPC);
+        printf("npc unit no=%d \n", count);
+        i = 0;
+        while (i < count) {
+            FUN_0038d910(npc);
+            node = FUN_00361dd0(1, work, npc->base.resTypeId, &npc->base);
+            node->word08 = -1;
+            node->word14 = 0;
+            node->position = npc->base.position;
+            node->rotation = npc->base.rotation;
+            printf("x=%d y=%d z=%d\n", (double)npc->base.position.x,
+                   (double)npc->base.position.y, (double)npc->base.position.z);
+            color = mdlGetColor(npc->mdl);
+            node->color = *color;
+            i++;
+            npc = (ResrcModelNpc*)npc->base.next;
+        }
+        light = (const ResrcLightNpc*)resrcMngGetListHead(manager, RESRC_TYPE_LIGHTNPC);
+        if (light != NULL) {
+            work->sceneAmbientColor = light->ambColor;
+            work->sceneDirectionalColor = light->dirColor;
+            work->sceneDirectionalMatrix = light->dirMat;
+        }
+    }
+}
+
+
+#undef FUN_0038f440
+/* measured: FUN_0038f440 needs opt_propagation off for the four-halfword area copy (the old volatile temporary is gone), as in FUN_00390c90. */
+#pragma push
+#pragma opt_propagation off
+// FUN_0038F440
+void FUN_0038f440(EvtSceneSource* source, EvtChildNode* child, s32 index)
+{
+    EvtChildPayload* payload;
+    EvtShortQuad quad;
+    s32 format;
+    s32 blockIndex;
+
+    quad = source->records[index].area;
+    child->area = quad;
+    if (source->header->format == 4) {
+        payload = (EvtChildPayload*)source->packedRecords[index].payload;
+    } else {
+        payload = &source->records[index].payload;
+    }
+    child->payload.choices.operation = payload->choices.operation;
+    if (source->header->format == 4) {
+        payload = (EvtChildPayload*)source->packedRecords[index].payload;
+    } else {
+        payload = &source->records[index].payload;
+    }
+    child->payload.init.word04 = payload->init.word04;
+    if (source->header->format == 4) {
+        payload = (EvtChildPayload*)source->packedRecords[index].payload;
+    } else {
+        payload = &source->records[index].payload;
+    }
+    child->payload.init.word08 = payload->init.word08;
+    if (source->header->format == 4) {
+        payload = (EvtChildPayload*)source->packedRecords[index].payload;
+    } else {
+        payload = &source->records[index].payload;
+    }
+    child->payload.init.word0c = payload->init.word0c;
+    if (source->header->format == 4) {
+        payload = (EvtChildPayload*)source->packedRecords[index].payload;
+    } else {
+        payload = &source->records[index].payload;
+    }
+    child->payload.init.word10 = payload->init.word10;
+    if (source->header->format == 4) {
+        payload = (EvtChildPayload*)source->packedRecords[index].payload;
+    } else {
+        payload = &source->records[index].payload;
+    }
+    child->payload.init.word14 = payload->init.word14;
+    if (source->header->format == 4) {
+        payload = (EvtChildPayload*)source->packedRecords[index].payload;
+    } else {
+        payload = &source->records[index].payload;
+    }
+    child->payload.init.word18 = payload->init.word18;
+    if (source->header->format == 4) {
+        payload = (EvtChildPayload*)source->packedRecords[index].payload;
+    } else {
+        payload = &source->records[index].payload;
+    }
+    child->payload.init.word1c = payload->init.word1c;
+    if (child->kind == 1) {
+        child->payload.init.word20 = 0;
+    } else if (child->kind == 0x30) {
+        if (source->header->format == 4) {
+            payload = (EvtChildPayload*)source->packedRecords[index].payload;
+        } else {
+            payload = &source->records[index].payload;
+        }
+        child->payload.init.word20 = payload->init.word20;
+    }
+    format = source->header->format;
+    if (format < 0xc) {
+        if (child->kind == 1) {
+            if (format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[index].payload;
+            } else {
+                payload = &source->records[index].payload;
+            }
+            child->payload.init.word24 = payload->init.word20;
+        }
+    } else {
+        if (format == 4) {
+            payload = (EvtChildPayload*)source->packedRecords[index].payload;
+        } else {
+            payload = &source->records[index].payload;
+        }
+        child->payload.init.word24 = payload->init.word24;
+    }
+    child->unk_04 = -1;
+    switch (child->payload.choices.operation) {
+    case 1:
+        switch (child->payload.choices.arg04) {
+        case 1:
+            blockIndex = source->records[index].blockIndex;
+            FUN_0038d790(child);
+            if (child->ownedBlock40 == NULL) {
+                K_Assert("mt_evtLoadSave.c", 0x6e1);
+            }
+            memcpy(child->ownedBlock40, &source->blocks[blockIndex], sizeof(EvtBezierPath));
+            break;
+        }
+        break;
+    case 2:
+        if (child->payload.h00366eb0.half18 < 10 || child->payload.h00366eb0.half18 > 500) {
+            child->payload.h00366eb0.half18 = 100;
+        }
+        if (child->payload.h00366eb0.half1a < 10 || child->payload.h00366eb0.half1a > 500) {
+            child->payload.h00366eb0.half1a = 100;
+        }
+        break;
+    }
+}
+#pragma pop
+
+
+
+#undef FUN_0038f440
+#undef FUN_0038f8c0
+// FUN_0038F8C0
+void FUN_0038f8c0(EvtSceneSource* source, EvtEventWork* work, EvtNode* node, u16 key)
+{
+    s32 i;
+    s32 format;
+    u16 type;
+    u16 id;
+    EvtSceneRecord* record;
+    EvtScenePackedRecord* packed;
+    EvtChildNode* child;
+
+    if (source == NULL || node == NULL) {
+        return;
+    }
+    if (key == 0) {
+        return;
+    }
+    for (i = 0; i < source->recordCount; i++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[i].type;
+        } else {
+            type = source->records[i].type;
+        }
+        if (type == 1) {
+            record = source->records;
+            record += i;
+            if (key == record->key) {
+                if (format == 4) {
+                    packed = &source->packedRecords[i];
+                    id = packed->id;
+                } else {
+                    id = record->id;
+                }
+                child = (EvtChildNode*)FUN_00361350(node, id, work);
+                FUN_0038f440(source, child, i);
+            }
+        }
+    }
+}
+#undef FUN_0038fa10
+/* Initial light rotation, retail 006a0bf8. */
+static const RwV3d sInitialEventLightRotation = {45.0f, 0.0f, 0.0f};
+
+/* measured: FUN_0038fa10 nd 603 -> 0; retain the staged area copy and
+ * the separate file-format checks for each payload word. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_propagation off
+// FUN_0038FA10
+void FUN_0038fa10(EvtSceneSource* source, EvtEventWork* work)
+{
+    RwV3d position;
+    RwV3d origin = {0};
+    RwV3d rotation;
+    EvtShortQuad area;
+    ResrcType07* primary;
+    ResrcType07* secondary;
+    s32 i;
+    EvtChildNode* child;
+    EvtNode* node;
+    u16 id;
+
+    rotation = sInitialEventLightRotation;
+    if (MT_Scene_GetResManager() != NULL) {
+        primary = (ResrcType07*)MT_Scene_GetRes(0x1e58);
+        if (primary == NULL) {
+            id = FUN_003b5f70(600);
+            primary = (ResrcType07*)MT_Scene_GetRes(id);
+        } else {
+            id = primary->base.resTypeId;
+        }
+        MT_Scene_SetResPlacement(id, &origin, &rotation);
+        primary->value104 = 0.0f;
+        work->initialResource = (ResrcType07*)MT_Scene_GetRes(id);
+        MT_Scene_OffsetPointByRotation(&origin.x, 900.0f, 45.0f, 0.0f, 0.0f, &position.x);
+        MT_Scene_SetResPlacement(id, &position, &rotation);
+        secondary = (ResrcType07*)MT_Scene_GetRes(0x1e59);
+        if (secondary == NULL) {
+            id = FUN_003b5f70(601);
+            MT_Scene_GetRes(id);
+        } else {
+            id = secondary->base.resTypeId;
+        }
+        MT_Scene_SetResPlacement(id, &position, &rotation);
+        secondary = (ResrcType07*)MT_Scene_GetRes(id);
+        secondary->value104 = 0.0f;
+        FUN_0038a0c0(work, 0);
+        if (work->initialResource != NULL) {
+            node = FUN_00361dd0(0x21, work, work->initialResource->base.resTypeId, 0);
+            node->word08 = -1;
+            node->word14 = 0;
+            node->position = position;
+            node->rotation = rotation;
+            for (i = 0; i < source->recordCount; i++) {
+                s32 format = source->header->format;
+                u16 kind = format == 4 ? source->packedRecords[i].type : source->records[i].type;
+                if (kind == 0x21) {
+                    child = FUN_00361350(node,
+                        format == 4 ? source->packedRecords[i].id : source->records[i].id, work);
+                    area = source->records[i].area;
+                    child->area = area;
+                    child->unk_02 = source->header->format == 4
+                        ? source->packedRecords[i].duration : source->records[i].duration;
+                    /* Read the payload from the selected on-disk record for each word. */
+                    child->payload.init.word00 = (source->header->format == 4
+                        ? (const EvtChildPayload*)source->packedRecords[i].payload
+                        : &source->records[i].payload)->init.word00;
+                    child->payload.init.word04 = (source->header->format == 4
+                        ? (const EvtChildPayload*)source->packedRecords[i].payload
+                        : &source->records[i].payload)->init.word04;
+                    child->payload.init.word08 = (source->header->format == 4
+                        ? (const EvtChildPayload*)source->packedRecords[i].payload
+                        : &source->records[i].payload)->init.word08;
+                    child->payload.init.word0c = (source->header->format == 4
+                        ? (const EvtChildPayload*)source->packedRecords[i].payload
+                        : &source->records[i].payload)->init.word0c;
+                    child->payload.init.word10 = (source->header->format == 4
+                        ? (const EvtChildPayload*)source->packedRecords[i].payload
+                        : &source->records[i].payload)->init.word10;
+                    child->payload.init.word14 = (source->header->format == 4
+                        ? (const EvtChildPayload*)source->packedRecords[i].payload
+                        : &source->records[i].payload)->init.word14;
+                    child->payload.init.word18 = (source->header->format == 4
+                        ? (const EvtChildPayload*)source->packedRecords[i].payload
+                        : &source->records[i].payload)->init.word18;
+                    child->payload.init.word1c = (source->header->format == 4
+                        ? (const EvtChildPayload*)source->packedRecords[i].payload
+                        : &source->records[i].payload)->init.word1c;
+                    child->payload.init.word20 = (source->header->format == 4
+                        ? (const EvtChildPayload*)source->packedRecords[i].payload
+                        : &source->records[i].payload)->init.word20;
+                }
+            }
+        }
+    }
+}
+#pragma pop
+
+
+#pragma opt_loop_invariants reset
+#undef FUN_0038ffb0
+/* measured: FUN_0038ffb0 nd 303 -> 0; retain the staged area copy and
+ * select the file record before loading the parent argument. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_propagation off
+// FUN_0038FFB0
+void FUN_0038ffb0(EvtSceneSource* source, EvtEventWork* work)
+{
+    EvtNode* nodes[2];
+    EvtChildNode* child;
+    EvtChildPayload* payload;
+    EvtShortQuad quad;
+    EvtSceneRecord* record;
+    u16 type;
+    s32 format;
+    s32 i;
+    s32 slot;
+
+    for (i = 0; i < 2; i++) {
+        nodes[i] = FUN_00361ca0(0x23, work);
+        nodes[i]->word08 = -1;
+        nodes[i]->word14 = 0;
+        nodes[i]->boundResource = NULL;
+        nodes[i]->param04 = i;
+    }
+    for (i = 0; i < source->recordCount; i++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[i].type;
+        } else {
+            type = source->records[i].type;
+        }
+        if (type == 0x23) {
+            if (format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            slot = payload->choices.arg01;
+            child = FUN_00361350(nodes[slot],
+                format == 4 ? source->packedRecords[i].id : source->records[i].id, work);
+            record = &source->records[i];
+            quad = record->area;
+            child->area = quad;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word00 = payload->init.word00;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word04 = payload->init.word04;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word08 = payload->init.word08;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word0c = payload->init.word0c;
+            if (child->payload.choices.operation >= 4) {
+                child->payload.init.word00 = 0;
+                child->payload.init.word04 = 0;
+                child->payload.init.word08 = 0;
+                child->payload.init.word0c = 0;
+            }
+        }
+    }
+}
+#pragma pop
+
+/* measured: FUN_003902c0 nd 333 -> 0; retain sequential area stores and the
+ * record-index scheduling at the child-allocation call. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_propagation off
+// FUN_003902C0
+void FUN_003902c0(EvtSceneSource* source, EvtEventWork* work)
+{
+    EvtNode* nodes[3];
+    s32 index;
+
+    for (index = 0; index < 3; index++) {
+        nodes[index] = FUN_00361ca0(0x24, work);
+        nodes[index]->word08 = -1;
+        nodes[index]->word14 = 0;
+        nodes[index]->boundResource = NULL;
+        nodes[index]->param04 = index;
+    }
+
+    for (index = 0; index < source->recordCount; index++) {
+        s32 format = source->header->format;
+        u16 type;
+
+        if (format == 4) {
+            EvtScenePackedRecord* record = &source->packedRecords[index];
+            type = record->type;
+        } else {
+            EvtSceneRecord* record = &source->records[index];
+            type = record->type;
+        }
+        if (type == 0x24) {
+            EvtChildPayload* payload;
+            EvtChildNode* child;
+            EvtShortQuad quad;
+            s32 slot;
+            EvtSceneRecord* record;
+
+            if (format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[index].payload;
+            } else {
+                payload = &source->records[index].payload;
+            }
+            slot = payload->h00368020.byte01;
+            /* Select the start frame from the appropriate file representation. */
+            child = FUN_00361350(nodes[slot],
+                format == 4 ? source->packedRecords[index].id : source->records[index].id, work);
+            record = &source->records[index];
+            quad = record->area;
+            child->area = quad;
+
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[index].payload;
+            } else {
+                payload = &source->records[index].payload;
+            }
+            child->payload.init.word00 = payload->init.word00;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[index].payload;
+            } else {
+                payload = &source->records[index].payload;
+            }
+            child->payload.init.word04 = payload->init.word04;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[index].payload;
+            } else {
+                payload = &source->records[index].payload;
+            }
+            child->payload.init.word08 = payload->init.word08;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[index].payload;
+            } else {
+                payload = &source->records[index].payload;
+            }
+            child->payload.init.word0c = payload->init.word0c;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[index].payload;
+            } else {
+                payload = &source->records[index].payload;
+            }
+            child->payload.init.word10 = payload->init.word10;
+        }
+    }
+}
+#pragma pop
+
+#undef FUN_003905f0
+/* measured: FUN_003905f0 needs opt_propagation off; without it the four-halfword area copy skips its stack slot (same as FUN_00390c90). */
+#pragma push
+#pragma opt_propagation off
+// FUN_003905F0
+void FUN_003905f0(EvtSceneSource* source, EvtEventWork* work)
+{
+    EvtNode* node;
+    EvtChildNode* child;
+    EvtChildPayload* payload;
+    EvtShortQuad quad;
+    EvtScenePackedRecord* packed;
+    EvtSceneRecord* record;
+    u16 id;
+    u16 type;
+    s32 format;
+    s32 i;
+
+    if (((EvtEffectTable*)work->effectTable)->count <= 0) {
+        return;
+    }
+    node = (EvtNode*)FUN_00361ca0(0x25, work);
+    for (i = 0; i < source->recordCount; i++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[i].type;
+        } else {
+            type = source->records[i].type;
+        }
+        if (type == 0x25) {
+            if (format == 4) {
+                packed = &source->packedRecords[i];
+                id = packed->id;
+            } else {
+                record = &source->records[i];
+                id = record->id;
+            }
+            child = (EvtChildNode*)FUN_00361350(node, id, work);
+            record = &source->records[i];
+            quad = record->area;
+            child->area = quad;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word00 = payload->init.word00;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.placement.position.x = payload->placement.position.x;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.placement.position.y = payload->placement.position.y;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.placement.position.z = payload->placement.position.z;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.placement.target.x = payload->placement.target.x;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.placement.target.y = payload->placement.target.y;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.placement.target.z = payload->placement.target.z;
+        }
+    }
+}
+#pragma pop
+#undef FUN_00390920
+/* measured: FUN_00390920 needs opt_propagation off for the four-halfword area copy, as in FUN_00390c90; the old opt_common_subs off is no longer needed. */
+#pragma push
+#pragma opt_propagation off
+// FUN_00390920
+void FUN_00390920(EvtSceneSource* source, EvtEventWork* work)
+{
+    EvtNode* node;
+    EvtChildNode* child;
+    EvtChildPayload* payload;
+    EvtShortQuad quad;
+    EvtScenePackedRecord* packed;
+    EvtSceneRecord* record;
+    u16 id;
+    u16 type;
+    s32 format;
+    s32 i;
+    s32 blockIndex;
+
+    node = (EvtNode*)FUN_00361ca0(0x29, work);
+    for (i = 0; i < source->recordCount; i++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[i].type;
+        } else {
+            type = source->records[i].type;
+        }
+        if (type == 0x29) {
+            if (format == 4) {
+                packed = &source->packedRecords[i];
+                id = packed->id;
+            } else {
+                record = &source->records[i];
+                id = record->id;
+            }
+            child = (EvtChildNode*)FUN_00361350(node, id, work);
+            record = &source->records[i];
+            quad = record->area;
+            child->area = quad;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word00 = payload->init.word00;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word04 = payload->init.word04;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word08 = payload->init.word08;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word0c = payload->init.word0c;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word10 = payload->init.word10;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word14 = payload->init.word14;
+            switch (child->payload.choices.operation) {
+            case 0:
+            case 5:
+                record = &source->records[i];
+                blockIndex = record->blockIndex;
+                if (child->ownedBlock40 == NULL) {
+                    FUN_0038d790(child);
+                }
+                memcpy(child->ownedBlock40, &source->blocks[blockIndex], sizeof(EvtBezierPath));
+                break;
+            }
+        }
+    }
+}
+#pragma pop
+#undef FUN_00390c90
+/* measured: FUN_00390c90 nd 264 -> 26 with opt_propagation off (the four-halfword area copy goes through its stack slot, as in retail). */
+#pragma push
+#pragma opt_propagation off
+// FUN_00390C90
+void FUN_00390c90(EvtSceneSource* source, EvtEventWork* work)
+{
+    EvtNode* node;
+    EvtChildNode* child;
+    EvtChildPayload* payload;
+    EvtShortQuad quad;
+    EvtScenePackedRecord* packed;
+    EvtSceneRecord* record;
+    u16 id;
+    u16 type;
+    s32 format;
+    s32 i;
+
+    node = (EvtNode*)FUN_00361ca0(0x2f, work);
+    for (i = 0; i < source->recordCount; i++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[i].type;
+        } else {
+            type = source->records[i].type;
+        }
+        if (type == 0x2f) {
+            if (format == 4) {
+                packed = &source->packedRecords[i];
+                id = packed->id;
+            } else {
+                record = &source->records[i];
+                id = record->id;
+            }
+            child = (EvtChildNode*)FUN_00361350(node, id, work);
+            record = &source->records[i];
+            quad = record->area;
+            child->area = quad;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word00 = payload->init.word00;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word04 = payload->init.word04;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word08 = payload->init.word08;
+            if (child->payload.h003685c0.byte00 == 1) {
+                if (child->payload.h003685c0.half0a < 10 || child->payload.h003685c0.half0a > 500) {
+                    child->payload.h003685c0.half0a = 100;
+                }
+            }
+        }
+    }
+}
+#pragma pop
+#undef FUN_00390ef0
+// FUN_00390EF0
+void FUN_00390ef0(EvtEventWork* work, EvtNode* node)
+{
+  u32 modelId;
+  u32 modelSize;
+  RwV3d position;
+  void* modelData;
+  Model* model;
+  u16 resId;
+  Resrc* modelRes;
+
+  if (node->byte22 < 0) {
+    return;
+  }
+  modelData = FUN_0039ec10(work, node->byte22, &modelSize, &modelId);
+  if (modelData != NULL) {
+    model = mdlCreateFromRmdMemory(MODEL_TYPE_NPC, modelId, modelData, modelSize, 1);
+    resId = evtCustomEventResId(node->param04);
+    resId = func_003b6270(resId, 3, model);
+    FUN_003b9550(resId, 1);
+    position.x = (f32)(node->param04 * 0x1e);
+    position.y = 0.0f;
+    position.z = (f32)(-(node->param04 * 0x1e));
+    MT_Scene_SetResPlacement(resId, &position, NULL);
+    modelRes = MT_Scene_GetRes(resId);
+    if (modelRes == NULL) {
+      K_Assert("mt_evtLoadSave.c", 0x9b7);
+    }
+    FUN_00361d60(node, resId, modelRes);
+    node->color = *mdlGetColor(model);
+  }
+  else {
+    FUN_00361d60(node, 0, 0);
+  }
+}
+#undef FUN_00391080
+#undef FUN_00390ef0
+#undef FUN_0038f440
+/* measured: default nd 22 -> nd 0 with opt_loop_invariants on. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00391080
+void FUN_00391080(EvtSceneSource* source, EvtEventWork* work)
+{
+  EvtNode* node;
+  EvtChildPayload* payload;
+  EvtChildNode* child;
+  u16 id;
+  u16 type;
+  s32 i;
+  s32 slot;
+  s32 format;
+  EvtSceneKey* key;
+  s32 k;
+
+  slot = 0;
+  while (slot < 8) {
+    node = (EvtNode*)FUN_00361ca0(0x30, work);
+    node->param04 = slot;
+    for (i = 0; i < source->recordCount; i++) {
+      format = source->header->format;
+      if (format == 4) {
+        type = source->packedRecords[i].type;
+      } else {
+        type = source->records[i].type;
+      }
+      if (type == 0x30) {
+        if (format == 4) {
+          payload = (EvtChildPayload*)source->packedRecords[i].payload;
+        } else {
+          payload = &source->records[i].payload;
+        }
+        if (node->param04 == payload->h00368710.byte20) {
+          if (format == 4) {
+            id = source->packedRecords[i].id;
+          } else {
+            id = source->records[i].id;
+          }
+          child = (EvtChildNode*)FUN_00361350(node, id, work);
+          FUN_0038f440(source, child, i);
+        }
+      }
+    }
+    if (source->keys != NULL) {
+      for (k = 0; k < source->keyCount; k++) {
+        key = source->keys;
+        key += k;
+        if (key->unk_02 != -1) {
+          K_Assert("mt_evtLoadSave.c", 0x7e7);
+        }
+        else {
+          if (node->kind != key->kind || node->param04 != key->slot) {
+            continue;
+          }
+          node->key = *key;
+          break;
+        }
+      }
+    }
+    FUN_00390ef0(work, node);
+    slot++;
+  }
+}
+#pragma pop
+#pragma opt_loop_invariants reset
+#undef FUN_003912f0
+#undef FUN_0038dad0
+#undef FUN_0038e660
+#undef FUN_0038e860
+#undef FUN_0038f0f0
+#undef FUN_0038f440
+#undef FUN_0038f8c0
+#undef FUN_0038fa10
+#undef FUN_0038ffb0
+#undef FUN_003902c0
+#undef FUN_003905f0
+#undef FUN_00390920
+#undef FUN_00390c90
+#undef FUN_00390ef0
+#undef FUN_00391080
+/* measured: FUN_003912f0 nd 7848 -> 0: opt_loop_invariants on (120 -> 0 without), opt_propagation off (352 -> 0: the
+ * four-halfword area copies go through their stack slots, as in FUN_00390c90) and opt_lifetimes on (170 -> 0: each loop
+ * keeps its own index and node registers). */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_propagation off
+#pragma opt_lifetimes on
+// FUN_003912F0
+s32 FUN_003912f0(EvtSceneSource* source, EvtEventWork* work)
+{
+    EvtNode* node;
+    EvtChildNode* child;
+    EvtChildPayload* payload;
+    EvtSceneRecord* record;
+    EvtSceneKey* key;
+    ComuSasoiCandidate* comuState;
+    ComuSasoiRequest* request;
+    u8* name;
+    ComuSasoiCandidate* timerState;
+    u8* comuId;
+    u16 id;
+    u16 type;
+    u16 duration;
+    s16 value;
+    s32 socialLink;
+    s8 arcana;
+    s16 last;
+    s32 eventIndex;
+    s16 comuIdOut;
+    s32 format;
+    s32 count;
+    s32 slot;
+    s32 i;
+    s32 k;
+    s32 j;
+    EvtNode* parent;
+    EvtShortQuad quadKind0a;
+    EvtShortQuad quadKind04;
+    EvtShortQuad quadKind13;
+    EvtShortQuad quadKind06;
+    EvtShortQuad quadKind07;
+    EvtShortQuad quadKind1c;
+    EvtShortQuad quadKind1d;
+
+    printf("start SetGameData\n");
+    work->physicalCondition = datGetPhysicalCondition(1);
+    FUN_0038f0f0(work);
+    FUN_0039e700(work);
+    FUN_0039eaa0(work);
+    for (i = 0; i < source->nameCount; i++) {
+        node = FUN_00361ca0(0x18, work);
+        node->word08 = FUN_00361fe0(source->names[source->nameRefs[i].index], work);
+    }
+    work->word74 = 0;
+    printf("end pm1 load\n");
+    if (source->times != NULL) {
+        work->limit = source->times->frameCount;
+        work->startFrame = source->times->startFrame;
+        work->limitMax = source->times->endFrame;
+        work->word2a4 = source->times->word0c;
+        work->sceneInfo = *source->times;
+        work->frame = work->startFrame;
+        work->prevFrame = -1;
+        if (work->frame < 0) {
+            work->frame = 0;
+        }
+        count = work->limit - 1;
+        if (count < work->frame) {
+            work->frame = count;
+        }
+    }
+    for (node = work->nodeList; node != NULL; node = node->next) {
+        FUN_0038f8c0(source, work, node, node->flags);
+    }
+    FUN_00390c90(source, work);
+    parent = FUN_00361ca0(0x31, work);
+    for (i = 0; i < source->recordCount; i++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[i].type;
+        } else {
+            type = source->records[i].type;
+        }
+        if (type == 0x31) {
+            EvtShortQuad quad;
+
+            if (format == 4) {
+                id = source->packedRecords[i].id;
+            } else {
+                id = source->records[i].id;
+            }
+            child = FUN_00361350(parent, id, work);
+            record = &source->records[i];
+            quad = record->area;
+            child->area = quad;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word00 = payload->init.word00;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word04 = payload->init.word04;
+        }
+    }
+    FUN_0038fa10(source, work);
+    node = FUN_00361ca0(0x22, work);
+    node->word08 = -1;
+    node->word14 = 0;
+    node->boundResource = NULL;
+    for (j = 0; j < source->recordCount; j++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[j].type;
+        } else {
+            type = source->records[j].type;
+        }
+        if (type == 0x22) {
+            EvtShortQuad quad;
+
+            if (format == 4) {
+                id = source->packedRecords[j].id;
+            } else {
+                id = source->records[j].id;
+            }
+            child = FUN_00361350(node, id, work);
+            record = &source->records[j];
+            quad = record->area;
+            child->area = quad;
+        }
+    }
+    FUN_0038ffb0(source, work);
+    FUN_003902c0(source, work);
+    FUN_003905f0(source, work);
+    node = FUN_00361ca0(0x26, work);
+    for (j = 0; j < source->recordCount; j++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[j].type;
+        } else {
+            type = source->records[j].type;
+        }
+        if (type == 0x26) {
+            EvtShortQuad quad;
+
+            if (format == 4) {
+                id = source->packedRecords[j].id;
+            } else {
+                id = source->records[j].id;
+            }
+            child = FUN_00361350(node, id, work);
+            record = &source->records[j];
+            quad = record->area;
+            child->area = quad;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word00 = payload->init.word00;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.value04 = payload->init.value04;
+        }
+    }
+    node = FUN_00361ca0(0x27, work);
+    for (j = 0; j < source->recordCount; j++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[j].type;
+        } else {
+            type = source->records[j].type;
+        }
+        if (type == 0x27) {
+            EvtShortQuad quad;
+
+            if (format == 4) {
+                id = source->packedRecords[j].id;
+            } else {
+                id = source->records[j].id;
+            }
+            child = FUN_00361350(node, id, work);
+            record = &source->records[j];
+            quad = record->area;
+            child->area = quad;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word00 = payload->init.word00;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word04 = payload->init.word04;
+        }
+    }
+    node = FUN_00361ca0(0x28, work);
+    for (j = 0; j < source->recordCount; j++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[j].type;
+        } else {
+            type = source->records[j].type;
+        }
+        if (type == 0x28) {
+            EvtShortQuad quad;
+
+            if (format == 4) {
+                id = source->packedRecords[j].id;
+            } else {
+                id = source->records[j].id;
+            }
+            child = FUN_00361350(node, id, work);
+            record = &source->records[j];
+            quad = record->area;
+            child->area = quad;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word00 = payload->init.word00;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word04 = payload->init.word04;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word08 = payload->init.word08;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word0c = payload->init.word0c;
+        }
+    }
+    FUN_00390920(source, work);
+    node = FUN_00361ca0(0x2A, work);
+    for (j = 0; j < source->recordCount; j++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[j].type;
+        } else {
+            type = source->records[j].type;
+        }
+        if (type == 0x2A) {
+            EvtShortQuad quad;
+
+            if (format == 4) {
+                id = source->packedRecords[j].id;
+            } else {
+                id = source->records[j].id;
+            }
+            child = FUN_00361350(node, id, work);
+            record = &source->records[j];
+            quad = record->area;
+            child->area = quad;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word00 = payload->init.word00;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word04 = payload->init.word04;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word08 = payload->init.word08;
+        }
+    }
+    node = FUN_00361ca0(0x2B, work);
+    for (j = 0; j < source->recordCount; j++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[j].type;
+        } else {
+            type = source->records[j].type;
+        }
+        if (type == 0x2B) {
+            EvtShortQuad quad;
+
+            if (format == 4) {
+                id = source->packedRecords[j].id;
+            } else {
+                id = source->records[j].id;
+            }
+            child = FUN_00361350(node, id, work);
+            record = &source->records[j];
+            quad = record->area;
+            child->area = quad;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word00 = payload->init.word00;
+        }
+    }
+    node = FUN_00361ca0(0x2C, work);
+    for (j = 0; j < source->recordCount; j++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[j].type;
+        } else {
+            type = source->records[j].type;
+        }
+        if (type == 0x2C) {
+            EvtShortQuad quad;
+
+            if (format == 4) {
+                id = source->packedRecords[j].id;
+            } else {
+                id = source->records[j].id;
+            }
+            child = FUN_00361350(node, id, work);
+            record = &source->records[j];
+            quad = record->area;
+            child->area = quad;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word00 = payload->init.word00;
+        }
+    }
+    node = FUN_00361ca0(0x2D, work);
+    for (j = 0; j < source->recordCount; j++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[j].type;
+        } else {
+            type = source->records[j].type;
+        }
+        if (type == 0x2D) {
+            EvtShortQuad quad;
+
+            if (format == 4) {
+                id = source->packedRecords[j].id;
+            } else {
+                id = source->records[j].id;
+            }
+            child = FUN_00361350(node, id, work);
+            record = &source->records[j];
+            quad = record->area;
+            child->area = quad;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word00 = payload->init.word00;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word04 = payload->init.word04;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word08 = payload->init.word08;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word0c = payload->init.word0c;
+        }
+    }
+    node = FUN_00361ca0(0x2E, work);
+    for (j = 0; j < source->recordCount; j++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[j].type;
+        } else {
+            type = source->records[j].type;
+        }
+        if (type == 0x2E) {
+            EvtShortQuad quad;
+
+            if (format == 4) {
+                id = source->packedRecords[j].id;
+            } else {
+                id = source->records[j].id;
+            }
+            child = FUN_00361350(node, id, work);
+            record = &source->records[j];
+            quad = record->area;
+            child->area = quad;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word00 = payload->init.word00;
+        }
+    }
+    FUN_00391080(source, work);
+    node = FUN_00361ca0(0x32, work);
+    for (j = 0; j < source->recordCount; j++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[j].type;
+        } else {
+            type = source->records[j].type;
+        }
+        if (type == 0x32) {
+            EvtShortQuad quad;
+
+            if (format == 4) {
+                id = source->packedRecords[j].id;
+            } else {
+                id = source->records[j].id;
+            }
+            child = FUN_00361350(node, id, work);
+            record = &source->records[j];
+            quad = record->area;
+            child->area = quad;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[j].payload;
+            } else {
+                payload = &source->records[j].payload;
+            }
+            child->payload.init.word00 = payload->init.word00;
+        }
+    }
+    for (slot = 0; slot < 3; slot++) {
+        node = FUN_00361ca0(0xA, work);
+        node->param04 = slot;
+        for (i = 0; i < source->recordCount; i++) {
+            format = source->header->format;
+            if (format == 4) {
+                type = source->packedRecords[i].type;
+            } else {
+                type = source->records[i].type;
+            }
+            if (type == 0xA) {
+                if (format == 4) {
+                    payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                } else {
+                    payload = &source->records[i].payload;
+                }
+                if (slot == payload->kindSlight.half08) {
+                    if (format == 4) {
+                        id = source->packedRecords[i].id;
+                    } else {
+                        id = source->records[i].id;
+                    }
+                    child = FUN_00361350(node, id, work);
+                    record = &source->records[i];
+                    quadKind0a = record->area;
+                    child->area = quadKind0a;
+                    if (source->header->format == 4) {
+                        payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                    } else {
+                        payload = &source->records[i].payload;
+                    }
+                    child->payload.kindSlight.float00 = payload->kindSlight.float00;
+                    if (source->header->format == 4) {
+                        payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                    } else {
+                        payload = &source->records[i].payload;
+                    }
+                    child->payload.kindSlight.float04 = payload->kindSlight.float04;
+                    if (source->header->format == 4) {
+                        payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                    } else {
+                        payload = &source->records[i].payload;
+                    }
+                    child->payload.kindSlight.half08 = payload->kindSlight.half08;
+                    format = source->header->format;
+                    if (format < 7) {
+                        if (format == 4) {
+                            payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                        } else {
+                            payload = &source->records[i].payload;
+                        }
+                        child->unk_02 = payload->kindSlight.half0a;
+                    } else {
+                        if (format == 4) {
+                            duration = source->packedRecords[i].duration;
+                        } else {
+                            duration = source->records[i].duration;
+                        }
+                        child->unk_02 = duration;
+                    }
+                    if (source->header->format == 4) {
+                        value = source->packedRecords[i].value;
+                    } else {
+                        value = source->records[i].value;
+                    }
+                    child->unk_04 = value;
+                    format = source->header->format;
+                    if (format < 7) {
+                        if (format == 4) {
+                            duration = source->packedRecords[i].duration;
+                        } else {
+                            duration = source->records[i].duration;
+                        }
+                        memcpy(child->ownedBlock48, &source->pathBlocks[duration], sizeof(EvtBlock30));
+                    } else {
+                        if (format == 4) {
+                            payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                        } else {
+                            payload = &source->records[i].payload;
+                        }
+                        memcpy(child->ownedBlock48, &source->pathBlocks[payload->kindSlight.half0a],
+                               sizeof(EvtBlock30));
+                    }
+                    if (source->header->format == 4) {
+                        payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                    } else {
+                        payload = &source->records[i].payload;
+                    }
+                    child->payload.kindSlight.half0c = payload->kindSlight.half0c;
+                }
+            }
+        }
+        if (source->keys != NULL) {
+            for (k = 0; k < source->keyCount; k++) {
+                key = source->keys;
+                key += k;
+                if (key->unk_02 != -1) {
+                    K_Assert("mt_evtLoadSave.c", 0x7e7);
+                } else {
+                    if (node->kind != key->kind || node->param04 != key->slot) {
+                        continue;
+                    }
+                    node->key = *key;
+                    break;
+                }
+            }
+        }
+    }
+    if (evtMessageWindowIsOpen(&work->messageWindow) == 1 &&
+        evtMessageWindowRecordCount(&work->messageWindow) > 0) {
+        if (FUN_001729a0() == 1) {
+            comuState = FUN_00172990();
+            eventIndex = (u8)comuState->prompts[0].messageId;
+            name = FUN_003c3fe0(comuState->comuId);
+            if (name != NULL) {
+                FUN_0039ef30(&work->messageWindow, 5, name);
+            }
+            name = FUN_003c3f40(eventIndex);
+            if (name != NULL) {
+                FUN_0039ef30(&work->messageWindow, 6, name);
+            }
+        }
+        if (FUN_00386e10(work) == 0x328 && FUN_00386e30(work) == 1) {
+            comuId = FUN_00172c50(&comuIdOut);
+            if (comuId != NULL) {
+                FUN_0039ef30(&work->messageWindow, 0, FUN_003c3fe0(*comuId));
+            }
+        } else if (FUN_00386e10(work) == 0x329 && FUN_00386e30(work) == 1) {
+            request = FUN_003c3390();
+            if (request != NULL) {
+                socialLink = datGetActiveSocialLink();
+                if (func_0016dce0(socialLink) == 0) {
+                    K_Assert("mt_evtLoadSave.c", 0xcd3);
+                }
+                FUN_0039ef30(&work->messageWindow, 0, FUN_003c3f80(socialLink));
+                arcana = func_0016df30(socialLink);
+                FUN_0039ef30(&work->messageWindow, 1, FUN_0030bbb0(arcana));
+                FUN_0039eef0(&work->messageWindow, 2, datGetSocialLinkLevel(socialLink));
+                FUN_0039ef30(&work->messageWindow, 3, FUN_003c3f40(request->entry.prompts[0].messageId));
+            }
+        } else if (FUN_00386e10(work) == 0x336 && FUN_00386e30(work) == 1) {
+            timerState = FUN_003c1430();
+            if (timerState != NULL) {
+                socialLink = datGetActiveSocialLink();
+                if (func_0016dce0(socialLink) == 0) {
+                    K_Assert("mt_evtLoadSave.c", 0xcf5);
+                }
+                FUN_0039ef30(&work->messageWindow, 0, FUN_003c3f80(socialLink));
+                arcana = func_0016df30(socialLink);
+                FUN_0039ef30(&work->messageWindow, 1, FUN_0030bbb0(arcana));
+                FUN_0039eef0(&work->messageWindow, 2, datGetSocialLinkLevel(socialLink));
+                FUN_0039ef30(&work->messageWindow, 3, FUN_003c3f40(timerState->prompts[0].messageId));
+            }
+        } else if (FUN_00386e10(work) == 0x38e && FUN_00386e30(work) == 1) {
+            socialLink = datGetActiveSocialLink();
+            if (func_0016dce0(socialLink) == 0) {
+                K_Assert("mt_evtLoadSave.c", 0xd14);
+            }
+            FUN_0039ef30(&work->messageWindow, 0, FUN_003c3f80(socialLink));
+            arcana = func_0016df30(socialLink);
+            FUN_0039ef30(&work->messageWindow, 1, FUN_0030bbb0(arcana));
+            FUN_0039eef0(&work->messageWindow, 2, datGetSocialLinkLevel(socialLink));
+        }
+        node = FUN_00361ca0(4, work);
+        for (i = 0; i < source->recordCount; i++) {
+            format = source->header->format;
+            if (format == 4) {
+                type = source->packedRecords[i].type;
+            } else {
+                type = source->records[i].type;
+            }
+            if (type == 4) {
+                if (format == 4) {
+                    id = source->packedRecords[i].id;
+                } else {
+                    id = source->records[i].id;
+                }
+                child = FUN_00361350(node, id, work);
+                record = &source->records[i];
+                quadKind04 = record->area;
+                child->area = quadKind04;
+                if (source->header->format == 4) {
+                    duration = source->packedRecords[i].duration;
+                } else {
+                    duration = source->records[i].duration;
+                }
+                child->unk_02 = duration;
+                if (source->header->format == 4) {
+                    payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                } else {
+                    payload = &source->records[i].payload;
+                }
+                child->payload.kindMessage.half00 = payload->kindMessage.half00;
+                if (source->header->format == 4) {
+                    payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                } else {
+                    payload = &source->records[i].payload;
+                }
+                child->payload.kindMessage.half02 = payload->kindMessage.half02;
+                if (source->header->format == 4) {
+                    payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                } else {
+                    payload = &source->records[i].payload;
+                }
+                child->payload.kindMessage.byte04 = payload->kindMessage.byte04;
+                if (source->header->format == 4) {
+                    payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                } else {
+                    payload = &source->records[i].payload;
+                }
+                child->payload.kindMessage.byte05 = payload->kindMessage.byte05;
+                if (source->header->format == 4) {
+                    payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                } else {
+                    payload = &source->records[i].payload;
+                }
+                child->payload.kindMessage.byte06 = payload->kindMessage.byte06;
+            }
+        }
+    }
+    parent = FUN_00361ca0(5, work);
+    if (source->header->format < 6) {
+        count = source->recordCount;
+    } else {
+        count = source->altRecordCount;
+    }
+    for (i = 0; i < count; i++) {
+        if (source->altRecords[i].type == 5) {
+            child = FUN_00361350(parent, source->altRecords[i].id, work);
+            child->area = source->altRecords[i].area;
+            child->payload.kindAdxSe.half00 = source->altRecords[i].payload.kindAdxSe.half00;
+            child->payload.kindAdxSe.byte02 = source->altRecords[i].payload.kindAdxSe.byte02;
+        }
+    }
+    parent = FUN_00361ca0(0x13, work);
+    if (source->header->format < 6) {
+        count = source->recordCount;
+    } else {
+        count = source->altRecordCount;
+    }
+    for (i = 0; i < count; i++) {
+        format = source->header->format;
+        if (format < 6) {
+            if (format == 4) {
+                type = source->packedRecords[i].type;
+            } else {
+                type = source->records[i].type;
+            }
+            if (type == 0x13) {
+                K_Assert("mt_evtLoadSave.c", 0xd8f);
+                if (source->header->format == 4) {
+                    id = source->packedRecords[i].id;
+                } else {
+                    id = source->records[i].id;
+                }
+                child = FUN_00361350(parent, id, work);
+                record = &source->records[i];
+                quadKind13 = record->area;
+                child->area = quadKind13;
+                if (source->header->format == 4) {
+                    payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                } else {
+                    payload = &source->records[i].payload;
+                }
+                child->payload.kindAdxBgm.half00 = payload->kindAdxBgm.half00;
+                if (source->header->format == 4) {
+                    payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                } else {
+                    payload = &source->records[i].payload;
+                }
+                child->payload.kindAdxBgm.half02 = payload->kindAdxBgm.half02;
+                if (source->header->format == 4) {
+                    payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                } else {
+                    payload = &source->records[i].payload;
+                }
+                child->payload.kindAdxBgm.half04 = payload->kindAdxBgm.half04;
+            }
+        } else {
+            if (source->altRecords[i].type == 0x13) {
+                child = FUN_00361350(parent, source->altRecords[i].id, work);
+                child->area = source->altRecords[i].area;
+                child->payload.kindAdxBgm.half00 = source->altRecords[i].payload.kindAdxBgm.half00;
+                child->payload.kindAdxBgm.half02 = source->altRecords[i].payload.kindAdxBgm.half02;
+                child->payload.kindAdxBgm.half04 = source->altRecords[i].payload.kindAdxBgm.half04;
+            }
+        }
+    }
+    node = FUN_00361ca0(6, work);
+    for (i = 0; i < source->recordCount; i++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[i].type;
+        } else {
+            type = source->records[i].type;
+        }
+        if (type == 6) {
+            if (format == 4) {
+                id = source->packedRecords[i].id;
+            } else {
+                id = source->records[i].id;
+            }
+            child = FUN_00361350(node, id, work);
+            record = &source->records[i];
+            quadKind06 = record->area;
+            child->area = quadKind06;
+            if (source->header->format == 4) {
+                duration = source->packedRecords[i].duration;
+            } else {
+                duration = source->records[i].duration;
+            }
+            child->unk_02 = duration;
+            format = source->header->format;
+            if (format < 0xb) {
+                if (format == 4) {
+                    payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                } else {
+                    payload = &source->records[i].payload;
+                }
+                value = payload->kindFade.half00;
+                last = value - 1;
+                if (value > 0) {
+                    child->payload.kindFade.half00 = 1;
+                    child->payload.kindFade.half02 = last;
+                } else {
+                    child->payload.kindFade.half00 = 0;
+                    child->payload.kindFade.half02 = -1;
+                }
+            } else {
+                if (format == 4) {
+                    payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                } else {
+                    payload = &source->records[i].payload;
+                }
+                child->payload.kindFade.half00 = payload->kindFade.half00;
+                if (source->header->format == 4) {
+                    payload = (EvtChildPayload*)source->packedRecords[i].payload;
+                } else {
+                    payload = &source->records[i].payload;
+                }
+                child->payload.kindFade.half02 = payload->kindFade.half02;
+            }
+        }
+    }
+    node = FUN_00361ca0(7, work);
+    for (i = 0; i < source->recordCount; i++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[i].type;
+        } else {
+            type = source->records[i].type;
+        }
+        if (type == 7) {
+            if (format == 4) {
+                id = source->packedRecords[i].id;
+            } else {
+                id = source->records[i].id;
+            }
+            child = FUN_00361350(node, id, work);
+            record = &source->records[i];
+            quadKind07 = record->area;
+            child->area = quadKind07;
+            if (source->header->format == 4) {
+                duration = source->packedRecords[i].duration;
+            } else {
+                duration = source->records[i].duration;
+            }
+            child->unk_02 = duration;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.kindQuake.half00 = payload->kindQuake.half00;
+        }
+    }
+    node = FUN_00361ca0(0x1C, work);
+    for (i = 0; i < source->recordCount; i++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[i].type;
+        } else {
+            type = source->records[i].type;
+        }
+        if (type == 0x1C) {
+            if (format == 4) {
+                id = source->packedRecords[i].id;
+            } else {
+                id = source->records[i].id;
+            }
+            child = FUN_00361350(node, id, work);
+            record = &source->records[i];
+            quadKind1c = record->area;
+            child->area = quadKind1c;
+            if (source->header->format == 4) {
+                duration = source->packedRecords[i].duration;
+            } else {
+                duration = source->records[i].duration;
+            }
+            child->unk_02 = duration;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word00 = payload->init.word00;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word04 = payload->init.word04;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.init.word08 = payload->init.word08;
+        }
+    }
+    node = FUN_00361ca0(0x1D, work);
+    for (i = 0; i < source->recordCount; i++) {
+        format = source->header->format;
+        if (format == 4) {
+            type = source->packedRecords[i].type;
+        } else {
+            type = source->records[i].type;
+        }
+        if (type == 0x1D) {
+            if (format == 4) {
+                id = source->packedRecords[i].id;
+            } else {
+                id = source->records[i].id;
+            }
+            child = FUN_00361350(node, id, work);
+            record = &source->records[i];
+            quadKind1d = record->area;
+            child->area = quadKind1d;
+            if (source->header->format == 4) {
+                payload = (EvtChildPayload*)source->packedRecords[i].payload;
+            } else {
+                payload = &source->records[i].payload;
+            }
+            child->payload.kindMovie.half00 = payload->kindMovie.half00;
+        }
+    }
+    for (i = 0; i < 10; i++) {
+        FUN_0038d6b0(i, -1);
+    }
+    FUN_00362240(work);
+    return 1;
+}
+#pragma pop
+#pragma opt_loop_invariants reset
+
+
+typedef int (*code)(...);
+typedef u32 undefined3;
+typedef u32 int3;
+#define CONCAT13(a,b) ((((u32)(a) & 0xffu) << 24) | ((u32)(b) & 0x00ffffffu))
+
+typedef struct {
+
+  u32 a;
+
+  u32 b;
+
+  u8 *p;
+
+  u32 c;
+
+  u32 d;
+
+  u32 e;
+
+  u32 f;
+
+  u32 g;
+
+} PolyMovieData;
+typedef struct {
+
+  u32 words[21];
+
+} PolyMovieBlock;
+
+extern u8 gp0xffffa768;
+
+
+#ifndef CONCAT44
+#define CONCAT44(hi,lo) ((((u64)(hi)) << 32) | (u32)(lo))
+#endif
+
+/* Region 0x390000-0x3CFFFF recovered prototypes */
+void FUN_00393e30(EvtEventWork* work, u32 majorNo, u32 minorNo, u32 arg3, u32 arg4, void* (*update)(KwlnTask* task));
+void FUN_00393f30(EvtEventWork* work, u32 pending);
+
+int FUN_00394270(void);
+u32 FUN_00394ce0(u32 *param_1);
+u32 FUN_00394d60(u32 *param_1);
+u32 FUN_00394df0(u32 *param_1);
+void FUN_00395000(int param_1,int param_2,u8 *param_3,u8 *param_4,u8 *param_5,u8 *param_6);
+
+
+/* Region call-cast macros */
+
+#undef FUN_00393e30
+// FUN_00393E30
+void FUN_00393e30(EvtEventWork* work, u32 majorNo, u32 minorNo, u32 arg3, u32 arg4, void* (*update)(KwlnTask* task))
+{
+    KwlnTask* pending;
+
+    work->flags |= 0x80;
+    memset(&work->slots.load, 0, sizeof(work->slots.load));
+    if ((work->flags & 8) != 0) {
+        work->slots.load.state = 1;
+    } else {
+        work->slots.load.state = 0;
+        pending = work->slots.eventTask;
+        if (pending != 0) {
+            kwlnTaskDestroyWithHierarchy(pending);
+            work->slots.eventTask = NULL;
+        }
+    }
+    work->slots.load.arg = arg4;
+    FUN_00386e20(work, majorNo);
+    FUN_00386e40(work, minorNo);
+    evtCutinSetSequenceIndex(work, arg3);
+    work->slots.load.update = update;
+}
+#undef FUN_00393f30
+#pragma push
+/* Removing this loses FUN_00393f30 (MATCH nd0 -> MISMATCH nd25) - measured W161. */
+#pragma opt_loop_invariants on
+ 
+// FUN_00393F30
+void FUN_00393f30(EvtEventWork* work, u32 pending)
+{
+    u32 values[3];
+    EvtPollState* poll;
+    int result;
+    u32 kind = 5;
+    int j;
+    int i;
+
+    poll = &work->poll;
+    work->frame = work->startFrame;
+    work->prevFrame = -1;
+    poll->flag = 0;
+    poll->index = 0;
+    poll->count = 0;
+    for (i = 0; i < 3; i = i + 1) {
+        values[i] = 0;
+    }
+    result = FUN_003977c0(work, values, values + 1, values + 2);
+    if (result == 1) {
+        poll->count = 3;
+        for (j = 0; j < 3; j = j + 1) {
+            poll->entry[j].kind = kind;
+            poll->entry[j].value = values[j];
+        }
+    }
+    work->flags |= 0x10000;
+    poll->pending = pending;
+}
+#pragma opt_loop_invariants off
+#pragma pop
+#undef evtLerpFloatIfEnabled
+// FUN_00394040
+f32 evtLerpFloatIfEnabled(s32 enabled, f32 blend, f32 current, f32 target)
+{
+    if (enabled != 0) {
+        current = current * (1.0f - blend) + target * blend;
+    }
+    return current;
+}
+#pragma push
+/* Removing this worsens FUN_00394070 (nd25 -> nd245) - measured W161. */
+#pragma opt_loop_invariants on
+#undef FUN_00394070
+#undef FUN_00394270
+#undef FUN_003942f0
+// Dispatch handlers are reconstructed; the final animation-state path still needs byte-level tuning.
+#undef FUN_00394c30
+#undef FUN_00394ce0
+#undef FUN_00394d60
+#undef FUN_00394df0
+#undef FUN_00394e70
+#undef FUN_00395000
+
+#pragma pop

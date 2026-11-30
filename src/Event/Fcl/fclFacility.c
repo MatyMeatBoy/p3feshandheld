@@ -1,0 +1,969 @@
+/* The facility menu, shop and fusion code compiles as one retail unit. */
+#include "Event/Fcl/fclShopPacks.h"
+#include "Event/Fcl/fclNmPredicates.h"
+#include "Event/Fcl/fclRetailCalls.h"
+#include "Event/Fcl/fclPublic.h"
+#include "temporary.h"
+#include "include_asm.h"
+#include "Event/Fcl/fclMiscTypes.h"
+#include "nmSequence.h"
+#include "Kosaka/k_assert.h"
+#include "Event/Fcl/fclCombineTypes.h"
+#include "Event/Fcl/fclShopTypes.h"
+#include "Event/Fcl/fclMiscTwinTypes.h"
+#include "Event/Fcl/fclCombineList.h"
+#include "h_cdvd.h"
+#include "h_maestro.h"
+#include "uttmx.h"
+#include "h_pad.h"
+#include "itfMesRecords.h"
+#include "rw/rwcore.h"
+#include "rw/rtquat.h"
+#include "Kosaka/k_view.h"
+#include "Kernel/Kwln/kwln.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Event/Fcl/fclShopDraw.h"
+#include "Event/Fcl/fclShop.h"
+#include "libm.h"
+#include "Event/Fcl/fclShopFlowTypes.h"
+#include "Event/Fcl/fclShopStock.h"
+#include "pcId.h"
+#include "datCalendar.h"
+#include "Main/Battle/Data/datPersonaTypes.h"
+#include "sce/eetypes.h"
+#include "sce/eestruct.h"
+#include "Event/Fcl/fclDrawSpriteTypes.h"
+#include "Event/Fcl/fclShopBgTypes.h"
+
+extern s32 func_001714f0(s32 index);
+extern u8 datGetEquipmentEffect(s16 pcId, s32 slot);
+extern u16 func_0016f9f0(s16 pcId, s32 slot);
+extern u16 func_0016fae0(s16 pcId, s32 slot);
+extern u16 func_0016fbd0(s16 pcId, s32 slot);
+extern u16 func_0016fcc0(s16 pcId, s32 slot);
+
+/* Shared declarations for the retail facility translation unit. */
+typedef int (*code)(...);
+NmNode* FUN_003c4b50(NmContext* ctx, NmList* list, u32 id);
+typedef struct Fcm982Node Fcm982Node;
+typedef struct Fcm982Item Fcm982Item;
+typedef struct Fcm982Thing Fcm982Thing;
+typedef struct Fcm982Chain Fcm982Chain;
+typedef struct Fcm982Ctx Fcm982Ctx;
+typedef unsigned char byte;
+typedef struct FclSelectionSnapshot FclSelectionSnapshot;
+typedef struct FclAnimationRecord FclAnimationRecord;
+typedef struct FclResourceNode FclResourceNode;
+typedef struct FclResourceMeta FclResourceMeta;
+typedef struct FclResourceData FclResourceData;
+typedef struct FclNodeList FclNodeList;
+typedef struct FclDrawCallbackData FclDrawCallbackData;
+typedef struct FclCreatedTask FclCreatedTask;
+typedef struct FclAnimationState FclAnimationState;
+typedef struct FclTextRecord FclTextRecord;
+typedef struct FclTextFallbackData FclTextFallbackData;
+typedef struct FclTextResourceData FclTextResourceData;
+typedef struct FclTextResourceMeta FclTextResourceMeta;
+typedef struct FclSoundLookup FclSoundLookup;
+typedef struct FclParticle {
+    u32 source;                         /* 0x00 */
+    s16 x;                              /* 0x04 */
+    s16 y;                              /* 0x06 */
+    u8 alpha;                           /* 0x08 */
+    s8 direction;                       /* 0x09 */
+    u16 timer;                          /* 0x0a. Frames until the particle is reused */
+    s8 spin;                            /* 0x0c */
+    u8 delay;                           /* 0x0d. Frames before the particle starts moving */
+    s16 angle;                          /* 0x0e */
+} FclParticle;
+typedef struct FclDb650TextData FclDb650TextData;
+typedef struct FclDb650Result FclDb650Result;
+typedef struct FclDrawResult FclDrawResult;
+typedef struct FclDrawCallbackRecord FclDrawCallbackRecord;
+struct FclDrawCallbackRecord {
+    s32 x;                                 /* 0x000 */
+    s32 y;                                 /* 0x004 */
+    s16 alpha;                             /* 0x008 */
+    s16 flags;                             /* 0x00a */
+    FclList* work;                         /* 0x00c */
+    FclNodeData* candidate_data;           /* 0x010 */
+    NmContext* owner;                       /* 0x014 */
+    FclTaskLink* candidate;                /* 0x018 */
+};
+typedef struct {
+    u8 auStack_f0[32];
+    u8 auStack_d0[32];
+    u32 *apuStack_b0[18];
+    u32 _pad_table[2];
+    u32 auStack_60[6];
+    float uStack_48;
+    float uStack_44;
+    float uStack_40;
+    u32 _pad_38;
+    float uStack_38;
+    float uStack_34;
+    float uStack_30;
+    float uStack_2c;
+    float uStack_28;
+    u32 _pad_20;
+    float uStack_20;
+    float uStack_1c;
+    float uStack_18;
+    u32 _pad_10;
+    float uStack_10;
+    float uStack_c;
+    float uStack_8;
+    u32 _pad_end;
+} FclShopStack;
+typedef struct {
+    s16 *entries;
+    u32 count;
+} FclShopDrawGroup;
+
+typedef struct {
+  float x;
+  float y;
+  float z;
+} FclDrawSpriteVec3;
+typedef short DAT_006af9c0_abs_t;
+typedef struct KwlnTask KwlnTask;
+typedef struct FclShopStatus
+{
+    u8 unk_00[0x08];
+    u32 flags;       // 0x08
+    u8 unk_0c[0x08];
+    s16 stats[4];    // 0x14
+} FclShopStatus;
+typedef struct FclShopMenuData
+{
+    u8 unk_00[0x1c];
+    FclShopStatus* status; // 0x1c
+} FclShopMenuData;
+typedef struct FclSpriteRecord {
+    u32 flags; /* 0x00, bit 1 enables the draw */
+    u32 unk_04;
+    s16 x; /* 0x08 */
+    s16 y; /* 0x0a */
+    s16 alphaSource; /* 0x0c */
+    s16 unk_0e;
+    f32 scale; /* 0x10 */
+    u16 unk_14;
+    u16 fade; /* 0x16 */
+} FclSpriteRecord;
+typedef struct FclSpriteObject {
+    u8 unk_00[0x0c];
+    FclSpriteRecord* record; /* 0x0c */
+} FclSpriteObject;
+struct Fcm982Thing {
+  u8 pad0[0x8]; FclResultStream *unk8; u8 padc[0x14]; void *unk1c;
+  u8 pad20[0x40]; void *unk60;
+};
+struct Fcm982Node {
+  u8 pad0[0x10]; Fcm982Node *unk10; Fcm982Item *unk14;
+};
+struct Fcm982Item {
+  u8 pad0[0x1c]; Fcm982Thing *unk1c;
+};
+struct Fcm982Chain {
+  u8 pad0[0xc]; int unkc; u8 pad10[0x1c]; Fcm982Node *unk2c;
+};
+struct Fcm982Ctx {
+  u8 pad0[4]; Fcm982Node *unk4; u8 pad8[4]; Fcm982Node *unkc;
+  u8 pad10[0x14]; Fcm982Chain *unk24;
+};
+struct FclSelectionSnapshot {
+    byte values[8];
+};
+struct FclAnimationRecord {
+    byte enabled;                       /* 0x000 */
+    byte pad01[0x1b];                   /* 0x001 */
+};
+struct FclAnimationState {
+    u32 flags;                          /* 0x000 */
+    byte pad04[0x10];                   /* 0x004 */
+    NmContext* task;                     /* 0x014 */
+    byte pad18[0x58];                   /* 0x018 */
+    void* ui;                           /* 0x070 */
+};
+struct FclTextRecord {
+    byte pad00[2];                        /* 0x000 */
+    s16 text_id;                          /* 0x002 */
+    byte format_value;                    /* 0x004 */
+};
+struct FclTextFallbackData {
+    byte pad00[8];                        /* 0x000 */
+    s16 fallback_text_ids[1];             /* 0x008 */
+};
+struct FclTextResourceData {
+    byte pad00[4];                        /* 0x000 */
+    u32 selection_mask;                   /* 0x004 */
+    FclTextRecord* active_record;         /* 0x008 */
+    byte pad0c[0x5c];                     /* 0x00c */
+    FclTextFallbackData* fallback;        /* 0x068 */
+    FclTextRecord* item_records[1];       /* 0x06c */
+};
+struct FclTextResourceMeta {
+    byte pad00[0x1c];                     /* 0x000 */
+    FclTextResourceData* data;            /* 0x01c */
+};
+struct FclSoundLookup {
+    byte pad00[2];                        /* 0x000 */
+    s16 text_id;                          /* 0x002 */
+    byte text_style;                      /* 0x004 */
+    byte pad05[0x2f];                     /* 0x005 */
+};
+struct FclResourceNode {
+    byte pad00[0x14];                   /* 0x000 */
+    FclResourceMeta* meta;              /* 0x014 */
+};
+struct FclResourceMeta {
+    byte pad00[0x1c];                   /* 0x000 */
+    FclResourceData* data;              /* 0x01c */
+};
+struct FclResourceData {
+    byte pad00[0x0c];                   /* 0x000 */
+    byte input[0x54];                   /* 0x00c */
+    FclResultStream* callback_target;   /* 0x060 */
+    u32 mode_flags;                     /* 0x064 */
+    byte pad68[4];                      /* 0x068 */
+    DatPersonaWork* selection_values[1]; /* 0x06c */
+};
+struct FclNodeListContext {
+    NmContext *owner;                      /* 0x000 */
+    FclNodeList* list;                  /* 0x004 */
+};
+/* 0x10 */
+typedef struct FclParticleSet {
+    u32 flags;                          /* 0x000. 2 mirrors the spawn direction */
+    s8 spawnDirection;                  /* 0x004 */
+    u8 alpha;                           /* 0x005 */
+    s16 frame;                          /* 0x006 */
+    s16 interval;                       /* 0x008 */
+    byte pad0a[2];                      /* 0x00a */
+    FclParticle particle[64];           /* 0x00c */
+    u32 count;                          /* 0x40c */
+} FclParticleSet;
+typedef struct FclParticleDraw {
+    byte pad00[0x10];
+    s32 mode;
+    s16 x;
+    s16 y;
+    byte pad18[0xe];                   /* 0x000 */
+    s16 alpha;                          /* 0x026 */
+    byte pad28[0x0c];                   /* 0x028 */
+    FclParticleSet* set;                /* 0x034 */
+} FclParticleDraw;
+struct FclDrawCallbackData {
+    s32 callback_arg0;                  /* 0x000 */
+    s32 callback_arg1;                  /* 0x004 */
+    s16 callback_arg2;                  /* 0x008 */
+    s16 flags;                          /* 0x00a */
+    FclList* work;                      /* 0x00c */
+    FclResourceData* resource_data;     /* 0x010 */
+    NmContext* owner;                    /* 0x014 */
+    FclResourceNode* node;              /* 0x018 */
+};
+struct FclCreatedTask {
+    byte pad00[0x24];                   /* 0x000 */
+    FclNodeListContext* proxy;            /* 0x024 */
+};
+extern f32 fGpffff82fc;
+struct FclDb650TextData {
+    byte pad00[2];                         /* 0x000 */
+    u16 glyph_index;                       /* 0x002 */
+    byte decimal_value;                    /* 0x004 */
+};
+struct FclDb650Result {
+    byte pad00[0x10];                      /* 0x000 */
+    s32 mode;                              /* 0x010 */
+    s16 x;                                 /* 0x014 */
+    s16 y;                                 /* 0x016 */
+    byte pad18[0x0e];                      /* 0x018 */
+    s16 alpha;                             /* 0x026 */
+    byte pad28[0x0c];                      /* 0x028 */
+    FclDb650TextData* text_data;           /* 0x034 */
+};
+struct FclDrawResult {
+    byte pad00[0x10];                      /* 0x000 */
+    s32 mode;                              /* 0x010 */
+    s16 x_offset;                          /* 0x014 */
+    s16 y_offset;                          /* 0x016 */
+    byte pad18[0x0e];                      /* 0x018 */
+    s16 alpha_scale;                       /* 0x026 */
+};
+u32 FUN_003c8400(FclAssistManager* work, s32 index);
+u32 FUN_003c8550(FclAssistManager* work);
+u32 FUN_003c8770(FclAssistManager* work, s32 index);
+void FUN_003c88d0(void);
+u32 FUN_003c89a0(void);
+u32 FUN_003c8b50(FclAssistManager* work, FclMiscRequest* request);
+u32 FUN_003c8de0(s32 slotIndex, s32 argA, s32 argB, u16 mode);
+void FUN_003c8f40(void);
+void FUN_003c8f70(void);
+void FUN_003c9000(int x, int y, f32 depth, u8 alpha, int slot, u32 frame, f32 scaleX, f32 scaleY);
+u8 FUN_003c91b0(NmMesWindow* handle, u32 resource);
+u32 FUN_003c9290(NmMesWindow* handle, u32 position, u32 size);
+u32 func_003c94e0(BmdHeader* bmd);
+void FUN_003c9570(s32 window);
+u8 func_003c9790(u32 resource);
+int FUN_003c9840(void);
+
+void func_003c9d80(KwlnTask* task, u32 flags);
+
+void FUN_003c9fe0(FclMiscScreenWork* work);
+u32 FUN_003ca230(KwlnTask *task);
+u32 FUN_003ca610(KwlnTask* task);
+u32 FUN_003ca660(KwlnTask* task);
+void FUN_003ca6b0(void);
+u32 FUN_003ca780(int x, int y, float depth, u32 rgba, u32 frame, s16 unk24, u16 unk26, float unk20, float scaleX, float scaleY, MaestroBlobNode* spriteSet);
+void FUN_003ca960(FclMiscScreenWork *work);
+void FUN_003cacc0(FclMiscScreenWork *work);
+void FUN_003cb050(s32 x, s32 y, f32 depth, u32 unusedColor, s32 align, s32 index, s32 line, s32 lineCount, void *userData);
+void FUN_003cb100(FclMiscScreenWork* work);
+void FUN_003cb1f0(FclMiscScreenWork *work);
+void FUN_003cb960(FclMiscScreenWork* work);
+void FUN_003cba50(FclMiscScreenWork *work);
+void FUN_003ccc30(void);
+void FUN_003ccc40(FclMiscScreenWork *work);
+void FUN_003cd0a0(void);
+void FUN_003cd0b0(FclMiscScreenWork *work);
+void FUN_003cd590(void);
+void FUN_003cd5a0(FclMiscScreenWork *work);
+u32 FUN_003cda00(void);
+
+u32 func_003cdba0(KwlnTask* task, u16 effectId);
+u32 func_003cdc80(KwlnTask* task);
+u32 FUN_003cdcd0(KwlnTask* task, u32 arg1, u32 arg2, u32 arg3);
+u8 FUN_003cdd80(KwlnTask* task);
+void FUN_003cde00(KwlnTask* task, s32 flags);
+void FUN_003cde70(KwlnTask* task, s32 flags);
+
+void FUN_003ce060(KwlnTask* task, RwRGBAReal* value, s32 mode);
+void FUN_003ce180(KwlnTask* task, RwRGBAReal* value, s32 mode);
+s32 FUN_003ce2a0(KwlnTask *task);
+s32 FUN_003cea50(FclMiscEffectWork *work);
+s16 FUN_003cf6c0(FclBankNode *node);
+FclBankNode* FUN_003cf960(s32 id, s32 mask);
+void FUN_003cfb50(void);
+s32 FUN_003cfe50(void);
+
+void FUN_003d1df0(FclResultStream *stream, FclDrawResult *draw, void *context);
+u32 FUN_003d2200(NmContext *context);
+
+NmCallback FUN_003d2740(NmContext *context, NmNode *node);
+extern int FUN_003c5170(void);
+u32 FUN_003d2c00(void);
+
+void** FUN_003d2f00(void);
+u32 FUN_003d32e0(NmContext *unused, NmNode *node);
+void FUN_003d3760(int ownerHandle, int choiceIndex, int slotIndex);
+void FUN_003d38b0(u32 unused, FclAnimationNode *node, FclAnimationNode *parent);
+
+NmCallback FUN_003d3d20(NmContext *context, NmNode *node);
+
+u8 *FUN_003d4ff0(NmContext *context, NmNode *node);
+u32 FUN_003d5510(FclCombineMatch *match, FclCombineRecipe *recipe, s32 required, FclCombineSlot *slots);
+s32 FUN_003d5730(FclCombineMatch* match, s32 spread, s32 index, FclCombineSlot* slots);
+
+u32 FUN_003d5a40(FclCombineRecipe *recipe, s16 requiredMaterials, u16 *materials, s32 materialCount, s16 *matchedCount);
+u32 FUN_003d5bb0(u32 personaId);
+
+s32 FUN_003d5dc0(u32 personaId);
+u8 FUN_003d5e60(DatPersonaWork *first, DatPersonaWork *second, DatPersonaWork *third);
+u8 FUN_003d6200(DatPersonaWork *result, s32 spread, u16 *ids, s32 count);
+u32 FUN_003d64a0(DatPersonaWork *result, u16 firstId, u16 secondId);
+u32 FUN_003d6740(DatPersonaWork *persona, DatPersonaWork *first, DatPersonaWork *second, DatPersonaWork *third);
+DatPersonaWork* datPersonaGetHeroPersona(s16 heroPersonaIdx);
+u32 FUN_0017ca10(DatPersonaWork* persona);
+u8 FUN_003d6910(DatPersonaWork* persona, s32 kind, FclCombineEntry** inputs);
+u8 FUN_003d6ae0(FclCombineResult* result, s32 kind, FclCombineEntry** inputs);
+u32 FUN_003d6c90(s32 spread);
+s32 FUN_003d6e60(FclCombineResult* result, FclCombineResult* source);
+
+u32 FUN_003d72f0(DatPersonaWork *persona);
+void FUN_003d74f0(DatPersonaWork *persona, DatPersonaWork **inputs, s32 count);
+u16 FUN_003d7ac0(u8 arcana, u8 level, u16 *party);
+u16 FUN_003d7da0(u8 arcana, u8 level, u16 *party);
+
+u32 FUN_003d8260(FclCombineSlot* slots, s32 index);
+
+s32 FUN_003df4a0(NmContext *owner, NmNode *link);
+FclAnimationNode *FUN_003dfac0(FclNodeListContext *context);
+void FUN_003dfae0(FclNodeListContext *context, FclAnimationNode *node);
+
+void FUN_003e0080(FclAnimationResultRecord* out, s32 row, s32 column, s32 flags);
+
+void FUN_003e0700(s32 mode);
+void FUN_003e0780(u32 mode);
+void* FUN_003e0830(KwlnTask *task);
+void* fclCombineListUpdateShopDrawTask(KwlnTask *task);
+void* fclCombineListUpdateShopDraw2Task(KwlnTask *task);
+u32 FUN_003e0920(void);
+NmContext *FUN_003e0940(void);
+void FUN_003e0950(s32 mode);
+void FUN_003e0a10(s32 unused0);
+void FUN_003e0b70(void);
+u32 FUN_003e0bb0(void);
+u32 FUN_003e0bc0(void);
+void FUN_003e0c20(FclShopMain *shop, u32 slot, u32 phase);
+void FUN_003e5b00(FclParticleSet* set, u32 source, char direction, int count, int magnitude);
+void FUN_003e5e20(FclParticleSet* set, FclParticle* particle);
+void FUN_003e6130(FclParticleDraw* draw);
+void FUN_003e6400(FclResultStream *unused, FclParticleDraw *draw);
+u32 FUN_003e6d40(void);
+u32 FUN_003e6d70(void);
+u32 FUN_003e6dc0(void);
+u32 FUN_003e6e20(u32 mask);
+s32 FUN_003e6e80(NmContext *context);
+void FUN_003e86c0(FclShopMain* owner);
+u32 FUN_003e8740(FclShopMain* owner);
+u32 FUN_003e87c0(NmContext* ctx, NmNode* node);
+s32 FUN_003e8830(s32 unused, NmNode* trackId, s32 unusedChannel);
+NmCallback FUN_003e8860(NmContext *context, NmNode *node);
+u32 FUN_003e8e10(void);
+NmNode* FUN_003e8e20(FclShopMain* owner);
+u32 FUN_003e8ff0(FclShopMain* owner);
+u32 FUN_003e90b0(NmContext* ctx, NmNode* node);
+u32 FUN_003e9160(NmContext* ctx, NmNode* node);
+u32 FUN_003e9200(NmContext* ctx, NmNode* node);
+u32 FUN_003e94f0(NmContext* ctx, NmNode* node);
+u32 FUN_003e96f0(NmContext* ctx, NmNode* node);
+void FUN_003e9790(s32 enabled);
+NmNode* FUN_003e97f0(FclShopMain* owner);
+u32 FUN_003e98b0(FclShopMain* owner);
+u32 FUN_003e9970(NmContext* ctx, NmNode* node);
+u32 FUN_003e9a90(NmContext* ctx, NmNode* node);
+NmCallback FUN_003e9af0(NmContext *ctx, NmNode *node);
+u32 FUN_003ea4d0(NmContext* ctx, NmNode* node);
+u32 FUN_003ea560(int command);
+NmNode* FUN_003ea600(FclShopMain* owner);
+u32 FUN_003ea6b0(FclShopMain* owner);
+u32 FUN_003ea770(NmContext* ctx, NmNode* node);
+u32 FUN_003ea7e0(NmContext* ctx, NmNode* node);
+u8* FUN_003ea820(NmContext* ctx, NmNode* node);
+u32 FUN_003eac40(NmContext* ctx, NmNode* node);
+void FUN_003eacb0(s32 enabled);
+NmNode* FUN_003ead10(FclShopMain* owner);
+u32 FUN_003eadd0(FclShopMain* owner);
+u32 FUN_003eaeb0(NmContext* ctx, NmNode* node);
+u32 FUN_003eaf30(NmContext* ctx, NmNode* node);
+NmCallback FUN_003eaf90(NmContext *ctx, NmNode *node);
+u32 FUN_003eb940(NmContext* ctx, NmNode* node);
+void FUN_003eb9b0(s32 enabled);
+NmNode* FUN_003eba10(FclShopMain* owner);
+u32 FUN_003ebad0(FclShopMain* owner);
+u32 FUN_003ebb90(NmContext* ctx, NmNode* node);
+u32 FUN_003ebc70(NmContext* ctx, NmNode* node);
+u8* FUN_003ebcb0(NmContext* ctx, NmNode* node);
+u32 FUN_003ebfe0(NmContext* ctx, NmNode* node);
+void FUN_003ec030(s32 enabled);
+NmNode* FUN_003ec090(FclShopMain* owner);
+u32 FUN_003ec150(FclShopMain* owner);
+u32 FUN_003ec210(NmContext* ctx, NmNode* node);
+u32 FUN_003ec280(NmContext* ctx, NmNode* node);
+u8* FUN_003ec2c0(NmContext* ctx, NmNode* node);
+u32 FUN_003ec6a0(NmContext* ctx, NmNode* node);
+NmNode* FUN_003ec6f0(FclShopMain* owner);
+u32 FUN_003ec7b0(FclShopMain* owner);
+u32 FUN_003ec870(NmContext* ctx, NmNode* node);
+u32 FUN_003ec8e0(NmContext* ctx, NmNode* node);
+u8* FUN_003ec920(NmContext* ctx, NmNode* node);
+u32 FUN_003ecce0(NmContext* ctx, NmNode* node);
+NmNode* FUN_003ecd30(FclShopMain* owner);
+u32 FUN_003ecdf0(FclShopMain* owner);
+u32 FUN_003eceb0(NmContext* ctx, NmNode* node);
+u32 FUN_003ecf80(NmContext* ctx, NmNode* node);
+u8* FUN_003ecfe0(NmContext* ctx, NmNode* node);
+u32 FUN_003ed310(NmContext* ctx, NmNode* node);
+NmNode* FUN_003ed380(FclShopMain* owner);
+u32 FUN_003ed420(FclShopMain* owner);
+u32 FUN_003ed4e0(NmContext* ctx, NmNode* node);
+u32 FUN_003ed5a0(NmContext* ctx, NmNode* node);
+u8* FUN_003ed5e0(u32 contextHandle, NmNode* nodeHandle);
+u32 FUN_003edd80(NmContext* ctx, NmNode* node);
+NmNode* FUN_003eddd0(FclShopMain* owner);
+u32 FUN_003ede80(FclShopMain* owner);
+u32 FUN_003edf20(NmContext* ctx, NmNode* node);
+u32 FUN_003edf80(NmContext* ctx, NmNode* node);
+u8 *FUN_003edfc0(NmContext *unused, NmNode *node);
+u32 FUN_003ee2d0(NmContext* ctx, NmNode* node);
+NmNode* FUN_003ee310(FclShopMain* owner);
+u32 FUN_003ee3d0(FclShopMain* owner);
+u32 FUN_003ee480(NmContext* ctx, NmNode* node);
+s32 FUN_003ee4e0(s32 unused, NmNode* trackId, s32 unusedChannel);
+u8* FUN_003ee510(void);
+u32 FUN_003ee560(void);
+void FUN_003ee570(FclShopMain* owner);
+u32 FUN_003ee5f0(NmContext* ctx, NmNode* node);
+s32 FUN_003ee640(s32 unused, NmNode* trackId, s32 unusedChannel);
+u32 FUN_003ee670(u32 unused, NmNode* handle);
+u32 FUN_003ee920(NmContext* ctx, NmNode* node);
+void FUN_003eec60(int type);
+void FUN_003eed10(u32 value);
+u32 FUN_003eed50(void);
+void FUN_003eed90(FclShopMain* owner);
+u32 FUN_003eee10(NmContext* ctx, NmNode* node);
+s32 FUN_003eee50(s32 unused, NmNode* trackId, s32 unusedChannel);
+u32 FUN_003eee80(u32 unused, NmNode* handle);
+u32 FUN_003ef2b0(NmContext *unused, NmNode *node);
+u32 FUN_003ef970(u32 type);
+void FUN_003efb40(FclShopMain* owner);
+u32 FUN_003efbc0(NmContext* ctx, NmNode* node);
+u32 FUN_003efc20(NmContext* ctx, NmNode* node);
+u32 FUN_003efc60(NmContext* ctx, NmNode* node);
+u32 FUN_003efca0(NmContext* ctx, NmNode* node);
+u32 FUN_003efce0(s32 unused);
+s32 FUN_003efd70(s32 unused);
+void FUN_003efde0(u32 unused, s32 value);
+/* Both 003E7BB0 and 003EB540 pass zero in a0. */
+u32 FUN_003efe60(s32 reserved);
+
+
+s32 FUN_003f0090(s32 index);
+s32 FUN_003f00b0(s32 index);
+FclShopStockRow * FUN_003f00d0(FclShopStockList *list, s32 mode, s32 *cursor);
+
+u32 FUN_003f0240(s32 shopIndex);
+
+u32 FUN_003f04f0(FclShopAvailability *rule, s32 mode);
+FclShopLineRow * FUN_003f06e0(FclShopLineList *list, u32 mode);
+s32 FUN_003f0830(s32 shopIndex);
+
+s32 FUN_003f0d60(int type, u32 id);
+/* Fcl passes the full ID at 003F0D60, 003F1720, 003F1830, 003F1910 and 003F1BA0; 00170ED0 narrows it. */
+void *func_00170ed0();
+void *func_00170d60(s16 itemId);
+u32 func_00171250(s16 id);
+u32 FUN_003f0ec0(s32 itemId);
+s32 FUN_003f10b0(s32 shopIndex, s16 itemId);
+s32 FUN_003f12a0(s32 shopIndex, s32 index);
+u32 FUN_003f1470(s32 shopIndex);
+void FUN_003f1520(s32 shopIndex);
+s32 FUN_003f15d0(s32 unitPrice, s32 quantity);
+s32 FUN_003f1690(void *record);
+/* 003E9F20 and 003EA10C pass the full quantity word; the callee narrows per use. */
+u32 FUN_003f1720(u32 itemId, s32 amount);
+
+u32 FUN_003f1910(s32 itemId);
+u32 FUN_003f1a10(u32 mask);
+void FUN_003f1ba0(FclShopItem *item,u32 itemId);
+u32 FUN_003f1dc0(s32 pcId, FclShopItem *item, s32 slot);
+s32 FUN_003f2240(FclShopItem *item, s32 itemId);
+u32 FUN_003f2320(NmContext *owner, const FclShopStockRow *stock);
+u32 FUN_003f2510(void);
+u32 FUN_003f25e0(NmContext *owner, const FclShopStockRow *row, u32 flags);
+u32 FUN_003f2940(NmContext *owner, const FclShopListEntry *entries, s32 count, u32 flags);
+
+u32 FUN_003f2dc0(FclShopListOwner *unused, FclShopListLink *link);
+u32 FUN_003f2f70(NmContext *owner, s32 shopIndex, u32 options);
+s32 FUN_003f3280(const void *leftEntry, const void *rightEntry);
+
+NmContext *FUN_003f3970(s32 title, u32 flags);
+
+void FUN_003f3fc0(s32 x, s32 y, s32 alpha, NmContext *owner);
+void FUN_003f4350(s32 x, s32 y, s32 alpha, NmContext *owner);
+void FUN_003f45e0(s32 x, s32 y, s32 alpha, NmContext *owner);
+u32 FUN_003c6e10(NmContext *ctx);
+void FUN_003f4870(s32 x, s32 y, s32 alpha, NmContext *owner);
+s32 FUN_003f4a90(s32 x, s32 y, s32 alpha, s32 style, NmContext *unused, const FclShopPanelPose *pose);
+void FUN_003f4de0(s32 x, s32 y, s32 alpha, NmContext *owner);
+void FUN_003f55b0(s32 x, s32 y, s32 alpha, FclShopListOwner *owner, FclShopListLink *link, u32 mode);
+void FUN_003f5830(s32 x, s32 y, s32 alpha, FclShopListOwner *owner, FclShopListLink *link, u32 mode);
+void FUN_003f5ab0(u32 x, u32 y, u32 alpha, NmContext *unused, NmNode *node);
+void FUN_003f5d10(s32 x, s32 y, u32 alpha, NmContext *unused, NmNode *node);
+void FUN_003f5f50(s32 x, s32 y, u32 alpha, NmContext *owner, NmNode *node);
+void FUN_003f61d0(s32 x, s32 y, s32 alpha, NmContext *unused, NmNode *selected);
+void FUN_003f67e0(s32 x, s32 y, s32 alpha, s32 style, NmContext *owner, NmNode *selected);
+void FUN_003f6f20(s32 x, s32 y, s32 alpha, NmContext *unused, NmNode *node);
+void FUN_003f7390(s32 x, s32 y, u32 alpha, NmContext *owner, NmNode *selected);
+void FUN_003f7730(int x,int y,u32 alpha,FclShopListOwner *owner,FclShopListLink *link);
+void FUN_003f7890(s32 x, s32 y, u32 alpha, s32 mode, NmContext *owner, NmNode *node);
+u32 func_001715f0(s16 id);
+void FUN_003f7a80(s32 x, s32 y, u32 alpha, NmContext *owner, NmNode *node);
+void FUN_003f7c60(s32 x, s32 y, u32 alpha, NmContext *owner, NmNode *node);
+void FUN_003f7d50(s32 x, s32 y, u32 alpha, FclShopListOwner *owner, FclShopListLink *link);
+void FUN_003f7fe0(s32 x, s32 y, u32 alpha, FclShopListOwner *owner, FclShopListLink *link);
+void FUN_003f8180(s32 x, s32 y, u32 alpha, FclShopListOwner *owner, FclShopListLink *link);
+void FUN_003f85a0(s32 x, s32 y, u32 alpha, FclShopListOwner *owner, FclShopListLink *link);
+void FUN_003f86a0(s32 x, s32 y, u32 alpha, FclShopListOwner *owner, FclShopListLink *link);
+void FUN_003f8a00(s32 x, s32 y, u32 alpha, FclShopListOwner *owner, FclShopListLink *link);
+void FUN_003f8e10(s32 x, s32 y, u32 alpha, FclShopListOwner *owner, FclShopListLink *link);
+void FUN_003f9220(s32 x, s32 y, u32 alpha, FclShopListOwner *owner, FclShopListLink *link);
+typedef void (*FclShopStockDraw)(s32 x, s32 y, s32 alpha, FclShopListOwner *owner, FclShopListLink *link, u32 mode);
+void FUN_003f9510(s32 x, s32 y, u32 alpha, FclShopListOwner *owner, FclShopListLink *link);
+u32 FUN_003f98f0(u16 itemId);
+u32 FUN_003f99d0(FclShopListOwner *owner,u32 mask);
+
+s32 FUN_003f9cb0(const void *leftEntry, const void *rightEntry);
+
+u32 FUN_003fa1e0(NmContext *task);
+void FUN_003fa210(FclShopListOwner* owner);
+void FUN_003fa520(FclShopListOwner* owner);
+void FUN_003fa800(FclShopListOwner* owner);
+void FUN_003faae0(FclShopListOwner* owner);
+void FUN_003fadc0(FclShopListOwner* owner);
+
+int FUN_003fb2f0(FclShopQuantity *quantity);
+int FUN_003fb530(FclShopQuantity *quantity);
+
+u32 FUN_003fc060(FclShopComparison *comparison);
+u32 FUN_003fc540(FclShopComparison *comparison);
+
+void FUN_003fca00(s32 unusedX, s32 unusedY, s32 alpha, s32 unusedFlags, void *unusedState);
+void FUN_003fcad0(s32 unusedX, s32 unusedY, u32 alpha, NmContext *owner);
+void FUN_003fcbe0(s32 x, s32 y, u32 alpha, FclShopListOwner *owner, FclShopListLink *link);
+void FUN_003fcdc0(s32 x, s32 y, u32 alpha, FclShopListOwner *owner, FclShopListLink *link);
+void FUN_003fd010(s32 x, s32 y, u32 alpha, FclShopListOwner *owner, FclShopListLink *link);
+void FUN_003fd030(s32 unusedX, s32 unusedY, u32 alpha, NmContext *owner);
+void FUN_003fd140(s32 x, s32 y, u32 alpha, FclShopListOwner *owner, FclShopListLink *link);
+void FUN_003fd320(s32 x, s32 y, u32 alpha, FclShopListOwner *owner, FclShopListLink *link);
+s32 FUN_003fd570(s32 mode, FclShopPartyList *party);
+
+u32 FUN_003fd7e0(u32 unused0, FclShopListLink *link);
+
+void FUN_003fdcc0(FclResultStream *stream, FclDrawResult *draw, FclShopPartyList *party);
+u8 *func_00177790(s16 pcId);
+
+NmContext *FUN_003fe020(s32 mode, s32 pcId);
+u32 FUN_003fe1f0(FclShopListOwner *task);
+u32 FUN_003fe2b0(void);
+
+u32 FUN_003fe5d0(FclShopListOwner *task);
+u32 FUN_003fe690(u32 task, FclShopItem *item, s32 unused);
+u32 FUN_003fe7d0(u32 task, FclShopListLink *link);
+
+u32 FUN_003fe950(FclShopListOwner *task);
+u32 FUN_003fea10(FclShopListOwner *owner,FclShopOfferList *list,int unused);
+u32 FUN_003feb30(FclShopListOwner *owner, FclShopListLink *selected);
+
+NmContext *FUN_003ff150(s32 title, s32 alt);
+void FUN_003ff460(NmContext *menu,NmContext *filter);
+
+void FUN_003ff630(s32 x, s32 y, s32 depth, s32 alpha, f32 scale, s16 sprite, s16 row, u32 flags);
+s32 FUN_003ffa20(s32 x, s32 y, FclShopFadeRow* row);
+void FUN_003ffbb0(FclShopListOwner *owner, FclShopListLink *firstLink);
+
+void FUN_004006c0(int x,int y,int alpha,FclShopListOwner *owner);
+void FUN_00400740(int x,int y,int alpha,FclShopListOwner *owner);
+void FUN_004008f0(s32 x, s32 y, s32 alpha, FclShopListOwner* owner);
+void FUN_00400a90(s32 x, s32 y, s32 alpha, FclShopListOwner* owner, FclShopListLink* link);
+void FUN_00400b90(s32 x, s32 y, s32 alpha, FclShopListOwner* owner, FclShopListLink* link);
+
+u32 fclShopMiscUpdateDrawBgLowTask(KwlnTask *task);
+u32 fclShopMiscUpdateDrawBgHighLowTask(KwlnTask *task);
+u32 fclShopMiscUpdateDrawBgHighTopTask(KwlnTask *task);
+
+u32 FUN_004016d0(void *persona);
+int FUN_00401800(s16 id);
+NmNode *FUN_003c5af0(NmContext *ctx);
+NmNode *FUN_003c5bb0(NmContext *ctx);
+u8 FUN_00174fb0(DatPersonaWork *source);
+/* 003E7A90 loads an unsigned halfword and 003EB748 loads a signed one. */
+u32 FUN_00401890(s32 id);
+u32 FUN_00401950(u16 id);
+u32 FUN_00401a00(s16 itemId, DatPersonaWork *persona, s16 *outSkill);
+FclShopRange * FUN_00401c90(FclShopRangeTable *table, DatPersonaWork *persona);
+FclShopStageRow * FUN_00401cf0(DatPersonaWork *persona);
+FclShopSlotRow * FUN_00401d90(DatPersonaWork *persona);
+
+void FUN_00402400(FclShopItemSource *source, FclShopItem *item);
+void FUN_0017c1c0(const void *source);
+s32 FUN_00174b40(u16 personaId);
+
+u32 FUN_00402510(s32 packedItem, s32 equipType, u32 flags, s32 slot);
+u32 FUN_004026b0(int item,int quantity,u32 mode);
+void FUN_00402800(); /* Retail callers pass a default-promoted signed slot. */
+void FUN_00402c80(s16 slot);
+s16 FUN_004030b0(u16 slot);
+s16 FUN_004030f0(u16 slot);
+
+
+u32 FUN_00403520(void);
+s32 FUN_00403610(void);
+s16 FUN_00403760(s16 slot);
+s16 FUN_00403780(s16 slot);
+s16 FUN_004037a0(s16 slot);
+s16 FUN_004037c0(s16 slot);
+FclShopAvailability * FUN_004037e0(s16 slot);
+FclShopRequirement * FUN_00403860(s16 slot);
+u32 FUN_004038a0(s16 slot);
+u32 FUN_004038e0(s16 slot);
+u32 FUN_00403920(s16 slot, s16 itemId);
+
+u32 FUN_00403e40(s16 *ids, s32 count);
+u32 FUN_00403f20(s16 slot, s32 claim);
+DatPersonaWork *FUN_00174e70(u16 personaId);
+u32 dat00171360(u16 id);
+void func_00171390(u32 flag);
+s32 func_0016ea40(s32 amount);
+u32 FUN_00404120(s16 slot, s32 consume);
+void FUN_00404470(s16 slot, s32 unused);
+void FUN_004044c0(s32 slot);
+void FUN_004045d0(FclShopListOwner *owner);
+void FUN_00404750(u32 task, u32 mode, u32 side);
+
+void FUN_00405a90(u32 unused0, FclShopListLink *link);
+
+s32 FUN_00405db0(const void *leftEntry, const void *rightEntry);
+void FUN_00405e00(FclShopListOwner *owner);
+
+void FUN_00405f70(s32 x, s32 y, s32 alpha, FclAnimationNode *node, FclShopListOwner *owner, FclShopListLink *link, s32 selected);
+void FUN_004064e0(s32 x, s32 y, s32 alpha, FclShopListOwner *owner, FclShopListLink *link, NmManager *manager, s32 selected);
+void FUN_00406aa0(int x,int y,u32 alpha);
+void FUN_00406ca0(FclResultStream *stream, FclAnimationNode *node, void *userData);
+void FUN_00407180(u32 x, u32 y, u16 alpha, FclShopListOwner *owner);
+void FUN_00407210(u32 x, u32 y, u16 alpha, FclShopListOwner *owner, FclShopListLink *link);
+void FUN_004072d0(NmContext *owner, s32 row, s32 side);
+u32 FUN_00409c80(NmContext* list);
+u16 datPersonaGetTotalStat(DatPersonaWork* persona, u16 statId);
+NmNode* FUN_003c5a40(NmContext* ctx, u32 id, u32 workSize, const char* text);
+u32 FUN_00409e90(void);
+void FUN_00409f20(u32 unused0, FclShopListLink *link);
+
+void FUN_0040a260(FclShopListOwner *owner);
+
+s32 FUN_0040a5b0(const void *leftEntry, const void *rightEntry);
+s32 FUN_0040a640(const void *leftEntry, const void *rightEntry);
+
+s32 FUN_0017cf00(void);
+void FUN_0040a7c0(s32 x, s32 y, f32 depth, u32 color, s32 palette,
+                  s32 glyph, s32 index, s32 length, void *userData);
+void FUN_0040a7f0(FclResultStream *unused, FclShopSpriteNode *sprite, FclShopDrawRecord *draw);
+void FUN_0040b3a0(u32 unused,FclShopSpriteNode *node,FclShopDrawData *data);
+void FUN_0040b630(u32 x,u32 y,u16 alpha,FclShopListOwner *owner);
+void FUN_0040b780(u32 x, u32 y, u16 alpha, FclShopListOwner *owner, FclShopListLink *link);
+
+void FUN_0040c150(FclShopListOwner *owner);
+u32 FUN_0040c170(void);
+void FUN_0040c1e0(FclShopResultTask *work,FclShopGatedList *list,s32 *slots);
+
+void FUN_0040c460(u32 unused0, FclShopListLink *link);
+
+void FUN_0040cc30(FclResultStream *stream, FclShopSpriteNode *sprite, FclShopDrawRecord *draw);
+void FUN_0040d330(FclShopListOwner *owner);
+void FUN_0040d3b0(u32 x, u32 y, u16 alpha, FclShopListOwner *owner);
+void FUN_0040d400(void);
+u32 FUN_0040d410(void);
+u32 FUN_0040d490(void);
+u32 FUN_0040d540(void);
+void FUN_0040d5b0(int x,int y,int width,int height,u32 color);
+void FUN_0040d610(int x,int y,float depth,int width,int height,u32 color,s32 texture);
+void FUN_0040d640(int x, int y, float depth, int width, int height, u32 color, s32 mode, s32 texture);
+
+void FUN_0040e420(s32 x, s32 y, f32 depth, s32 alpha, s32 spriteId, s32 flags, s32 originX, s32 originY, f32 rotation, f32 scaleX, f32 scaleY);
+FclShopSpritePack * FUN_0040e450(const FclShopSpritePackFile *file);
+
+u32 FUN_0040e610(int x, int y, float depth, u8 alpha, int entryIndex, int frameOffset, FclShopSpritePack* pack);
+u32 FUN_0040e710(int x, int y, float depth, u8 alpha, int entryIndex, int frameOffset, FclShopSpritePack* pack, int unk24, int unk26, float unk20, float scaleX, float scaleY);
+u32 FUN_0040e930(int x, int y, float depth, int alpha, int entryIndex, int frameOffset, FclShopSpritePack* pack, int unk24, int unk26, float unk20, float scaleX, float scaleY);
+
+
+void* H_Maestro_001120a0(s32 font);
+void FUN_0040eef0(s32 x, s32 y, f32 depth, u32 color, s32 paletteIndex, s32 spriteId,
+                  s32 glyphIndex, s32 glyphCount, void *userData);
+u32 FUN_0040f030(FclShopTitleWork *work, FclShopTitleRow *row, const FclShopTitleEvent *event);
+u32 FUN_0040f430(FclShopTitleWork* work, FclShopTitleRow* row);
+u32 FUN_0040f5d0(FclShopTitleWork* unused, FclShopTitleRow* row, const FclShopTitleEvent* event);
+u32 FUN_0040fab0(FclShopTitleWork* unused, FclShopTitleRow* row);
+u32 FUN_0040fb90(FclShopTitleWork* unused, FclShopTitleRow* row, const FclShopTitleEvent* event);
+u32 FUN_004101b0(u32 unused, FclSpriteObject* object);
+u32 FUN_004105e0(FclShopTitleWork *work, FclShopTitleRow *row, const FclShopTitleEvent *event);
+u32 FUN_00410a10(u32 unused, FclShopBgObject *object);
+u32 FUN_00410d30(FclShopTitleWork* work, FclShopTitleRow* row);
+u32 fclShopTitleNoDraw(FclShopTitleWork* unusedWork, FclShopTitleRow* unusedRow);
+u32 FUN_00410e70(FclShopTitleWork* work, FclShopTitleRow* row, const FclShopTitleEvent* event);
+u32 FUN_004110f0(u32 unused0, FclShopBgObject *object, FclShopBgMessage *message);
+u32 FUN_00411190(u32 unused0, FclShopBgObject *object, FclShopBgMessage *message);
+u32 FUN_00411340(u32 unused0, FclShopBgObject *object, FclShopBgMessage *message);
+u32 FUN_004113f0(u32 unused, FclShopBgObject *object, const FclShopBgMessage *message);
+u32 FUN_00411710(u32 unused0, FclShopBgObject *object);
+u32 FUN_00411790(u32 unused, FclShopBgObject *object, const FclShopBgMessage *message);
+u32 FUN_00411ee0(u32 unused, FclShopBgObject *object);
+u32 FUN_004120a0(u32 unused, FclShopBgObject *object, const FclShopBgMessage *message);
+u32 FUN_00412580(u32 unused0, FclShopBgObject *object);
+u32 FUN_00412610(u32 unused, FclShopBgObject *object, const FclShopBgMessage *message);
+u32 FUN_00412af0(u32 unused0, FclShopBgObject *object);
+u32 FUN_00412bc0(FclShopTitleWork *unused, FclShopTitleRow *row, const FclShopTitleEvent *event);
+u32 FUN_00413010(u32 unused0, FclShopBgObject *object);
+u32 FUN_004131a0(u32 unused, FclShopBgObject *object, const FclShopBgMessage *message);
+u32 FUN_00413680(u32 unused, FclShopBgObject *object);
+u32 FUN_004138e0(u32 unused, FclShopBgObject *object, const FclShopBgMessage *message);
+u32 FUN_00413b10(u32 unused0, FclShopBgObject *object);
+u32 FUN_00413b70(FclShopTitleWork *title, FclShopTitleRow *row, const FclShopTitleEvent *event);
+void FUN_00414100(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_004141e0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_00414280(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_00414320(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_00414500(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_004145f0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_004146b0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_00414770(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_004148b0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_00414950(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_004149f0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_00414ad0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_00414bd0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_00414c70(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_00414d70(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+u32 FUN_00414e10(FclShopTitleWork *title, FclShopTitleRow *row);
+u32 FUN_00414fe0(FclShopTitleWork *title, FclShopTitleRow *row, const FclShopTitleEvent *event);
+void FUN_004154e0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 fade, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_00415650(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 fade, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_004157c0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_00415880(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 fade, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_00415a70(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_00415b30(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_00415b70(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+u32 FUN_00415c30(FclShopTitleWork *title, FclShopTitleRow *row);
+u32 FUN_00415dc0(FclShopTitleWork *title, FclShopTitleRow *row, const FclShopTitleEvent *event);
+void FUN_00416240(FclShopTitleWork* title, FclShopTitleRow* row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_004163f0(FclShopTitleWork* title, FclShopTitleRow* row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_004166d0(FclShopTitleWork* title, FclShopTitleRow* row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_004167d0(FclShopTitleWork* title, FclShopTitleRow* row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+void FUN_00416b90(FclShopTitleWork* title, FclShopTitleRow* row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+s32 clndGetWeekDay(s32 daysSinceApr5);
+void FUN_00416d20(FclShopTitleWork* title, FclShopTitleRow* row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+u32 FUN_00417030(FclShopTitleWork* title, FclShopTitleRow* row);
+static inline s32 FclBankSlotSharesOwner(FclBankSlot* slot);
+static inline void FclMiscHandleReset(NmMesWindow* h);
+static inline void FclMiscRequestSlot(FclAssistManager* work, s32 index);
+static inline u32 FclMiscSlotLoaded(FclAssistManager* work, s32 index);
+static inline s32 FclShopSlotState(s16 slot);
+static inline void FclShopSpawnMarker(FclShopHandles* handles, FclShopListLink* selected, u16 mode, u16 flag);
+void fclCombine003cf080(void);
+s32 fclCombine003cf120(void);
+s16 fclCombine003cf160(s32 id, s32 mask);
+s32 fclCombine003cf240(s32 id, s32 mask);
+s32 fclCombine003cf3a0(s32 wantAlt);
+void fclCombine003cf440(void);
+void fclCombine003cf520(void);
+void fclCombine003cf5d0(void);
+s32 fclCombine003cf630(void);
+s16 fclCombine003cf8f0(s32 id);
+s32 fclCombine003cfac0(FclBankSlot* target);
+s32 fclCombine003d02e0(void);
+void fclCombine003d02f0(void);
+void fclCombine003d0310(void);
+s32 fclCombine003d03c0(void);
+s32 fclCombine003d0400(void);
+s32 fclCombine003d0470(void);
+s32 fclCombine003d04b0(void);
+FclBankWork* fclCombine003d04d0(void);
+void fclCombine003d0560(void);
+s32 fclCombine003d0600(void);
+s32 fclCombine003d0610(void);
+s32 fclCombine003d21d0(void);
+
+s32 fclCombine003d26c0(s32 unused, NmNode* node);
+s32 fclCombine003d2710(s32 unused, NmNode* trackId, s32 unusedChannel);
+
+s32 fclCombine003d2d80(NmContext* ctx, NmNode* node);
+s32 fclCombine003d2dd0(s32 unused, NmNode* trackId, s32 unusedChannel);
+s32 fclCombine003d2e00(NmContext* ctx, NmNode* node);
+s32 fclCombine003d2ef0(void);
+s32 fclCombine003d3010(FclListRef* list);
+s32 fclCombine003d3050(FclListRef* list);
+s32 fclCombine003d3170(FclListRef* list);
+void fclCombine003d3280(FclListRef* list);
+s32 fclCombine003d35c0(NmContext* ctx, NmNode* node);
+s32 fclCombine003d3620(NmContext* ctx, NmNode* node);
+s32 fclCombine003d3b00(NmContext* ctx, NmNode* node);
+
+s32 fclCombine003d3ca0(NmContext* ctx, NmNode* node);
+s32 fclCombine003d3cd0(NmContext* ctx, NmNode* node);
+s32 fclCombine003d4c80(NmContext* ctx, NmNode* node);
+void fclCombine003d4cd0(FclCombineBigWork* work, FclCombineSummary* out);
+
+s32 fclCombine003d4f30(NmContext* ctx, NmNode* node);
+s32 fclCombine003d4f90(NmContext* ctx, NmNode* node);
+s32 fclCombine003d53e0(NmContext* ctx, NmNode* node);
+s32 fclCombine003d5420(int unused);
+s32 fclCombine003d54a0(int unused);
+
+void fclCombineList003da2a0(FclList* work);
+void fclCombineList003da3a0(FclList* work);
+DatPersonaWork *fclCombineList003da3e0(FclList *work, s32 index);
+DatPersonaWork *fclCombineList003da470(FclList *work, DatPersonaWork *value);
+void fclCombineList003da570(FclList *work, const FclNodeData *unused);
+s32 fclCombineList003da700(FclList *work);
+s32 fclCombineList003db580(FclList* work);
+void fclCombineList003db5e0(NmContext* owner);
+void fclCombineList003db650(FclResultStream* stream, FclDb650Result* result, NmContext* owner);
+void fclCombineList003dc210(s32 unused0, s32 unused1, s32 unused2, NmContext* owner);
+void fclCombineList003dc2d0(s32 base_x, s32 base_y, s16 alpha, NmContext* owner, FclTaskLink* source_link, s32 selected_style, s32 alternate_layout);
+void fclCombineList003dc700(s32 base_x, s32 base_y, s16 alpha, NmContext* owner, FclTaskLink* source_link, s32 selected_style, s32 unused_alternate);
+void fclCombineList003dca10(s32 base_x, s32 base_y, s16 alpha, NmContext* owner, FclTaskLink* source_link, s32 selected_style);
+void fclCombineList003dcc90(s32 x, s32 y, s16 alpha, NmContext* owner, FclTaskLink* source_link, s32 selected);
+void fclCombineList003dcfb0(FclResultStream* callback_target, FclDrawResult* result, FclDrawCallbackRecord* record, s32 selected);
+void fclCombineList003dd260(FclResultStream* callback_target, FclDrawResult* result, FclDrawCallbackRecord* record);
+void fclCombineList003dd800(s32 x, s32 y, s32 alpha, NmContext* owner, FclTaskLink* candidate);
+s32 fclCombineList003dd9e0(FclList* list);
+s32 fclCombineList003dda80(FclList* work);
+s32 fclCombineList003ddb00(FclList* list);
+void fclCombineList003ddb90(FclList* list, FclSelection* selection);
+s32 fclCombineList003ddd20(FclSelection* selection);
+s32 fclCombineList003de160(FclSelection* selection);
+
+s32 fclCombineList003de470(FclList* work);
+void fclCombineList003deb20(FclList* work);
+void fclCombineList003deb80(s32 unused0, s32 unused1, s32 unused2, NmContext* owner);
+void fclCombineList003dec00(s32 arg0, s32 arg1, s16 arg2, NmContext* owner, FclResourceNode* node);
+
+void fclCombineList003deda0(FclNodeListContext* context);
+
+s32 fclCombineList003def10(u32 value);
+s32 fclCombineList003def40(s32 width, s32 count, s32 index);
+s32 fclCombineList003def80(FclNodeListContext* context);
+s32 fclCombineList003df010(FclNodeListContext* context);
+FclAnimationNode* fclCombineList003df090(FclNodeListContext* context, s32 extraSize);
+
+void fclCombineList003df220(FclAnimationNode* node, s32 value, s32 preset, s32 source_value, s32 direction, s32 duration);
+static inline s32 fclCombineListGetValue(FclList* work, s32 index);
+
+u32 fclCombineMisc003d7180(s32 accidentMode);
+/* 003D8238 (lhu) and 003D7250/68 pass promoted unsigned IDs.
+ * 001749B8/BC narrows the argument to a signed halfword. */
+DatPersonaWork *FUN_001749a0();
+s32 fclCombineMisc003d74b0(u32 personaId);
+s32 fclCombineMisc003d7a30(FclCombineEntry* persona, FclCombineEntry** record, s32 mode);
+u32 fclCombineMisc003d8230(FclCombineResult *result, DatPersonaWork **choices, s32 resultIndex);
+s32 fclCombineMisc003d8830(s32 spread);
+void fclCombineMisc003d9c90(s32 unused, NmNode* node);
+
+void fclMisc003c9ba0(KwlnTask* task, void* paramA);
+
+void fclMiscCloseActiveHandle(void);
+u32 fclMiscCloseHandle(NmMesWindow *window);
+u16 fclMiscGetRecordCount(void);
+s32 fclMiscHandleState(NmMesWindow *window);
+u32 fclMiscHasEntry(s32 slotIndex, s32 argA);
+static inline f32 fclMiscMulFirst(f32 left, f32 right);
+void fclMiscOrStateFlags(u32 flags);
+s32 fclMiscPendingIsEmpty(void);
+u32 fclMiscPruneLists(FclAssistManager* manager);
+void fclMiscReleaseHandle(NmMesWindow *window);
+void fclMiscSetDoneFlag(void);
+void fclMiscSetStatusCode(u32 code);
+void fclMiscSetWord14(u32 value);
+void fclMiscUpdateHandle(NmMesWindow* handle);
+static inline u32 fclShopAddTableOffset(u32 offset, u32 base);
+static inline s32 fclShopFindSkillFlag(u32 id);
+static inline FclShopEntry * fclShopGetEntry(s32 shopIndex);
+static inline FclShopTier * fclShopGetTier(FclShopData *data, s32 socialLink);
+static inline int fclShopHasCompendiumPersona(void);
+static inline u16 fclShopLandmarkId(u32 index);
+
+static inline f32 fclShopMulFirst(f32 left, f32 right);
+static inline s32 fclShopRandomIndex(void);
+void sdkSpritePackDestroy(FclShopSpritePack *pack);
+/* Facility parts, in retail address order. */
+
+#include "../src/Event/Fcl/fclMisc.c"
+#include "../src/Event/Fcl/fclBankManager.c"
+#include "../src/Event/Fcl/fclCombine.c"
+#include "../src/Event/Fcl/fclCombineMisc.c"
+#include "../src/Event/Fcl/fclCombineList.c"
+#include "../src/Event/Fcl/fclShop.c"
+#include "../src/Event/Fcl/fclShopMisc.c"
+#include "../src/Event/Fcl/fclDrawSprite.c"
+#include "../src/Event/Fcl/fclShopBGManager.c"

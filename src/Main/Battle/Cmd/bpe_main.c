@@ -1,0 +1,699 @@
+#include "Kernel/Kwln/kwlnTask.h"
+#include "nmMesWindowRecord.h"
+#include "Main/Battle/Cmd/bpc_main.h"
+#include "include_asm.h"
+#include "Kosaka/k_assert.h"
+#include "Utils.h"
+#include "rw/rwplugin.h"
+#include "g_flags.h"
+#include "rw/rwcore.h"
+#include "rw/rpworld.h"
+#include "rw/rwTextureInternal.h"
+#include "Graphics/Model/mdlEffect.h"
+#include "rw/rprandom.h"
+#include "rw/rpptank.h"
+#include "Main/Battle/Cmd/bpe_main.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "libm.h"
+
+extern void* func_00198590(void);
+extern void* func_004caf10(void);
+extern void FUN_004caf80(void* resource);
+extern void func_00474640(void* resource, void** buffer, s32 type, u32 flags);
+extern void func_00492d10(void* resource, void* model);
+extern void func_004747f0(void* resource);
+extern void func_004c6be0(void* destination, const void* source, void* matrix);
+extern void memcpy(void* destination, const void* source, u32 size);
+extern void printf(const void* name, ...);
+extern u32 DAT_007ce770;
+#define BPE_ICON_NODE(icon) (*RWPLUGINOFFSET(BpeIconNode*, (icon)->object, DAT_007ce770))
+extern const u8 sBpcMainSourceFile[];
+static inline f32 bpeAdd(f32 left, f32 right) { return left + right; }
+/* Message state of the battle-popup (sBpc328 is shared by name with bpc_main.c). */
+typedef struct BpeMessageWork
+{
+    u32 flags;      /* 0x00 */
+    s32 mode;       /* 0x04 */
+    u16 result;     /* 0x08 */
+    u16 actor;      /* 0x0a */
+    u16 target;     /* 0x0c */
+} BpeMessageWork;
+
+typedef RwV3d BpeVec3;
+
+/* Icon block embedded at +0x600 of the owning work area. */
+typedef struct BpeIconChain
+{
+    u8 pad_00[0x20];
+    RpMaterial **materials; /* 0x20 */
+} BpeIconChain;
+
+typedef struct BpeIconObject
+{
+    u32 unk_00;
+    RwFrame* frame;         /* 0x04 */
+    u8 pad_08[0x10];
+    BpeIconChain* chain;    /* 0x18 */
+    u8 pad_1c[0x2c];
+    void (*render)(struct BpeIconObject* object); /* 0x48 */
+} BpeIconObject;
+
+/* Plugin data of the icon object (reached through DAT_007ce770). */
+typedef struct BpeIconNode
+{
+    void* matrixSource;     /* 0x00 */
+    u32 vertexCount;        /* 0x04 */
+    u8 pad_08[0x38];
+    u32 flags;              /* 0x40 */
+    u8 pad_44[0x68];
+    u32 unk_ac;             /* 0xac */
+    u32 unk_b0;             /* 0xb0 */
+    u32 unk_b4;             /* 0xb4 */
+    u8 pad_b8[8];
+    f32 dimensions[2];      /* 0xc0 */
+    u8 pad_c8[8];
+    u8 white[0x10];         /* 0xd0 */
+    f32 uv[4];              /* 0xe0 */
+} BpeIconNode;
+
+typedef struct BpeCamera
+{
+    u32 unk_00;
+    void* frame;            /* 0x04 */
+} BpeCamera;
+
+typedef struct SflGroundColor
+{
+    u8 r;
+    u8 g;
+    u8 b;
+    u8 a;
+} SflGroundColor;
+/* Vertex stream of the icon atomic: base pointer and byte stride (RpPTank lock result). */
+typedef struct BpeStream
+{
+    u8* data;
+    s32 stride;
+} BpeStream;
+
+typedef struct BpeIconWork
+{
+    BpeVec3 position[0x80]; /* 0x000 */
+    BpeIconObject* object;  /* 0x600 */
+    u32 flags;              /* 0x604 */
+    BpeVec3 center;         /* 0x608 */
+    SflGroundColor color;   /* 0x614 */
+} BpeIconWork;
+
+BpeMessageWork* sBpc328;
+typedef void (*BpcRenderState)(s32 property, u32 value);
+typedef void (*BpcRenderQuad)(void* quad, s32 count, s32 group, s32 pass, s32 blend);
+extern BpcRenderState gBpcRenderState;
+extern BpcRenderQuad gBpcRenderQuad;
+extern void* func_0021c550(s32 index);
+extern s32 func_003b19d0(u32 resource);
+extern void nmMesWindowOpenCurrent(void* resource);
+extern void nmMesWindowCloseCurrent(s32 mode);
+extern void func_003c7990(s32 mode);
+extern void func_003c7c20(s32 mode, u32 value, s32 count);
+extern void FUN_003c77a0(void);
+/* Old-style on purpose: retail narrows the persona id (andi 0xffff) before each call, as a u16 parameter does; the canonical
+ * datPersonaGetRow(s32) would drop the narrowing. */
+extern const char* func_00173220(u16 value);
+extern void func_003c94e0(void* resource);
+extern void func_003c9790(s32 mode);
+extern void* func_0030c0c0(void);
+void* FUN_00248f40(void*);
+void FUN_002491f0(void);
+void FUN_00248fc0(void*);
+#include "Main/Social/sfl_res.h"
+typedef struct SflGroundVec2
+{
+    f32 x;
+    f32 y;
+} SflGroundVec2;
+typedef struct SflGroundViewport
+{
+    s32 unk0;
+    s32 unk4;
+    s32 unk8;
+    s32 width;
+    s32 height;
+} SflGroundViewport;
+typedef struct SflGroundTile
+{
+    u8 pad0[8];
+    f32 color;
+    u8 pad0c[12];
+    f32 scale;
+    u32 white0;
+    u32 white1;
+    u32 white2;
+    u32 white3;
+} SflGroundTile;
+typedef void (*SflGroundTickCallback)(void* owner);
+#define GROUND_TILE(work, offset) ((SflGroundTile*)GROUND_PTR((work), (offset)))
+#define GROUND_PTR(work, offset) ((void*)((u8*)(work) + (offset)))
+#define GROUND_U32(work, offset) (*(u32*)GROUND_PTR((work), (offset)))
+#define GROUND_F32(work, offset) (*(f32*)GROUND_PTR((work), (offset)))
+enum
+{
+    SFL_GROUND_WORK_SIZE = 0x8780,
+    SFL_GROUND_PANEL_OFFSET = 0x110,
+    SFL_GROUND_PANEL_STRIDE = 0x200,
+    SFL_GROUND_PARTICLE_OFFSET = 0xD10,
+    SFL_GROUND_PARTICLE_STRIDE = 0x130,
+    SFL_GROUND_TILE_OFFSET = 0x6B00,
+    SFL_GROUND_TILE_STRIDE = 0x40
+};
+extern f32 gPI;
+void FUN_00249690_y2();
+void func_00249680_y2(void* work);
+void func_002496e0_y2();
+void func_00249c10_y2();
+void func_0024a180();
+void func_0024a230();
+void* kwlnGetMainCamera();
+f32 func_0052ea18(f32 y, f32 x);
+f32 func_00269c80(f32 value);
+f32 func_00269ca0(f32 value);
+f32 sinf(f32 angle);
+f32 FUN_0052e6d8(f32 angle);
+f32 cosf(f32 angle);
+f32 sinf(f32 angle);
+void func_0023b990();
+void func_0023c3a0(void* destination);
+void func_0023c850(void* vertices, const SflGroundColor* color);
+void func_0023c8c0(void* vertices);
+
+
+
+
+
+ 
+static u32* sBpeWork; // puGpffffb638
+
+ 
+void FUN_003c77a0();
+
+
+// FUN_00249250
+void bpe00249250(void)
+{
+    K_ASSERT(sBpeWork != NULL, 0x37);
+    if (*sBpeWork & 1)
+    {
+        FUN_003c77a0();
+    }
+    sBpeWork = NULL;
+}
+
+// FUN_002492B0
+void func_002492b0(void)
+{
+    BpeMessageWork* work;
+    void* cursor;
+    s32 mode;
+
+    K_ASSERT(sBpc328 != NULL, 0x37);
+    work = sBpc328;
+    if (!(~work->flags & 1u)) {
+        cursor = func_0021c550(1);
+        mode = work->mode;
+        switch (mode) {
+        case 0:
+            func_003c7990(0);
+            if (nmMesWindowCurrentOpenState() == 0) {
+                nmMesWindowCloseCurrent(0);
+                FUN_003c77a0();
+                nmMesWindowOpenCurrent(cursor);
+                nmMesWindowSetCurrentString(0, func_00173220(work->actor));
+                nmMesWindowSetCurrentString(1, func_00173220(work->target));
+                func_003c7c20(2, work->result, 5);
+                FUN_003c7430(0);
+                work->mode = 1;
+                return;
+            }
+            break;
+        case 1:
+            func_003c7990(1);
+            if (nmMesWindowCurrentOpenState() == 0) {
+                nmMesWindowCloseCurrent(1);
+                FUN_003c77a0();
+                work->flags &= ~1u;
+            }
+            break;
+        }
+    }
+}
+
+
+
+// FUN_00249420
+void func_00249420(u16 result, u16 actor, u16 target)
+{
+    BpeMessageWork* work;
+    void* first;
+    void* second;
+    u16* unit;
+    s32 firstMessage;
+
+    K_ASSERT(sBpc328 != NULL, 0x37);
+    work = sBpc328;
+    first = func_0021c550(0);
+    second = func_0021c550(1);
+    firstMessage = !(datGetFlag(0x1301) != 0);
+    unit = func_0030c0c0();
+    K_ASSERT(unit != NULL, 0x8c);
+    datSetFlag(*unit + 0x12c0, 1);
+    datSetFlag(0x1301, 1);
+    if (firstMessage) {
+        func_003c94e0(first);
+        nmMesWindowSetCurrentString(0, func_001775a0(1));
+        func_003c9790(0);
+        work->mode = 0;
+    } else {
+        nmMesWindowOpenCurrent(second);
+        nmMesWindowSetCurrentString(0, func_00173220(actor));
+        nmMesWindowSetCurrentString(1, func_00173220(target));
+        func_003c7c20(2, (u16)result, 5);
+        FUN_003c7430(0);
+        work->mode = 1;
+    }
+    work->result = result;
+    work->actor = actor;
+    work->target = target;
+    work->flags |= 1u;
+}
+
+// FUN_00249600
+u32 bpe00249600(void)
+{
+    K_ASSERT(sBpeWork != NULL, 0x37);
+    return *sBpeWork & 1;
+}
+
+// FUN_00249650
+u32 func_00249650(u32 flag)
+{
+    return !datGetFlag((s32)(flag & 0xffffu) + 0x12c0);
+}
+
+/* Removing this worsens FUN_002496e0 (nd110 -> nd136) - measured W161. */
+// FUN_00249680
+void func_00249680(void* work)
+{
+    ((BpeIconWork*)work)->flags = 0;
+}
+// FUN_00249690
+void FUN_00249690(void* work)
+{
+    BpeIconWork* icon;
+
+    icon = work;
+    if (icon->flags & 1) {
+        FUN_004caf80(icon->object->frame);
+        func_00474630(icon->object);
+    }
+}
+
+
+
+/* BPC panel subtask state at sBpc324 / GP -0x49CC. */
+/* BPC command subtask state at DAT_007CE328 / GP -0x49C8. */
+
+
+static void bpc324RenderState(u32 state, u32 value)
+{
+    gBpcRenderState(state, value);
+}
+
+static void bpc324Draw(void* quad, s32 pass, s32 blend)
+{
+    gBpcRenderQuad(quad, 4, 0, pass, blend);
+}
+
+static u32 bpc324Flags(void)
+{
+    K_ASSERT(sBpc324 != NULL, 0x3d);
+    return sBpc324->flags;
+}
+
+
+
+
+
+
+
+
+
+
+
+// FUN_002496E0
+#pragma opt_loop_invariants on
+void func_002496e0(void* work)
+{
+    struct Buffer {
+        u8* data;
+        s32 stride;
+    };
+    struct Vec2 {
+        f32 x;
+        f32 y;
+    };
+    struct Local {
+        f32 uv[4];
+        BpeVec3 world;
+        u8 pad0[4];
+        BpeVec3 origin;
+        u8 pad1[4];
+        struct Vec2 dimensions;
+        struct Buffer positions;
+        struct Buffer colors;
+        u8 pad2[4];
+        u8 white[4];
+    };
+    BpeIconWork* icon;
+    BpeIconNode* node;
+    BpeCamera* camera;
+    RwTexture *texture;
+    RwRaster *raster;
+    void* matrix;
+    BpeVec3* position;
+    u8* color;
+    u8* positionData;
+    s32 j;
+    s32 i;
+    struct Local local;
+
+    icon = (BpeIconWork*)work;
+    camera = (BpeCamera*)func_00198590();
+    icon->object = (BpeIconObject*)RpPTankAtomicCreate(0x80, 0x20080003, 0);
+    func_00492d10(icon->object, func_004caf10());
+
+    texture = FUN_003210a0(1);
+    raster = texture->raster;
+    local.uv[0] = 1.0f / (f32)raster->width;
+    local.uv[1] = 1.0f / (f32)raster->height;
+    local.uv[2] = ((f32)raster->width - 1.0f) /
+                  (f32)raster->width;
+    local.uv[3] = ((f32)raster->height - 1.0f) /
+                  (f32)raster->height;
+
+    node = BPE_ICON_NODE(icon);
+    memcpy(node->uv, local.uv, sizeof(local.uv));
+    node = BPE_ICON_NODE(icon);
+    node->flags |= 0x80000;
+    local.dimensions.x = 20.0f;
+    local.dimensions.y = 20.0f;
+    node = BPE_ICON_NODE(icon);
+    *(struct Vec2 *)node->dimensions = local.dimensions;
+    node = BPE_ICON_NODE(icon);
+    node->flags |= 0x4000;
+    RpMaterialSetTexture(*icon->object->chain->materials, texture);
+
+    local.white[0] = 0xff;
+    local.white[1] = 0xff;
+    local.white[2] = 0xff;
+    local.white[3] = 0xff;
+    node = BPE_ICON_NODE(icon);
+    memcpy(node->white, local.white, 0x10);
+    node = BPE_ICON_NODE(icon);
+    node->flags |= 0x40000;
+    node = BPE_ICON_NODE(icon);
+    printf((const void*)(sBpcMainSourceFile + 0x30), node->matrixSource);
+    node = BPE_ICON_NODE(icon);
+    node->flags |= 0x800000;
+    BPE_ICON_NODE(icon)->vertexCount = 0x80;
+    BPE_ICON_NODE(icon)->unk_b4 = 1;
+    BPE_ICON_NODE(icon)->unk_ac = 3;
+    BPE_ICON_NODE(icon)->unk_b0 = 9;
+    node = BPE_ICON_NODE(icon);
+    node->flags |= 0x10000000;
+    func_00474640(icon->object, (void**)&local.colors.data, 2, 0x40000000);
+    func_00474640(icon->object, (void**)&local.positions.data, 1, 0x40000000);
+    color = local.colors.data;
+    for (j = 0; j < 0x80; j++) {
+        color[0] = 0xff;
+        color[1] = 0xff;
+        color[2] = 0xff;
+        color[3] = 0x80;
+        color += local.colors.stride;
+    }
+
+    positionData = local.positions.data;
+    for (i = 0; i < 0x80; i++) {
+        u32 random;
+        f32 ratio;
+        f32 value;
+        BpeVec3* saved;
+
+        position = (BpeVec3*)positionData;
+        random = RpRandom() & 0xfff;
+        ratio = (f32)random / (f32)0xfff;
+        value = ratio;
+        value *= 300.0f;
+        value -= 150.0f;
+        saved = &icon->position[i];
+        saved->x = value;
+        position->x = value;
+        random = RpRandom() & 0xfff;
+        ratio = (f32)random / (f32)0xfff;
+        value = ratio;
+        value *= 300.0f;
+        value -= 150.0f;
+        saved->y = value;
+        position->y = value;
+        random = RpRandom() & 0xfff;
+        ratio = (f32)random / (f32)0xfff;
+        value = ratio;
+        value *= 300.0f;
+        value -= 150.0f;
+        saved->z = value;
+        position->z = value;
+        positionData += local.positions.stride;
+    }
+
+    func_004747f0(icon->object);
+    matrix = RwFrameGetLTM(camera->frame);
+    local.origin.z = 100.0f;
+    local.origin.x = 0.0f;
+    local.origin.y = 0.0f;
+    func_004c6be0(&local.world, &local.origin, matrix);
+    icon->center = local.world;
+    icon->flags |= 1;
+}
+/* measured: func_00249c10 9 -> 0 edits with opt_loop_invariants on (the file-scope `on` above applies; a preceding `off` had been turned on for it by mistake). */
+// FUN_00249C10
+void func_00249c10(void* work)
+{
+    BpeVec3* position;
+    u8* positionData;
+    f32 deltaX;
+    f32 deltaY;
+    u8* color;
+    f32 alpha;
+    BpeIconWork* icon;
+    BpeVec3 point;
+    RwMatrix* cameraMatrix;
+    RwFrame* frame;
+    f32 deltaZ;
+    BpeVec3 origin;
+    BpeVec3 transformed;
+    f32 distance;
+    f32 py;
+    f32 dz;
+    BpeStream colors;
+    BpeCamera* camera;
+    BpeStream positions;
+    s32 i;
+    RwMatrix* matrix;
+
+    icon = (BpeIconWork*)work;
+    camera = (BpeCamera*)func_00198590();
+    if ((~icon->flags & 1) != 0) {
+        return;
+    }
+    cameraMatrix = RwFrameGetLTM(camera->frame);
+    frame = icon->object->frame;
+    matrix = RwMatrixCreate();
+    RwMatrixInvert(matrix, cameraMatrix);
+
+    origin.z = 100.0f;
+    origin.x = 0.0f;
+    origin.y = 0.0f;
+    RwV3dTransformPoint(&transformed, &origin, cameraMatrix);
+
+    deltaX = transformed.x - icon->center.x;
+    deltaY = transformed.y - icon->center.y;
+    deltaZ = transformed.z - icon->center.z;
+    RwFrameTranslate(frame, &transformed, 0);
+    func_00474640(icon->object, (void**)&colors.data, 2, 0x40000000);
+    func_00474640(icon->object, (void**)&positions.data, 1, 0x40000000);
+
+    /* The strides are the RpPTank lock results of func_00474640 (BpeStream.stride, a runtime value that depends on the atomic's vertex format), so the streams are stepped as byte cursors. */
+    positionData = positions.data;
+    color = colors.data;
+    for (i = 0; i < 0x80; i++) {
+        icon->position[i].x -= deltaX;
+        icon->position[i].y -= deltaY;
+        icon->position[i].z -= deltaZ;
+        if (icon->position[i].x < -150.0f) {
+            icon->position[i].x += 300.0f;
+        } else if (icon->position[i].x > 150.0f) {
+            icon->position[i].x -= 300.0f;
+        }
+        if (icon->position[i].y < -150.0f) {
+            icon->position[i].y += 300.0f;
+        } else if (icon->position[i].y > 150.0f) {
+            icon->position[i].y -= 300.0f;
+        }
+        if (icon->position[i].z < -150.0f) {
+            icon->position[i].z += 300.0f;
+        } else if (icon->position[i].z > 150.0f) {
+            icon->position[i].z -= 300.0f;
+        }
+        position = (BpeVec3*)positionData;
+        position->x = transformed.x + icon->position[i].x;
+        position->y = transformed.y + icon->position[i].y;
+        position->z = transformed.z + icon->position[i].z;
+        RwV3dTransformPoint(&point, position, matrix);
+
+        if (point.z < 100.0f) {
+            if (point.z < 40.0f) {
+                alpha = 0.0f;
+            } else if (point.z < 100.0f) {
+                alpha = (point.z - 40.0f) / 60.0f;
+            } else if (point.z < 170.0f) {
+                alpha = 1.0f;
+            } else if (point.z < 230.0f) {
+                alpha = 1.0f - (point.z - 170.0f) / 60.0f;
+            } else {
+                alpha = 0.0f;
+            }
+        } else {
+            py = point.y;
+            dz = point.z - 100.0f;
+            distance = point.x * point.x + py * py + dz * dz;
+            alpha = 0.0f;
+            distance = sqrtf(distance);
+            if (distance < 100.0f) {
+                alpha = 1.0f;
+            } else if (distance < 150.0f) {
+                alpha = 1.0f - (distance - 100.0f) / 50.0f;
+            }
+        }
+
+        color[0] = icon->color.r;
+        color[1] = icon->color.g;
+        color[2] = icon->color.b;
+        color[3] = (u8)((f32)icon->color.a * alpha);
+        positionData += positions.stride;
+        color += colors.stride;
+    }
+
+    icon->center = transformed;
+    func_004747f0(icon->object);
+    RwMatrixDestroy(matrix);
+}
+#pragma opt_loop_invariants off
+
+
+
+/* The Ground task owns this 0x8780-byte Social work area. */
+/* 0x0023D7A0 onward is Panel: it switches to DAT_007CE318 and sfl_panel.c asserts. */
+
+
+
+
+
+
+
+
+
+
+
+// FUN_0024A180
+void func_0024a180(BpeIconWork* work)
+{
+    BpeIconObject* owner;
+
+    if ((~work->flags & 1) != 0) {
+        return;
+    }
+
+    {
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+        RwRenderStateSet(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, NULL);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, NULL);
+        owner = work->object;
+        owner->render(owner);
+    }
+}
+// FUN_0024A230
+void func_0024a230(void* work, const SflGroundColor* color)
+{
+    BpeIconWork* icon = (BpeIconWork*)work;
+
+    icon->color = *color;
+}
+
+static f32 sflGroundClamp01(f32 value)
+{
+    if (value < 0.0f) {
+        return 0.0f;
+    }
+    if (value > 1.0f) {
+        return 1.0f;
+    }
+    return value;
+}
+
+static u8 sflGroundAlpha(f32 value)
+{
+    value *= 255.0f;
+    if (value >= 255.0f) {
+        return 0xff;
+    }
+    if (value <= 0.0f) {
+        return 0;
+    }
+    return (u8)value;
+}
+
+static f32 sflGroundRandomUnit(void)
+{
+    return (f32)(RpRandom() & 0xfff) / 4095.0f;
+}
+
+static void sflGroundDraw(void* vertices, u32 pass, u32 blend)
+{
+    RwIm2DRenderTriangle(vertices, 4, 0, pass, blend);
+}
+
+static void sflGroundSetSkyState(u32 textureState)
+{
+    RpSkyRenderStateSet(3, (void*)textureState);
+    RpSkyRenderStateSet(2, (void*)(textureState == 0x71801 ? 0x48 : 0x44));
+}
+
+
+
+
+
+
+
+/* Removing this loses FUN_0023c3a0 (MATCH nd0 -> MISMATCH nd34) - measured W161. */
+
+
+/* Removing this loses func_0023c8c0 (MATCH nd0 -> MISMATCH nd228), newly over-window 336/336 -> 352/336 - measured W161. */
+
+
+
+
+
+
+
+
+/* Removing this loses func_0023d650 (MATCH nd0 -> MISMATCH nd60) - measured W161. */

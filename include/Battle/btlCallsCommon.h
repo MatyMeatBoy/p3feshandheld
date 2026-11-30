@@ -1,0 +1,41 @@
+#ifndef BTLCALLSCOMMON_H
+#define BTLCALLSCOMMON_H
+
+#include "Utils.h"
+#include "Battle/battle.h"
+#include "Battle/btlAction.h"
+#include "Battle/btlUnit.h"
+#include "Battle/btlPacket.h"
+#include "Battle/btlPacketCreators.h"
+#include "rw/rwplcore.h"
+#include "Main/Battle/Data/datUnit.h"
+
+/* Battle helpers whose prototype agrees with the owner's definition (btlMain.c may include this header; btlCalls.h adds the callers' view). */
+
+BtlPacket* FUN_002bc7e0(u16 type);
+
+BtlPacket* FUN_002d1d00(BtlAction*, u16, const char*);
+
+BtlPacket* FUN_002dd690(u16 channel, const char* streamName);
+
+f32 FUN_0052e930(f32 angle);
+
+BtlPacket* btlMainCreateColorLerpPacket(u32 startColor, u32 targetColor, u32 duration);
+
+BtlPacket* btlMainCreateColorSetPacket(s32 arg);
+BtlPacket* btlMainCreateFadePacket(s32 duration, u16 flags);
+
+BtlPacket* btlMainCreateColorWorkPacket(u32 lightColor, u32 ambientColor, u32 fogColor, u32 duration, u16 flags);
+
+BtlPacket* btlMainCreateTintPacket(u32 color, u32 duration);
+
+s8 FUN_00301750(DatUnit* unit, u32 buffIndex);
+
+u32 FUN_0029a380(BtlAction* action);
+u32 FUN_0029adf0(BtlAction* action);
+
+BtlPacket* btlTargetCreateEmptyPacket(void);
+
+void func_00352c50(BtlUnit* first, BtlUnit* second, BtlUnit* third);
+
+#endif

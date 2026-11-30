@@ -1,0 +1,1252 @@
+#include "temporary.h"
+#include "include_asm.h"
+#include "nmCmdList.h"
+#include "libm.h"
+#include "rw/rtquat.h"
+#include "nmCmdListTwinTypes.h"
+#include "h_pad.h"
+#include "h_dbprt.h"
+#include "itfMesRecords.h"
+#include "Main/g_data.h"
+#include "Kosaka/k_assert.h"
+#include "fr_font_internal.h"
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+void nmMesWindowReleaseHandle(int index);
+typedef int (*code)(...);
+typedef u32 undefined3;
+typedef u32 int3;
+#define CONCAT13(a,b) ((((u32)(a) & 0xffu) << 24) | ((u32)(b) & 0x00ffffffu))
+
+extern s32 sNmItemMessageHandles[13];
+extern u32 gp0xffffaa08;
+extern char DAT_006a3e18[];
+extern char DAT_006a3e30[];
+extern s8 DAT_0095be94[]; // unsized: retail re-materialises lui per field
+extern s8 DAT_0095be95[];
+extern s32 DAT_0095be98[]; // unsized: retail re-materialises lui
+extern s8 DAT_0095be9c[];
+extern u8 DAT_0095be9d[];
+
+#ifndef CONCAT44
+#define CONCAT44(hi,lo) ((((u64)(hi)) << 32) | (u32)(lo))
+#endif
+
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+
+/* Region call-cast macros */
+
+// FUN_003C5E20
+void FUN_003c5e20(NmContext* ctx, NmCallback callback)
+{
+    if (callback == NULL) {
+        K_Assert("nmCmdList.c", 0x144);
+    }
+    ctx->mgr->drawCallback = callback;
+}
+// FUN_003C5E80
+void FUN_003c5e80(NmContext* ctx, NmCallback callback)
+{
+    if (callback == NULL) {
+        K_Assert("nmCmdList.c", 0x153);
+    }
+    ctx->mgr->updateCallback = callback;
+}
+// FUN_003C5EE0
+void FUN_003c5ee0(NmContext* ctx, NmCallback callback)
+{
+    if (callback == NULL) {
+        K_Assert("nmCmdList.c", 0x172);
+    }
+    ctx->mgr->itemCallback = callback;
+}
+// FUN_003C5F40
+void FUN_003c5f40(NmContext* ctx, NmCallback callback)
+{
+    if (callback == NULL) {
+        K_Assert("nmCmdList.c", 0x181);
+    }
+    ctx->mgr->exitCallback = callback;
+}
+/* Removes NODE from the command list, renumbers the nodes behind it and keeps the manager's top node within the visible window.
+ * Returns the node that followed NODE: retail leaves comuDataRemoveAndReleaseNode's result in $v0 from the call to the `jr` (no later write), stores
+ * it to mgr->topNode from $v0 (0x003C5FF8) and walks the rest of the list through a copy in $a1 (0x003C5FE8). */
+// FUN_003C5FA0
+NmNode* FUN_003c5fa0(NmContext* ctx, NmNode* node)
+{
+    s32 remaining;
+    NmNode* next;
+    NmNode* top;
+    NmNode* cursor;
+    s32 moved;
+    NmManager* mgr;
+    NmNode* walker;
+
+    mgr = ctx->mgr;
+    moved = 1;
+    if (ctx->list.tail == node) {
+        moved = 0;
+    }
+    next = comuDataRemoveAndReleaseNode(ctx, &ctx->list, node);
+    if (moved != 0) {
+        cursor = next;
+        if (node == mgr->topNode) {
+            mgr->topNode = next;
+        }
+        for (; cursor != NULL; cursor = cursor->next) {
+            cursor->obj->key[2] = cursor->obj->key[2] - 1;
+        }
+    }
+    top = mgr->topNode;
+    walker = top;
+    remaining = mgr->itemCount;
+    while (!nmNodeIsEnd(walker) && remaining != 0) {
+        walker = walker->next;
+        remaining--;
+    }
+    if (walker == NULL && remaining != 0) {
+        while (!(remaining ? 0 : 1) && top != NULL) {
+            top = top->prev;
+            if (top != NULL) {
+                mgr->topNode = top;
+            }
+            remaining--;
+        }
+    }
+    return next;
+}
+// FUN_003C60C0
+u32 FUN_003c60c0(NmContext* ctx, NmNode* node)
+{
+    NmManager* mgr;
+    NmObject* obj;
+    u32 seq;
+
+    mgr = ctx->mgr;
+    obj = node->obj;
+    seq = mgr->nodeSeq + 1;
+    mgr->nodeSeq = seq;
+    obj->key[2] = seq;
+    return 0;
+}
+// FUN_003C60F0
+u32 FUN_003c60f0(NmContext* ctx)
+{
+    ctx->mgr->exitCallback();
+    return 0;
+}
+// W419 staged call-argument locals for FUN_003c6120; nd28/object324 was unchanged.
+// W420 reversed mixed-argument static inline helper measured nd29/object324/window336; commutative OR helper measured nd32/object324/window336; reverted.
+// FUN_003C6120
+u32 FUN_003c6120(NmContext* ctx, NmNode* node)
+{
+    NmManager* mgr;
+    NmItem* item;
+    s32 first;
+    s32 index;
+    s32 offset;
+    s32 x;
+    s32 y;
+    u32 color;
+
+    mgr = ctx->mgr;
+    item = (NmItem*)node->obj;
+    first = mgr->topNode->obj->key[2];
+    index = item->index;
+    if (index < first) {
+        return 0;
+    }
+    if (!(index < mgr->itemCount + first)) {
+        return 0;
+    }
+    x = mgr->drawX;
+    y = mgr->drawY;
+    offset = mgr->itemSpacing * (index - first);
+    item->alpha = mgr->alpha;
+    if ((mgr->flags & 0x800) != 0) {
+        item->x = x + offset;
+        item->y = y;
+    } else {
+        item->x = x;
+        item->y = y + offset;
+    }
+    if (item->text != 0) {
+        color = item->alpha | 0xffffff00;
+        FUN_003b2cb0(item->x, item->y, 0.0f, color, (u32)(node == ctx->list.cursor), 4, item->text, 0x10, 0);
+    }
+    mgr->itemCallback(item->x, item->y, item->alpha, ctx, node);
+    return 0;
+}
+// FUN_003C6270
+u32 FUN_003c6270(NmContext* ctx)
+{
+    NmManager* mgr;
+    u32 result;
+    u32 value;
+
+    mgr = ctx->mgr;
+    FUN_003c63f0(ctx);
+    FUN_003c6900(ctx);
+    FUN_003c69d0(ctx);
+    FUN_003c6b70(ctx);
+    mgr->updateCallback(ctx);
+    if ((mgr->flags & 0x1000) == 0) {
+        FUN_003c6380(ctx);
+    }
+    if ((mgr->flags & 0x200) != 0) {
+        value = FUN_003c6c50(ctx);
+        if (value != 0) {
+            return *(u32*)value;
+        }
+        value = FUN_003c6c80(ctx);
+        if (value != 0) {
+            return 1;
+        }
+    }
+    if ((mgr->flags & 2) == 0) {
+        result = ((mgr->flags & 1) != 0) ? 3 : 2;
+    } else {
+        result = 0;
+    }
+    return result;
+}
+// FUN_003C6380
+u32 FUN_003c6380(NmContext* ctx)
+{
+    NmManager* mgr;
+
+    mgr = ctx->mgr;
+    mgr->drawCallback(mgr->drawX, mgr->drawY, mgr->alpha, ctx);
+    if ((mgr->flags & 0x40) != 0) {
+        FUN_003c4e70(ctx);
+    }
+    return 0;
+}
+/* Check the emulated stick direction only if the d-pad is not holding it. */
+static inline s32 nmCursorInputHeld(u16 directionMask)
+{
+    return (gPads[HPAD_PORT_1].btn[0].pressed & directionMask) != 0 ||
+           (gPads[HPAD_PORT_1].btn[1].justPressed & directionMask) != 0;
+}
+
+/* As in FUN_003c5bb0, keep the advanced selection visible. This caller uses
+ * the selected node to report a movement event. */
+static inline NmNode* nmAdvanceCursorAndScroll(NmContext* ctx)
+{
+    NmManager* mgr = ctx->mgr;
+    NmNode* node = FUN_003c4c80(ctx, &ctx->list);
+
+    if (node != NULL) {
+        u32 limit = mgr->itemCount + (s32)mgr->topNode->obj->key[2] - 1;
+        if (node->obj->key[2] >= limit) {
+            if (limit != ctx->list.count) {
+                mgr->topNode = mgr->topNode->next;
+            }
+        } else if (node == ctx->list.head) {
+            mgr->topNode = node;
+        }
+    }
+    return node;
+}
+
+// FUN_003C63F0
+u32 FUN_003c63f0(NmContext* ctx)
+{
+    NmManager* mgr;
+    NmNode* node;
+    u32 flags;
+    s32 steps;
+    s32 count;
+    s32 held;
+
+    mgr = ctx->mgr;
+    mgr->flags &= ~0x10;
+    mgr->flags &= ~0x20;
+    mgr->flags &= ~0x4000;
+    mgr->flags &= ~0x2000;
+    mgr->flags &= ~0x10000;
+    mgr->flags &= ~0x8000;
+    flags = mgr->flags;
+    if ((flags & 4) != 0 && (flags & 0x400) == 0) {
+        if ((flags & 0x800) != 0) {
+            if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_LEFT) ||
+                (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_LEFT)) {
+                if (FUN_003c5af0(ctx) != NULL) {
+                    mgr->flags |= 0x4000;
+                }
+            } else if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_RIGHT) ||
+                       (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_RIGHT)) {
+                node = nmAdvanceCursorAndScroll(ctx);
+                if (node != NULL) {
+                    mgr->flags |= 0x2000;
+                }
+            }
+        } else {
+            if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_UP) ||
+                (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_UP)) {
+                if (FUN_003c5af0(ctx) != NULL) {
+                    mgr->flags |= 0x4000;
+                }
+            } else if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_DOWN) ||
+                       (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_DOWN)) {
+                node = nmAdvanceCursorAndScroll(ctx);
+                if (node != NULL) {
+                    mgr->flags |= 0x2000;
+                }
+            }
+        }
+
+        flags = mgr->flags;
+        if ((flags & 0x4000) == 0 && (flags & 0x2000) == 0) {
+            if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_L2) ||
+                (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_L2)) {
+                NmManager* pageMgr;
+
+                node = NULL;
+                pageMgr = ctx->mgr;
+                count = pageMgr->itemCount;
+                for (steps = 0; steps < count; steps++) {
+                    NmNode* top = pageMgr->topNode;
+                    if (top == ctx->list.head) {
+                        break;
+                    }
+                    pageMgr->topNode = top->prev;
+                    node = FUN_003c4d20(ctx, &ctx->list);
+                }
+                if (node != NULL) {
+                    mgr->flags |= 0x10000;
+                }
+            } else if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_R2) ||
+                       (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_R2)) {
+                if (FUN_003c5c50(ctx) != NULL) {
+                    mgr->flags |= 0x8000;
+                }
+            } else if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CROSS) ||
+                       (gPads[HPAD_PORT_1].btn[1].released & HPAD_BTN_CROSS)) {
+                mgr->flags |= 0x10;
+            } else if ((gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) ||
+                       (gPads[HPAD_PORT_1].btn[1].released & HPAD_BTN_CIRCLE)) {
+                mgr->flags |= 0x20;
+            } else if (flags & 0x800) {
+                held = 1;
+                if (!(gPads[HPAD_PORT_1].btn[0].pressed & HPAD_BTN_LEFT) &&
+                    !(gPads[HPAD_PORT_1].btn[1].justPressed & HPAD_BTN_LEFT)) {
+                    held = 0;
+                }
+                if (!held && !nmCursorInputHeld(HPAD_BTN_RIGHT)) {
+                    FUN_003c4dc0(ctx, &ctx->list);
+                }
+            } else {
+                held = 1;
+                if (!(gPads[HPAD_PORT_1].btn[0].pressed & HPAD_BTN_UP) &&
+                    !(gPads[HPAD_PORT_1].btn[1].justPressed & HPAD_BTN_UP)) {
+                    held = 0;
+                }
+                if (!held && !nmCursorInputHeld(HPAD_BTN_DOWN)) {
+                    FUN_003c4dc0(ctx, &ctx->list);
+                }
+            }
+        }
+    }
+    mgr->inputCallback(ctx);
+    return 0;
+}
+// FUN_003C6900
+void FUN_003c6900(NmContext* ctx)
+{
+    NmManager* mgr;
+
+    mgr = ctx->mgr;
+    if ((mgr->flags & 8) != 0) {
+        if ((mgr->flags & 0x100000) != 0) {
+            mgr->flags &= ~4;
+            mgr->flags &= ~0x100000;
+            mgr->flags &= ~1;
+            mgr->state = 1;
+        } else if ((mgr->flags & 0x200000) != 0) {
+            mgr->flags &= ~4;
+            mgr->flags &= ~0x200000;
+            mgr->state = 3;
+        }
+        if ((mgr->flags & 0x400000) != 0) {
+            mgr->flags &= ~4;
+            mgr->flags &= ~0x400000;
+            mgr->flags |= 1;
+        }
+    }
+}
+
+
+typedef struct {
+  u32 flags;
+  short counter;
+  short duration1;
+  short duration2;
+  short state;
+  u8 pad[0x10];
+  u32 value;
+} NmCmdState;
+
+// FUN_003C69D0
+void FUN_003c69d0(NmContext* ctx)
+{
+    NmManager* mgr;
+
+    mgr = ctx->mgr;
+    switch (mgr->state) {
+    case 0:
+        break;
+    case 1:
+        mgr->flags &= ~8;
+        mgr->flags |= 2;
+        mgr->flags |= 0x40;
+        mgr->flags |= 0x80;
+        mgr->state = 2;
+        mgr->frame = 0;
+    case 2:
+        mgr->alpha = (++mgr->frame * 0xff) / mgr->fadeInFrames;
+        if (mgr->frame < mgr->fadeInFrames) {
+            break;
+        }
+        mgr->alpha = 0xff;
+        mgr->frame = 0;
+        mgr->flags |= 8;
+        mgr->flags |= 4;
+        mgr->flags &= ~0x80;
+        mgr->state = 5;
+        break;
+    case 3:
+        mgr->flags &= ~8;
+        mgr->flags &= ~4;
+        mgr->flags |= 0x100;
+        mgr->state = 4;
+        mgr->frame = 0;
+    case 4:
+        mgr->alpha = 0xff - (++mgr->frame * 0xff) / mgr->fadeOutFrames;
+        if (mgr->frame < mgr->fadeOutFrames) {
+            break;
+        }
+        mgr->alpha = 0;
+        mgr->frame = 0;
+        mgr->flags |= 8;
+        mgr->flags &= ~2;
+        mgr->flags |= 0x40;
+        mgr->flags &= ~0x100;
+        mgr->state = 0;
+        break;
+    case 5:
+        break;
+    default:
+        break;
+    }
+}
+// FUN_003C6B70
+u32 FUN_003c6b70(NmContext* ctx)
+{
+    NmManager* mgr;
+    NmScroll* scroll;
+    s32 selected;
+    s32 top;
+    s32 span;
+    u32 total;
+
+    mgr = ctx->mgr;
+    scroll = &mgr->scroll;
+    if (ctx->list.count == 0) {
+        scroll->cursorPos = 0;
+        scroll->topPos = 0;
+        return 0;
+    } else {
+        selected = ctx->list.cursor->obj->key[2] - 1;
+        top = mgr->topNode->obj->key[2] - 1;
+        span = ctx->list.count - 1;
+        if (span >= 1) {
+            scroll->cursorPos = (selected * 0xffff) / span;
+        } else {
+            scroll->cursorPos = 0;
+        }
+        total = ctx->list.count;
+        span = FUN_003c6f80(ctx);
+        span = total - span;
+        if (span >= 1) {
+            scroll->topPos = (top * 0xffff) / span;
+        } else {
+            scroll->topPos = 0;
+        }
+    }
+    return 0;
+}
+// FUN_003C6C50
+u32 FUN_003c6c50(NmContext* ctx)
+{
+    if ((ctx->mgr->flags & 0x10) != 0) {
+        return (u32)ctx->list.cursor;
+    }
+    return 0;
+}
+// FUN_003C6C80
+u32 FUN_003c6c80(NmContext* ctx)
+{
+    return ctx->mgr->flags & 0x20;
+}
+// FUN_003C6CA0
+u32 FUN_003c6ca0(NmContext* ctx)
+{
+    return ctx->mgr->flags & 0x8000;
+}
+// FUN_003C6CC0
+u32 FUN_003c6cc0(NmContext* ctx)
+{
+    return ctx->mgr->flags & 0x10000;
+}
+// FUN_003C6CE0
+u32 FUN_003c6ce0(NmContext* ctx)
+{
+    if ((ctx->mgr->flags & 0x2000) != 0) {
+        return (u32)ctx->list.cursor;
+    }
+    return 0;
+}
+// FUN_003C6D10
+u32 FUN_003c6d10(NmContext* ctx)
+{
+    if ((ctx->mgr->flags & 0x4000) != 0) {
+        return (u32)ctx->list.cursor;
+    }
+    return 0;
+}
+// FUN_003C6D40
+void FUN_003c6d40(NmContext* ctx, s32 x, s32 y)
+{
+    NmManager* mgr;
+
+    mgr = ctx->mgr;
+    mgr->drawX = x;
+    mgr->drawY = y;
+}
+// FUN_003C6D60
+u32 FUN_003c6d60(NmContext* ctx, u32 flags)
+{
+    ctx->mgr->flags |= flags;
+    return 0;
+}
+// FUN_003C6D80
+u32 FUN_003c6d80(NmContext* ctx)
+{
+    u32 flags;
+    u32 result;
+
+    result = 0;
+    flags = ctx->mgr->flags;
+    if ((flags & 0x400) != 0) {
+        result |= 0x80000000;
+    }
+    if ((flags & 4) != 0) {
+        result |= 0x40000000;
+    }
+    if ((flags & 2) != 0) {
+        if ((flags & 0x100) != 0) {
+            return result | 0x14;
+        }
+        if ((flags & 0x80) != 0) {
+            return result | 0xc;
+        }
+        return result | 1;
+    }
+    return result | 2;
+}
+// FUN_003C6E10
+u32 FUN_003c6e10(NmContext* ctx)
+{
+    return FUN_003c6d80(ctx) & 0xfffffff;
+}
+// FUN_003C6EA0
+void FUN_003c6ea0(NmContext* ctx)
+{
+    ctx->mgr->flags |= 0x400;
+}
+// FUN_003C6EC0
+void FUN_003c6ec0(NmContext* ctx)
+{
+    ctx->mgr->flags &= ~0x400;
+}
+// FUN_003C6EE0
+void FUN_003c6ee0(NmContext* ctx)
+{
+    u32 flags;
+
+    flags = ctx->mgr->flags;
+    if ((flags & 2) == 0) {
+        ctx->mgr->flags = flags | 0x100000;
+    }
+}
+// FUN_003C6F10
+void FUN_003c6f10(NmContext* ctx)
+{
+    u32 flags;
+
+    flags = ctx->mgr->flags;
+    if (((flags & 2) != 0) && ((flags & 0x100) == 0)) {
+        ctx->mgr->flags = flags | 0x200000;
+    }
+}
+// FUN_003C6F50
+void FUN_003c6f50(NmContext* ctx)
+{
+    NmManager* mgr;
+
+    mgr = ctx->mgr;
+    mgr->flags = mgr->flags | 0x400000;
+    mgr->flags |= 0x200000;
+}
+// FUN_003C6F80
+u32 FUN_003c6f80(NmContext* ctx)
+{
+    u32 count;
+    u32 visible;
+
+    count = ctx->list.count;
+    visible = ctx->mgr->itemCount;
+    if ((s32)visible < (s32)count) {
+        return visible;
+    }
+    return count;
+}
+/* measured: FUN_003c6fb0 nd 21 -> 0 with loop invariants enabled and propagation disabled;
+ * loop invariants alone leave the cursor load in the loop preheader (nd 4). */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_propagation off
+// FUN_003C6FB0
+s32 FUN_003c6fb0(NmContext* ctx)
+{
+    NmManager* mgr;
+    NmNode* node;
+    NmNode* top;
+    s32 index;
+
+    index = 0;
+    mgr = ctx->mgr;
+    node = ctx->list.cursor;
+    top = mgr->topNode;
+    if (top == NULL) {
+        return index;
+    }
+    while (node && top != node) {
+        node = node->prev;
+        index++;
+    }
+    return index;
+}
+#pragma pop
+
+// FUN_003C7000
+void FUN_003c7000(NmContext* ctx, NmCompareFunc compare, s32 reserved)
+{
+    NmNode* node;
+    s32 index;
+
+    FUN_003c4fc0(ctx, compare, reserved);
+    index = 1;
+    node = ctx->list.head;
+    while (node != NULL) {
+        node->obj->key[2] = index;
+        node = node->next;
+        index++;
+    }
+    ctx->mgr->topNode = ctx->list.head;
+    FUN_003c6b70(ctx);
+}
+/* measured: FUN_003c7070 nd 132 -> 0 with scoped CSE disabled; keep the
+ * retail dot products and the four component reloads separate. */
+#pragma push
+#pragma opt_common_subs off
+// FUN_003C7070
+void FUN_003c7070(RtQuat* out, const RtQuat* first, const RtQuat* second, f32 weight)
+{
+    f32 inheritedComponent;
+    f32 firstX = first->imag.x;
+    f32 secondZ = second->imag.z;
+    f32 zProduct = first->imag.z * secondZ;
+    f32 vectorDot = zProduct + (firstX * second->imag.x + first->imag.y * second->imag.y);
+
+    // Retail includes the Z contribution again at 003c70c8.
+    f32 dot = zProduct + vectorDot;
+    if (!(dot <= -0.95f) && dot < 0.95f) {
+        f32 angle = acosf(dot);
+        f32 firstScale = sinf(angle * (1.0f - weight));
+        f32 secondScale = sinf(angle * weight);
+        f32 divisor = sinf(angle);
+        out->imag.x = (first->imag.x * firstScale + second->imag.x * secondScale) / divisor;
+        out->imag.y = (first->imag.y * firstScale + second->imag.y * secondScale) / divisor;
+        out->imag.z = (first->imag.z * firstScale + second->imag.z * secondScale) / divisor;
+        out->real = (first->real * firstScale + second->real * secondScale) / divisor;
+    } else {
+        f32 firstScale = 1.0f - weight;
+        f32 length;
+        f32 y;
+        f32 x;
+        f32 z;
+        f32 w;
+
+        // The linear path at 003c71b4..003c71e4 consumes inherited f5 for
+        // all four right-hand terms; neither predecessor writes it.
+        out->imag.x = firstX * firstScale + inheritedComponent * weight;
+        out->imag.y = first->imag.y * firstScale + inheritedComponent * weight;
+        out->imag.z = first->imag.z * firstScale + inheritedComponent * weight;
+        out->real = first->real * firstScale + inheritedComponent * weight;
+        y = out->imag.y;
+        x = out->imag.x;
+        z = out->imag.z;
+        w = out->real;
+        length = __sqrt(w * w + (z * z + (x * x + y * y)), 0.0f);
+        out->imag.x = x / length;
+        out->imag.y /= length;
+        out->imag.z /= length;
+        out->real /= length;
+    }
+}
+#pragma pop
+// FUN_003C7270
+
+
+void FUN_003c7270(void)
+
+
+
+{
+
+  nmMesWindowInitRecord(&gFclMiscHandles[1]);
+
+  return;
+
+}
+// FUN_003C72A0
+void nmMesWindowInitRecord(NmMesWindow* record)
+
+{
+
+  if (record != 0) {
+
+    record->handle = 0xffffffff;
+
+    record->openState = 0;
+
+    record->paused = 0;
+
+    record->string = 0xffffffff;
+
+    record->flag = 1;
+
+    record->animFlag = 1;
+
+  }
+
+  return;
+
+}
+// FUN_003C72D0
+u8 nmMesWindowOpenCurrent(BmdHeader* message)
+{
+    s32* command;
+
+    // Retail tests the window object's address before poking its fields.
+    if (&gFclMiscHandles[1] != NULL)
+    {
+        gFclMiscHandles[1].handle = -1;
+        DAT_0095be94[0] = 0;
+        DAT_0095be95[0] = 0;
+        DAT_0095be98[0] = -1;
+        DAT_0095be9c[0] = 1;
+        DAT_0095be9d[0] = 1;
+    }
+    command = (s32*)FUN_003c7d50();
+    if (*command < 0)
+    {
+        *command = itfMesMngInitialize(message);
+        FUN_003c8230(command, 0);
+        return 1;
+    }
+    return 0;
+}
+// FUN_003C7390
+void FUN_003c7390(u32 flags)
+{
+    NmMesWindow* win;
+
+    win = FUN_003c7d50();
+    if (win == NULL)
+        return;
+    if (win->handle < 0)
+        return;
+    FUN_003a3e10(win->handle, flags);
+}
+// FUN_003C73E0
+void FUN_003c73e0(u32 flags)
+{
+    NmMesWindow* win;
+
+    win = FUN_003c7d50();
+    if (win == NULL)
+        return;
+    if (win->handle < 0)
+        return;
+    FUN_003a3e90(win->handle, flags);
+}
+extern u32 FUN_003a30c0(s32 handleIndex, s32 recordIndex, u16 textIndex);
+
+// FUN_003C7430
+u32 FUN_003c7430(s32 recordIndex)
+{
+    u32 result;
+    NmMesWindow* win;
+
+    win = FUN_003c7d50();
+    if (win == NULL) {
+        result = 0;
+    } else {
+        if (win->handle < 0) {
+            result = 0;
+        } else {
+            FUN_003a4360(win->handle, 4);
+            FUN_003a3e10(win->handle, 0x200000);
+            FUN_003a30c0(win->handle, recordIndex, 0);
+            FUN_003a27c0(win->handle, -1);
+            result = 1;
+            win->openState = 1;
+        }
+    }
+    return result;
+}
+// FUN_003C74E0
+u32 FUN_003c74e0(s32 string)
+{
+    u8 anim;
+    u32 result;
+    NmMesWindow* win;
+
+    win = FUN_003c7d50();
+    if (win == NULL) {
+        result = 0;
+    } else {
+        if (win->handle < 0) {
+            result = 0;
+        } else {
+            win->string = string;
+            anim = nmMesWindowCurrentAnim();
+            win->animFlag = anim;
+            result = 1;
+        }
+    }
+    return result;
+}
+// FUN_003C7560
+void nmMesWindowSetCurrentFlag(u8 flag)
+{
+    NmMesWindow* win;
+
+    win = FUN_003c7d50();
+    if (win == NULL)
+        return;
+    if (win->handle < 0)
+        return;
+    win->flag = flag;
+}
+// FUN_003C75B0
+u32 nmMesWindowCurrentAnim(void)
+{
+    NmMesWindow* win;
+
+    win = FUN_003c7d50();
+    if (win == NULL) {
+        return -1;
+    }
+    if (win->handle < 0) {
+        return -1;
+    }
+    return FUN_003a2830(win->handle);
+}
+// FUN_003C7610
+s32 nmMesWindowCurrentAnimFlag(void)
+{
+    s32 result;
+    NmMesWindow* win;
+
+    win = FUN_003c7d50();
+    if (win == NULL) {
+        result = 1;
+    } else {
+        result = win->animFlag;
+    }
+    return result;
+}
+// FUN_003C7650
+u32 nmMesWindowCloseCurrent(s32 release)
+{
+    NmMesWindow* win;
+
+    win = FUN_003c7d50();
+    if (win == NULL) {
+        return 0;
+    }
+    if (win->handle < 0) {
+        return 0;
+    }
+    FUN_003a25f0(win->handle, 0);
+    if (release != 0) {
+        FUN_003a2a30(win->handle);
+    }
+    FUN_003a3420(win->handle, 0);
+    nmMesWindowSetCurrentRunning(1);
+    win->openState = 0;
+    return 1;
+}
+// FUN_003C7700
+u32 nmMesWindowReleaseCurrent(void)
+{
+    u32 result;
+    NmMesWindow* win;
+
+    win = FUN_003c7d50();
+    if (win == NULL) {
+        result = 0;
+    } else {
+        if (win->handle < 0) {
+            result = 0;
+        } else {
+            FUN_003a25f0(win->handle, 0);
+            FUN_003a2a30(win->handle);
+            FUN_003a3420(win->handle, 0);
+            nmMesWindowSetCurrentRunning(1);
+            win->openState = 0;
+            result = 1;
+        }
+    }
+    return result;
+}
+// FUN_003C77A0
+u32 FUN_003c77a0(void)
+{
+    u32 result;
+    NmMesWindow* win;
+
+    win = FUN_003c7d50();
+    FUN_005225a8(&gp0xffffaa08, &DAT_006a3e18[0], 0x158);
+    FUN_005225a8(&DAT_006a3e30[0]);
+    H_Dbprt_FmtLog(&DAT_006a3e30[0]);
+    if (win == NULL) {
+        result = 0;
+    } else {
+        if (win->handle >= 0) {
+            FUN_003a3060(win->handle);
+            win->handle = -1;
+            win->openState = 0;
+            win->paused = 0;
+        }
+        FUN_003cf440();
+        result = 1;
+    }
+    return result;
+}
+// FUN_003C7850
+s32 nmMesWindowCurrentOpenState(void)
+{
+    s32 result;
+    NmMesWindow* win;
+
+    win = FUN_003c7d50();
+    if (win == NULL) {
+        result = 0;
+    } else {
+        if (win->handle < 0) {
+            result = 0;
+        } else {
+            if (win->paused != 0 && win->openState == 2) {
+                result = 0;
+            } else {
+                result = win->openState;
+            }
+        }
+    }
+    return result;
+}
+// FUN_003C78D0
+u32 nmMesWindowLatchAnimAux(void)
+{
+    u32 result;
+    NmMesWindow* win;
+
+    win = FUN_003c7d50();
+    if (win == NULL) {
+        result = 0;
+    } else if (win->handle < 0) {
+        result = 0;
+    } else {
+        if (FUN_003a2750(win->handle) < 0) {
+            result = 0;
+        } else {
+            win->animFlag = nmMesWindowCurrentAnim();
+            result = 1;
+        }
+    }
+    return result;
+}
+// FUN_003C7990
+void func_003c7990(s32 release)
+{
+    NmMesWindow* win;
+
+    win = FUN_003c7d50();
+    if (win != NULL && win->handle >= 0) {
+        switch (win->openState) {
+        case 0:
+            return;
+        case 1:
+            if (FUN_003a2580(win->handle) < 0) {
+                win->openState = 2;
+            }
+            break;
+        case 2:
+            if (win->string >= 0) {
+                FUN_003a3c10(win->handle, win->flag);
+                FUN_003a37c0(win->handle, win->string);
+                win->string = -1;
+            }
+            if (win->paused == 0) {
+                if (nmMesWindowLatchAnimAux() == 0) {
+                    win->openState = 3;
+                }
+            }
+            break;
+        case 3:
+            nmMesWindowCloseCurrent(release);
+            break;
+        default:
+            break;
+        }
+    }
+}
+// FUN_003C7B90
+
+
+void FUN_003c7b90(void)
+
+
+
+{
+
+  func_003c7990(1);
+
+  return;
+
+}
+// FUN_003C7BC0
+void nmMesWindowSetCurrentString(s32 slot, const void* text)
+{
+    NmMesWindow* win;
+
+    win = FUN_003c7d50();
+    if (win != NULL) {
+        FUN_003a4220(win->handle, slot, text);
+    }
+}
+// FUN_003C7C20
+void FUN_003c7c20(s32 group, s32 id, s32 kind)
+{
+    NmMesWindow* win;
+
+    win = FUN_003c7d50();
+    if (win != NULL) {
+        FUN_003a4010(win->handle, group, id, kind);
+    }
+}
+// FUN_003C7C90
+void nmMesWindowSetCurrentRunning(s32 running)
+{
+    NmMesWindow* win;
+
+    win = FUN_003c7d50();
+    if (win != NULL) {
+        if (running != 0) {
+            FUN_003a3e90(win->handle, 0x800000);
+            FUN_003a3e90(win->handle, 0x100000);
+            win->paused = 0;
+            FUN_003a25f0(win->handle, 1);
+            win->openState = 1;
+        } else {
+            FUN_003a3e10(win->handle, 0x800000);
+            FUN_003a3e10(win->handle, 0x100000);
+            win->paused = 1;
+        }
+    }
+}
+// FUN_003C7D50
+NmMesWindow* FUN_003c7d50(void)
+{
+    return &gFclMiscHandles[1];
+}
+// FUN_003C7D60
+
+
+u32 FUN_003c7d60(s32 index)
+{
+  return sNmItemMessageHandles[index];
+}
+// FUN_003C7D80
+
+
+void nmMesWindowInstallHandle(s32 index, struct BmdHeader *message)
+{
+  u32 value;
+
+  value = itfMesMngInitialize(message);
+
+  sNmItemMessageHandles[index] = value;
+}
+
+// FUN_003C7DD0
+void nmMesWindowReleaseHandle(int index)
+{
+  s32 handle;
+
+  handle = sNmItemMessageHandles[index];
+  if (handle >= 0) {
+    FUN_003a3060(handle);
+    sNmItemMessageHandles[index] = -1;
+  }
+}
+// FUN_003C7E20
+
+
+void FUN_003c7e20(s32 x, s32 y, f32 scale, u32 color, u32 style, u32 effect, u32 category, u32 item)
+{
+  FUN_003c7e50(x, y, scale, color, style, effect, 1, category, item);
+}
+/* measured: FUN_003c7e50 nd 64 -> 0 with scoped propagation/lifetimes; retain
+ * item-ID materialization before both format lookups and arm-local records. */
+#pragma push
+#pragma opt_propagation off
+#pragma opt_lifetimes on
+// FUN_003C7E50
+u32 FUN_003c7e50(s32 x, s32 y, f32 scale, u32 color, s32 style, s32 effect, u32 flags, s32 category, s32 item)
+{
+    s32 itemTables[6] = {0, 1, 2, 3, 5, 6};
+    s32 categoryTables[9] = {0, 0, 0, 7, 9, 10, 8, 11, 12};
+    s32 tableIndex;
+    s32 handle;
+    s32 record;
+    u32 effectCount;
+
+    /* Packed item/effect IDs and equipment slots both draw a second
+     * message for the effect. The other categories draw only one. */
+    switch (category) {
+    case 0:
+        if (item >= 5000) {
+            tableIndex = 5;
+        } else {
+            tableIndex = func_00171250(item);
+        }
+        tableIndex = itemTables[tableIndex];
+        item = func_00171060(item);
+        break;
+    case 1: {
+        s32 itemId = (u16)item;
+        /* The upper half holds the effect index in this format. */
+        s32 itemClass = func_00171250(itemId);
+        s32 index = itemTables[itemClass];
+        handle = sNmItemMessageHandles[index];
+        record = func_00171060(itemId);
+        if (FUN_003a51a0(handle) < (u32)record) {
+            return 0;
+        }
+        item >>= 16;
+        if (FUN_003a51a0(sNmItemMessageHandles[4]) < (u32)item) {
+            return 0;
+        }
+        FUN_003a56f0(x, y, scale, color, style, effect, 1, handle, record, sNmItemMessageHandles[4], item);
+        return 0;
+    }
+    case 2: {
+        s32 itemId = (u16)datGetEquipmentId(1, item);
+        s32 itemClass = func_00171250(itemId);
+        s32 index = itemTables[itemClass];
+        handle = sNmItemMessageHandles[index];
+        record = func_00171060(itemId);
+        if (FUN_003a51a0(handle) < (u32)record) {
+            return 0;
+        }
+        effectCount = FUN_003a51a0(sNmItemMessageHandles[4]);
+        if (effectCount < datGetEquipmentEffect(1, item)) {
+            return 0;
+        }
+        FUN_003a56f0(x, y, scale, color, style, effect, 1, handle, record, sNmItemMessageHandles[4], datGetEquipmentEffect(1, item));
+        return 0;
+    }
+    default:
+        tableIndex = categoryTables[category];
+        break;
+    }
+    handle = sNmItemMessageHandles[tableIndex];
+    if (FUN_003a51a0(handle) < (u32)item) {
+        return 0;
+    }
+    FUN_003a5570(x, y, scale, color, style, effect, flags, handle, item);
+    return 0;
+}
+#pragma pop
+// FUN_003C8230
+u32 FUN_003c8230(s32* handle, s32 mode)
+{
+    switch (mode) {
+    case 0:
+        FUN_003a4360(*handle, 4);
+        break;
+    case 1:
+        FUN_003a4360(*handle, 5);
+        break;
+    case 2:
+        FUN_003a4360(*handle, 6);
+        break;
+    case 3:
+        FUN_003a4360(*handle, 7);
+        break;
+    }
+    return 0;
+}
+// FUN_003C82E0
+u32 FUN_003c82e0(s32 mode)
+{
+    NmMesWindow* win;
+
+    win = &gFclMiscHandles[1];
+    if (win == NULL) {
+        return 0;
+    }
+    switch (mode) {
+    case 0:
+        FUN_003a4360(win->handle, 4);
+        break;
+    case 1:
+        FUN_003a4360(win->handle, 5);
+        break;
+    case 2:
+        FUN_003a4360(win->handle, 6);
+        break;
+    case 3:
+        FUN_003a4360(win->handle, 7);
+        break;
+    }
+    return 0;
+}
+// FUN_003C83B0
+u32 FUN_003c83b0(void)
+{
+    NmMesWindow* win;
+    u32 status;
+
+    win = &gFclMiscHandles[1];
+    if (win == NULL) {
+        return 0;
+    }
+    status = FUN_003a3da0(win->handle);
+    return (status & 0x3300) != 0;
+}

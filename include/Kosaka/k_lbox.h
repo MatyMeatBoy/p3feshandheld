@@ -1,0 +1,62 @@
+#ifndef KOSAKA_K_LBOX_H
+#define KOSAKA_K_LBOX_H
+
+#include "Utils.h"
+#include "Kosaka/k_window.h"
+/* The list-box task (sdkLbox*): the manager lives in KwlnTask::workData, its entries form a doubly linked list. */
+typedef void (*KWindowEntryCallback)(void* value);
+typedef struct KWindowEntry
+{
+    s32 id;                         /* 0x000 */
+    s32 type;                       /* 0x004. 0 label, 1 text, 2 on/off, 3 integer, 4 float */
+    char name[0x100];               /* 0x008 */
+    char text[0x100];               /* 0x108 */
+    s32 intValue;                   /* 0x208 */
+    f32 floatValue;                 /* 0x20c */
+    s32 minValue;                   /* 0x210 */
+    s32 maxValue;                   /* 0x214 */
+    s32 flags;                      /* 0x218 */
+    KWindowEntryCallback callback;  /* 0x21c */
+    void* callbackValue;            /* 0x220 */
+    struct KWindowEntry* previous;  /* 0x224 */
+    struct KWindowEntry* next;      /* 0x228 */
+} KWindowEntry;
+/* One row of a list box's descriptor table (sdkLboxAddDescriptors reads count of them). The fields after
+ * `type` follow KWindowEntry: type 1 reads `text`, type 2 `value`, type 3 `value`, `minValue`, `maxValue`
+ * and `flags`, type 4 `value`, `minValue` and `maxValue`; type 0 is a bare label. `callback` is optional. */
+typedef struct KWindowEntryDescriptor
+{
+    const char* name;               /* 0x00 */
+    s32 type;                       /* 0x04 */
+    const char* text;               /* 0x08 */
+    s32 value;                      /* 0x0c */
+    s32 minValue;                   /* 0x10 */
+    s32 maxValue;                   /* 0x14 */
+    s32 flags;                      /* 0x18 */
+    KWindowEntryCallback callback;  /* 0x1c */
+} KWindowEntryDescriptor;
+typedef struct KWindowManagerWork
+{
+    s32 state;                      /* 0x00 */
+    u32 flags;                      /* 0x04 */
+    s32 mode;                       /* 0x08 */
+    u32 request;                    /* 0x0c */
+    s32 x;                          /* 0x10 */
+    s32 y;                          /* 0x14 */
+    s32 width;                      /* 0x18 */
+    s32 height;                     /* 0x1c */
+    void* renderData;               /* 0x20 */
+    void* colorData;                /* 0x24 */
+    KwlnTask* windowTask;           /* 0x28 */
+    s32 cursor;                     /* 0x2c. Highlighted row inside the window */
+    s32 firstVisible;               /* 0x30. Index of the first entry drawn */
+    s32 visibleRows;                /* 0x34 */
+    s32 entryCount;                 /* 0x38 */
+    KWindowEntry* entries;          /* 0x3c */
+    s32 nextId;                     /* 0x40 */
+} KWindowManagerWork;
+
+void func_001a4380(KwlnTask* task, s32 id);
+void func_001a4110(KwlnTask* task, u32 id, s32 value, s32 minValue, s32 maxValue, s32 flags);
+
+#endif

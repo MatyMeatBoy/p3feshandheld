@@ -1,0 +1,141 @@
+#ifndef SFL_PSEL_H
+#define SFL_PSEL_H
+
+#include "Utils.h"
+#include "rw/rwplcore.h"
+#include "fr_font_internal.h"
+#include "Main/Battle/Cmd/bp_list.h"
+
+/*
+ * Layout recovered from sfl_psel.c and br_root.c (work + 0x23280..0x29320).
+ */
+typedef struct SflPselSpriteFrame
+{
+    u8 pad_0x00[0x0c];  // 0x00
+    s32 width;          // 0x0c
+    s32 height;         // 0x10
+} SflPselSpriteFrame;
+
+typedef struct SflPselSprite
+{
+    RwIm2DVertex vertices[4]; // 0x000
+} SflPselSprite;
+
+typedef char SflPselSprite_size_must_be_0x100[
+    sizeof(SflPselSprite) == 0x100 ? 1 : -1];
+
+typedef struct SflPselEntry
+{
+    u32 flags;          // 0x00
+    u16 id;             // 0x04
+    u16 pad_0x06;       // 0x06
+    u32 arcana;         // 0x08
+    u32 level;          // 0x0c
+} SflPselEntry;
+
+typedef char SflPselEntry_size_must_be_0x10[
+    sizeof(SflPselEntry) == 0x10 ? 1 : -1];
+
+typedef struct SflPselPanel
+{
+    SflPselSprite bg[3];            // 0x000
+    SflPselSprite arcanaBg;         // 0x300
+    SflPselSprite arcanaIcon;       // 0x400
+    SflPselSprite equipIcon;        // 0x500
+    SflPselSprite lvLabel;          // 0x600
+    SflPselSprite levelDigits[2];   // 0x700
+    FrFontLineLayout* fontHandle;   // 0x900
+    u8 pad_0x904[0x0c];             // 0x904
+} SflPselPanel;
+
+typedef char SflPselPanel_size_must_be_0x910[
+    sizeof(SflPselPanel) == 0x910 ? 1 : -1];
+
+typedef struct SflPselWork
+{
+    u32 flags;                          // 0x0000
+    s32 entryCount;                     // 0x0004
+    u32 totalPersonaCount;              // 0x0008
+    s32 visibleCount;                   // 0x000c
+    SflPselEntry entries[20];           // 0x0010
+    SflPselPanel panels[8];             // 0x0150
+    SflPselPanel previewPanel;          // 0x49d0
+    u32 orderIndices[20];               // 0x52e0
+    s32 activeCount;                    // 0x5330
+    u32 state;                          // 0x5334
+    u32 subState;                       // 0x5338
+    u32 pad_0x533c;                     // 0x533c
+    SflPselSprite header[2];            // 0x5340 (left, right)
+    SflPselSprite footer[2];            // 0x5540 (left, right)
+    SflPselSprite countFrame;           // 0x5740
+    SflPselSprite activeCountDigits[2]; // 0x5840
+    SflPselSprite totalCountDigits[2];  // 0x5a40
+    f32 listAlpha;                      // 0x5c40
+    s32 fadeFrame;                      // 0x5c44
+    u32 fadeDir;                        // 0x5c48
+    f32 previewAlpha;                   // 0x5c4c
+    s32 previewFadeFrame;               // 0x5c50
+    u32 previewFadeDir;                 // 0x5c54
+    u32 previewEntryIndex;              // 0x5c58
+    BpListWork cursor;                  // 0x5c5c
+    SflPselSprite scrollBarTop;         // 0x5c90
+    SflPselSprite scrollBarMid;         // 0x5d90
+    SflPselSprite scrollBarBottom;      // 0x5e90
+    SflPselSprite scrollBarThumb;       // 0x5f90
+    u32 confirmChoice;                  // 0x6090
+    u8 pad_0x6094[0x0c];                // 0x6094
+} SflPselWork;
+
+typedef char SflPselWork_size_must_be_0x60a0[
+    sizeof(SflPselWork) == 0x60a0 ? 1 : -1];
+
+// 0x8d0 bytes. Overlay panel work area initialized by sflPsel00260970.
+typedef struct SflPselOverlayWork
+{
+    u32 flags;                  // 0x000
+    u32 mode;                   // 0x004
+    s32 timer;                  // 0x008
+    u32 pad_0c;                 // 0x00c
+    RwIm2DVertex bg0[4];        // 0x010
+    RwIm2DVertex bg1[4];        // 0x110
+    RwIm2DVertex bg2[4];        // 0x210
+    RwIm2DVertex fadeQuad[4];   // 0x310
+    RwIm2DVertex quad34[4];     // 0x410
+    RwIm2DVertex quad35[4];     // 0x510
+    RwIm2DVertex quad36[4];     // 0x610
+    RwIm2DVertex quad3a[4];     // 0x710
+    RwIm2DVertex tri[3];        // 0x810
+} SflPselOverlayWork;
+
+typedef char SflPselOverlayWork_size_must_be_0x8d0[sizeof(SflPselOverlayWork) == 0x8d0 ? 1 : -1];
+
+void func_00215a50(u32* work);
+void func_00215aa0(void);
+void func_00215b00(void);
+void func_00215fc0(void);
+void func_00216800(void);
+u32 func_002168a0(void);
+void func_002168f0(void);
+void func_002170c0(void);
+void func_002172c0(void);
+void func_00217350(void);
+void func_00217410(u16* ids, s32* count);
+void func_002174d0(u16* ids, s32* count);
+void func_00217590(u16 id);
+void func_00217610(void);
+void func_00217780(void);
+void* func_002180b0(u32 value);
+void func_00218250(void* glyphs, s32 capacity, u32 value);
+void func_00218310(void* glyph, s32 digit);
+void func_00218370(void* glyphs, s32 capacity, u32 value, const f32* origin);
+void func_00218570(void* glyphs, s32 capacity, u32 value, const f32* origin);
+void func_002187b0(void);
+void func_00218810(void* panel, const SflPselEntry* entry, s32 selected);
+void func_00218b20(void* panel, const SflPselEntry* entry, s32 selected, const f32* origin, f32 alpha);
+void func_00219370(SflPselPanel* panel, const SflPselEntry* entry, s32 selected);
+void func_00219970(void);
+void func_00219ab0(void);
+void func_00219b00(void);
+void func_00219b90(void);
+
+#endif

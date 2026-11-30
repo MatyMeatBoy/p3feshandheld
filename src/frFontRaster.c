@@ -1,0 +1,432 @@
+#include "Kosaka/k_assert.h"
+#include "temporary.h"
+#include "include_asm.h"
+#include "fr_font_internal.h"
+#include "Kernel/Kwln/kwln.h"
+#include "frFontRaster.h"
+typedef int (*code)(...);
+typedef u32 undefined3;
+typedef u32 int3;
+#define CONCAT13(a,b) ((((u32)(a) & 0xffu) << 24) | ((u32)(b) & 0x00ffffffu))
+
+extern u8 DAT_006a2130[];
+extern u16 DAT_006a28f0[];
+extern u32 DAT_0095ae10[];
+extern FrFontRasterCache *sFrFontRasterCache;
+
+#ifndef CONCAT44
+#define CONCAT44(hi,lo) ((((u64)(hi)) << 32) | (u32)(lo))
+#endif
+
+/* Region 0x390000-0x3CFFFF recovered prototypes */
+void FUN_003b35e0(int param_1);
+u32 frFontFindOrLoadEntry(u32 param_1,u32 param_2,u32 param_3);
+u32 frFontRasterLookup(u32 param_1,int param_2);
+u32 frFontRasterFindEntry(u32 param_1,int param_2);
+u32 FUN_003b3e60(u32 key,u32 glyphData,u32 paletteIndex);
+void FUN_003b3f90(FrFontRasterEntry* entry,u8 *glyphData,int paletteIndex);
+
+/* Hoist the final-slot bound out of the free-list constructor loop (nd 7 -> 0). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_003B35E0
+void FUN_003b35e0(int count)
+{
+  int i;
+  u32 size;
+  FrFontRasterCache* cache;
+  FrFontRasterEntry* node;
+  RwRaster* raster;
+  FrFontRasterEntry* current;
+  size = count * sizeof(FrFontRasterEntry) + sizeof(FrFontRasterCache);
+  if (sFrFontRasterCache != NULL) {
+    K_Assert("frFontRaster.c", 0x24);
+  }
+  cache = RwMalloc(size, rwMEMHINTDUR_GLOBAL);
+  sFrFontRasterCache = cache;
+  memset(cache, 0, size);
+  sFrFontRasterCache->count = count;
+  sFrFontRasterCache->entries = (FrFontRasterEntry *)(sFrFontRasterCache + 1);
+  node = sFrFontRasterCache->entries;
+  node->bitmap = node->pixels;
+  sFrFontRasterCache->freeHead = node;
+  i = 0;
+  for (; i < count - 1; i++) {
+    node->next = (FrFontRasterEntry *)(node->bitmap + sizeof(node->pixels));
+    node = node->next;
+    node->bitmap = node->pixels;
+  }
+  sFrFontRasterCache->freeTail = node;
+  current = sFrFontRasterCache->freeHead;
+  while (current != NULL) {
+    raster = RwRasterCreate(0x20, 0x20, 4, 0x4504);
+    current->texture = (u32)raster;
+    if (raster == NULL) {
+      printf("raster create false\n");
+    } else {
+      current = current->next;
+    }
+  }
+}
+#pragma pop
+// FUN_003B3740
+
+
+void FUN_003b3740(void)
+
+
+
+{
+
+  RwFree(sFrFontRasterCache);
+
+  sFrFontRasterCache = NULL;
+
+  return;
+
+}
+/* Ages every cache entry and moves the expired ones to the free list (LRU eviction). */
+// FUN_003B3770
+void frFontRasterEvictExpired(void)
+{
+  FrFontRasterEntry *next;
+  FrFontRasterEntry *previous;
+  FrFontRasterEntry *current;
+
+  previous = 0;
+  next = sFrFontRasterCache->activeHead;
+  while ((current = next) != 0) {
+    if (((current->flags & 1) == 0) || (current->references == 0)) {
+      current->age = current->age - 1;
+    }
+    if (current->age < 0) {
+      if (previous == 0) {
+        sFrFontRasterCache->activeHead = current->next;
+        if (sFrFontRasterCache->activeHead == 0) {
+          sFrFontRasterCache->activeTail = 0;
+        }
+        if (sFrFontRasterCache->freeTail != 0) {
+          sFrFontRasterCache->freeTail->next = current;
+          sFrFontRasterCache->freeTail = current;
+        } else {
+          sFrFontRasterCache->freeTail = current;
+          sFrFontRasterCache->freeHead = current;
+        }
+        current->next = 0;
+        previous = 0;
+        next = sFrFontRasterCache->activeHead;
+      } else if (current->next == 0) {
+        sFrFontRasterCache->activeTail = previous;
+        previous->next = 0;
+        if (sFrFontRasterCache->freeTail != 0) {
+          sFrFontRasterCache->freeTail->next = current;
+          sFrFontRasterCache->freeTail = current;
+        } else {
+          sFrFontRasterCache->freeTail = current;
+          sFrFontRasterCache->freeHead = current;
+        }
+        current->next = 0;
+        next = 0;
+      } else {
+        previous->next = current->next;
+        if (sFrFontRasterCache->freeTail != 0) {
+          sFrFontRasterCache->freeTail->next = current;
+          sFrFontRasterCache->freeTail = current;
+        } else {
+          sFrFontRasterCache->freeTail = current;
+          sFrFontRasterCache->freeHead = current;
+        }
+        current->next = 0;
+        next = previous->next;
+      }
+    } else {
+      previous = current;
+      next = current->next;
+    }
+  }
+}
+/* measured: loop-invariant hoisting plus lifetime analysis give retail's saved-register order (nd 140 -> 0). */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_003B38F0
+u32 FUN_003b38f0(int x, int y, float depth, FrFontGlyphData *glyph, int palette, u32 width, u32 height, s32 rgba)
+{
+    RwIm2DVertex vertices[4];
+    f32 originX;
+    f32 originY;
+    f32 reciprocal;
+    f32 depthZ;
+    f32 right;
+    f32 bottom;
+    f32 extentX;
+    f32 extentY;
+    u32 opacity;
+    FrFontRasterRef *replacement;
+    FrFontRasterEntry *raster;
+    s32 vertexIndex;
+    s32 redShifted;
+    s32 greenShifted;
+    s32 blueShifted;
+
+    originX = (f32)x / 16.0f;
+    originY = (f32)y / 8.0f;
+    reciprocal = 1.0f / kwlnGetMainCamera()->nearPlane;
+    opacity = rgba & 0xFF;
+    {
+        RwV2d texture[4] = {{0.0f, 0.0f}, {1.0f, 0.0f}, {0.0f, 1.0f}, {1.0f, 1.0f}};
+        {
+            RwV2d corners[4] = {0};
+            corners[0].x = originX;
+            corners[0].y = originY;
+            extentX = (f32)(u32)width;
+            right = originX + extentX;
+            corners[1].x = right;
+            corners[1].y = originY;
+            corners[2].x = originX;
+            extentY = (f32)(u32)height;
+            bottom = originY + extentY;
+            corners[2].y = bottom;
+            corners[3].x = right;
+            corners[3].y = bottom;
+            if (glyph->raster == NULL) {
+                K_Assert("frFontRaster.c", 0x99);
+            }
+            raster = glyph->raster->entry;
+            if (raster->palette != palette) {
+                replacement = FUN_003b0430(glyph, raster->key);
+                glyph->raster->refCount -= 1;
+                {
+                    FrFontRasterRef *previous = glyph->raster;
+                    if ((previous != NULL) && (previous->refCount == 0)) {
+                        FrFontRasterEntry *previousRaster = previous->entry;
+                        if (previousRaster != NULL) {
+                            previousRaster->flags &= ~1;
+                            previousRaster->references = 0;
+                        }
+                        FUN_003b4580(previous->slotId);
+                        DAT_0095ae10[0] -= 1;
+                    }
+                }
+                glyph->raster = replacement;
+                raster = replacement->entry;
+            }
+            raster->flags |= 1;
+            if (opacity == 0) {
+                return 0;
+            }
+            memset(vertices, 0, 0x100);
+            depthZ = RwIm2DGetNearScreenZ() - depth;
+            /* Unpacks the shifted color channels once; each byte is converted to float where it is stored. */
+            vertexIndex = 0;
+            redShifted = (u32)rgba >> 24;
+            greenShifted = (u32)rgba >> 16;
+            blueShifted = (u32)rgba >> 8;
+            while (vertexIndex < 4) {
+                RwIm2DVertex *vertex;
+                RwV2d *uv;
+                RwV2d *position;
+                vertex = &vertices[vertexIndex];
+                vertex->u.els.scrVertex.z = depthZ;
+                vertex->u.els.recipZ = reciprocal;
+                uv = &texture[vertexIndex];
+                vertex->u.els.u = uv->x;
+                vertex->u.els.v = uv->y;
+                vertex->u.els.color.r = (f32)(u8)redShifted;
+                vertex->u.els.color.g = (f32)(u8)greenShifted;
+                vertex->u.els.color.b = (f32)(u8)blueShifted;
+                vertex->u.els.color.a = (f32)opacity;
+                position = &corners[vertexIndex];
+                vertex->u.els.scrVertex.x = position->x;
+                vertex->u.els.scrVertex.y = position->y;
+                vertexIndex += 1;
+            }
+            RwRenderStateSet(rwRENDERSTATETEXTURERASTER, raster->texture);
+            RwIm2DRenderPrimitive(rwPRIMTYPETRISTRIP, vertices, 4);
+            return 0;
+        }
+    }
+}
+#pragma pop
+#pragma opt_lifetimes reset
+#pragma opt_loop_invariants reset
+// FUN_003B3D60
+
+
+u32 frFontFindOrLoadEntry(u32 key, u32 glyphData, u32 palette)
+{
+  u32 entry;
+
+  entry = frFontRasterFindEntry(key, palette);
+  if (entry == 0) {
+    entry = FUN_003b3e60(key, glyphData, palette);
+    if (entry == 0) {
+      return 0;
+    }
+  }
+  return entry;
+}
+
+// FUN_003B3DD0
+
+
+u32 frFontRasterLookup(u32 key, int palette)
+{
+  u32 entry;
+
+  entry = frFontRasterFindEntry(key, palette);
+  if (entry == 0) {
+    return 0;
+  }
+  return entry;
+}
+
+// FUN_003B3E00
+
+
+u32 frFontRasterFindEntry(u32 key, int palette)
+{
+  FrFontRasterEntry *entry;
+
+  for (entry = sFrFontRasterCache->activeHead; entry != NULL; entry = entry->next) {
+    if (entry->key == key && entry->palette == palette) {
+      entry->age = 1;
+      entry->flags |= 1;
+      return (u32)entry;
+    }
+  }
+  return 0;
+}
+
+// FUN_003B3E60
+
+
+u32 FUN_003b3e60(u32 key,u32 glyphData,u32 paletteIndex)
+{
+  FrFontRasterEntry* entry;
+
+  if (glyphData == 0) {
+    K_Assert("frFontRaster.c",0x123);
+  }
+  entry = sFrFontRasterCache->freeHead;
+  if (entry != NULL) {
+    sFrFontRasterCache->freeHead = entry->next;
+    if (sFrFontRasterCache->freeHead == NULL) {
+      sFrFontRasterCache->freeTail = NULL;
+    }
+    entry->next = NULL;
+    if (sFrFontRasterCache->activeTail != NULL) {
+      sFrFontRasterCache->activeTail->next = entry;
+      sFrFontRasterCache->activeTail = entry;
+    }
+    else {
+      sFrFontRasterCache->activeTail = entry;
+      sFrFontRasterCache->activeHead = entry;
+    }
+    entry->references = 0;
+  }
+  if (entry == NULL) {
+    return 0;
+  }
+  FUN_003b3f90(entry,(u8 *)glyphData,paletteIndex);
+  entry->key = key;
+  entry->age = 1;
+  entry->flags = entry->flags | 1;
+  FUN_00521250(entry->bitmap,glyphData,0x200);
+  entry->references = 0;
+  return (u32)entry;
+}
+// FUN_003B3F90
+
+
+void FUN_003b3f90(FrFontRasterEntry* entry, u8* glyphData, int paletteIndex)
+
+{
+  short first;
+  short second;
+  u32 decoded;
+  short* pairSource;
+  u32 glyphRow;
+  u16* pairDestination;
+  u32 row;
+  int count;
+  u32 base;
+  u32 outer16;
+  u32 inner16;
+  u32 rowOffset;
+  u8 rawByte;
+  int shift;
+  int packedOffset;
+  u8* source;
+  u8* destination;
+  u16 rowTable[128];
+
+  if (glyphData == NULL) {
+    printf("font data none!!!!!!!!!!!!!!!!!!!!!!\n");
+    K_Assert("frFontRaster.c",0x179);
+    return;
+  }
+  pairSource = (short *)DAT_006a28f0;
+
+  pairDestination = rowTable;
+  count = 0x40;
+  do {
+    first = *pairSource;
+    second = pairSource[1];
+    pairSource = pairSource + 2;
+    count = count + -1;
+    *pairDestination = first;
+    pairDestination[1] = second;
+    pairDestination = pairDestination + 2;
+  } while (0 < count);
+
+  source = glyphData;
+  decoded = func_004ce200(entry->texture,0,9);
+
+  for (row = 0; (int)row < 0x20; row = row + 1) {
+    glyphRow = 0;
+    outer16 = row & 0xffff;
+    pairDestination = rowTable + ((int)(outer16 & 7) >> 2) * 0x40 + (outer16 & 3) * 0x10;
+    base = ((int)outer16 >> 2) * 0x80;
+
+    while ((int)glyphRow < 0x20) {
+      inner16 = glyphRow & 0xffff;
+
+      packedOffset = (u32)pairDestination[inner16 & 0xf];
+      rowOffset = ((int)inner16 >> 4) * 0x20;
+      rowOffset += base;
+      packedOffset = (packedOffset + (rowOffset & 0xffffU)) & 0xffff;
+      destination = (u8 *)(decoded + ((int)packedOffset >> 1));
+      shift = *source >> ((glyphRow & 1) << 2);
+      rawByte = shift & 0xf;
+      if ((packedOffset & 1) == 0) {
+        *destination = rawByte;
+      }
+      else {
+        *destination = *destination | (u8)((rawByte << 4) & 0xf0);
+      }
+
+      if ((glyphRow & 1) != 0) {
+        source = source + 1;
+      }
+
+      glyphRow = glyphRow + 1;
+    }
+  }
+
+  func_004cde00(entry->texture);
+
+  decoded = func_004cdf30(entry->texture,1);
+
+  if (decoded == 0) {
+    K_Assert("frFontRaster.c",0x1ac);
+  }
+
+  FUN_00521250(decoded,(u32)DAT_006a2130 + paletteIndex * 0x40,0x40);
+
+  func_004cde40(entry->texture);
+
+  entry->palette = (short)paletteIndex;
+
+  return;
+}

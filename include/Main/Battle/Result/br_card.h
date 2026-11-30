@@ -1,0 +1,79 @@
+#ifndef BR_CARD_H
+#define BR_CARD_H
+
+#include "Main/Social/sfl_card.h"
+#include "Main/Social/sfl_result.h"
+#include "Main/Social/sfl_script.h"
+#include "Main/Social/sfl_psel.h"
+#include "Main/Social/sfl_res.h"
+#include "Utils.h"
+
+typedef struct KwlnTask KwlnTask;
+
+/* Parameters the result card task is created with (func_001f2080 forwards them to func_001f4650). */
+typedef struct BrCardSetupParams
+{
+    u32 unk_00;                      // 0x00
+    u32 requestCode;                 // 0x04. 0x1d4 or 0x1d5, selects the card variant
+    u32 unk_08;                      // 0x08
+    u32 level;                       // 0x0c
+    u32 unk_10;                      // 0x10
+} BrCardSetupParams;
+
+/*
+ * Work area of the "battle result card" task (0x2a220 bytes, allocated in
+ * func_001f2080). Only the parts the card flow reads or writes are named; the
+ * sub-systems it embeds are initialized at the offsets noted below.
+ */
+typedef struct BrCardWork
+{
+    u32 variant;                     // 0x0000. 0 and 1 are the fixed-card flows, 2 the random one
+    u32 flags;                       // 0x0004
+    u32 state;                       // 0x0008
+    KwlnTask* groundTask;            // 0x000c
+    KwlnTask* drawTask;              // 0x0010
+    s32 unk_14;                      // 0x0014
+    u32 unk_18;                      // 0x0018
+    u8 unk_1c[0x38];                 // 0x001c
+    s32 unk_54;                      // 0x0054
+    u32 level;                       // 0x0058
+    u8 unk_5c[0x04];                 // 0x005c
+    SflResourceManager resources;    // 0x0060
+    s32 unk_e4;                      // 0x00e4. Number of reserved (non-random) entries
+    u8 unk_e8[0xf0 - 0xe8];           // 0x00e8
+    u32 groundMemory[(0x2a50 - 0xf0) / 4]; // 0x00f0. Ground renderer memory (func_00239170)
+    u32 field2a50;                  // 0x2a50
+    u8 reserved2a54[8];
+    s32 field2a5c;                  // 0x2a5c
+    u8 unk_2a60[0x8e90 - 0x2a60];     // 0x2a60
+    u32 groundWork[(0x95c0 - 0x8e90) / 4]; // 0x8e90 (func_0023d7a0)
+    u8 unk_95c0[0xbcf0 - 0x95c0];     // 0x95c0 (func_00219c90)
+    u8 cameraWork[0x14];              // 0xbcf0 (sflCamera0024d110: SflCameraWork)
+    u8 poseManager[0x20c];            // 0xbd04 (func_0024da00: GcPoseManager)
+    SflScriptWork scriptWork;         // 0xbf10
+    u8 cameraState[0x10c];             // 0xbf28
+    u8 cameraFrom[0x64];               // 0xc034
+    u8 cameraTo[0x64];                 // 0xc098
+    u32 requestCode;                 // 0xc0fc
+    SflCardWork card;                // 0xc100
+    u32 cursorWork[(0x1fd50 - 0x1ed90) / 4]; // 0x1ed90 (sflCursor0025a110)
+    u32 rewardAction;                // 0x1fd50
+    u32 rewardValue;                 // 0x1fd54
+    u32 rewardPoints;                // 0x1fd58
+    s32 retryCount;                 // 0x1fd5c
+    SflResultWork result;            // 0x1fd60
+    u32 pselWork[(0x29320 - 0x23280) / 4]; // 0x23280 (func_00215a50)
+    SflPselOverlayWork overlay;       // 0x29320
+    u32 countWork[(0x2a200 - 0x29bf0) / 4]; // 0x29bf0 (sflCount0025b4a0)
+    u32 personaWork[(0x2a210 - 0x2a200) / 4]; // 0x2a200 (sflPersonaInit)
+    u32 groundReady;                  // 0x2a210
+    u8 unk_2a214[0x2a220 - 0x2a214]; // 0x2a214
+} BrCardWork;
+
+typedef char BrCardWork_size_must_be_0x2a220[
+    sizeof(BrCardWork) == 0x2a220 ? 1 : -1];
+
+extern BrCardWork* gBrCard; // 0x007ce2dc
+extern u8 gBrCardDoubleDrawChance[7]; // 0x007cc378
+
+#endif /* BR_CARD_H */

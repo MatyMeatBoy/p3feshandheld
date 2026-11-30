@@ -1,0 +1,1084 @@
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Main/Social/sfl_psel2.h"
+#include "Kernel/Kwln/kwln.h"
+#include "include_asm.h"
+#include "Kosaka/k_assert.h"
+#include "rw/rwplcore.h"
+#include "rw/rwcore.h"
+
+#include "Main/Battle/Data/datPersona.h"
+#include "Main/Battle/Result/br_item.h"
+#include "Main/Social/sfl_psel.h"
+#include "Main/Social/sfl_res.h"
+#include "Kernel/Kwln/kwln.h"
+#include "Main/Battle/Panel/bp_tex.h"
+u32 brItem0025f4a0(void);
+void brItem0025f510(KwlnTask* task);
+void sflPselDrawFrame();
+extern u16 DAT_007e0952_a[8];
+extern void nmMesWindowCloseCurrent(s32 mode);
+extern u32 func_003c78d0(void);
+extern void func_003c7990(s32 mode);
+extern void sprintf(char* destination, const char* format, ...);
+extern s32 func_00524388(const char* text);
+typedef void (*SflPselStateCallback)(u32 state, u32 value);
+typedef void (*SflPselDrawCallback)(void* quad, u32 layer, u32 group, u32 pass, u32 blend);
+
+
+
+
+
+/* Recovered battle-misc support prelude */
+typedef int (*code)(...);
+void FUN_0025da30(void);
+void FUN_0025ed40(void);
+void FUN_0025fb60(MaestroBlobNode* sprite, s32 entryIndex, f32* uv);
+
+static BrItemWork* sBrItem; // DAT_007ce370
+static u32 sBrItem374; // DAT_007ce374
+void FUN_0025d9e0();
+
+
+// FUN_0025d8a0
+void brItem0025d8a0(MaestroBlobNode* sprite)
+{
+    BrItemWork* work;
+    f32 depth;
+    f32 triDepth;
+
+    K_ASSERT(sBrItem != NULL, 0x75);
+    work = sBrItem;
+    work->sprite = sprite;
+    func_0025f5d0(work->itemQuad, sprite, 0x34);
+    depth = func_0021ea00(0x1e);
+    func_0021eac0(work->itemQuad, depth);
+    func_0025f5d0(work->textQuad, work->sprite, 0x35);
+    depth = func_0021ea00(0x1e);
+    func_0021eac0(work->textQuad, depth);
+    func_0025f5d0(work->numQuad, work->sprite, 0x36);
+    depth = func_0021ea00(0x1e);
+    func_0021eac0(work->numQuad, depth);
+    func_0025f5d0(work->iconQuad, work->sprite, 0x3a);
+    depth = func_0021ea00(0x32);
+    func_0021eac0(work->iconQuad, depth);
+    triDepth = func_0021ea00(0x32);
+    work->tri[0].u.els.scrVertex.z = triDepth;
+    work->tri[1].u.els.scrVertex.z = triDepth;
+    work->tri[2].u.els.scrVertex.z = triDepth;
+    FUN_0025d9e0();
+    work->flags |= 1;
+}
+
+// FUN_0025d9e0
+void brItem0025d9e0(void)
+{
+    BrItemWork* work;
+
+    K_ASSERT(sBrItem != NULL, 0x75);
+    work = sBrItem;
+    work->timer = 0;
+    work->state = 0;
+    work->flags |= 2;
+}
+
+/* W422 sqrtf(2.0f) replacement at quad[7]: nd3352/4856B -> nd3363/4868B
+ * (window4880B), rate worsened from 0.690699 to 0.690748; reverted. */
+/* measured: opt_lifetimes on splits `sqrtTwo` (assigned in the then arms and read, never assigned, in the two else arms of the wedge: retail reads an inherited
+ * $f22, M.6) and `t` into separate webs; `slide` holds 150.0f ahead of `t` so t * slide issues t first (a literal puts the constant first); `refHeight` makes the
+ * re-read text height a variable, which loads 109.0f before the conversion. The square roots are the RenderWare asm macro (rwSqrt, include/rw/rwplcore.h): the sqrt.s result
+ * is a named asm operand, which colours after the quotient `t` as retail does (the libm sqrtf gives the reverse, 5 edits). */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_0025DA30
+void FUN_0025da30(void)
+{
+    BrItemWork* work;
+    f32 slide;
+    f32 sqrtTwo; /* uninitialised in retail: the two else arms of the wedge read $f22 (0x0025E2A4-0x0025E2E8, 0x0025E3F8-0x0025E448) before any write in this function */
+    f32 alpha;
+    f32 t;
+    f32 rect[8];
+    u8 color[4];
+    s32 width;
+    s32 height;
+    s32 refHeight;
+    f32 fromX;
+    f32 fromY;
+    f32 shift;
+    f32 offset;
+    f32 edge;
+
+    K_ASSERT(sBrItem != NULL, 0x75);
+    work = sBrItem;
+    slide = 150.0f;
+    switch (work->state) {
+    case 0:
+        if (work->timer < 10) {
+            work->timer++;
+        } else {
+            work->flags &= ~2;
+        }
+        break;
+    case 1:
+        if (work->timer < 10) {
+            work->timer++;
+        } else {
+            work->flags &= ~2;
+            work->flags &= ~1;
+        }
+        break;
+    }
+
+    /* item quad */
+    width = sflPsel00260900(work->sprite, 0x34);
+    height = sflPsel00260920(work->sprite, 0x34);
+    switch (work->state) {
+    case 0:
+        alpha = 1.0f;
+        if (work->timer < 5) {
+            t = (f32)work->timer / 5.0f;
+            offset = 6.0f + (f32)height;
+            fromX = 6.0f + offset;
+            fromY = 6.0f - offset;
+            rect[0] = fromX + t * (6.0f - fromX);
+            rect[1] = fromY + t * (6.0f - fromY);
+        } else {
+            rect[0] = 6.0f;
+            rect[1] = 6.0f;
+        }
+        break;
+    case 1:
+        if (work->timer < 3) {
+            t = (f32)work->timer / 3.0f;
+            rect[0] = 6.0f + t * slide;
+            rect[1] = 6.0f + t * slide;
+            alpha = 1.0f - t;
+        } else {
+            rect[0] = 156.0f;
+            rect[1] = 156.0f;
+            alpha = 0.0f;
+        }
+        break;
+    }
+    rect[2] = (f32)width;
+    rect[3] = (f32)height;
+    func_0021d8e0(&work->itemQuad, rect);
+    color[0] = 0xFF;
+    color[1] = 0xFF;
+    color[2] = 0xFF;
+    color[3] = (u8)(255.0f * alpha);
+    func_0021d950(&work->itemQuad, color);
+
+    /* text quad */
+    width = sflPsel00260900(work->sprite, 0x35);
+    height = sflPsel00260920(work->sprite, 0x35);
+    switch (work->state) {
+    case 0:
+        alpha = 1.0f;
+        if (work->timer < 6) {
+            t = (f32)work->timer / 6.0f;
+            refHeight = sflPsel00260920(work->sprite, 0x35);
+            offset = 109.0f + (f32)refHeight;
+            fromX = 23.0f + offset;
+            fromY = 109.0f - offset;
+            rect[0] = fromX + t * (23.0f - fromX);
+            rect[1] = fromY + t * (109.0f - fromY);
+        } else {
+            rect[0] = 23.0f;
+            rect[1] = 109.0f;
+        }
+        break;
+    case 1:
+        if (work->timer < 3) {
+            t = (f32)work->timer / 3.0f;
+            rect[0] = 23.0f + t * slide;
+            rect[1] = 109.0f + t * slide;
+            alpha = 1.0f - t;
+        } else {
+            rect[0] = 173.0f;
+            rect[1] = 259.0f;
+            alpha = 0.0f;
+        }
+        break;
+    }
+    rect[2] = (f32)width;
+    rect[3] = (f32)height;
+    func_0021d8e0(&work->textQuad, rect);
+    color[0] = 0xFF;
+    color[1] = 0xFF;
+    color[2] = 0xFF;
+    color[3] = (u8)(255.0f * alpha);
+    func_0021d950(&work->textQuad, color);
+
+    /* number quad */
+    width = sflPsel00260900(work->sprite, 0x36);
+    height = sflPsel00260920(work->sprite, 0x36);
+    switch (work->state) {
+    case 0:
+        alpha = 1.0f;
+        if (work->timer < 6) {
+            t = (f32)work->timer / 6.0f;
+            refHeight = sflPsel00260920(work->sprite, 0x35);
+            offset = 109.0f + (f32)refHeight;
+            fromX = 116.0f + offset;
+            fromY = 22.0f - offset;
+            rect[0] = fromX + t * (116.0f - fromX);
+            rect[1] = fromY + t * (22.0f - fromY);
+        } else {
+            rect[0] = 116.0f;
+            rect[1] = 22.0f;
+        }
+        break;
+    case 1:
+        if (work->timer < 3) {
+            t = (f32)work->timer / 3.0f;
+            rect[0] = 116.0f + t * slide;
+            rect[1] = 22.0f + t * slide;
+            alpha = 1.0f - t;
+        } else {
+            rect[0] = 266.0f;
+            rect[1] = 172.0f;
+            alpha = 0.0f;
+        }
+        break;
+    }
+    rect[2] = (f32)width;
+    rect[3] = (f32)height;
+    func_0021d8e0(&work->numQuad, rect);
+    color[0] = 0xFF;
+    color[1] = 0xFF;
+    color[2] = 0xFF;
+    color[3] = (u8)(255.0f * alpha);
+    func_0021d950(&work->numQuad, color);
+
+    /* dark wedge behind the panel */
+    switch (work->state) {
+    case 0:
+        if (work->timer < 8) {
+            rwSqrt(&sqrtTwo, 2.0f);
+            rect[0] = 320.0f;
+            rect[1] = -(640.0f / sqrtTwo) / sqrtTwo;
+            rect[2] = -(448.0f / sqrtTwo) / sqrtTwo;
+            rect[3] = 224.0f;
+            edge = (1088.0f * ((f32)work->timer / 8.0f)) / sqrtTwo;
+            rect[4] = rect[2] + edge;
+            rect[5] = rect[3] + edge;
+            rect[6] = rect[0] + edge;
+            rect[7] = rect[1] + edge;
+        } else {
+            rect[0] = 320.0f;
+            rect[1] = -(640.0f / sqrtTwo) / sqrtTwo;
+            rect[2] = -(448.0f / sqrtTwo) / sqrtTwo;
+            rect[3] = 224.0f;
+            edge = 1088.0f / sqrtTwo;
+            rect[4] = rect[2] + edge;
+            rect[5] = rect[3] + edge;
+            rect[6] = rect[0] + edge;
+            rect[7] = rect[1] + edge;
+        }
+        break;
+    case 1:
+        if (work->timer < 10) {
+            t = (f32)work->timer / 10.0f;
+            rwSqrt(&sqrtTwo, 2.0f);
+            rect[4] = 864.0f;
+            rect[5] = 224.0f;
+            rect[6] = 320.0f;
+            rect[7] = 768.0f;
+            shift = (1.0f - t) * (544.0f - (256.0f - 172.5f * sqrtTwo) / sqrtTwo);
+            rect[0] = 320.0f - shift;
+            rect[1] = 768.0f - shift;
+            rect[2] = 864.0f - shift;
+            rect[3] = 224.0f - shift;
+        } else {
+            edge = (1088.0f / sqrtTwo) / sqrtTwo;
+            rect[4] = 320.0f + edge;
+            rect[5] = edge + -(640.0f / sqrtTwo) / sqrtTwo;
+            rect[6] = edge + -(448.0f / sqrtTwo) / sqrtTwo;
+            rect[7] = 224.0f + edge;
+            rect[0] = rect[6];
+            rect[1] = rect[7];
+            rect[2] = rect[4];
+            rect[3] = rect[5];
+        }
+        break;
+    }
+    func_0021d890(&work->bg0, rect);
+    func_0021eac0(&work->bg0, func_0021ea00(0x32));
+    color[0] = 0;
+    color[1] = 0;
+    color[2] = 0;
+    color[3] = 0;
+    func_0021d950(&work->bg0, color);
+
+    /* two bands */
+    switch (work->state) {
+    case 0:
+        rwSqrt(&sqrtTwo, 2.0f);
+        rect[0] = 320.0f;
+        rect[1] = -(640.0f / sqrtTwo) / sqrtTwo;
+        rect[2] = -(448.0f / sqrtTwo) / sqrtTwo;
+        rect[3] = 224.0f;
+        edge = (216.0f / sqrtTwo) / sqrtTwo;
+        rect[4] = rect[2] + edge;
+        rect[5] = rect[3] + edge;
+        rect[6] = rect[0] + edge;
+        rect[7] = rect[1] + edge;
+        alpha = 1.0f;
+        break;
+    case 1:
+        rwSqrt(&sqrtTwo, 2.0f);
+        if (work->timer < 10) {
+            t = (f32)work->timer / 10.0f;
+            alpha = 1.0f - t;
+            shift = t * (544.0f - ((256.0f / sqrtTwo) - 172.5f) / sqrtTwo);
+            offset = 40.0f / sqrtTwo;
+            rect[0] = (320.0f - offset) + shift;
+            rect[1] = (-320.0f - offset) + shift;
+            rect[2] = (-224.0f - offset) + shift;
+            rect[3] = (224.0f - offset) + shift;
+            edge = (40.0f + 216.0f / sqrtTwo) / sqrtTwo;
+            rect[4] = rect[2] + edge;
+            rect[5] = rect[3] + edge;
+            rect[6] = rect[0] + edge;
+            rect[7] = rect[1] + edge;
+        } else {
+            alpha = 0.0f;
+            rect[0] = 0.0f;
+            rect[1] = 0.0f;
+            rect[2] = 0.0f;
+            rect[3] = 0.0f;
+            rect[4] = 0.0f;
+            rect[5] = 0.0f;
+            rect[6] = 0.0f;
+            rect[7] = 0.0f;
+        }
+        break;
+    }
+    func_0021d890(&work->bg1, rect);
+    func_0021eac0(&work->bg1, func_0021ea00(0x23));
+    color[0] = 4;
+    color[1] = 0x29;
+    color[2] = 0x46;
+    color[3] = (u8)(255.0f * alpha);
+    func_0021d950(&work->bg1, color);
+
+    switch (work->state) {
+    case 0:
+        rwSqrt(&sqrtTwo, 2.0f);
+        rect[0] = 320.0f;
+        rect[1] = -320.0f;
+        rect[2] = -224.0f;
+        rect[3] = 224.0f;
+        edge = (256.0f / sqrtTwo) / sqrtTwo;
+        rect[4] = rect[2] + edge;
+        rect[5] = rect[3] + edge;
+        rect[6] = rect[0] + edge;
+        rect[7] = rect[1] + edge;
+        break;
+    case 1:
+        t = (f32)work->timer / 10.0f;
+        rwSqrt(&sqrtTwo, 2.0f);
+        offset = ((256.0f / sqrtTwo) - 172.5f) / sqrtTwo;
+        shift = t * (544.0f - offset);
+        rect[0] = 320.0f + offset + shift;
+        rect[1] = -320.0f + offset + shift;
+        rect[2] = -224.0f + offset + shift;
+        rect[3] = 224.0f + offset + shift;
+        edge = (256.0f / sqrtTwo) / sqrtTwo;
+        rect[4] = -224.0f + edge + shift;
+        rect[5] = 224.0f + edge + shift;
+        rect[6] = 320.0f + edge + shift;
+        rect[7] = -320.0f + edge + shift;
+        break;
+    }
+    func_0021d890(&work->bg2, rect);
+    func_0021eac0(&work->bg2, func_0021ea00(0x23));
+    color[0] = 0x4F;
+    color[1] = 0xA4;
+    color[2] = 0xFF;
+    color[3] = 0xFF;
+    func_0021d950(&work->bg2, color);
+
+    rect[0] = 0.0f;
+    rect[1] = 0.0f;
+    rect[2] = 640.0f;
+    rect[3] = 448.0f;
+    func_0021d8e0(&work->iconQuad, rect);
+    color[0] = 0xFF;
+    color[1] = 0xFF;
+    color[2] = 0xFF;
+    color[3] = 0xFF;
+    func_0021d950(&work->iconQuad, color);
+
+    work->tri[0].u.els.scrVertex.x = 517.0f;
+    work->tri[0].u.els.scrVertex.y = 448.0f;
+    work->tri[1].u.els.scrVertex.x = 640.0f;
+    work->tri[1].u.els.scrVertex.y = 325.0f;
+    work->tri[2].u.els.scrVertex.x = 640.0f;
+    work->tri[2].u.els.scrVertex.y = 448.0f;
+    color[0] = 0x4F;
+    color[1] = 0xA4;
+    color[2] = 0xFF;
+    color[3] = 0xFF;
+    work->tri[0].u.els.color.r = (f32)color[0];
+    work->tri[0].u.els.color.g = (f32)color[1];
+    work->tri[0].u.els.color.b = (f32)color[2];
+    work->tri[0].u.els.color.a = (f32)color[3];
+    work->tri[1].u.els.color.r = (f32)color[0];
+    work->tri[1].u.els.color.g = (f32)color[1];
+    work->tri[1].u.els.color.b = (f32)color[2];
+    work->tri[1].u.els.color.a = (f32)color[3];
+    work->tri[2].u.els.color.r = (f32)color[0];
+    work->tri[2].u.els.color.g = (f32)color[1];
+    work->tri[2].u.els.color.b = (f32)color[2];
+    work->tri[2].u.els.color.a = (f32)color[3];
+}
+#pragma pop
+
+// FUN_0025ED40
+void FUN_0025ed40(void)
+{
+    BrItemWork* work;
+    RwRaster* raster;
+
+    K_ASSERT(sBrItem != NULL, 0x75);
+    work = sBrItem;
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+    RwRenderStateSet(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, TRUE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, FALSE);
+    RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+    RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+
+    RwIm2DRenderTriangle(work->fadeQuad, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->fadeQuad, 4, 0, 2, 3);
+    RwRenderStateSet(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, TRUE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, FALSE);
+    RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+    RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+    RwIm2DRenderTriangle(work->bg0, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->bg0, 4, 0, 2, 3);
+
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, FALSE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, TRUE);
+    raster = sflPsel00260940(work->sprite, 0x3a);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, raster);
+    RwIm2DRenderTriangle(work->iconQuad, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->iconQuad, 4, 0, 2, 3);
+
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+    /* The same submission count is used for this single indexed triangle. */
+    RwIm2DRenderTriangle(work->tri, 4, 0, 1, 2);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, TRUE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, TRUE);
+    RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x717fb);
+    RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, TRUE);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, TRUE);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, TRUE);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+    RwIm2DRenderTriangle(work->bg2, 4, 0, 1, 2);
+    RwIm2DRenderTriangle(work->bg2, 4, 0, 2, 3);
+
+    switch (work->state) {
+    case 0: {
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, TRUE);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, TRUE);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+        RwIm2DRenderTriangle(work->bg1, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->bg1, 4, 0, 2, 3);
+        break;
+    }
+    case 1: {
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, FALSE);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, FALSE);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+        RwIm2DRenderTriangle(work->bg1, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->bg1, 4, 0, 2, 3);
+        break;
+    }
+    }
+    {
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, TRUE);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, TRUE);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, FALSE);
+        raster = sflPsel00260940(work->sprite, 0x34);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, raster);
+        RwIm2DRenderTriangle(work->itemQuad, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->itemQuad, 4, 0, 2, 3);
+        raster = sflPsel00260940(work->sprite, 0x35);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, raster);
+        RwIm2DRenderTriangle(work->textQuad, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->textQuad, 4, 0, 2, 3);
+        raster = sflPsel00260940(work->sprite, 0x36);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, raster);
+        RwIm2DRenderTriangle(work->numQuad, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->numQuad, 4, 0, 2, 3);
+    }
+}
+
+// FUN_0025F370
+
+
+KwlnTask* brItemCreateStockOverBgTask(KwlnTask* parent, void* battle_data)
+{
+    BrItemWork* work;
+    KwlnTask* task;
+    float rect[4];
+    u8 color[4];
+
+    work = RwMalloc(sizeof(*work), rwMEMHINTDUR_GLOBAL);
+    task = kwlnTaskInitEx("stock over bg", 0x18b5, 1, 2,
+                          (KwlnTaskUpdateFunc)brItem0025f4a0,
+                          (KwlnTaskDestroyFunc)brItem0025f510, work);
+    kwlnTaskAddChild(parent, task);
+    work->flags = 0;
+
+    rect[0] = 0.0f;
+    rect[1] = 0.0f;
+    rect[2] = 640.0f;
+    rect[3] = 448.0f;
+    func_0021d8e0(work->fadeQuad, rect);
+    func_0021eac0(work->fadeQuad, func_0021ea00(10));
+
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    color[3] = 0;
+    func_0021d950(work->fadeQuad, color);
+
+    sBrItem = work;
+    brItem0025d8a0(battle_data);
+    sBrItem374 = (u32)task;
+    return task;
+}
+
+/* Recovered battle-misc harvest: 0x0025F370-0x0025FC50 */
+// FUN_0025f4a0
+u32 brItem0025f4a0(void)
+{
+    FUN_0025da30();
+    FUN_0025ed40();
+    K_ASSERT(sBrItem != NULL, 0x75);
+    if ((sBrItem->flags & 1) == 0) {
+        return -1;
+    }
+    return 0;
+}
+
+// FUN_0025f510
+void brItem0025f510(KwlnTask* task)
+{
+    void* workData;
+
+    workData = task->workData;
+    K_ASSERT(sBrItem != NULL, 0x75);
+    sBrItem = NULL;
+    RwFree(workData);
+    sBrItem374 = 0;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// FUN_0025f570
+void brItem0025f570(void)
+{
+    BrItemWork* work;
+
+    K_ASSERT(sBrItem != NULL, 0x75);
+    work = sBrItem;
+    work->timer = 0;
+    work->state = 1;
+    work->flags |= 2;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Retail converts the final color bytes into float vertex fields.
+ * Keep these stores typed; raw u32 bit patterns drop those conversion paths.
+ * The two geometry coordinates at the tail are integer-to-float conversions.
+ * Ascending case labels preserve retail's case-0 body layout and dispatch order.
+ * The expanded switch/tail reconstruction is intentional despite residual codegen differences.
+*/
+/* W331: opt_propagation off shrinks FUN_0025DA30 4912 -> 4856 (window 4880); retained for window. */
+// FUN_0025F5D0
+void func_0025f5d0(RwIm2DVertex* vertices, MaestroBlobNode* sprite, s32 frameIndex)
+{
+    MaestroOutputRecord* record;
+    RwCamera* camera;
+    f32 recipZ;
+    f32 uv[4];
+    u8 colors[4][4];
+    s32 i;
+
+    record = &((MaestroOutputRecord*)sprite->output)[frameIndex];
+    camera = (RwCamera*)kwlnGetMainCamera();
+    recipZ = 1.0f / camera->nearPlane;
+    FUN_0025fb60(sprite, frameIndex, uv);
+    for (i = 0; i < 4; i++) {
+        /* E.5: element pointers keep retail's base-first addu for record->colors[i] and colors[i]. */
+        u32* colorSrc = &record->colors[i];
+        u32 color = *colorSrc;
+        u8* dst = colors[i];
+
+        dst[0] = (u8)((color >> 24) * 0xff >> 7);
+        dst[1] = (u8)(((color >> 16) & 0xff) * 0xff >> 7);
+        dst[2] = (u8)(((color >> 8) & 0xff) * 0xff >> 7);
+        dst[3] = (u8)((color & 0xff) * 0xff >> 7);
+    }
+    vertices[0].u.els.u = uv[0];
+    vertices[0].u.els.v = uv[1];
+    vertices[0].u.els.recipZ = recipZ;
+    vertices[0].u.els.scrVertex.z = RwIm2DGetNearScreenZ();
+    vertices[0].u.els.color.r = (f32)colors[0][0];
+    vertices[0].u.els.color.g = (f32)colors[0][1];
+    vertices[0].u.els.color.b = (f32)colors[0][2];
+    vertices[0].u.els.color.a = (f32)colors[0][3];
+
+    vertices[1].u.els.u = uv[2];
+    vertices[1].u.els.v = uv[1];
+    vertices[1].u.els.recipZ = recipZ;
+    vertices[1].u.els.scrVertex.z = RwIm2DGetNearScreenZ();
+    vertices[1].u.els.color.r = (f32)colors[1][0];
+    vertices[1].u.els.color.g = (f32)colors[1][1];
+    vertices[1].u.els.color.b = (f32)colors[1][2];
+    vertices[1].u.els.color.a = (f32)colors[1][3];
+
+    vertices[2].u.els.u = uv[2];
+    vertices[2].u.els.v = uv[3];
+    vertices[2].u.els.recipZ = recipZ;
+    vertices[2].u.els.scrVertex.z = RwIm2DGetNearScreenZ();
+    vertices[2].u.els.color.r = (f32)colors[2][0];
+    vertices[2].u.els.color.g = (f32)colors[2][1];
+    vertices[2].u.els.color.b = (f32)colors[2][2];
+    vertices[2].u.els.color.a = (f32)colors[2][3];
+
+    vertices[3].u.els.u = uv[0];
+    vertices[3].u.els.v = uv[3];
+    vertices[3].u.els.recipZ = recipZ;
+    vertices[3].u.els.scrVertex.z = RwIm2DGetNearScreenZ();
+    vertices[3].u.els.color.r = (f32)colors[3][0];
+    vertices[3].u.els.color.g = (f32)colors[3][1];
+    vertices[3].u.els.color.b = (f32)colors[3][2];
+    vertices[3].u.els.color.a = (f32)colors[3][3];
+}
+
+// FUN_0025FB60
+void FUN_0025fb60(MaestroBlobNode* sprite, s32 entryIndex, f32* uv)
+{
+    MaestroOutputRecord* entry;
+    RwRaster* raster;
+
+    entry = &((MaestroOutputRecord*)sprite->output)[entryIndex];
+    raster = sprite->resources[entry->resourceIndex];
+
+    {
+        f32 x[2] = { 0.0f, 0.0f };
+
+        x[0] = (f32)entry->left;
+        x[1] = (f32)entry->right;
+
+        {
+            f32 y[2] = { 0.0f, 0.0f };
+            s32* dimensions;
+            f32 width;
+            f32 height;
+            s32 rawWidth;
+            s32 rawHeight;
+
+            y[0] = (f32)entry->top;
+            y[1] = (f32)entry->bottom;
+
+            dimensions = &raster->width;
+            rawWidth = *dimensions++;
+            rawHeight = *dimensions;
+            width = (f32)rawWidth;
+            uv[0] = x[0] / width;
+            uv[2] = x[1] / width;
+            height = (f32)rawHeight;
+            uv[1] = y[0] / height;
+            uv[3] = y[1] / height;
+        }
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+void sflPsel00260430(MaestroBlobNode* sprite, s32 index, f32* uv, u32 axis);
+
+/* Atlas channels use fixed-point modulation and an eight-bit result. */
+static inline f32 sflPselScaleAtlasChannel(u32 channel)
+{
+    return (f32)(u32)(u8)((u32)channel * 0xffu >> 7);
+}
+
+// FUN_0025FC50
+void func_0025fc50(RwIm2DVertex* vertices, MaestroBlobNode* sprite, s32 frameIndex, u32 mode)
+{
+    MaestroOutputRecord* entry;
+    f32 recipZ;
+    f32 uv[4];
+    u32 topLeft, topRight, bottomRight, bottomLeft;
+
+    recipZ = 1.0f / kwlnGetMainCamera()->nearPlane;
+    entry = &((MaestroOutputRecord*)sprite->output)[frameIndex];
+
+    /* Mode is a 0..7 atlas edge selector. For an out-of-range mode, retail
+     * jumps to 0025fe54 without initializing UVs or the four color regs. */
+    switch (mode) {
+    case 0:
+        sflPsel00260430(sprite, frameIndex, uv, 0);
+        topLeft = entry->colors[0];
+        topRight = entry->colors[1];
+        bottomRight = topRight;
+        bottomLeft = topLeft;
+        break;
+    case 1:
+        sflPsel00260430(sprite, frameIndex, uv, 1);
+        topLeft = entry->colors[1];
+        topRight = topLeft;
+        bottomRight = entry->colors[2];
+        bottomLeft = bottomRight;
+        break;
+    case 2:
+        sflPsel00260430(sprite, frameIndex, uv, 2);
+        topLeft = entry->colors[3];
+        topRight = entry->colors[2];
+        bottomRight = topRight;
+        bottomLeft = topLeft;
+        break;
+    case 3:
+        sflPsel00260430(sprite, frameIndex, uv, 3);
+        topLeft = entry->colors[0];
+        topRight = topLeft;
+        bottomRight = entry->colors[3];
+        bottomLeft = bottomRight;
+        break;
+    case 4:
+        sflPsel00260430(sprite, frameIndex, uv, 4);
+        topLeft = entry->colors[1];
+        topRight = topLeft;
+        bottomRight = topLeft;
+        bottomLeft = topLeft;
+        break;
+    case 5:
+        sflPsel00260430(sprite, frameIndex, uv, 5);
+        topLeft = entry->colors[2];
+        topRight = topLeft;
+        bottomRight = topLeft;
+        bottomLeft = topLeft;
+        break;
+    case 6:
+        sflPsel00260430(sprite, frameIndex, uv, 6);
+        topLeft = entry->colors[3];
+        topRight = topLeft;
+        bottomRight = topLeft;
+        bottomLeft = topLeft;
+        break;
+    case 7:
+        sflPsel00260430(sprite, frameIndex, uv, 7);
+        topLeft = entry->colors[0];
+        topRight = topLeft;
+        bottomRight = topLeft;
+        bottomLeft = topLeft;
+    }
+
+    vertices[0].u.els.u = uv[0];
+    vertices[0].u.els.v = uv[1];
+    vertices[0].u.els.recipZ = recipZ;
+    vertices[0].u.els.scrVertex.z = RwIm2DGetNearScreenZ();
+    vertices[0].u.els.color.r = sflPselScaleAtlasChannel(topLeft >> 24);
+    vertices[0].u.els.color.g = sflPselScaleAtlasChannel(topLeft >> 16 & 0xffu);
+    vertices[0].u.els.color.b = sflPselScaleAtlasChannel(topLeft >> 8 & 0xffu);
+    vertices[0].u.els.color.a = sflPselScaleAtlasChannel(topLeft & 0xffu);
+
+    vertices[1].u.els.u = uv[2];
+    vertices[1].u.els.v = uv[1];
+    vertices[1].u.els.recipZ = recipZ;
+    vertices[1].u.els.scrVertex.z = RwIm2DGetNearScreenZ();
+    vertices[1].u.els.color.r = sflPselScaleAtlasChannel(topRight >> 24);
+    vertices[1].u.els.color.g = sflPselScaleAtlasChannel(topRight >> 16 & 0xffu);
+    vertices[1].u.els.color.b = sflPselScaleAtlasChannel(topRight >> 8 & 0xffu);
+    vertices[1].u.els.color.a = sflPselScaleAtlasChannel(topRight & 0xffu);
+
+    vertices[2].u.els.u = uv[2];
+    vertices[2].u.els.v = uv[3];
+    vertices[2].u.els.recipZ = recipZ;
+    vertices[2].u.els.scrVertex.z = RwIm2DGetNearScreenZ();
+    vertices[2].u.els.color.r = sflPselScaleAtlasChannel(bottomRight >> 24);
+    vertices[2].u.els.color.g = sflPselScaleAtlasChannel(bottomRight >> 16 & 0xffu);
+    vertices[2].u.els.color.b = sflPselScaleAtlasChannel(bottomRight >> 8 & 0xffu);
+    vertices[2].u.els.color.a = sflPselScaleAtlasChannel(bottomRight & 0xffu);
+
+    vertices[3].u.els.u = uv[0];
+    vertices[3].u.els.v = uv[3];
+    vertices[3].u.els.recipZ = recipZ;
+    vertices[3].u.els.scrVertex.z = RwIm2DGetNearScreenZ();
+    vertices[3].u.els.color.r = sflPselScaleAtlasChannel(bottomLeft >> 24);
+    vertices[3].u.els.color.g = sflPselScaleAtlasChannel(bottomLeft >> 16 & 0xffu);
+    vertices[3].u.els.color.b = sflPselScaleAtlasChannel(bottomLeft >> 8 & 0xffu);
+    vertices[3].u.els.color.a = sflPselScaleAtlasChannel(bottomLeft & 0xffu);
+}
+
+
+
+
+
+
+// FUN_00260430
+void sflPsel00260430(MaestroBlobNode* sprite, s32 index, f32* uv, u32 axis)
+{
+    MaestroOutputRecord* entry;
+    RwRaster* raster;
+    u32 xMode;
+    s32 width;
+    s32 height;
+
+    entry = &((MaestroOutputRecord*)sprite->output)[index];
+    raster = sprite->resources[entry->resourceIndex];
+    {
+        f32 x[2] = {0.0f, 0.0f};
+        x[0] = (f32)entry->left;
+        x[1] = (f32)entry->right;
+        {
+            f32 y[2] = {0.0f, 0.0f};
+            y[0] = (f32)entry->top;
+            y[1] = (f32)entry->bottom;
+            width = raster->width;
+            height = raster->height;
+
+            switch (axis) {
+            case 0: xMode = 0; axis = 1; break;
+            case 1: xMode = 2; axis = 0; break;
+            case 2: xMode = 0; axis = 2; break;
+            case 3: xMode = 1; axis = 0; break;
+            case 4: xMode = 2; axis = 1; break;
+            case 5: xMode = 2; axis = 2; break;
+            case 6: xMode = 2; axis = 1; break;
+            case 7: xMode = 1; axis = 1; break;
+            }
+
+            switch (xMode) {
+            case 0:
+                if ((~entry->flags & 1) != 0) {
+                    uv[0] = x[0] / (f32)width;
+                    uv[2] = x[1] / (f32)width;
+                } else {
+                    uv[0] = x[1] / (f32)width;
+                    uv[2] = x[0] / (f32)width;
+                }
+                break;
+            case 1:
+                if ((~entry->flags & 1) != 0) {
+                    uv[0] = x[0] / (f32)width;
+                    uv[2] = (x[0] + 1.0f) / (f32)width;
+                } else {
+                    uv[0] = x[1] / (f32)width;
+                    uv[2] = (x[1] - 1.0f) / (f32)width;
+                }
+                break;
+            case 2:
+                if ((~entry->flags & 1) != 0) {
+                    uv[0] = (x[1] - 1.0f) / (f32)width;
+                    uv[2] = x[1] / (f32)width;
+                } else {
+                    uv[0] = (x[0] + 1.0f) / (f32)width;
+                    uv[2] = x[0] / (f32)width;
+                }
+                break;
+            }
+
+            switch (axis) {
+            case 0:
+                if ((~entry->flags & 2) != 0) {
+                    uv[1] = y[0] / (f32)height;
+                    uv[3] = y[1] / (f32)height;
+                } else {
+                    uv[1] = y[1] / (f32)height;
+                    uv[3] = y[0] / (f32)height;
+                }
+                break;
+            case 1:
+                if ((~entry->flags & 2) != 0) {
+                    uv[1] = y[0] / (f32)height;
+                    uv[3] = (y[0] + 1.0f) / (f32)height;
+                } else {
+                    uv[1] = y[1] / (f32)height;
+                    uv[3] = (y[1] - 1.0f) / (f32)height;
+                }
+                break;
+            case 2:
+                if ((~entry->flags & 2) != 0) {
+                    uv[1] = (y[1] - 1.0f) / (f32)height;
+                    uv[3] = y[1] / (f32)height;
+                } else {
+                    uv[1] = (y[0] + 1.0f) / (f32)height;
+                    uv[3] = y[0] / (f32)height;
+                }
+                break;
+            }
+        }
+    }
+}
+
+// FUN_00260900
+s32 sflPsel00260900(MaestroBlobNode* sprite, s32 index)
+{
+    MaestroOutputRecord* entry;
+
+    entry = &((MaestroOutputRecord*)sprite->output)[index];
+    return entry->right - entry->left;
+}
+
+// FUN_00260920
+s32 sflPsel00260920(MaestroBlobNode* sprite, s32 index)
+{
+    MaestroOutputRecord* entry;
+
+    entry = &((MaestroOutputRecord*)sprite->output)[index];
+    return entry->bottom - entry->top;
+}
+
+// FUN_00260940
+RwRaster* sflPsel00260940(MaestroBlobNode* sprite, s32 index)
+{
+    MaestroOutputRecord* entry;
+
+    entry = &((MaestroOutputRecord*)sprite->output)[index];
+    return sprite->resources[entry->resourceIndex];
+}
+
+// FUN_00260970
+void sflPsel00260970(SflPselOverlayWork* work)
+{
+    f32 frame[4];
+    u8 color[4];
+
+    work->flags = 0;
+    frame[0] = 0.0f;
+    frame[1] = 0.0f;
+    frame[2] = 640.0f;
+    frame[3] = 448.0f;
+    func_0021d8e0(work->fadeQuad, frame);
+    func_0021eac0(work->fadeQuad, func_0021ea00(10));
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    color[3] = 0;
+    func_0021d950(work->fadeQuad, color);
+    gSflPsel2Work = (u32*)work;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+/* opt_lifetimes on: func_00215b00 nd765 -> nd748, object 1216 -> 1212/1216; measured W328. */
+
+
+
+/* opt_lifetimes on: func_002168f0 nd777 -> nd716, object 1992 -> 1992/2000; measured W328. */

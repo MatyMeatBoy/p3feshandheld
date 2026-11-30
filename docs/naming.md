@@ -1,0 +1,379 @@
+# Name provenance
+
+`config/name_sources.txt` records where every first-party function and global name
+came from. One line per name:
+
+```
+name addr source evidence
+```
+
+`source` is one of six classes, strongest first. The evidence note is short and
+mechanical: an address, a string, a file name or a vendor table.
+
+```sh
+python tools/name_audit.py                 # counts per class, unsourced names, stale lines
+python tools/name_audit.py --gate          # exit 1 when a name has no line
+python tools/name_audit.py --write         # add lines for new names (reason left blank)
+python tools/name_audit.py --list sdk      # one class, addr-ordered
+```
+
+The gate is the point of the file: a function or global added without a line is a
+new *unsourced* name and fails the build gate. `--write` seeds the mechanical
+classes and leaves the rest `inferred` with an empty reason, which the gate accepts
+until someone reviews it. Renaming is a separate step — this file does not rename
+anything.
+
+## The classes
+
+| source | what it means | evidence it records |
+| --- | --- | --- |
+| `debug-string` | the binary names the entity in text the function itself references, e.g. a panic message with its own name | `string:"scrScriptProcess(..) error script!\n"` |
+| `file-literal` | the translation unit's own `__FILE__` assert literal fixes the module prefix of the name | `file:h_chrdsp.c` |
+| `retail-symbol` | the name is in the retail-analysis symbol map `config/symbol_addrs.txt`, which is a copy of the Persona 3 decomp checkout's map (Ghidra export plus curated names) | `upstream:config/symbol_addrs.txt:0x00100570` |
+| `sdk` | a RenderWare, CRI, Sony or C-runtime symbol (vendor libraries linked beside the game) | `vendor symbol (P4 vendor tables)` / `family prefix` |
+| `p4-twin` | the Persona 4 twin at the paired address carries the name; P3 and P4 share the engine and the build flags, so the twin's name is the original one | `P4 0x0015F720 vpadBuildRotatedQuad` |
+| `inferred` | our own description, chosen from the body, callers and callees | **must say why**: `inferred: <behaviour>` |
+
+Strength order matters because only one class is recorded per name: a function whose
+assert string names it is `debug-string` even if a P4 twin exists. The order in
+`tools/name_audit.py` is the same as the table.
+
+### Where each class comes from
+
+* **debug-string / file-literal** — scan the function's own text for string literals
+  (`verify.scan_markers` gives the definition, the literal scan runs over its body).
+  A `*.c` literal whose stem is inside the name is `file-literal`; any other literal
+  containing the name is `debug-string`. A `*.c` literal is never a debug message, so
+  it is classified first.
+* **retail-symbol** — `config/symbol_addrs.txt`. That file is byte-identical in names
+  and addresses to the upstream Persona 3 decomp's map, so the evidence points at
+  `upstream:` when the two agree; a name that only our map has is recorded without the
+  prefix.
+* **sdk** — a name whose every reference lies in a vendor tree (`src/rw/`, `src/sce/`,
+  `src/cri/`, `src/lib/`) is a vendor symbol whatever its spelling, with the file as
+  evidence (`vendor source tree (rw/b119/core/batextur.c)`); and the CRI ADX/Sofdec
+  block in `src/cri/` (its own families: `ACSSND_`,
+  `adxb_`/`adxf_`/`adxpd`, `AIXP_`, `cvFs*`, `SJMEM_`/`SJRBF_`/`SJRMT_`/`SJ_`, `SVM_`,
+  `MPV_`, `SFHDS_`/`SFMPS_`/`SFNM_`/`SFTIM_`/`SFTST_`, `sfply_`, `ps2rna`, `DTR_`, the Sofdec sub-libraries `SF[A-Z]+_`, `ACSS*`, `adxs*`,
+  `SJUNI_`/`SJX_`, `MPVLIB_`, `LSC_`/`lsc_`, `MWSST_`/`mwsst_`, `sf[a-z]+_` (the
+  sfcre/sfmps/sfmpv/sfset/sftim/sftst/sfhds/sfh_ modules), `dvCi`, `dtx_`/`DTX_`,
+  `adxt_`, `htCi`, `MPS_`/`MPSLIB_`/`mpvhdec_`, `UTY_`, `MWSTM_`, `mwsfd_`,
+  `mwPly`, `pl2enc_`, `svm_`, `SUD_`, `sif_`/`RFU`/`iop_`),
+  the P4 checkout's `config/symbol_names.vendor.txt`, `.libc.txt`, `.cri.txt`,
+  `.tge.txt`, `.sky2.txt` name lists, plus the vendor family prefixes (`Rw*`, `Rp*`,
+  `sce*`, `Sif*`, `MWSF*`, `ADXT*`, `sfadxt_*`, libc and libgcc entries).
+* **p4-twin** — `build/grandfathered_twins.json` (address pairs whose reloc-masked
+  bytes are identical to a P4 function) crossed with the P4 checkout's
+  `config/symbol_addrs.txt`. A twin whose P4 side is still `func_<addr>` is not
+  evidence, so it is skipped, and so is a twin whose P4 name shares no distinctive
+  word with ours (`share_token`): the twin map pairs addresses, not names, so an
+  unrelated P4 name is a mapping to check rather than provenance for our name.
+  `--refresh-class` demotes such a line to `inferred`.
+
+The two checkout paths can be overridden with `P3_UPSTREAM_ROOT` and `P3_P4_ROOT`;
+when a checkout is missing the corresponding class simply finds nothing.
+
+## One name per address
+
+No address is registered under two names, in `config/symbol_addrs.txt` or `config/symbols_recovered.txt`
+or across them (`tools/name_dupes.py --gate`, part of `name_audit.py --gate`; `_gp` / `_mips_gp0_value` is the
+one allowed pair). Before the gate, 763 addresses had a real name beside `func_XXXXXXXX` / `FUN_XXXXXXXX` /
+`DAT_XXXXXXXX` / `D_XXXXXXXX` lines, a module-address spelling (`btlFade002ff310` beside
+`btlFadeAllowsBattleTransition`), a second real name (`kwlnTaskAddChild` / `kwlnAddTaskChild`), or two placeholder
+spellings of one address. The gate also fails on a *twin*: two address-spelled identifiers of the code that differ only in
+the case of their hex digits (`FUN_00171B50` / `FUN_00171b50`) or in the placeholder prefix of one kind (`FUN_001a7020` /
+`func_001a7020`, `D_0068f0f0` / `DAT_0068f0f0`), which resolve to one address through their digits and are therefore two
+declarations of it that no registry line shows (52 case twins were found first, then 1,903 prefix twins: 1,698 were folded,
+205 stay in `config/name_twins_allowlist.txt` because a unit declares one spelling with other types than the header's
+other one and folding stops it compiling; that list may only shrink, `--prune-stale` deletes a line once its group is
+one spelling; `--twins` lists, `--fold-twins` renames to the most used spelling). `tools/defuse_check.py` compares calls with MATCH
+definitions by address too, so a differently spelled call can no longer dodge the arity check
+(`config/defuse_allowlist.txt` lists the reviewed sites).
+
+One retail object is one C object. A file-local `static` is an object of that translation unit only, so two files that each declare
+`static X* sWork; // 007ce2f4` give one retail address two C objects (the second one is usually the file that physically holds the
+module's init or destroy function). `python tools/name_dupes.py --statics` reports every address that two or more files declare as a
+`static` (the declaration's trailing comment names it: `007ce2f4`, `DAT_007ce2f4`, `uGpffffb59c`, `GP -0x49D4`); `--gate` makes it
+exit 1. A *dead* copy (one file uses it, the others only declare it) is deleted; a *shared* object (two files use it) becomes one
+registered global named by its owner module (`gBppMainWork`), declared once in the owner's header with the owner's type, and the other
+file's init/destroy uses it. The first scan found 38 dead copies and 14 shared objects, all fixed; the tree is at zero.
+
+What the census found and what was done (`python tools/name_dupes.py`):
+
+| class | addresses |
+| --- | ---: |
+| a real name beside Ghidra/splat spellings | 386 |
+| a module-address name (`bpRoot001ff350`) beside placeholders | 76 |
+| placeholders only (`func_` in the splat map, `FUN_` in the recovered file) | 291 |
+| several real names | 10 |
+
+The canonical name of an address is the real name with the strongest provenance class (debug string, assert
+file name, retail symbol, SDK, twin, inferred), then the one splat's map names, then the one a definition in
+`src/` uses, then the most used; among placeholders the one a definition uses. The ten addresses with several
+real names were decided by hand: `datGetSocialLinkLevel`, `clndGetCurrentWeekDay`, `kwlnTaskCreate`,
+`kwlnTaskCreateWithAutoPriority`, `kwlnTaskInitEx`, `kwlnTaskAddChild`, `MT_Scene_GetResListHead`, `vsprintf`,
+`ADXSTM_Stop` (the CRI public API name beats the lowercase internal spelling) and `gEffectTint` (`OVERRIDES` in
+the tool). The other spellings became the canonical name in `src/` and `include/` and their registration lines went.
+
+Facts the work relied on:
+
+* An address-spelled name (`FUN_00100ec0`, `func_00100ec0`, `DAT_007ce290`, `D_0083AB30`, `iGpffffb668`) resolves
+  through its own digits (`tools/symnames.py`, rule 4), so a registration line for it adds nothing; deleting it
+  changes no link. The `type:data` lines of `symbols_recovered.txt` are what the linker command file defines
+  (`tools/build.py load_lcf_symbols`), but a deleted placeholder is defined again from the undefined names of the
+  objects (`link_symbols`).
+* A splat-map extra may go. With the 360 splat-map extras of the first census deleted, splat re-split to the same
+  line counts in `asm/code1.s` and `asm/code2.s`, the only differences being label spellings (`func_001b7900` ->
+  `K_Seq_CallField2` at the 15 `allow_duplicated` alias addresses, and the hex-digit case of auto-named labels). The
+  `retail-symbol` provenance class reads `symbol_addrs.txt`, so a first-party name is never added there.
+* `name_audit.py` collected only the first name per address from `symbols_recovered.txt`, so a second real name never
+  had a provenance line. With one name per address every real name is collected; the names a placeholder used to hide
+  got their `name_sources.txt` lines.
+
+A unit that cannot take the canonical name keeps its legacy spelling and is listed in
+`config/name_dupes_allowlist.txt` (file, legacy spelling, canonical name, reason). The reasons are the same four:
+the unit includes the real declaration and spells the function with another shape (raw-int arguments, a K&R
+return type), the real prototype rejects the unit's call sites once its own declaration is dropped, dropping it
+changes a MATCH function, or the unit is in `src/Event/Fcl`. The list may only shrink; the prototype debt per unit is
+in [notes/one-name-per-address.md](notes/one-name-per-address.md).
+
+`tools/name_dupes.py --spellings` lists the broader class this work did not touch: address-spelled names that were
+never registered (`FUN_001005b0` beside `H_Cursor_CreateTask`) and the `_typed`, `_abs`, `_y2` suffixed per-call
+aliases.
+
+## Data: string literals are not globals
+
+An `extern const char D_005D5898[];` whose retail bytes are one NUL-terminated string in `.rodata` (0x5a0000-0x700000)
+is a C string literal of the original source: the compiler pooled it, and the placeholder only exists because we
+reference retail's copy by address. The truthful source writes the literal at the use site and has no global at all
+(`kwlnTaskCreate(parent, "H_CutInDraw", ...)`, `printf("!!! RELEASE CHAR %d
+", i)`): nothing to name, nothing to register.
+
+```sh
+python tools/verify.py --json build/verify.json     # baseline rows for the current tree
+python tools/lit_inline.py src/h_dbprt.c             # the plan: names that qualify and their text
+python tools/lit_accept.py src/h_dbprt.c             # apply, then keep only what the checks accept
+```
+
+`tools/lit_accept.py` rewrites the file and accepts a name only when every row of the unit keeps its `verify.py` status,
+`link_report.py --explain` says "nothing to explain" (this is what catches two retail copies of one text that mwcc would pool
+into one literal), and `literal_audit.py --gate` and `reloc_audit.py --gate` stay clean; otherwise it bisects and the
+offending placeholders keep their extern. Commit one file per commit and run the full `configure.py --force-split` + `ninja`.
+
+What stays a global: a string that **two or more translation units** read (a literal is local to its unit, so a shared
+address is a real `const char[]` object: name it once by its role, register it in `config/symbols_recovered.txt` with a
+`name_sources.txt` line, declare it once in its owner's header), a string used through `&D_x`, `D_x[i]` or `D_x + n` (but
+see below: an offset use of a *pool base* is not that), a table of string pointers (`const char* D_x[]`, a real object whose element type is known), and text outside `.rodata`.
+Bytes >= 0x80 (Shift-JIS) and control characters are written as 3-digit octal escapes.
+
+**Pool bases.** `(const char *)(DAT_006a0000 - 0x1410)`, `(const char *)&DAT_006a0000[0x10]` and `DAT_006a0000 + 0x1a58`
+are not one string with an offset: the placeholder is only the anchor of a pool the decompiler saw, and every offset is a
+separate literal of the original source. `python tools/lit_pool.py FILE DAT_xxxxxxxx [--accept]` plans (and with `--accept`
+applies and bisects through `lit_accept.py`) the replacement; a target another unit's code reads (checked against retail's
+code with `data_access_map.py`) keeps its spelling, because it is a real shared `const char[]`. An empty string `""` that
+only a static table refers to cannot be placed (no code reference fixes it: `link_report` says `.sdata: no address`), so a
+table with such a row stays an `extern` of retail's bytes (`mt_evtMenu.c`'s four `KWindowEntryDescriptor` tables).
+
+## Multi-declaration aliases
+
+An address-spelling name survives in `config/symbols_recovered.txt` when the units that
+call it declare it with different shapes (`extern u64 f();`, `extern void* f(u32);`,
+`extern u32 f();`). Renaming such a name is a **per-unit** job, because pointing one unit
+at the real prototype exposes both of the things that kept the loose declaration alive:
+
+* a self-referential cast macro — `#define f(file, line) f((const char*)(file), line)`.
+  Rename the name and the macro becomes `#define g(...) g((const char*)(...))`, which
+  recurses; the macro has to go and the call sites need typed arguments, not casts.
+* a pointer stored through an integer — `state = (char*)f();` against an `s32` return.
+  No typed local fixes that without a cast, so either the callee's return type or the
+  struct field is wrong, or the call sites are demoted with a residual saying so.
+
+The recipe that works, measured on `func_00100ec0` -> `H_Cdvd_Destroy` (20 of 23 units
+landed): unify the declaration to the real prototype, add the forward typedef the
+prototype needs (`typedef struct HCdvd HCdvd;`), and call the real name. The units that
+resist are the ones where a *field* or a *parameter* holds the object as `u32`
+(`FormationLoadWork.request`) or as another struct view (`FieldArchiveRequest*`): the
+field type is the thing to fix, and its producer (`H_Cdvd_Request` returning `HCdvd*`,
+`H_Cdvd_CacheFindFile` taking `const char*`) tells you what it should be. Demote only
+where a call site genuinely passes a value of another type and the source value cannot be
+retyped.
+
+`build/alias_step.py <name> [--apply]` measures one name: it unifies every declaration in
+the calling units to the real prototype, renames the references, verifies the units and
+prints the MATCH delta per unit, reverting nothing on its own. `build/alias_sweep.py`
+does the same for all of them and keeps only the names whose every unit survives with no
+compile error and no lost MATCH. A unit that drifts is demoted with a residual naming the
+exact difference; the alias line only goes when every caller has moved.
+
+### Unknown-base aliases: the (a)/(b)/(c) triage
+
+An *unknown-base* alias is a `#pragma alias A B` where `B` has no declaration in the file that
+uses it (`build/left_classes.py` counts them: 98 used function aliases on `p3fes-complete`,
+**35 unknown-base** after the `btlUnitFabs` and `bpRoot_0021c720_ret` folds). The alias exists so
+its call sites can be typed locally. Before folding it, ask these in order and stop at the first
+answer:
+
+**(a) Does the file already declare the base?** Then the alias's own declaration is the
+duplicate: delete it and the `#pragma alias` line, and rename the uses. Measured, 0 status
+changes each: `src/Main/Battle/Cmd/bcm_main.c` `bpRoot_0021c720_ret` -> `func_0021c720` (3 call
+sites, the file's own text kept), `src/Battle/btlUnit.c` `btlUnitFabs` -> `FUN_0052e118` (the
+header's `u32 FUN_0052e118(u32 value);`, 1 site).
+
+**(b) Does an included header declare the base with a *different* text type?** Then the alias is
+a per-call view and the call shape is the measurement, not a naming problem. `FUN_003b2cb0` is
+the example: `src/Yajima/y_timeLimit.c`'s own view takes the text argument as `void*`, while
+`include/Event/Fcl/fclShopDraw.h` takes `const void*`. The call sites pass `(void*)DAT_007ce6fc`;
+under the header's prototype the `-DNON_MATCHING` compile rejects it (*illegal implicit
+conversion from 'void *' to 'unsigned int'*). Do not fold it blind.
+
+**(c) Neither?** Pull the base's signature from its definition with
+`lever_lib.find_function(unit, fn).region` (the marker may live in `src/rw`, in `src/Scene`, or
+in another first-party unit), declare that one prototype in the file, rename the uses. `splice()` on the `Site` keeps the edit inside the function, so no line arithmetic.
+
+Two open retail decisions. Both are `NONMATCHING`-only today: the plausibility gate proves none
+of the remaining alias views sits in a MATCH body, so this is cleanup, not a gate item.
+
+* **`FUN_003b2cb0`'s text parameter.** `src/Yajima/y_timeLimit.c` declares
+  `s32 FUN_003b2cb0(s32 x, s32 y, f32 scale, s32 color, s32 font, s32 align, void* text,
+  s32 width, s32 shadow);` and `include/Event/Fcl/fclShopDraw.h` says `const void *text`. The
+  call sites pass `(void*)DAT_007ce6fc` or `0`. `tools/argsetup.py FUN_003b2cb0 <enclosing>` at
+  the two calls shows whether retail leaves the text register as an untouched pointer (then the
+  file's `void*` is right and the header should say so) or truncates it (`u32`).
+* **`FUN_001acc30`'s header prototype.** `include/Yajima/y_misc_callees.h` has
+  `u32 FUN_001acc30(void *, void *);`, and `src/Event/mt_evtMenu.c` calls it with **both**
+  `(&EvtRay, &EvtVec3)` (line 4384) and `(&RwV3d, &RwV3d)` (line 10558). Renaming the alias's
+  `EvtRay*`/`EvtVec3*` declaration to the base makes the second call fail (*illegal implicit
+  conversion from 'struct RwV3d *'*); the header's `void*` form is the one single prototype that
+  covers both shapes, so the fold is "replace the alias declaration with the header text", once
+  the header's own text is checked against retail.
+
+Also: alias lines with **no use at all** were 31 on `p3fes-complete` and every one is in
+`src/Camp/**` (ds5) or `src/Event/Fcl/**` (ds3b); there are none elsewhere. Those are pure
+deletions and cheapest after those lanes are free.
+
+## Giving placeholders names
+
+`tools/rename.py` applies a reviewed plan, one defining file per run: every `FUN_`/`func_` spelling of the address
+becomes the new name in `src/` and `include/` (markers and strings stay), the touched units are verified against a
+baseline `verify.json` (a MATCH row must not move), the `name_sources.txt` line is appended (with its class and
+reason), `name_audit`, `name_dupes` and `defuse_check --gate` must pass, and the result is committed. An entry whose
+placeholder is spelled in a file listed in `config/rename_exclude.txt` (a lane is editing it) is skipped and
+reported in `build/rename_skipped.json`. A rename that joins two spellings can expose a prototype conflict
+between their two declarations; that is a prototype job (the defuse gate and the unit check find it).
+
+`tools/rename_tasks.py` plans the names the task-name strings give: `kwlnTaskCreate(parent, "name", priority,
+update, destroy, work)` names its task in the binary (a literal, or a `D_` string read from `image.bin`), the
+argument position gives the callback its role, and a callback used by one task, or a creator that makes one task,
+is named `<module prefix><Create|Update|Destroy><task words>Task` (class `inferred`: the reason cites the string).
+The Persona 4 twins are the other planned class: a name is taken only when the twin pair is one-to-one, the P4
+name shares a word with the P3 module and the P3 body agrees with it.
+
+## Giving data placeholders names
+
+`tools/rename_data.py` is the data half of `tools/rename.py`: a plan entry names one object by its start address
+(`{"addr": "006787e8", "new": "s2dDrawBeginTaskName", "source": "file-literal", "size": 14, "reason": ...}`); every
+`DAT_`/`D_` spelling and every gp placeholder spelling (`fGpffff81f8`: `_gp` plus the offset, `tools/symnames.py`) of that
+address becomes the name in `src/` and `include/`, the placeholder's `type:data` line in `config/symbols_recovered.txt` is
+replaced by the name's line (with `size:`), the `name_sources.txt` line is appended, the touched units are verified like a
+function rename, and the result is committed. An already registered name still spelled as a placeholder is the cheapest
+case: the plan carries the registered name and no new evidence (a census under `build/`: `name_dupes.py --spellings`).
+
+Evidence classes that gave data names (each cites it in the `name_sources.txt` line):
+
+* **strings** (`file-literal` for a `__FILE__` assert literal, `debug-string` for the rest): the object *is* its text, named
+  `s<Module><Words><Role>` where the role is read from the call that takes it (`TaskName` of `kwlnTaskCreate`, `SourceFile` of
+  `K_Assert`, `Path`, `Fmt`, `TexName`); a string only one unit reads is a literal instead (`tools/lit_inline.py`);
+* **descriptors with a key**: `NmNodeDesc` records carry their node key (`"LOAD"`, `"BUY"`) at +0x14, which names them;
+* **a pointer into a loaded blob**: `FUN_0016c2f0` parses the table blob and stores one pointer per table; each pointer is
+  named by the records its readers index (`gDatResource0Table` for ids 0..999, ...), typed by the record struct, and every reader
+  subscripts it. The row size the parser steps by is the struct's size;
+* **a global every user treats as one field**: the four field fog base colour bytes are separate objects 4 bytes apart (like the
+  registered `gFogRed`..), not one struct.
+
+`tools/dead_decls.py` drops the declarations a unit never uses (`extern u32 DAT_007ce5d8;`, tentative definitions): they name
+nothing. `tools/float_inline.py` and `tools/lit_inline.py` turn pooled floats and strings into literals.
+
+### Raw views of a typed object are not a second name
+
+Several placeholders were views of an object the headers already model: `D_007FD6C8 + pcId * 0x364 + equipmentIdx * 0x14` is
+`gPcs[pcId - 0x100].altEquipments[equipmentIdx].id` (the constants fold to the same address; `D_008339A4` is
+`gPcs[pcId].equipments`), `DAT_00836212 + 0x57a` is `gGlobalWork.heroEquip.equipmentsIdx`, `DAT_00836200[0x4528 + i]` is
+`gGlobalWork.unk_4528[i]`. Rewrite each as the member, keep every access width, and verify: most stay MATCH. The cases that do
+not are demoted with a `Residual:` comment that says what retail does (a folded address constant, a struct overlay whose first
+member is 0x5a7 bytes) and why the honest form cannot reach it; the raw spelling is never the committed body.
+
+A negative addend (`gPcs[pcId - 0x100]` folds to base - 0x36280) made the data-base vote of `tools/build.py` and
+`tools/link_report.py` read a second base for the section: the vote wraps modulo 2**32 now.
+
+## What is not evidence
+
+* A *look-alike* name ("the body looks like the P4 function") is not `p4-twin`;
+  the twin pair must exist in `build/grandfathered_twins.json`.
+* A P4 twin whose own name is a placeholder names nothing.
+* A shared file name is not a name: `file-literal` only applies when the literal's
+  stem appears in the name itself.
+* The `FUN_<addr>` / `func_<addr>` / `DAT_<addr>` / `PTR_…_<addr>` shapes and their
+  derived spellings (`_abs`, `_f32`, `_y3`, `_reordered`, `_typed`) are placeholders;
+  they are not listed, and renaming one to a placeholder is not a name.
+* `inferred` does not mean "unknown": the name is real C, it just has no external
+  witness. Each one needs a one-line reason (`inferred: <behaviour>`) before it is
+  treated as settled; a blank reason is a review item, not a claim.
+
+## Review tools
+
+Two helpers exist for the `inferred` block, because a reason has to come from the
+body and reading whole files is slow:
+
+```sh
+python tools/name_digest.py src/h_cdvd.c               # every inferred name in a file
+python tools/name_digest.py --prefix H_Cdvd_           # by name prefix
+python tools/name_digest.py src/Event/mt_evtMenu.c --matched build/verify.json
+python tools/name_reasons.py build/reasons.json        # write `inferred: <reason>`
+python tools/name_reasons.py build/reasons.json --check
+```
+
+`name_digest` prints the address, signature, callees, string literals and the first
+body lines of each name. `--matched` keeps only the functions a `verify.py` report
+says are MATCH, which is where a review should start: their behaviour is confirmed
+by the bytes.
+
+`name_reasons` takes `{name: "reason"}` and rewrites the line to
+`name <addr> inferred inferred: <reason>`, but only when the source is `inferred`
+**and** the evidence column is empty — a written reason is never overwritten, and a
+name that is missing or no longer `inferred` is reported instead of guessed at.
+`--check` prints what would change. `--refresh-class` upgrades an existing
+`inferred` line when the name has a stronger class now (for example once a vendor
+family is recognised), keeping every hand-written reason for names that stay
+`inferred`.
+
+Write one file's reasons per commit so a reviewer can diff the module.
+
+## Workflow
+
+1. `python tools/name_audit.py --write` after adding or renaming functions, so the new
+   names get a line (mechanically classified, otherwise `inferred` with a blank reason).
+2. Fill in the blank reasons for the `inferred` entries you touched:
+   `name addr inferred inferred: <behaviour that supports the name>`.
+3. `python tools/name_audit.py --gate` — must pass.
+4. If a better witness appears later (a P4 twin is found, the upstream map gains the
+   name), edit that line's `source` and `evidence` by hand; `--write` never overwrites
+   an existing line, so hand edits survive.
+
+## Current state
+
+At the commit that added this file: 3453 non-placeholder names, 1844 externally
+sourced and 1609 `inferred` (all with a blank reason to review).
+
+| class | names |
+| --- | ---: |
+| retail-symbol | 1511 |
+| inferred | 1609 (blank reasons to review) |
+| sdk | 187 |
+| p4-twin | 69 |
+| file-literal | 48 |
+| debug-string | 29 |
+
+The `inferred` block is concentrated in the modules whose names this project minted
+itself (`H_Cdvd_*`, `H_Cursor_*`, `mt_evt*`, `fcl*`, `Vpad_*`): the upstream map has
+someone else's name at the same address, or no name at all, and no P4 twin carries
+one either. Reviewing them is the next naming step, one module at a time.

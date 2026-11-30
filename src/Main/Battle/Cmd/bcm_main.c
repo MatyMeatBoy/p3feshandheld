@@ -1,0 +1,4700 @@
+#include "Main/Battle/Cmd/bcm_main.h"
+#include "Main/datAuxData.h"
+#include "include_asm.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Kosaka/k_assert.h"
+#include "Main/Battle/Panel/bp_root.h"
+#include "rw/rwplcore.h"
+#include "Main/Battle/Cmd/bpp_main.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "Main/Battle/Data/datPersonaGetByPcId.h"
+#include "Main/g_data.h"
+#include "Battle/btlUnit.h"
+#include "Battle/btlEffectTarget.h"
+#include "Main/Battle/Panel/bp_misc.h"
+#include "Battle/btlSkillData.h"
+#include "rw/rprandom.h"
+#include "Main/Battle/Panel/bcm_panel.h"
+#include "Main/Battle/Panel/bp_tex.h"
+#include "Main/Battle/Cmd/bse_main.h"
+#include "frFont.h"
+#include "itfMesRecords.h"
+#include "Main/Battle/Panel/bp_persona.h"
+#include "nmCmdList.h"
+#include "Main/Battle/Data/datCalc.h"
+#include "h_snd.h"
+#include "Battle/btlEfficacy.h"
+#include "Battle/btlEffect.h"
+#include "Main/Battle/Cmd/bp_res.h"
+#include "Battle/btlSupport.h"
+
+void basRequestAnalyze(u32 unitId);
+u32 basIsAnalyzePending(void);
+static const char *const sBcmTacticNames[10] = // 00684f00
+{
+    "Act Freely",
+    "Knock Down",
+    "Attack Fallen",
+    "Full Assault",
+    "Heal/Support",
+    "Conserve SP",
+    "Assign Target",
+    "Same Target",
+    "Stand By",
+    "Orgia Mode",
+};
+extern char gBcmAttackOff[14];
+extern char gBcmAttackOn[13];
+extern char gBcmSkillOff[13];
+extern char gBcmSkillOn[12];
+extern char gBcmItemOff[12];
+extern char gBcmItemOn[11];
+extern char gBcmPersonaOff[15];
+extern char gBcmPersonaOn[14];
+extern char gBcmEscapeOff[14];
+extern char gBcmEscapeOn[13];
+extern char gBcmWaitOff[12];
+extern char gBcmWaitOn[11];
+extern char gBcmOperationOff[17];
+extern char gBcmOperationOn[16];
+extern u8 gp0xffff972c;
+u32 FUN_002055F0(u32 id);
+void func_00208570(void* descriptor);
+void FUN_00208860(u16 id);
+void FUN_0020FE30(void*, u32, void*);
+void FUN_00229300(void);
+u32 FUN_0030c0c0(void);
+void FUN_005225a8_y2(const char*, ...);
+u32 FUN_0022D5550(void);
+void bcmDestroyCommandResources(void);
+u32 bcmIsItemUsable(u32 id);
+void datSetAiTactic(s16, s16);
+int printf(const char*, ...);
+void func_00221b60_y2(void);
+void func_0021f140(void);
+void func_0021f150(u32);
+void bcmStoreOwnedResource(FrFontLineLayout*);
+void func_00208570(void*);
+void bcmPanel00222fa0();
+void func_00208860_y2(u16);
+void func_0023c0a0(void);
+static const char *sBcmLabelRequestHelp = "Request Help"; // 007cc418
+static const char *sBcmLabelAllMembers = "All Members"; // 007cc414
+static const char *sBcmLabelSupport = "Support"; // 007cc410
+void* func_0030c0c0(void);
+const char* func_00171110(s16, s16);
+u32 func_00249420(u16, u16, u16);
+void FUN_001FEF90(u32);
+void FUN_001FF410(void);
+void FUN_001ff890_y2(void);
+void FUN_001FFC60_y2(void);
+void* bpRootUpdateBattlePanelTask(KwlnTask*);
+void* bpRootUpdateBattlePanelDrawTask(KwlnTask*);
+void func_00208ad0(void*);
+void FUN_00201730_y2(void*);
+void bppMain0020ed50(u32*);
+void FUN_0020fe20(void*);
+void FUN_0021b650(void*);
+void func_0021b920(void*);
+void func_0023f480(void*);
+void FUN_00242c40(void*);
+void FUN_00248490(void*);
+void FUN_00249240(void*);
+void FUN_0024a6c0(void*);
+void FUN_0024c100(void*);
+void FUN_00251050(void*);
+void FUN_00251a70(void*);
+void FUN_00251f20(void*);
+void FUN_00252e60(void*);
+void FUN_0025bdf0(void*);
+void FUN_0025cf00(void*);
+void FUN_00266eb0(void*);
+void func_0027b5b0(void*);
+void bppMain0020ed70(void);
+void FUN_0025cf20(void);
+void bpRootDestroyTask(KwlnTask*);
+void basShutdown(void); // bas_main.c
+void FUN_00215770();
+void FUN_0021bb60();
+void func_0021b940();
+void bsaMainBeginAnalyze();
+void FUN_00248500(void* destination);
+void bpRes0021bb00();
+void func_00210d60();
+void basClearAnalyzePending(void); // bas_main.c
+void FUN_0024cf00(s32 mode);
+void bpcAddSelectedUnit(u32 param_1);
+u32 baiMainIsActive(void);
+void func_00242b80();
+void FUN_00251f40(s32 param_1);
+void bcmPanel00222d60(void);
+void bcmPanel0022bf60(void);
+void func_0021bcb0(void);
+void func_0024c110(void);
+u32 bpRushUpdate(void);
+u32 bpRes0021bab0(void);
+void bpd00253410(void);
+void func_00210d90(void*);
+void func_002510d0(void);
+void bpTutaUpdate(void);
+void bppMain0020edf0(void);
+u32 baiMainIsActive(void);
+void func_0021c7e0(void);
+void bpo00252060(void);
+void func_002492b0(void);
+void func_00248620(void);
+void func_0025c220(void);
+void bpPersonaUpdate(void);
+u32 func_00249130(void);
+void func_00213e80(void*);
+void func_00209540(void);
+void func_0023f540(void);
+void func_002095a0(void);
+void func_00243150(void);
+void* func_00242260(void);
+void func_00242a50(void*, u32);
+void func_00242600(void*, u32);
+void func_00242720(void*, u32);
+void func_00242a30(void*);
+void func_002453d0(s32);
+void func_002441b0(s32);
+u32 func_00207f70(void);
+u32 func_00207fc0(void);
+void bpRushClearSecondaryHideRequest(void);
+void func_0027bae0(void);
+#include "Battle/battle.h"
+#include "h_pad.h"
+extern u8* gBcmWork;
+extern void func_002518b0(u32 mode);
+extern void bpTutaStart(void);
+extern u32 func_00249650(u16 id);
+extern u32 bpMisc001ff7f0(u32 id);
+extern void bcmPanel00222ed0(void);
+extern void func_002ddba0(u32 id);
+static void func_00208860(u32 unitId);
+typedef struct BcmCommandEntry
+{
+    u32 flags;
+    u32 type;
+    u32 icon;
+    u16 id;
+} BcmCommandEntry;
+
+
+
+
+
+typedef struct PanelSkillRow
+{
+    u32 flags;
+    u32 handle;
+    u32 type;
+    u32 icon;
+} PanelSkillRow;
+
+
+u8* gBcmWork; // 007ce2e8
+
+void FUN_00201A50(void);
+u32 FUN_00201AF0(void);
+void FUN_00201EF0(void);
+void FUN_00202010(void);
+void FUN_00202830(void);
+void itfMesMngDestroyHandle(s32);
+void func_0021f3c0(void);
+void bpRushRequestHide(void);
+void bpRushClearHideRequest(void);
+void FUN_00201880(void);
+void FUN_002024B0(void);
+void FUN_002025E0(void);
+void FUN_00202A10(void);
+void FUN_00203030(void);
+void FUN_002031C0(void);
+void FUN_00203410(void);
+void FUN_00203990(void);
+void FUN_00203C30(void);
+void FUN_00203DE0(void);
+void FUN_00204760(void);
+void FUN_00205000(void);
+void FUN_00205D60(void);
+void FUN_00206170(void);
+void FUN_00206310(void);
+void FUN_00206E40(void);
+void FUN_00206EB0(void);
+void FUN_00206F70(void);
+void FUN_00207010(void);
+void FUN_002078A0(void);
+u32 FUN_00207960(u32 id);
+void FUN_00202BC0(void);
+void FUN_00202C90(void);
+void FUN_00202D70(void);
+void FUN_00203630(void);
+void FUN_00203760(void);
+void FUN_00203850(void);
+void FUN_00203B70(void);
+void FUN_00204000(void);
+void FUN_00204480(void);
+void FUN_00204AF0(void);
+void FUN_00204BE0(void);
+void FUN_00204CC0(void);
+u32 FUN_002053C0(void);
+u32 FUN_002054C0(void);
+u16 FUN_00205500(void);
+u16 FUN_00205550(void);
+u16 FUN_002055A0(void);
+u32 FUN_00205650(s32 id);
+void FUN_002056A0(void);
+void FUN_00205700(void);
+void FUN_00205760(void);
+void FUN_002060B0(void);
+void FUN_002063F0(void);
+void FUN_002065A0(void);
+u32 FUN_002055F0_y2(u32);
+
+// Retail state-3 persona selection also handles input-driven left/right
+// navigation and invokes bpPersona00267070 before the transition effect.
+// The state-1/2/4 branches use the same input flag register as retail;
+// these paths are reconstructed directly even though MWCC lays out the
+// resulting switch differently from the retail object.
+
+/* W420 verified: direct work indexing, sBcmTacticNames-relative strings, and corrected flag masks nd619/976B -> nd0/964B, window976B; rate 63.42% -> 0%. */
+// W419 negative probe: FUN_001FF890 direct gBcmWork flag pointer nd521/988B, window976B (over window), rate52.73%; reverted.
+// FUN_001FF890
+void FUN_001ff890(void)
+{
+    BcmWork* work;
+    BmdHeader* message;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    if (work->panelFlags & 1)
+        printf(gBcmAttackOff);
+    else
+        printf(gBcmAttackOn);
+    if (work->panelFlags & 2)
+        printf(gBcmSkillOff);
+    else
+        printf(gBcmSkillOn);
+    if (work->panelFlags & 4)
+        printf(gBcmItemOff);
+    else
+        printf(gBcmItemOn);
+    if (work->panelFlags & 8)
+        printf(gBcmPersonaOff);
+    else
+        printf(gBcmPersonaOn);
+    if (work->panelFlags & 0x10)
+        printf(gBcmEscapeOff);
+    else
+        printf(gBcmEscapeOn);
+    if (work->panelFlags & 0x20)
+        printf(gBcmWaitOff);
+    else
+        printf(gBcmWaitOn);
+    if (work->panelFlags & 0x40)
+        printf(gBcmOperationOff);
+    else
+        printf(gBcmOperationOn);
+    work->flags &= ~0x20u;
+    work->flags &= ~1u;
+    work->flags &= ~0x20000000u;
+    work->flags &= ~0x02000000u;
+    work->flags &= ~0x04000000u;
+    work->flags &= ~0x80u;
+    work->flags &= ~0x100u;
+    work->flags &= ~0x200u;
+    work->flags &= ~0x400u;
+    work->unk_0004 = 0;
+    work->unk_000C = 0;
+    if (datGetFlag(0x186))
+    {
+        work->commandMessageIndex = datGetAuxData(0x30);
+    }
+    else
+    {
+        work->commandMessageIndex = 0;
+    }
+    message = func_0021c5d0();
+    work->itemArchive = itfMesMngInitialize(message);
+    message = func_0021c640();
+    work->commandArchive = itfMesMngInitialize(message);
+    message = func_0021c6b0();
+    work->actionArchive = itfMesMngInitialize(message);
+    work->panelFadeFrame = 0;
+    FUN_002056A0();
+    FUN_00201EF0();
+    FUN_00202C90();
+    FUN_00204000();
+    FUN_00203760();
+    FUN_00205700();
+    FUN_00205760();
+    work->unk_0008 = 0;
+    if (bcmIsCurrentUnitTutorialPending()) work->unk_0008 |= 1;
+    if (bcmIsTacticsTutorialPending()) work->unk_0008 |= 2;
+    if (bcmCanStartBasicTutorial()) work->unk_0008 |= 4;
+    if (work->unk_0008 & 2)
+    {
+        bcmStartTacticsTutorial();
+    }
+    else if (work->unk_0008 & 4)
+    {
+        bcmStartBasicTutorial();
+    }
+    else if (work->unk_0008 & 1)
+    {
+        FUN_002078A0();
+    }
+    else
+    {
+        FUN_00201A50();
+    }
+    bpRushRequestHide();
+}
+
+// FUN_001FFC60
+void FUN_001FFC60(void)
+{
+    BcmWork* work;
+    BcmActionEntry* action;
+    s32 i;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    for (i = 0; i < work->actionCount; i++)
+    {
+        action = &work->actions[i];
+        if (!(~action->flags & 1))
+        {
+            /* only AI-tactic entries (type 1) need undoing; the same type field is switched over all its
+             * values in FUN_00204760, FUN_00204CC0 and FUN_00205000 */
+            switch (action->type)
+            {
+                case 1:
+                    datSetAiTactic(action->id, action->value);
+                    if (action->value == 7)
+                    {
+                        BtlUnit* target;
+                        target = func_001ff430(action->icon);
+                        func_002c0a50(target, action->unk_14);
+                    }
+                    break;
+            }
+        }
+    }
+    if (work->flags & 0x20000)
+    {
+        if (~work->flags & 0x4000)
+        {
+            FUN_002db420(2);
+        }
+    }
+    else if (work->flags & 0x4000)
+    {
+        FUN_002db650(work->unk_7654);
+        FUN_002db2a0(2);
+    }
+    if (work->flags & 0x40000)
+    {
+        if (~work->flags & 0x8000) FUN_002db420(1);
+    }
+    else if (work->flags & 0x8000) FUN_002db2a0(1);
+    if (work->flags & 0x80000)
+    {
+        if (~work->flags & 0x10000) FUN_002db420(0);
+    }
+    else if (work->flags & 0x10000) FUN_002db2a0(0);
+    if (work->flags & 0x800000) bcmDestroyOwnedResourceImpl();
+    if (work->flags & 0x2000) FUN_00206EB0();
+    if (work->flags & 0x1000) FUN_00206310();
+    if (work->flags & 2) FUN_00202BC0();
+    if (work->flags & 4) bcmDestroyCommandResources();
+    if (work->flags & 8) FUN_00203B70();
+    if (work->flags & 0x10) FUN_00204BE0();
+    itfMesMngDestroyHandle(work->commandArchive);
+    itfMesMngDestroyHandle(work->itemArchive);
+    itfMesMngDestroyHandle(work->actionArchive);
+    func_0021f3c0();
+    bpRushClearHideRequest();
+}
+
+
+void FUN_002057C0(void);
+void FUN_00206740(void);
+void FUN_00207340(void);
+u32 FUN_002519d0(void);
+u32 bpTutaIsActive(void);
+u32 bpe00249600(void);
+u32 bcmPanel0022b4e0(void);
+u32 bcmPanel0022b530(void);
+void bcmPanel002226f0(u32 sel);
+void bcmPanel002227b0(u32 sel);
+void bcmPanel00222870(void);
+void FUN_002dbac0(void);
+u32 bseIsSelectionPending(void);
+u32 bseWasSelectionCancelled(void);
+u32 bseGetSelectionResult(void);
+
+// FUN_001FFF40
+void FUN_001FFF40(void)
+{
+    BcmWork* work;
+    Battle* battle;
+    BcmActionEntry* action;
+    BtlUnit* target;
+    u32 flags;
+    u32 commands;
+    u32 tutorialFlags;
+    u32 refresh;
+    s32 fade;
+    s32 command;
+    s32 personaCount;
+    s32 selected;
+    s32 forward;
+    s32 backward;
+    s32 line;
+    u32 targetIndex;
+    /* The action-kind switch only defines the ID for cases 0..2. Retail forwards
+     * inherited s3 at 00200dec for any other kind. */
+    s32 actionId;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    battle = gBtl;
+    flags = work->flags;
+    if ((flags & 0x08000000) || (flags & 0x10000000)) {
+        fade = work->panelFadeFrame;
+        if (fade > 0) {
+            work->panelFadeFrame = fade - 1;
+        }
+    } else {
+        fade = work->panelFadeFrame;
+        if (fade < 0x10) {
+            work->panelFadeFrame = fade + 1;
+        }
+    }
+    work->panel.weight = (f32)work->panelFadeFrame / 16.0f;
+    refresh = 0;
+    if ((work->unk_0004 & 1) && (bcmPanel0022b4e0() == 0)) {
+        FUN_00202BC0();
+        work->unk_0004 &= ~1;
+    }
+    if ((work->unk_0004 & 2) && (bcmPanel0022b4e0() == 0)) {
+        bcmDestroyCommandResources();
+        work->unk_0004 &= ~2;
+    }
+    if ((work->unk_0004 & 4) && (bcmPanel0022b4e0() == 0)) {
+        FUN_00204BE0();
+        work->unk_0004 &= ~4;
+    }
+    switch (work->state) {
+    case 10:
+        if (FUN_002519d0() == 0) {
+            bppMain0020fc90();
+            tutorialFlags = work->unk_0008;
+            if (tutorialFlags & 4) {
+                bcmStartBasicTutorial();
+            } else if (tutorialFlags & 1) {
+                FUN_002078A0();
+            } else {
+                FUN_00201A50();
+            }
+        }
+        break;
+    case 11:
+        if (bpTutaIsActive() == 0) {
+            bppMain0020fc90();
+            if (work->unk_0008 & 1) {
+                FUN_002078A0();
+            } else {
+                FUN_00201A50();
+            }
+        }
+        break;
+    case 9:
+        if (bpe00249600() == 0) {
+            FUN_00201A50();
+        }
+        break;
+    case 0:
+        if (FUN_00201AF0() == 0) {
+            flags = work->flags;
+            if (!(flags & 0x40) && (work->unk_0004 == 0)) {
+                K_ASSERT((~flags & 2) != 0, 0x2b5);
+                if (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_L1) {
+                    if ((work->unk_000C & 4) && (bpMisc001ff740() != 2)) {
+                        bseRequestSelection(1);
+                        work->state = 6U;
+                        work->unk_0018 = 1U;
+                        work->flags |= 0x80000000u;
+                        sdkSndStartStream(0, 0, 0, 3);
+                    } else {
+                        sdkSndStartStream(0, 0, 0, 8);
+                    }
+                } else if ((FUN_002d1a70() != 0) && (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_TRIANGLE)) {
+                    work->flags |= 0x02000000u;
+                    work->flags |= 0x20;
+                } else {
+                    commands = work->unk_000C;
+                    if ((commands & 0x40) && (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_SQUARE)) {
+                        work->flags |= 0x04000000u;
+                        work->flags |= 0x20;
+                    } else if (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CROSS) {
+                        switch (work->commandMessageIndex) {
+                        case 0:
+                            if (~commands & 0x20) {
+                                func_002bf850();
+                            } else {
+                                bcmDestroyOwnedResourceCallback();
+                                printf("");
+                                work->flags |= 0x20;
+                            }
+                            break;
+                        case 1:
+                            if (~commands & 1) {
+                                if (work->flags & 0x80) {
+                                    bpRoot001fea10(battle->mesHandleIdx, 0xCF);
+                                } else {
+                                    func_002bf8b0();
+                                }
+                            } else {
+                                bcmDestroyOwnedResourceCallback();
+                                FUN_00202010();
+                                refresh |= 3;
+                            }
+                            break;
+                        case 2:
+                            if (~commands & 2) {
+                                if (work->flags & 0x100) {
+                                    bpRoot001fea10(battle->mesHandleIdx, 0xD2);
+                                } else {
+                                    func_002bf8e0();
+                                }
+                            } else {
+                                bcmDestroyOwnedResourceCallback();
+                                FUN_00202D70();
+                                refresh |= 5;
+                            }
+                            break;
+                        case 3:
+                            if (~commands & 4) {
+                                if (work->flags & 0x200) {
+                                    if (datGetFlag(0x1317) != 0) {
+                                        line = 0xD4;
+                                    } else {
+                                        line = 0xD3;
+                                    }
+                                    bpRoot001fea10(battle->mesHandleIdx, line);
+                                }
+                            } else {
+                                bcmDestroyOwnedResourceCallback();
+                                FUN_00204480();
+                                refresh |= 0x11;
+                            }
+                            break;
+                        case 4:
+                            if (~commands & 8) {
+                                if (work->flags & 0x400) {
+                                    bpRoot001fea10(battle->mesHandleIdx, 0xD5);
+                                } else {
+                                    func_002bf910();
+                                }
+                            } else {
+                                bcmDestroyOwnedResourceCallback();
+                                FUN_00203850();
+                                refresh |= 9;
+                            }
+                            break;
+                        case 5:
+                            if (~commands & 0x10) {
+                                func_002bf880();
+                            } else {
+                                bcmDestroyOwnedResourceCallback();
+                                printf("");
+                                work->flags |= 0x20;
+                            }
+                            break;
+                        case 6:
+                            if (~commands & 0x40) {
+                                func_002bf940();
+                            } else {
+                                bcmDestroyOwnedResourceCallback();
+                                printf("");
+                                work->flags |= 0x20;
+                            }
+                            break;
+                        }
+                        datSetAuxData(0x30, work->commandMessageIndex);
+                    } else if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_CIRCLE) && (work->commandMessageIndex != 0)) {
+                        work->commandMessageIndex = 0U;
+                        bcmPanel00222870();
+                        refresh |= 1;
+                    } else {
+                        forward = 0;
+                        backward = 0;
+                        if (datGetFlag(0x188) == 0) {
+                            if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_DOWN) || (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_DOWN) || (gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_LEFT) || (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_LEFT)) {
+                                forward = 1;
+                            }
+                            if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_UP) || (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_UP) || (gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_RIGHT) || (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_RIGHT)) {
+                                backward = 1;
+                            }
+                        } else {
+                            if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_DOWN) || (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_DOWN) || (gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_RIGHT) || (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_RIGHT)) {
+                                forward = 1;
+                            }
+                            if ((gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_UP) || (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_UP) || (gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_LEFT) || (gPads[HPAD_PORT_1].btn[1].justReleased & HPAD_BTN_LEFT)) {
+                                backward = 1;
+                            }
+                        }
+                        if (forward != 0) {
+                            command = work->commandMessageIndex;
+                            if (command < 6) {
+                                work->commandMessageIndex = command + 1;
+                            } else {
+                                work->commandMessageIndex = 0U;
+                            }
+                            sdkSndStartStream(0, 0, 0, 5);
+                            bcmPanel002226f0(work->commandMessageIndex);
+                            refresh |= 1;
+                        } else if (backward != 0) {
+                            command = work->commandMessageIndex;
+                            if (command > 0) {
+                                work->commandMessageIndex = command - 1;
+                            } else {
+                                work->commandMessageIndex = 6U;
+                            }
+                            sdkSndStartStream(0, 0, 0, 5);
+                            bcmPanel002227b0(work->commandMessageIndex);
+                            refresh |= 1;
+                        }
+                    }
+                }
+            }
+        }
+        break;
+    case 1:
+        if ((FUN_00201AF0() == 0) && !(work->flags & 0x40)) {
+            if (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) {
+                bcmFinishPanelTransition();
+                refresh |= 1;
+            } else if (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CROSS) {
+                if (!(work->rows[work->rowList.selected].flags & 1)) {
+                    FUN_00202830();
+                }
+            } else {
+                work->rowList.flags &= ~1u;
+                func_0024a260(&work->rowList);
+                if (work->rowList.flags & 1) {
+                    refresh |= 2;
+                }
+            }
+        }
+        break;
+    case 2:
+        if ((FUN_00201AF0() == 0) && !(work->flags & 0x40)) {
+            if (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) {
+                bcmFinishPanelTransition();
+                refresh |= 1;
+            } else if (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CROSS) {
+                FUN_00203630();
+            } else {
+                work->itemList.flags &= ~1u;
+                func_0024a260(&work->itemList);
+                if (work->itemList.flags & 1) {
+                    refresh |= 4;
+                }
+            }
+        }
+        break;
+    case 3:
+        switch (work->unk_0014) {
+        case 0:
+            if (!(work->flags & 0x40)) {
+                if (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) {
+                    FUN_00203B70();
+                    bcmFinishPanelTransition();
+                    refresh |= 1;
+                } else if (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_SQUARE) {
+                    bpPersonaLoad(work->personaRows[work->personaList.selected].id);
+                    func_002085e0();
+                    bppMain0020fc40();
+                    work->unk_0014 = 1;
+                    sdkSndStartStream(0, 0, 0, 1);
+                } else if (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CROSS) {
+                    DatPersonaWork* current = datPersonaGetByPcId(1);
+                    if (work->personaRows[work->personaList.selected].id != current->id) {
+                        func_00208630();
+                        bppMain0020fc90();
+                        work->flags |= 0x20;
+                    } else {
+                        sdkSndStartStream(0, 0, 0, 8);
+                    }
+                } else {
+                    work->personaList.flags &= ~1u;
+                    func_0024a260(&work->personaList);
+                    if (work->personaList.flags & 1) {
+                        refresh |= 8;
+                    }
+                }
+            }
+            break;
+        case 1:
+            if ((FUN_00201AF0() == 0) && (bpPersonaIsLoading() == 0)) {
+                if (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) {
+                    bpPersonaDestroy();
+                    func_00208630();
+                    bppMain0020fc90();
+                    sdkSndStartStream(0, 0, 0, 2);
+                    personaCount = work->personaCount;
+                    if (personaCount <= 4 || work->personaList.selected <= 1) {
+                        work->personaList.scroll = 0;
+                    } else if (work->personaList.selected == (personaCount - 1)) {
+                        work->personaList.scroll = work->personaList.selected - 3;
+                    } else {
+                        work->personaList.scroll = work->personaList.selected - 2;
+                    }
+                    refresh |= 8;
+                    work->unk_0014 = 0;
+                } else if (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CROSS) {
+                    DatPersonaWork* current = datPersonaGetByPcId(1);
+                    if (work->personaRows[work->personaList.selected].id != current->id) {
+                        bpPersonaDestroy();
+                        func_00208630();
+                        bppMain0020fc90();
+                        work->flags |= 0x20;
+                    } else {
+                        sdkSndStartStream(0, 0, 0, 8);
+                    }
+                } else {
+                    personaCount = work->personaCount;
+                    if ((personaCount > 1) && (gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_R1)) {
+                        selected = work->personaList.selected;
+                        if (selected < (personaCount - 1)) {
+                            work->personaList.selected = selected + 1;
+                        } else {
+                            work->personaList.selected = 0;
+                        }
+                        bpPersonaSetPersona(work->personaRows[work->personaList.selected].id);
+                        sdkSndStartStream(0, 0, 0, 0);
+                    } else if ((personaCount > 1) && (gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_L1)) {
+                        selected = work->personaList.selected;
+                        if (selected > 0) {
+                            work->personaList.selected = selected - 1;
+                        } else {
+                            work->personaList.selected = personaCount - 1;
+                        }
+                        bpPersonaSetPersona(work->personaRows[work->personaList.selected].id);
+                        sdkSndStartStream(0, 0, 0, 0);
+                    }
+                }
+            }
+            break;
+        }
+        break;
+    case 4:
+        if ((FUN_00201AF0() == 0) && !(work->flags & 0x40) && (work->unk_0004 == 0)) {
+            if (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CROSS) {
+                selected = work->actionList.selected;
+                action = &work->actions[selected];
+                if (!(action->flags & 2)) {
+                    switch (action->type) {
+                    case 0:
+                    case 1:
+                        FUN_002057C0();
+                        refresh |= 0x20;
+                        break;
+                    case 2:
+                        FUN_00206740();
+                        refresh |= 0x40;
+                        break;
+                    }
+                    switch (action->type) {
+                    case 0:
+                        actionId = 0xC;
+                        break;
+                    case 1:
+                        actionId = action->id;
+                        break;
+                    case 2:
+                        actionId = 0xB;
+                        break;
+                    }
+                    datSetAuxData(0x33, actionId);
+                }
+            } else {
+                if (gPads[HPAD_PORT_1].btn[0].justPressed & HPAD_BTN_CIRCLE) {
+                    FUN_00204AF0();
+                    bcmFinishPanelTransition();
+                    refresh |= 1;
+                }
+                work->actionList.flags &= ~1u;
+                func_0024a260(&work->actionList);
+                if (work->actionList.flags & 1) {
+                    refresh |= 0x10;
+                }
+            }
+        }
+        break;
+    case 5:
+        switch (work->unk_001C) {
+        case 0:
+            if (gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_CIRCLE) {
+                FUN_00205D60();
+            } else if (gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_CROSS) {
+                FUN_002063F0();
+                refresh |= 0x10;
+            } else {
+                work->tacticsList.flags &= ~1u;
+                func_0024a260(&work->tacticsList);
+                if (work->tacticsList.flags & 1) {
+                    refresh |= 0x20;
+                }
+            }
+            break;
+        case 2:
+            if (bcmPanel0022b530() == 0) {
+                FUN_00206310();
+                work->state = 4U;
+            }
+            break;
+        case 1:
+            if (bseIsSelectionPending() == 0) {
+                func_00208630();
+                if (bseWasSelectionCancelled() != 0) {
+                    work->unk_001C = 0;
+                } else {
+                    work->unk_0428 = bseGetSelectionResult();
+                    FUN_002065A0();
+                    refresh |= 0x10;
+                    FUN_00205D60();
+                }
+            }
+            break;
+        }
+        break;
+    case 6:
+        switch (work->unk_0018) {
+        case 0:
+            if (gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_CIRCLE) {
+                FUN_00206E40();
+            } else if (gPads[HPAD_PORT_1].btn[0].justReleased & HPAD_BTN_CROSS) {
+                FUN_00207340();
+            } else {
+                work->targetList.flags &= ~1u;
+                func_0024a260(&work->targetList);
+                if (work->targetList.flags & 1) {
+                    refresh |= 0x40;
+                }
+            }
+            break;
+        case 9:
+            if (bcmPanel0022b530() == 0) {
+                FUN_00206EB0();
+                work->state = 4U;
+            }
+            break;
+        case 1:
+            if (bseIsSelectionPending() == 0) {
+                if (bseWasSelectionCancelled() != 0) {
+                    if (!(work->flags & 0x80000000)) {
+                        work->unk_0018 = 0U;
+                    } else {
+                        work->state = 0U;
+                        work->flags &= 0x7fffffffu;
+                    }
+                } else {
+                    targetIndex = bseGetSelectionResult();
+                    work->unk_7654 = targetIndex;
+                    target = func_001ff430(targetIndex);
+                    if (func_0017b260(target->datUnit->id) != 0) {
+                        printf("enemy   : %d\n", target->datUnit->id);
+                        printf("analyze : ON\n");
+                        basRequestAnalyze(work->unk_7654);
+                        work->flags &= ~0x4000;
+                        work->unk_0018 = 2U;
+                    } else {
+                        printf("enemy   : %d\n", target->datUnit->id);
+                        printf("analyze : OFF\n");
+                        work->flags |= 0x4000u;
+                        work->flags &= ~0x20000u;
+                        FUN_002dbac0();
+                        switch (btlGetEncountId()) {
+                        case 0x1a1:
+                            FUN_002db9f0(0x20, 0x88);
+                            break;
+                        default:
+                            FUN_002db9f0(0x20, 0x87);
+                            break;
+                        }
+                        flags = work->flags;
+                        if (!(flags & 0x80000000)) {
+                            FUN_00206E40();
+                        } else {
+                            work->state = 0U;
+                            work->flags &= 0x7fffffffu;
+                        }
+                    }
+                }
+            }
+            break;
+        case 2:
+            if (basIsAnalyzePending() == 0) {
+                flags = work->flags;
+                if (!(flags & 0x80000000)) {
+                    FUN_00206E40();
+                } else {
+                    work->state = 0U;
+                    work->flags &= 0x7fffffffu;
+                }
+            }
+            break;
+        case 3:
+            func_003c7990(0);
+            if (nmMesWindowCurrentOpenState() == 0) {
+                nmMesWindowCloseCurrent(0);
+                switch (nmMesWindowCurrentAnimFlag()) {
+                case 0:
+                    work->flags &= ~0x4000;
+                    switch (bpMisc001ff740()) {
+                    case 0:
+                        FUN_003c7430(2);
+                        break;
+                    case 1:
+                        switch (btlGetEncountId()) {
+                        case 0x1a1:
+                            FUN_003c7430(8);
+                            break;
+                        default:
+                            FUN_003c7430(5);
+                            break;
+                        }
+                        break;
+                    default:
+                        K_ASSERT(0, 0x5f1);
+                        break;
+                    }
+                    work->unk_0018 = 4U;
+                    break;
+                case 1:
+                    FUN_003c77a0();
+                    FUN_00206E40();
+                    break;
+                }
+            }
+            break;
+        case 4:
+            func_003c7990(1);
+            if (nmMesWindowCurrentOpenState() == 0) {
+                nmMesWindowCloseCurrent(1);
+                FUN_003c77a0();
+                FUN_00206E40();
+            }
+            break;
+        case 5:
+            func_003c7990(0);
+            if (nmMesWindowCurrentOpenState() == 0) {
+                nmMesWindowCloseCurrent(0);
+                switch (nmMesWindowCurrentAnimFlag()) {
+                case 0:
+                    work->flags &= ~0x10000u;
+                    switch (bpMisc001ff740()) {
+                    case 0:
+                        FUN_003c7430(0xB);
+                        break;
+                    case 1:
+                        FUN_003c7430(0xE);
+                        break;
+                    default:
+                        K_ASSERT(0, 0x62a);
+                        break;
+                    }
+                    work->unk_0018 = 6U;
+                    break;
+                case 1:
+                    FUN_003c77a0();
+                    FUN_00206E40();
+                    break;
+                }
+            }
+            break;
+        case 6:
+            func_003c7990(1);
+            if (nmMesWindowCurrentOpenState() == 0) {
+                nmMesWindowCloseCurrent(1);
+                FUN_003c77a0();
+                FUN_00206E40();
+            }
+            break;
+        case 7:
+            func_003c7990(0);
+            if (nmMesWindowCurrentOpenState() == 0) {
+                nmMesWindowCloseCurrent(0);
+                switch (nmMesWindowCurrentAnimFlag()) {
+                case 0:
+                    work->flags &= ~0x8000u;
+                    switch (bpMisc001ff740()) {
+                    case 1:
+                        FUN_003c7430(0x11);
+                        break;
+                    default:
+                    case 0:
+                        K_ASSERT(0, 0x660);
+                        break;
+                    }
+                    work->unk_0018 = 8U;
+                    break;
+                case 1:
+                    FUN_003c77a0();
+                    FUN_00206E40();
+                    break;
+                }
+            }
+            break;
+        case 8:
+            func_003c7990(1);
+            if (nmMesWindowCurrentOpenState() == 0) {
+                nmMesWindowCloseCurrent(1);
+                FUN_003c77a0();
+                FUN_00206E40();
+            }
+            break;
+        }
+        break;
+    }
+
+    if (refresh & 1) {
+        FUN_00201880();
+    }
+    if (refresh & 2) {
+        FUN_002025E0();
+    }
+    if (refresh & 4) {
+        FUN_002031C0();
+    }
+    if (refresh & 8) {
+        FUN_00203C30();
+    }
+    if (refresh & 0x10) {
+        FUN_00204CC0();
+    }
+    if (refresh & 0x20) {
+        FUN_002060B0();
+    }
+    if (refresh & 0x40) {
+        FUN_00206F70();
+    }
+    flags = work->flags;
+    if (flags & 0x40) {
+        work->flags = (s32) (flags & ~0x40);
+    }
+}
+#pragma opt_loop_invariants reset
+
+// FUN_002016B0
+void FUN_002016B0(void)
+{
+    u32 state;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    state = ((BcmWork*)gBcmWork)->state;
+    if (state == 11)
+    {
+        return;
+    }
+    if (state == 10)
+    {
+        return;
+    }
+    if (state == 9)
+    {
+        return;
+    }
+    func_0021f410();
+    func_00221b60();
+}
+
+// FUN_00201730
+void FUN_00201730(void* work)
+{
+    BcmWork* p;
+
+    p = (BcmWork*)work;
+    p->flags = 0;
+    p->panelFlags = 0;
+    p->unk_0008 = 0;
+    p->unk_0020 = bpMisc001ff740();
+    func_0021f0c0(&p->panel);
+    gBcmWork = (u8*)p;
+}
+
+
+
+
+// FUN_00201780
+void FUN_00201780(void)
+{
+    u32* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (u32*)gBcmWork;
+    if (work[0] & 0x800000)
+    {
+        bcmDestroyOwnedResourceImpl();
+    }
+    if (work[0] & 0x2000)
+    {
+        FUN_00206EB0();
+    }
+    if (work[0] & 0x1000)
+    {
+        FUN_00206310();
+    }
+    if (work[0] & 2)
+    {
+        FUN_00202BC0();
+    }
+    if (work[0] & 4)
+    {
+        bcmDestroyCommandResources();
+    }
+    if (work[0] & 8)
+    {
+        FUN_00203B70();
+    }
+    if (work[0] & 0x10)
+    {
+        FUN_00204BE0();
+    }
+    func_0021f140();
+    gBcmWork = NULL;
+}
+
+#pragma opt_loop_invariants on
+// FUN_00201880
+void FUN_00201880(void)
+{
+    s32 i;
+    FrFontLineLayout* request;
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    for (i = 0; i < 7; i++)
+    {
+        u32 loopRequest;
+        u32* flags;
+        s32 selector;
+        loopRequest = 0;
+        flags = &work->panel.itemFlags[i];
+        *flags &= ~1u;
+        selector = i;
+        switch (selector)
+        {
+        case 0:
+            if (work->unk_000C & 0x20) loopRequest = 1;
+            break;
+        case 1:
+            if (work->unk_000C & 1) loopRequest = 1;
+            break;
+        case 2:
+            if (work->unk_000C & 2) loopRequest = 1;
+            break;
+        case 3:
+            if (work->unk_000C & 4) loopRequest = 1;
+            break;
+        case 4:
+            if (work->unk_000C & 8) loopRequest = 1;
+            break;
+        case 5:
+            if (work->unk_000C & 0x10) loopRequest = 1;
+            break;
+        case 6:
+            if (work->unk_000C & 0x40) loopRequest = 1;
+            break;
+        }
+        if (loopRequest)
+        {
+            *flags |= 1;
+        }
+    }
+    if (work->flags & 0x800000)
+    {
+        bcmDestroyOwnedResource();
+    }
+    request = FUN_003a5540(100, 100, 0.0f, -0x4e, 2, 6,
+                                    work->commandArchive,
+                                    work->commandMessageIndex);
+    bcmStoreOwnedResource(request);
+    work->panel.unk_68f8 = 0;
+}
+
+#pragma opt_loop_invariants off
+
+// FUN_00201A50
+void FUN_00201A50(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    FUN_00201880();
+    work->flags |= 0x40;
+    func_0021f150(work->commandMessageIndex);
+    sdkSndStartStream(1, 0xf, 2, 0x11);
+    work->state = 0;
+}
+
+
+// FUN_00201ad0
+void bcmDestroyOwnedResourceCallback(void)
+{
+    bcmDestroyOwnedResource();
+}
+
+
+// FUN_00201AF0
+u32 FUN_00201AF0(void)
+{
+    u32 flags;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    flags = *(u32*)gBcmWork;
+    return ((flags & 1) != 0 || (flags & 0x20000000) != 0);
+}
+
+
+// FUN_00201B50
+void FUN_00201B50(void)
+{
+    u32* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    *(u32*)gBcmWork |= 1;
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (u32*)gBcmWork;
+    FUN_00201880();
+    if (*work & 2) FUN_002025E0();
+    if (*work & 4) FUN_002031C0();
+    if (*work & 8) FUN_00203C30();
+    if (*work & 0x10) FUN_00204CC0();
+}
+
+
+// FUN_00201C30
+void FUN_00201C30(void)
+{
+    u32* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    *(u32*)gBcmWork |= 0x20000000;
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (u32*)gBcmWork;
+    FUN_00201880();
+    if (*work & 2) FUN_002025E0();
+    if (*work & 4) FUN_002031C0();
+    if (*work & 8) FUN_00203C30();
+    if (*work & 0x10) FUN_00204CC0();
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// FUN_00201D10
+void FUN_00201D10(void)
+{
+    u32* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (u32*)gBcmWork;
+    *work &= ~1u;
+    *work |= 0x40;
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (u32*)gBcmWork;
+    FUN_00201880();
+    if (work[0] & 2) FUN_002025E0();
+    if (work[0] & 4) FUN_002031C0();
+    if (work[0] & 8) FUN_00203C30();
+    if (work[0] & 0x10) FUN_00204CC0();
+}
+
+/* Removing this loses FUN_00201880 (MATCH nd0 -> MISMATCH nd307) - measured W161. */
+// FUN_00201E00
+void FUN_00201E00(void)
+{
+    u32* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (u32*)gBcmWork;
+    *work &= ~0x20000000u;
+    *work |= 0x40;
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (u32*)gBcmWork;
+    FUN_00201880();
+    if (work[0] & 2) FUN_002025E0();
+    if (work[0] & 4) FUN_002031C0();
+    if (work[0] & 8) FUN_00203C30();
+    if (work[0] & 0x10) FUN_00204CC0();
+}
+// FUN_00201EF0
+void FUN_00201EF0(void)
+{
+    DatPersonaWork* persona;
+    u16* skills;
+    void* special;
+    s32 count;
+    s32 i;
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    persona = datPersonaGetByPcId(1);
+    count = datPersonaCountValidSkills(persona);
+    special = func_0030c0c0();
+    skills = datPersonaGetSkills(persona);
+    for (i = 0; i < count; i++)
+    {
+        if (FUN_002055F0(skills[i]))
+        {
+            break;
+        }
+    }
+    if (special == NULL && i == count)
+    {
+        work->flags |= 0x80;
+    }
+    else if ((work->panelFlags & 2) == 0)
+    {
+        work->unk_000C |= 1;
+    }
+}
+
+/* measured: hoist the shared menu and skill-row bases (opt_loop_invariants on, nd 216 -> 0). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00202010
+void FUN_00202010(void)
+{
+    BcmWork* p;
+    DatPersonaWork* persona;
+    u16* skills;
+    s32 count;
+    s32 i;
+    s32 out;
+    u32 selectedSkill;
+    s32 visible;
+    u16* special;
+    BcmPanelRecordA* row;
+    BcmPanelRecordA* rowBase;
+    BtlUnit* misc;
+    BtlUnit* misc2;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    p = (BcmWork*)gBcmWork;
+    rowBase = p->panel.records.a;
+    misc = bpMisc001ff500(1);
+    K_ASSERT((~p->flags & 2) != 0, 0x7c0);
+    persona = datPersonaGetByPcId(1);
+    count = datPersonaCountValidSkills(persona);
+    skills = datPersonaGetSkills(persona);
+    out = 0;
+    special = (u16*)func_0030c0c0();
+    if (special != NULL)
+    {
+        p->rows[0].flags = 0;
+        p->rows[0].id = *special;
+        p->rows[0].flags |= 2;
+        if (FUN_003086f0(misc->datUnit, p->rows[0].id))
+        {
+            p->rows[0].flags |= 1;
+        }
+        out++;
+    }
+    for (i = 0; i < count; i++)
+    {
+        if (!FUN_002055F0(skills[i]))
+        {
+            continue;
+        }
+        p->rows[out].id = skills[i];
+        p->rows[out].flags = 0;
+        if (FUN_003086f0(misc->datUnit,
+                          p->rows[out].id))
+        {
+            p->rows[out].flags |= 1;
+        }
+        out++;
+    }
+    K_ASSERT(out != 0, 0x7e3);
+    K_ASSERT(out <= 9, 0x7e4);
+    p->unk_0074 = out;
+    p->rowCount = out;
+    if (out > 4)
+    {
+        p->rowCount = 4;
+    }
+    misc2 = bpMisc001ff500(1);
+    p->rowList.flags = 0;
+    p->rowList.shown = p->rowCount;
+    p->rowList.total = p->unk_0074;
+    func_00208570(&p->rowList);
+    if (datGetFlag(0x186))
+    {
+        selectedSkill = datGetAuxData(0x31);
+        if (selectedSkill == 0)
+        {
+            p->rowList.selected = 0;
+            p->rowList.scroll = 0;
+        }
+        else
+        {
+            u32 selectedId;
+            s32 selectedIndex;
+            s32 skillCount;
+            selectedId = (u16)selectedSkill;
+            selectedIndex = 0;
+            skillCount = p->unk_0074;
+            for (; selectedIndex < skillCount; selectedIndex++)
+            {
+                if (p->rows[selectedIndex].id == selectedId)
+                {
+                    break;
+                }
+            }
+            if (selectedIndex == skillCount)
+            {
+                p->rowList.selected = 0;
+                p->rowList.scroll = 0;
+            }
+            else if (selectedIndex == skillCount - 1)
+            {
+                p->rowList.scroll =
+                    selectedIndex - (p->rowCount - 1);
+                p->rowList.selected = selectedIndex;
+            }
+            else if (p->rowCount - 2 < selectedIndex)
+            {
+                p->rowList.scroll =
+                    selectedIndex - (p->rowCount - 2);
+                p->rowList.selected = selectedIndex;
+            }
+            else
+            {
+                p->rowList.scroll = 0;
+                p->rowList.selected = selectedIndex;
+            }
+        }
+    }
+    else
+    {
+        p->rowList.selected = 0;
+        p->rowList.scroll = 0;
+    }
+    FUN_002024B0();
+    visible = p->unk_0074;
+    if (visible > 4)
+    {
+        visible = 4;
+    }
+    for (i = 0; i < visible; i++)
+    {
+        u16* skill;
+        row = rowBase + i;
+        row->unk_00 = 0;
+        if (p->rows[i].flags & 1)
+        {
+            row->unk_00 |= 1;
+        }
+        if (p->rows[i].flags & 2)
+        {
+            row->unk_00 |= 2;
+        }
+        row->label = p->rowHandles[i];
+        skill = &p->rows[i].id;
+        switch (gBtlSkillTable[*skill].costType)
+        {
+        case 1:
+            row->state = 0;
+            break;
+        case 2:
+            row->state = 1;
+            break;
+        }
+        row->costValue =
+            FUN_003083f0(misc2->datUnit, *skill);
+    }
+    p->panel.unk_7210 = 0;
+    p->panel.recordCount = visible;
+    p->panel.unk_6068 = p->rowList.selected;
+    p->panel.unk_606c = p->rowList.scroll;
+    p->panel.unk_6074 = p->unk_0074;
+    p->panel.unk_68f4 = 0;
+    p->panel.unk_68f8 = 1;
+    bcmPanel00222a60();
+    sdkSndStartStream(0, 0, 0, 3);
+    p->state = 1;
+}
+#pragma pop
+#pragma opt_loop_invariants off
+
+/* The legacy skill-name lookup returns the address as a word. */
+static inline const char* bcmSkillText(u16 id)
+{
+    const char* text = (const char*)FUN_0030bb40(id);
+    return text;
+}
+
+/* Address of the list row at an index. Returning the element address as a value makes b210 add the
+ * base to the scaled index before the member displacement, as retail does where rows are read in a
+ * list loop (docs/matching-levers.md E.5, helper boundary). */
+static inline BcmRow* bcmListRow(BcmWork* work, s32 index)
+{
+    return &work->rows[index];
+}
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_002024B0
+void FUN_002024B0(void)
+{
+    BcmWork* p;
+    s32 i;
+    FrFontLineLayout* handle;
+    FrFontLineLayout** slot;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    p = (BcmWork*)gBcmWork;
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    for (i = 0; i < p->rowCount; i++)
+    {
+        handle = FUN_003b0970(
+            bcmSkillText(bcmListRow(p, i)->id),
+            2, (s8)(i == 0 ? 6 : 0), 0, NULL);
+        frFontSetTextScale(handle, 0.0f);
+        thunk_FUN_003b0e54(handle, 0xffffffffu);
+        slot = &p->rowHandles[i];
+        *slot = handle;
+    }
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+    p->flags |= 2;
+}
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_002025E0
+void FUN_002025E0(void)
+{
+    BcmWork* work;
+    BcmPanelRecordA* rowBase;
+    BtlUnit* unit;
+    BcmPanelRecordA* row;
+    s32 i;
+    FrFontLineLayout** handle;
+    BtlSkillData* record;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    rowBase = work->panel.records.a;
+    K_ASSERT((work->flags & 2) != 0, 0x87c);
+    unit = (BtlUnit*)bpMisc001ff500(1);
+    FUN_00202A10();
+    for (i = 0; i < work->rowCount; i++)
+    {
+        row = rowBase + i;
+        row->unk_00 = 0;
+        handle = &work->rowHandles[i];
+        row->label = *handle;
+        if (bcmListRow(work, i + work->rowList.scroll)->flags & 1)
+        {
+            row->unk_00 |= 1;
+        }
+        if (bcmListRow(work, i + work->rowList.scroll)->flags & 2)
+        {
+            row->unk_00 |= 2;
+        }
+        record = &gBtlSkillTable[(u16)bcmListRow(work, i + work->rowList.scroll)->id];
+        switch (record->costType)
+        {
+        case 1:
+            row->state = 0;
+            break;
+        case 2:
+            row->state = 1;
+            break;
+        }
+        row->costValue = FUN_003083f0(
+            unit->datUnit,
+            bcmListRow(work, i + work->rowList.scroll)->id);
+    }
+    work->panel.unk_7210 = 0;
+    work->panel.recordCount = work->rowCount;
+    work->panel.unk_6068 = work->rowList.selected;
+    work->panel.unk_606c = work->rowList.scroll;
+    work->panel.unk_6074 = work->unk_0074;
+    work->panel.unk_68f8 = 0;
+    if (bcmIsItemUsable(work->rows[work->rowList.selected].id))
+    {
+        work->panel.unk_68f8 = 1;
+        work->panel.unk_68f4 = FUN_00207960(work->rows[work->rowList.selected].id);
+    }
+    bcmPanel00222b90();
+}
+
+// FUN_00202830
+void FUN_00202830(void)
+{
+    BcmWork* work;
+    BcmPanelRecordA* output;
+    FrFontLineLayout* handle;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    work->flags |= 0x20;
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    handle = FUN_003b0970(
+        bcmSkillText(work->rows[work->rowList.selected].id),
+        2, 6, 0, NULL);
+    work->rowHandles[4] = handle;
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+    output = &work->panel.single.a;
+    output->unk_00 = 0;
+    output->label = work->rowHandles[4];
+    if (work->rows[work->rowList.selected].flags & 1)
+        output->unk_00 |= 1;
+    if (work->rows[work->rowList.selected].flags & 2)
+        output->unk_00 |= 2;
+    switch (gBtlSkillTable[(u16)work->rows[work->rowList.selected].id].costType)
+    {
+    case 1:
+        output->state = 0;
+        break;
+    case 2:
+        output->state = 1;
+        break;
+    }
+    output->costValue = FUN_003083f0(
+        bpMisc001ff500(1)->datUnit,
+        work->rows[work->rowList.selected].id);
+    FUN_0022BF60();
+    printf("");
+    datSetAuxData(0x31, work->rows[work->rowList.selected].id);
+}
+
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_00202A10
+void FUN_00202A10(void)
+{
+    s32 destroyIndex;
+    s32 rowIndex;
+    BcmWork* work;
+    FrFontLineLayout* handle;
+    FrFontLineLayout* description;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    for (destroyIndex = 0; destroyIndex < work->rowCount;
+         destroyIndex++)
+    {
+        FrFontLineLayout** slot = &work->rowHandles[destroyIndex];
+
+        FUN_003b0170(*slot);
+    }
+    if (work->flags & 0x800000)
+    {
+        bcmDestroyOwnedResource();
+    }
+    description = FUN_003a5540(
+        100, 100, 0.0f, -1, 2, 6, (s32)FUN_003c7d60(7),
+        work->rows[work->rowList.selected].id);
+    bcmStoreOwnedResource(description);
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    for (rowIndex = 0; rowIndex < work->rowCount; rowIndex++)
+    {
+        BcmRow* entry;
+        FrFontLineLayout** slot;
+        entry = &work->rows[rowIndex + work->rowList.scroll];
+        handle = FUN_003b0970(
+            bcmSkillText(entry->id), 2,
+            (s8)(rowIndex == work->rowList.selected -
+                                work->rowList.scroll ? 6 : 0),
+            0, NULL);
+        slot = &work->rowHandles[rowIndex];
+        *slot = handle;
+    }
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+}
+
+
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_00202BC0
+void FUN_00202BC0(void)
+{
+    s32 i;
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    K_ASSERT((work->flags & 2) != 0, 0x910);
+    for (i = 0; i < work->rowCount; i++)
+    {
+        FrFontLineLayout** handle = &work->rowHandles[i];
+
+        FUN_003b0170(*handle);
+    }
+    if (work->flags & 0x20)
+    {
+        FUN_003b0170(work->rowHandles[4]);
+    }
+    work->flags &= ~2u;
+}
+
+
+// FUN_00202C90
+void FUN_00202C90(void)
+{
+    BcmWork* p;
+    s32 i;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    p = (BcmWork*)gBcmWork;
+    for (i = 0; i < 0xdf; i++)
+    {
+        if (FUN_00205650((u16)(0xfa0 + i)) &&
+            func_00170760(1, (s16)(0xfa0 + i)))
+        {
+            break;
+        }
+    }
+    if (i == 0xdf)
+    {
+        p->flags |= 0x100;
+    }
+    else if ((p->panelFlags & 4) == 0)
+    {
+        p->unk_000C |= 2;
+    }
+}
+
+// W419 negative probe: FUN_00202D70 s32 loop index nd407/672B, window704B, rate60.57%; reverted.
+/* measured: FUN_00202D70 nd 33 -> 0 (retail hoists the invariant item count out of the selection search) */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00202D70
+void FUN_00202D70(void)
+{
+    BcmWork* work;
+    BcmPanelRecordB* rows;
+    BcmPanelRecordB* row;
+    s16* item;
+    s32 id;
+    s32 scan;
+    s32 out;
+    s32 i;
+    s32 selected;
+    s32 visible;
+    u32 selectedValue;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    rows = work->panel.records.b;
+    out = 0;
+    for (scan = 0; scan < 0xdf; scan++)
+    {
+        if (FUN_00205650((u16)(scan + 0xfa0)) &&
+            func_00170760(1, (s16)(scan + 0xfa0)) != 0)
+        {
+            work->itemIds[out] = scan + 0xfa0;
+            out++;
+        }
+    }
+    work->unk_0260 = out;
+    FUN_00203030();
+    work->itemList.flags = 0;
+    work->itemList.shown = work->itemCount;
+    work->itemList.total = work->unk_0260;
+    func_00208570(&work->itemList);
+
+    if (datGetFlag(0x186))
+    {
+        selectedValue = datGetAuxData(0x32);
+        if (selectedValue == 0)
+        {
+            work->itemList.selected = 0;
+            work->itemList.scroll = 0;
+        }
+        else
+        {
+            for (selected = 0; selected < work->unk_0260; selected++)
+            {
+                if ((u16)work->itemIds[selected] == selectedValue)
+                    break;
+            }
+            if (selected == work->unk_0260)
+            {
+                work->itemList.selected = 0;
+                work->itemList.scroll = 0;
+            }
+            else if (selected == work->unk_0260 - 1)
+            {
+                work->itemList.scroll = selected - (work->itemCount - 1);
+                work->itemList.selected = selected;
+            }
+            else if (work->itemCount - 2 < selected)
+            {
+                work->itemList.scroll = selected - (work->itemCount - 2);
+                work->itemList.selected = selected;
+            }
+            else
+            {
+                work->itemList.scroll = 0;
+                work->itemList.selected = selected;
+            }
+        }
+    }
+    else
+    {
+        work->itemList.selected = 0;
+        work->itemList.scroll = 0;
+    }
+
+    visible = work->unk_0260;
+    if (visible > 4)
+        visible = 4;
+    for (i = 0; i < visible; i++)
+    {
+        row = &rows[i];
+        row->label = work->listHandles[i];
+        item = &work->itemIds[work->itemList.scroll + i];
+        id = *item;
+        row->itemCount = func_00170760(1, id);
+    }
+    work->panel.unk_7210 = 0;
+    work->panel.recordCount = visible;
+    work->panel.unk_6068 = work->itemList.selected;
+    work->panel.unk_606c = work->itemList.scroll;
+    work->panel.unk_6074 = work->unk_0260;
+    work->panel.unk_68f8 = 0;
+    bcmPanel00222930();
+    sdkSndStartStream(0, 0, 0, 3);
+    work->state = 2;
+}
+#pragma pop
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_00203030
+void FUN_00203030(void)
+{
+    BcmWork* work;
+    s32 i;
+    FrFontLineLayout *handle;
+    FrFontLineLayout **slot;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    for (i = 0; i < 4; i++)
+    {
+        if (i >= work->unk_0260)
+            break;
+        if (i == 0)
+        {
+            s16* itemId = &work->itemIds[i];
+
+            handle = FUN_003b0970(
+                func_00171110(*itemId, 0),
+                2, 6, 0, NULL);
+        }
+        else
+        {
+            s16* itemId = &work->itemIds[i];
+
+            handle = FUN_003b0970(
+                func_00171110(*itemId, 0),
+                2, 0, 0, NULL);
+        }
+        FUN_003b0d70(handle, 0x730, (i * 9 * 2 + 0x118) * 8);
+        frFontSetTextScale(handle, 0.0f);
+        thunk_FUN_003b0e54(handle, -1);
+        slot = &work->listHandles[i];
+        *slot = handle;
+    }
+    work->itemCount = i;
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+    work->flags |= 4;
+}
+
+// FUN_002031C0
+void FUN_002031C0(void)
+{
+    BcmWork* work;
+    BcmPanelRecordB* rows;
+    s32 i;
+    s32 visible;
+    BcmPanelRecordB* row;
+    s16* item;
+    s32 id;
+    FrFontLineLayout **handle;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    rows = work->panel.records.b;
+    K_ASSERT((work->flags & 4) != 0, 0x9e0);
+    FUN_00203410();
+    visible = work->unk_0260;
+    if (visible > 4)
+    {
+        visible = 4;
+    }
+    for (i = 0; i < visible; i++)
+    {
+        row = &rows[i];
+        handle = &work->listHandles[i];
+        row->label = *handle;
+        item = &work->itemIds[work->itemList.scroll + i];
+        id = *item;
+        row->itemCount = func_00170760(1, id);
+    }
+    work->panel.unk_7210 = 0;
+    work->panel.recordCount = visible;
+    work->panel.unk_6068 = work->itemList.selected;
+    work->panel.unk_606c = work->itemList.scroll;
+    work->panel.unk_6074 = work->unk_0260;
+    work->panel.unk_68f8 = 0;
+    if (bcmIsItemUsable(FUN_0030bc20(work->itemIds[work->itemList.selected])))
+    {
+        work->panel.unk_68f8 = 1;
+        work->panel.unk_68f4 = FUN_00207960(
+            FUN_0030bc20(work->itemIds[work->itemList.selected]));
+    }
+    FUN_00222d60();
+}
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_00203360
+void bcmDestroyCommandResources(void)
+{
+    BcmWork* work;
+    int i;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    for (i = 0; i < work->itemCount; i++) {
+        FrFontLineLayout **handle = &work->listHandles[i];
+
+        FUN_003b0170(*handle);
+    }
+    if ((work->flags & 0x20) != 0) {
+        FUN_003b0170(work->handle264);
+    }
+    work->flags &= 0xfffffffb;
+}
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_00203410
+void FUN_00203410(void)
+{
+    BcmWork* work;
+    s32 destroyIndex;
+    s32 rowIndex;
+    s32 targetIndex;
+    FrFontLineLayout *handle;
+    FrFontLineLayout* descriptionHandle;
+    FrFontLineLayout **slot;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    for (destroyIndex = 0; destroyIndex < work->itemCount;
+         destroyIndex++)
+    {
+        slot = &work->listHandles[destroyIndex];
+        FUN_003b0170(*slot);
+    }
+    if (work->flags & 0x800000)
+    {
+        bcmDestroyOwnedResource();
+    }
+    descriptionHandle = FUN_003a5540(
+        100, 100, 0.0f, -1, 2, 6, (s32)FUN_003c7d60(5),
+        (u16)work->itemIds[work->itemList.selected] - 0xfa0);
+    bcmStoreOwnedResource(descriptionHandle);
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    for (rowIndex = 0; rowIndex < work->itemCount; rowIndex++)
+    {
+        targetIndex = rowIndex + work->itemList.scroll;
+        if (work->itemList.selected == targetIndex)
+        {
+            s16* itemId = &work->itemIds[targetIndex];
+
+            handle = FUN_003b0970(
+                func_00171110(*itemId, 0),
+                2, 6, 0, NULL);
+        }
+        else
+        {
+            s16* itemId = &work->itemIds[targetIndex];
+
+            handle = FUN_003b0970(
+                func_00171110(*itemId, 0),
+                2, 0, 0, NULL);
+        }
+        FUN_003b0d70(handle, 0x730,
+                      (rowIndex * 9 * 2 + 0x118) * 8);
+        frFontSetTextScale(handle, 0.0f);
+        thunk_FUN_003b0e54(handle, -1);
+        slot = &work->listHandles[rowIndex];
+        *slot = handle;
+    }
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+}
+// FUN_00203630
+void FUN_00203630(void)
+{
+    BcmWork* work;
+    BcmPanelRecordB* output;
+    s32 selectedId;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    work->flags |= 0x20;
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    work->handle264 = FUN_003b0970(
+        func_00171110(work->itemIds[work->itemList.selected], 0),
+        2, 6, 0, NULL);
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+    output = &work->panel.single.b;
+    output->label = work->handle264;
+    selectedId = work->itemIds[work->itemList.selected];
+    output->itemCount = func_00170760(1, selectedId);
+    FUN_0022C0E0();
+    printf("");
+    datSetAuxData(0x32, (u16)work->itemIds[work->itemList.selected]);
+}
+// FUN_00203760
+void FUN_00203760(void)
+{
+    BcmWork* work;
+    s32 count;
+    u32 heroId;
+    s32 i;
+    DatPersonaWork* persona;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    count = (u16)FUN_001756f0();
+    heroId = datPersonaGetByPcId(1)->id;
+    for (i = 0; i < count; i++)
+    {
+        persona = datPersonaGetHeroPersona((s16)i);
+        if (persona->id != heroId)
+            break;
+    }
+    if (i == count)
+    {
+        work->flags |= 0x400;
+        return;
+    }
+    if ((work->panelFlags & 8) == 0)
+        work->unk_000C |= 8;
+}
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_00203850
+void FUN_00203850(void)
+{
+    BcmWork* work;
+    BcmPanelRecordD* itemBase;
+    s32 i;
+    s32 count;
+    BcmPanelRecordD* row;
+    FrFontLineLayout** handle;
+    BcmPersonaRow* persona;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    itemBase = work->panel.records.d;
+    FUN_00203990();
+    work->personaList.flags = 0;
+    work->personaList.scroll = 0;
+    work->personaList.selected = 0;
+    work->personaList.shown = work->personaShown;
+    work->personaList.total = work->personaCount;
+    func_00208570(&work->personaList);
+    count = work->personaCount;
+    if (count > 4)
+        count = 4;
+    for (i = 0; i < count; i++)
+    {
+        row = itemBase + i;
+        handle = &work->personaHandles[i];
+        row->label = *handle;
+        persona = &work->personaRows[i + work->personaList.scroll];
+        row->level = persona->level;
+    }
+    work->panel.unk_7210 = 0;
+    work->panel.recordCount = count;
+    work->panel.unk_6068 = work->personaList.selected;
+    work->panel.unk_606c = work->personaList.scroll;
+    work->panel.unk_6074 = work->personaCount;
+    bcmPanel00224660();
+    sdkSndStartStream(0, 0, 0, 3);
+    work->unk_0014 = 0;
+    work->state = 3;
+}
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_00203990
+void FUN_00203990(void)
+{
+    BcmWork* work;
+    s32 personaCount;
+    s32 scanIndex;
+    s32 count;
+    u32 heroId;
+    FrFontLineLayout* handle;
+    s32 rowIndex;
+    DatPersonaWork* persona;
+    BcmPersonaRow* row;
+    FrFontLineLayout** slot;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    personaCount = (u16)FUN_001756f0();
+    count = 0;
+    persona = datPersonaGetByPcId(1);
+    heroId = persona->id;
+    work->personaRows[0].id = heroId;
+    work->personaRows[0].level = persona->level;
+    count++;
+    for (scanIndex = 0; scanIndex < personaCount; scanIndex++)
+    {
+        persona = datPersonaGetHeroPersona((s16)scanIndex);
+        if (persona->id != heroId)
+        {
+            row = &work->personaRows[count];
+            row->id = persona->id;
+            row->level = persona->level;
+            count++;
+        }
+    }
+    work->personaCount = count;
+    work->personaShown = count;
+    if (count > 4)
+        work->personaShown = 4;
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    for (rowIndex = 0; rowIndex < work->personaShown; rowIndex++)
+    {
+        row = &work->personaRows[rowIndex];
+        handle = FUN_003b0970(
+            datPersonaGetRow(row->id),
+            2, 6, 0, NULL);
+        FUN_003b0d70(handle, 0x730, (rowIndex * 9 * 2 + 0x118) * 8);
+        frFontSetTextScale(handle, 0.0f);
+        thunk_FUN_003b0e54(handle, -1);
+        slot = &work->personaHandles[rowIndex];
+        *slot = handle;
+    }
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+    work->flags |= 8;
+}
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_00203B70
+void FUN_00203B70(void)
+{
+    BcmWork* p;
+    s32 i;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    p = (BcmWork*)gBcmWork;
+    K_ASSERT((p->flags & 8) != 0, 0xaf6);
+    for (i = 0; i < p->personaShown; i++)
+    {
+        FrFontLineLayout** handle = &p->personaHandles[i];
+
+        FUN_003b0170(*handle);
+    }
+    p->flags &= ~8u;
+}
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_00203C30
+void FUN_00203C30(void)
+{
+    BcmWork* work;
+    BcmPanelRecordD* rows;
+    BcmPanelRecordD* row;
+    BcmPersonaRow* persona;
+    FrFontLineLayout** handle;
+    s32 i;
+    s32 j;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    rows = work->panel.records.d;
+    K_ASSERT((work->flags & 8) != 0, 0xb07);
+    FUN_00203DE0();
+    for (i = 0; i < work->personaShown; i++)
+    {
+        if (i == work->personaList.selected -
+                 work->personaList.scroll)
+        {
+            K_ASSERT(gBcmWork != NULL, 0x164);
+        }
+    }
+    for (i = 0; i < work->personaShown; i++)
+    {
+        handle = &work->personaHandles[i];
+        FUN_003b0d70(*handle,
+                      0x730, (i * 18 + 0x118) * 8);
+    }
+    for (j = 0; j < work->personaShown; j++)
+    {
+        row = rows + j;
+        handle = &work->personaHandles[j];
+        row->label = *handle;
+        persona = &work->personaRows[j + work->personaList.scroll];
+        row->level = persona->level;
+    }
+    work->panel.unk_7210 = 0;
+    work->panel.recordCount = work->personaShown;
+    work->panel.unk_6068 = work->personaList.selected;
+    work->panel.unk_606c = work->personaList.scroll;
+    work->panel.unk_6074 = work->personaCount;
+    FUN_00224860();
+}
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_00203DE0
+void FUN_00203DE0(void)
+{
+    BcmWork* work;
+    u32 heroId;
+    s32 mode;
+    u16 id;
+    FrFontLineLayout* handle;
+    FrFontLineLayout** slot;
+    BcmPersonaRow* row;
+    s32 i;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    heroId = datPersonaGetByPcId(1)->id;
+    for (i = 0; i < work->personaShown; i++)
+    {
+        slot = &work->personaHandles[i];
+        FUN_003b0170(*slot);
+    }
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    i = 0;
+    heroId = (u16)heroId;
+    while (i < work->personaShown)
+    {
+        if (i == work->personaList.selected - work->personaList.scroll)
+            mode = 6;
+        else
+            mode = 0;
+        row = &work->personaRows[i + work->personaList.scroll];
+        id = row->id;
+        if (id == heroId)
+            mode = 6;
+        handle = FUN_003b0970(
+            datPersonaGetRow(id), 2, (s8)mode, 0, NULL);
+        FUN_003b0d70(handle, 0x730, (i * 9 * 2 + 0x118) * 8);
+        frFontSetTextScale(handle, 0.0f);
+        row = &work->personaRows[i + work->personaList.scroll];
+        id = row->id;
+        if (id == heroId)
+        {
+            if (i == work->personaList.selected -
+                     work->personaList.scroll)
+                thunk_FUN_003b0e54(handle, 0xffe678ff);
+            else
+                thunk_FUN_003b0e54(handle, 0x785a28ff);
+        }
+        else
+        {
+            thunk_FUN_003b0e54(handle, -1);
+        }
+        slot = &work->personaHandles[i];
+        *slot = handle;
+        i++;
+    }
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+}
+
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00204000
+void FUN_00204000(void)
+{
+    BcmWork* work;
+    Battle* battle;
+    BtlUnit* unit;
+    BcmActionEntry* row;
+    u32 unitIds[3];
+    u16 partyIds[3];
+    u16 tactics[3];
+    s32 i;
+    s32 partyCount;
+    s32 count;
+    s32 rowCount;
+    s32 j;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    battle = gBtl;
+    K_ASSERT((~work->flags & 0x10) != 0, 0xb85);
+    partyCount = 0;
+    for (unit = battle->unitLists[UNIT_GENUS_PC].head; unit != NULL; unit = unit->next)
+    {
+        if ((~unit->flags3 & 8) == 0)
+        {
+            if (unit->datUnit->id != 1)
+            {
+                unitIds[partyCount] = unit->id;
+                partyIds[partyCount] = unit->datUnit->id;
+                tactics[partyCount] = datGetAiTactic(unit->datUnit->id);
+                partyCount++;
+            }
+        }
+    }
+    count = 0;
+    for (i = 0; i < partyCount; i++)
+    {
+        switch (partyIds[i])
+        {
+        case 2:
+        case 4:
+        case 5:
+        case 6:
+        case 7:
+        case 8:
+        case 9:
+        case 10:
+            if (datGetScenarioMode() != 0 && partyIds[i] == 9 && tactics[i] == 10)
+                continue;
+            break;
+        case 1:
+            K_ASSERT(0, 0xbaf);
+            break;
+        case 3:
+            if (tactics[i] == 10)
+                continue;
+            break;
+        }
+        count++;
+    }
+    rowCount = 0;
+    if (count >= 2)
+    {
+        work->actions[0].flags = 0;
+        work->actions[0].type = 0;
+        rowCount++;
+    }
+    for (j = 0; j < partyCount; j++)
+    {
+        row = &work->actions[rowCount];
+        row->flags = 0;
+        row->type = 1;
+        row->icon = unitIds[j];
+        row->id = partyIds[j];
+        row->value = tactics[j];
+        if (tactics[j] == 10)
+            row->flags |= 2;
+        rowCount++;
+    }
+    work->flags &= ~0x4000;
+    work->flags &= ~0x8000;
+    work->flags &= ~0x10000;
+    work->flags &= ~0x20000;
+    work->flags &= ~0x40000;
+    work->flags &= ~0x80000;
+    switch (work->unk_0020)
+    {
+    case 0:
+    case 1:
+        if (FUN_002db450(2) != 0)
+        {
+            work->flags |= 0x4000;
+            work->flags |= 0x20000;
+        }
+        if (FUN_002db450(1) != 0)
+        {
+            work->flags |= 0x8000;
+            work->flags |= 0x40000;
+        }
+        if (FUN_002db450(0) != 0)
+        {
+            work->flags |= 0x10000;
+            work->flags |= 0x80000;
+        }
+        work->flags &= ~0x100000;
+        if (datGetFlag(0x1300) != 0)
+            work->flags |= 0x100000;
+        work->flags &= ~0x200000;
+        if (FUN_002db480() != 0)
+            work->flags |= 0x200000;
+        work->unk_77B0 = (u16)FUN_002db480();
+        work->actions[rowCount].flags = 0;
+        work->actions[rowCount].type = 2;
+        rowCount++;
+        break;
+    case 2:
+        break;
+    }
+    work->actionCount = rowCount;
+    work->handlePairCount = rowCount;
+    if (rowCount > 7)
+        work->handlePairCount = 7;
+    if (!(work->panelFlags & 0x40))
+    {
+        if (rowCount != 0)
+            work->unk_000C |= 4;
+        else
+            work->flags |= 0x200;
+    }
+}
+#pragma pop
+
+#pragma opt_loop_invariants on
+// FUN_00204480
+void FUN_00204480(void)
+{
+    BcmWork* work;
+    BcmPanelRecordC* rows;
+    BcmActionEntry* action;
+    BcmPanelRecordC* row;
+    s32 i;
+    s32 j;
+    s32 count;
+    s32 found;
+    s32 selected;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    rows = work->panel.records.c;
+    work->actionList.flags = 0;
+    work->actionList.shown = work->handlePairCount;
+    work->actionList.total = work->actionCount;
+    func_00208570(&work->actionList.flags);
+    if (datGetFlag(0x186) != 0)
+    {
+        selected = datGetAuxData(0x33);
+        if (selected == 0)
+        {
+            work->actionList.selected = 0;
+            work->actionList.scroll = 0;
+        }
+        else
+        {
+            found = 0;
+            i = 0;
+            count = work->actionCount;
+            for (; i < count; i++)
+            {
+                action = &work->actions[i];
+                switch (action->type)
+                {
+                    case 1:
+                        if (selected == (u16)action->id)
+                            found = 1;
+                        break;
+                    case 0:
+                        if (selected == 0xc)
+                            found = 1;
+                        break;
+                    case 2:
+                        if (selected == 0xb)
+                            found = 1;
+                        break;
+                    default:
+                        break;
+                }
+                if (found != 0)
+                    break;
+            }
+            if (i == count)
+            {
+                work->actionList.selected = 0;
+                work->actionList.scroll = 0;
+            }
+            else
+            {
+                work->actionList.selected = i;
+                work->actionList.scroll = 0;
+            }
+        }
+    }
+    else
+    {
+        work->actionList.selected = 0;
+        work->actionList.scroll = 0;
+    }
+    FUN_00204760();
+    for (j = 0; j < work->handlePairCount; j++)
+    {
+        action = &work->actions[j];
+        row = &rows[j];
+        row->selected = 0;
+        switch (action->type)
+        {
+            case 1:
+                row->type = 0;
+                row->label = work->handlePairs[j].first;
+                row->description = work->handlePairs[j].second;
+                break;
+            case 0:
+                row->type = 1;
+                row->label = work->handlePairs[j].first;
+                break;
+            case 2:
+                row->type = 2;
+                row->label = work->handlePairs[j].first;
+                row->description = work->handlePairs[j].second;
+                break;
+            default:
+                break;
+        }
+        if ((action->flags & 2) != 0)
+            row->selected = 1;
+    }
+    count = work->handlePairCount;
+    if (count < 5)
+        work->panel.unk_7210 = 0;
+    else
+        work->panel.unk_7210 = count - 4;
+    work->panel.recordCount = work->handlePairCount;
+    work->panel.unk_6068 = work->actionList.selected;
+    work->panel.unk_606c = work->actionList.scroll;
+    work->panel.unk_6074 = work->actionCount;
+    bcmPanel00222fa0();
+    sdkSndStartStream(0, 0, 0, 3);
+    work->state = 4;
+}
+
+#pragma opt_loop_invariants off
+
+// W418 negative probe: FUN_00204760 i s16 nd390/876B -> 532/900B (reverted).
+/* measured: opt_loop_invariants on keeps the shared base of the two handle stores.
+ * opt_dead_assignments off takes nd 21 -> 0: every assignment is live;
+ * preserve scheduling of the palette narrowing and description load. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_dead_assignments off
+// FUN_00204760
+void FUN_00204760(void)
+{
+    BcmWork* work;
+    BcmActionEntry* action;
+    s32 palette;
+    s32 i;
+    s8 fontPalette;
+    const char* const* descriptionSlot;
+    const char* name;
+    FrFontLineLayout *handle;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    K_ASSERT((~work->flags & 0x10) != 0, 0xca2);
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    for (i = 0; i < work->handlePairCount; i++)
+    {
+        action = &work->actions[i];
+        if (work->actionList.selected == i + work->actionList.scroll)
+        {
+            palette = 6;
+        }
+        else
+        {
+            palette = 0;
+        }
+        switch (action->type)
+        {
+        case 0:
+            fontPalette = palette;
+            handle = FUN_003b0970(sBcmLabelAllMembers, 2, fontPalette, 0, NULL);
+            {
+                u32 labelColor = 0xffffffffu;
+                frFontSetTextScale(handle, 0.0f);
+                thunk_FUN_003b0e54(handle, labelColor);
+            }
+            work->handlePairs[i].first = handle;
+            work->handlePairs[i].second = NULL;
+            break;
+        case 1:
+            name = func_00177790(action->id);
+            fontPalette = palette;
+            handle = FUN_003b0970(name, 2, fontPalette, 0, NULL);
+            {
+                u32 labelColor = 0xffffffffu;
+                frFontSetTextScale(handle, 0.0f);
+                thunk_FUN_003b0e54(handle, labelColor);
+            }
+            work->handlePairs[i].first = handle;
+            /* The action ID is one-based; retail loads -4(cursor) at 00204924. */
+            descriptionSlot = sBcmTacticNames + action->value;
+            fontPalette = palette;
+            handle = FUN_003b0970(descriptionSlot[-1], 2, fontPalette, 0, NULL);
+            {
+                u32 labelColor = 0xffffffffu;
+                frFontSetTextScale(handle, 0.0f);
+                thunk_FUN_003b0e54(handle, labelColor);
+            }
+            work->handlePairs[i].second = handle;
+            break;
+        case 2:
+            if (work->unk_0020 == 2)
+                K_ASSERT(0, 0xcd6);
+            switch (work->unk_0020)
+            {
+                case 0:
+                    name = func_00177790(4);
+                    fontPalette = palette;
+                    handle = FUN_003b0970(name, 2, fontPalette, 0, NULL);
+                    break;
+                case 1:
+                    name = func_00177790(6);
+                    fontPalette = palette;
+                    handle = FUN_003b0970(name, 2, fontPalette, 0, NULL);
+                    break;
+            }
+            {
+                u32 labelColor = 0xffffffffu;
+                frFontSetTextScale(handle, 0.0f);
+                thunk_FUN_003b0e54(handle, labelColor);
+            }
+            work->handlePairs[i].first = handle;
+            fontPalette = palette;
+            handle = FUN_003b0970(sBcmLabelSupport, 2, fontPalette, 0, NULL);
+            {
+                u32 labelColor = 0xffffffffu;
+                frFontSetTextScale(handle, 0.0f);
+                thunk_FUN_003b0e54(handle, labelColor);
+            }
+            work->handlePairs[i].second = handle;
+            break;
+        }
+    }
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+    work->flags |= 0x10;
+}
+#pragma pop
+
+// FUN_00204AF0
+void FUN_00204AF0(void)
+{
+    BcmWork* work;
+    BcmActionEntry* entry;
+    s32 i;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    for (i = 0; i < work->actionCount; i++)
+    {
+        entry = &work->actions[i];
+        switch (entry->type)
+        {
+        case 1:
+            datSetAiTactic(entry->id, entry->value);
+            if (entry->value == 7)
+            {
+                func_002c0a50(
+                    func_001ff430(entry->icon),
+                    entry->unk_14);
+            }
+            break;
+        default:
+            break;
+        }
+    }
+    work->unk_0004 |= 4;
+}
+
+/* measured: opt_loop_invariants on shares the indexed pair base across the calls
+ * without materializing the field displacement (nd 75 -> 0). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00204BE0
+void FUN_00204BE0(void)
+{
+    BcmWork* work;
+    s32 i;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    K_ASSERT((work->flags & 0x10) != 0, 0xd30);
+    for (i = 0; i < work->handlePairCount; i++)
+    {
+        if (work->handlePairs[i].first != NULL)
+            FUN_003b0170(work->handlePairs[i].first);
+        if (work->handlePairs[i].second != NULL)
+            FUN_003b0170(work->handlePairs[i].second);
+    }
+    work->flags &= ~0x10u;
+}
+#pragma pop
+/* measured: FUN_00204CC0 nd 12 with opt_loop_invariants on (case constants 1/2 held in $a2/$a3), -> 0 with opt_lifetimes on as well */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_00204CC0
+void FUN_00204CC0(void)
+{
+    BcmWork* work;
+    BcmPanelRecordC* row;
+    s32 j;
+    s32 color;
+    s32 i;
+    BcmPanelRecordC* rows;
+    BcmActionEntry* action;
+    FrFontLineLayout *handle;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    rows = work->panel.records.c;
+    K_ASSERT((work->flags & 0x10) != 0, 0xd47);
+    FUN_00205000();
+    for (i = 0; i < work->handlePairCount; i++)
+    {
+        action = &work->actions[i + work->actionList.scroll];
+        if (i == work->actionList.selected)
+        {
+            if (FUN_00201AF0())
+                color = 0xffff;
+            else
+                color = (s32)0x8080ffff;
+        }
+        else
+        {
+            color = -1;
+        }
+        switch (action->type)
+        {
+            case 0:
+                handle = work->handlePairs[i].first;
+                FUN_003b0d70(handle, 0x730, (i * 0x12 + 0x118) * 8);
+                thunk_FUN_003b0e54(handle, color);
+                break;
+            case 1:
+            case 2:
+                handle = work->handlePairs[i].first;
+                FUN_003b0d70(handle, 0x730, (i * 0x12 + 0x118) * 8);
+                thunk_FUN_003b0e54(handle, color);
+                handle = work->handlePairs[i].second;
+                FUN_003b0d70(handle, 0xf50, (i * 0x12 + 0x118) * 8);
+                thunk_FUN_003b0e54(handle, color);
+                break;
+        }
+    }
+    for (j = 0; j < work->handlePairCount; j++)
+    {
+        row = &rows[j];
+        action = &work->actions[j + work->actionList.scroll];
+        row->selected = 0;
+        switch (action->type)
+        {
+            case 0:
+                row->type = 1;
+                row->label = work->handlePairs[j].first;
+                break;
+            case 1:
+                row->type = 0;
+                row->label = work->handlePairs[j].first;
+                row->description = work->handlePairs[j].second;
+                break;
+            case 2:
+                row->type = 2;
+                row->label = work->handlePairs[j].first;
+                row->description = work->handlePairs[j].second;
+                break;
+        }
+        if ((action->flags & 2) != 0)
+            row->selected = 1;
+    }
+    work->panel.recordCount = work->handlePairCount;
+    work->panel.unk_6068 = work->actionList.selected;
+    work->panel.unk_606c = work->actionList.scroll;
+    work->panel.unk_6074 = work->actionCount;
+    FUN_002230e0();
+}
+#pragma pop
+
+
+/* Removing this loses FUN_00204480 (MATCH nd0 -> MISMATCH nd341) - measured W308. */
+/* measured: opt_loop_invariants on keeps the shared base of the two handle stores.
+ * opt_dead_assignments off takes nd 21 -> 0: every assignment is live;
+ * preserve scheduling of the palette narrowing and description load. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_dead_assignments off
+// FUN_00205000
+void FUN_00205000(void)
+{
+    BcmWork* work;
+    BcmActionEntry* action;
+    s32 i;
+    s8 fontPalette;
+    const char* const* descriptionSlot;
+    const char* name;
+    s32 palette;
+    FrFontLineLayout *handle;
+    s32 j;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    for (i = 0; i < work->handlePairCount; i++)
+    {
+        if (work->handlePairs[i].first != NULL)
+        {
+            FUN_003b0170(work->handlePairs[i].first);
+            work->handlePairs[i].first = NULL;
+        }
+        if (work->handlePairs[i].second != NULL)
+        {
+            FUN_003b0170(work->handlePairs[i].second);
+            work->handlePairs[i].second = NULL;
+        }
+    }
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    for (j = 0; j < work->handlePairCount; j++)
+    {
+        action = &work->actions[j + work->actionList.scroll];
+        if (work->actionList.selected == j + work->actionList.scroll)
+        {
+            palette = 6;
+        }
+        else
+        {
+            palette = 0;
+        }
+        switch (action->type)
+        {
+            case 0:
+                fontPalette = palette;
+                handle = FUN_003b0970(sBcmLabelAllMembers, 2, fontPalette, 0, NULL);
+                {
+                    u32 labelColor = 0xffffffffu;
+                    frFontSetTextScale(handle, 0.0f);
+                    thunk_FUN_003b0e54(handle, labelColor);
+                }
+                work->handlePairs[j].first = handle;
+                break;
+            case 1:
+                name = func_00177790(action->id);
+                fontPalette = palette;
+                handle = FUN_003b0970(name, 2, fontPalette, 0, NULL);
+                {
+                    u32 labelColor = 0xffffffffu;
+                    frFontSetTextScale(handle, 0.0f);
+                    thunk_FUN_003b0e54(handle, labelColor);
+                }
+                work->handlePairs[j].first = handle;
+                /* The action ID is one-based; retail loads -4(cursor) at 00205200. */
+                descriptionSlot = sBcmTacticNames + action->value;
+                fontPalette = palette;
+                handle = FUN_003b0970(descriptionSlot[-1], 2, fontPalette, 0, NULL);
+                {
+                    u32 labelColor = 0xffffffffu;
+                    frFontSetTextScale(handle, 0.0f);
+                    thunk_FUN_003b0e54(handle, labelColor);
+                }
+                work->handlePairs[j].second = handle;
+                break;
+            case 2:
+                if (work->unk_0020 == 2)
+                    K_ASSERT(0, 0xde2);
+                switch (work->unk_0020)
+                {
+                    case 0:
+                        name = func_00177790(4);
+                        fontPalette = palette;
+                        handle = FUN_003b0970(name, 2, fontPalette, 0, NULL);
+                        break;
+                    case 1:
+                        name = func_00177790(6);
+                        fontPalette = palette;
+                        handle = FUN_003b0970(name, 2, fontPalette, 0, NULL);
+                        break;
+                }
+                {
+                    u32 labelColor = 0xffffffffu;
+                    frFontSetTextScale(handle, 0.0f);
+                    thunk_FUN_003b0e54(handle, labelColor);
+                }
+                work->handlePairs[j].first = handle;
+                fontPalette = palette;
+                handle = FUN_003b0970(sBcmLabelSupport, 2, fontPalette, 0, NULL);
+                {
+                    u32 labelColor = 0xffffffffu;
+                    frFontSetTextScale(handle, 0.0f);
+                    thunk_FUN_003b0e54(handle, labelColor);
+                }
+                work->handlePairs[j].second = handle;
+                break;
+        }
+    }
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+}
+#pragma pop
+// FUN_002053C0
+u32 FUN_002053C0(void)
+{
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    return *(u32*)gBcmWork & 0x20;
+}
+
+// FUN_00205410
+void FUN_00205410(void)
+{
+    BcmWork* work;
+    u32 state;
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    state = work->state;
+    switch (state)
+    {
+    case 1:
+        FUN_003b0170(work->rowHandles[4]);
+        FUN_0022C0A0();
+        break;
+    case 2:
+        FUN_003b0170(work->handle264);
+        FUN_0022C1D0();
+        break;
+    default:
+        break;
+    }
+    work->flags &= ~0x20u;
+}
+
+// FUN_002054C0
+u32 FUN_002054C0(void)
+{
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    return ((BcmWork*)gBcmWork)->commandMessageIndex;
+}
+
+// FUN_00205500
+u16 FUN_00205500(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    return work->rows[work->rowList.selected].id;
+}
+
+// FUN_00205550
+u16 FUN_00205550(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    return work->itemIds[work->itemList.selected];
+}
+
+// FUN_002055A0
+u16 FUN_002055A0(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    return work->personaRows[work->personaList.selected].id;
+}
+// FUN_002055F0
+u32 FUN_002055F0(u32 id)
+{
+    BtlSkillData* record;
+
+    if ((u16)id >= 0x1d0)
+    {
+        return 0;
+    }
+    record = gBtlSkillTable;
+    return !(~record[(u16)id].flags2 & 2);
+}
+
+/* Head of a skill/action record (func_00170e90 result). */
+typedef struct BcmSkillRecord
+{
+    u32 unk_00; // 0x00
+    u32 state;  // 0x04
+} BcmSkillRecord;
+
+// FUN_00205650
+u32 FUN_00205650(s32 id)
+{
+    BcmSkillRecord* record;
+    u32 state;
+
+    record = (BcmSkillRecord*)func_00170e90((s16)id);
+    state = record->state;
+    if (state != 0 && state != 1)
+    {
+        return 0;
+    }
+    return 1;
+}
+
+// FUN_002056A0
+void FUN_002056A0(void)
+{
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    if ((((BcmWork*)gBcmWork)->panelFlags & 1) == 0)
+        ((BcmWork*)gBcmWork)->unk_000C |= 0x20;
+}
+
+// FUN_00205700
+void FUN_00205700(void)
+{
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    if ((((BcmWork*)gBcmWork)->panelFlags & 0x10) == 0)
+        ((BcmWork*)gBcmWork)->unk_000C |= 0x10;
+}
+
+// FUN_00205760
+void FUN_00205760(void)
+{
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    if ((((BcmWork*)gBcmWork)->panelFlags & 0x20) == 0)
+        ((BcmWork*)gBcmWork)->unk_000C |= 0x40;
+}
+
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_002057C0
+void FUN_002057C0(void)
+{
+    BcmWork* work;
+    BcmActionEntry* action;
+    FrFontLineLayout* label;
+    s32 id;
+    s32 count;
+    s32 i;
+    s32 j;
+    s32 k;
+    u32 tactic;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    K_ASSERT((~work->flags & 0x1000) != 0, 0xe89);
+    count = 0;
+    for (id = 1; id < 11; id++)
+    {
+        switch (id)
+        {
+        case 1:
+        case 5:
+        case 7:
+        case 9:
+            break;
+        case 6:
+            if (datGetFlag(0x121a) == 0)
+                continue;
+            break;
+        case 2:
+            if (datGetFlag(0x121b) == 0)
+                continue;
+            break;
+        case 3:
+            if (datGetFlag(0x121c) == 0)
+                continue;
+            break;
+        case 4:
+            if (datGetFlag(0x121d) == 0)
+                continue;
+            break;
+        case 8:
+            if (datGetFlag(0x121e) == 0)
+                continue;
+            break;
+        case 10:
+            action = &work->actions[work->actionList.selected];
+            switch (action->type)
+            {
+            case 0:
+                continue;
+            case 1:
+                if ((u16)action->id == 3 || (datGetScenarioMode() != 0 && (u16)action->id == 9))
+                    break;
+                continue;
+            case 2:
+                K_ASSERT(0, 0xec8);
+                break;
+            }
+            break;
+        }
+        work->ids3b0[count] = id;
+        count++;
+    }
+    work->unk_0404 = count;
+    work->unk_0400 = count;
+    if (count > 4)
+        work->unk_0400 = 4;
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    for (i = 0; i < work->unk_0400; i++)
+    {
+        label = FUN_003b0970(sBcmTacticNames[work->ids3b0[i] - 1], 2, 0, 0, NULL);
+        FUN_003b0d70(label, 0x1450, (i * 0x12 + 0x118) * 8);
+        frFontSetTextScale(label, 0.0f);
+        thunk_FUN_003b0e54(label, -1);
+        work->overlayItemLabels[i] = label;
+    }
+    work->unk_77AC = 0;
+    switch (work->actions[work->actionList.selected].type)
+    {
+    case 1:
+        work->unk_77A8 = FUN_003b0970(func_001775a0(work->actions[work->actionList.selected].id), 2, 6, 0, NULL);
+        work->unk_77AC = FUN_003b0970(sBcmTacticNames[work->actions[work->actionList.selected].value - 1], 2, 6, 0, NULL);
+        break;
+    case 0:
+        work->unk_77A8 = FUN_003b0970(sBcmLabelAllMembers, 2, 6, 0, NULL);
+        break;
+    }
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+    work->tacticsList.flags = 0;
+    work->tacticsList.selected = 0;
+    work->tacticsList.scroll = 0;
+    work->tacticsList.shown = work->unk_0400;
+    work->tacticsList.total = work->unk_0404;
+    func_00208570(&work->tacticsList);
+    switch (work->actions[work->actionList.selected].type)
+    {
+    case 1:
+        tactic = work->actions[work->actionList.selected].value;
+        for (j = 0; j < work->unk_0404; j++)
+        {
+            if (work->ids3b0[j] == tactic)
+                break;
+        }
+        K_ASSERT(j < work->unk_0404, 0xf21);
+        work->tacticsList.selected = j;
+        break;
+    case 0:
+        work->tacticsList.selected = 0;
+        break;
+    default:
+        K_ASSERT(0, 0xf2a);
+        break;
+    }
+    if (work->tacticsList.selected == work->unk_0404 - 1)
+        work->tacticsList.scroll = work->unk_0404 - work->unk_0400;
+    else if (work->unk_0400 - 2 < work->tacticsList.selected)
+        work->tacticsList.scroll = work->tacticsList.selected - (work->unk_0400 - 2);
+    for (k = 0; k < work->unk_0400; k++)
+    {
+        BcmPanelOverlayEntry* entry = &work->panel.overlay.entries[k];
+        FrFontLineLayout** slot = &work->overlayItemLabels[k];
+
+        entry->kind = 0;
+        entry->label = *slot;
+    }
+    work->panel.overlay.progress = work->unk_0404;
+    work->panel.overlay.selected = work->tacticsList.selected;
+    work->panel.overlay.offset = work->tacticsList.scroll;
+    work->panel.overlay.count = work->unk_0400;
+    work->panel.overlay.detailLabel = work->unk_77A8;
+    work->panel.overlay.detailDescription = work->unk_77AC;
+    work->panel.unk_68f8 = 0;
+    FUN_002254A0();
+    sdkSndStartStream(0, 0, 0, 3);
+    printf("start command operation ----------+\n");
+    work->flags |= 0x1000;
+    work->unk_001C = 0;
+    work->state = 5;
+}
+#pragma pop
+
+// W418 negative probe: narrowing i to s16 regressed nd545/812B -> nd604/868B (over the 848B window); reverted.
+/* measured: FUN_00205D60 nd 354 -> 16 with opt_loop_invariants on, -> 0 with opt_lifetimes on as well (retail keeps the row index and the colour in separate saved registers) */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_00205D60
+void FUN_00205D60(void)
+{
+    BcmWork* work;
+    BcmPanelRecords* records;
+    BcmPanelRecordC* row;
+    BcmActionEntry* action;
+    s32 color;
+    s32 i;
+    s32 j;
+    FrFontLineLayout *handle;
+    s32 index;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    records = &work->panel.records;
+    for (i = 0; i < work->handlePairCount; i++)
+    {
+        action = &work->actions[i + work->actionList.scroll];
+        if (work->actionList.selected == i + work->actionList.scroll)
+        {
+            if (FUN_00201AF0())
+                color = 0xffff;
+            else
+                color = (s32)0x8080ffff;
+        }
+        else
+        {
+            color = -1;
+        }
+        switch (action->type)
+        {
+            case 0:
+                handle = work->handlePairs[i].first;
+                FUN_003b0d70(handle, 0x730, (i * 0x12 + 0x118) * 8);
+                thunk_FUN_003b0e54(handle, color);
+                break;
+            case 1:
+            case 2:
+                handle = work->handlePairs[i].first;
+                FUN_003b0d70(handle, 0x730, (i * 0x12 + 0x118) * 8);
+                thunk_FUN_003b0e54(handle, color);
+                handle = work->handlePairs[i].second;
+                FUN_003b0d70(handle, 0xf50, (i * 0x12 + 0x118) * 8);
+                thunk_FUN_003b0e54(handle, color);
+                break;
+        }
+    }
+    for (j = 0; j < work->handlePairCount; j++)
+    {
+        row = &records->c[j];
+        index = j + work->actionList.scroll;
+        action = &work->actions[index];
+        row->selected = 0;
+        switch (action->type)
+        {
+            case 0:
+                row->type = 1;
+                row->label = work->handlePairs[j].first;
+                break;
+            case 1:
+                row->type = 0;
+                row->label = work->handlePairs[j].first;
+                row->description = work->handlePairs[j].second;
+                if (index == 0)
+                    records->tail.description = work->handlePairs[j].second;
+                break;
+            case 2:
+                row->type = 2;
+                row->label = work->handlePairs[j].first;
+                row->description = work->handlePairs[j].second;
+                break;
+        }
+        if ((action->flags & 2) != 0)
+            row->selected = 1;
+    }
+    work->panel.recordCount = work->handlePairCount;
+    work->panel.unk_6068 = work->actionList.selected;
+    work->panel.unk_606c = work->actionList.scroll;
+    work->panel.unk_6074 = work->actionCount;
+    FUN_002230e0();
+    FUN_002255F0();
+    sdkSndStartStream(0, 0, 0, 4);
+    work->unk_001C = 2;
+}
+#pragma pop
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_002060B0
+void FUN_002060B0(void)
+{
+    BcmWork* work;
+    s32 i;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    FUN_00206170();
+    for (i = 0; i < work->unk_0400; i++)
+    {
+        BcmPanelOverlayEntry* entry = &work->panel.overlay.entries[i];
+        FrFontLineLayout** label = &work->overlayItemLabels[i];
+
+        entry->kind = 0;
+        entry->label = *label;
+    }
+    work->panel.overlay.progress = work->unk_0404;
+    work->panel.overlay.selected = work->tacticsList.selected;
+    work->panel.overlay.offset = work->tacticsList.scroll;
+    work->panel.overlay.count = work->unk_0400;
+    work->panel.unk_68f8 = 0;
+    FUN_00225670();
+}
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_00206170
+void FUN_00206170(void)
+{
+    BcmWork* work;
+    s32 destroyIndex;
+    s32 rowIndex;
+    s32 targetIndex;
+    FrFontLineLayout* label;
+    FrFontLineLayout** slot;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    for (destroyIndex = 0; destroyIndex < work->unk_0400;
+         destroyIndex++)
+    {
+        slot = &work->overlayItemLabels[destroyIndex];
+        FUN_003b0170(*slot);
+    }
+    if (work->flags & 0x800000)
+    {
+        bcmDestroyOwnedResource();
+    }
+    label = FUN_003a5540(
+        100, 100, 0.0f, -1, 2, 6, work->itemArchive,
+        work->ids3b0[work->tacticsList.selected] - 1);
+    bcmStoreOwnedResource(label);
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    for (rowIndex = 0; rowIndex < work->unk_0400; rowIndex++)
+    {
+        const char *const *resourceEntry;
+        u32* idEntry;
+        targetIndex = rowIndex + work->tacticsList.scroll;
+        idEntry = &work->ids3b0[targetIndex];
+        resourceEntry = &sBcmTacticNames[*idEntry];
+        label = FUN_003b0970(
+            resourceEntry[-1], 2,
+            (s8)(targetIndex == work->tacticsList.selected ? 6 : 0),
+            0, 0);
+        slot = &work->overlayItemLabels[rowIndex];
+        *slot = label;
+    }
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+}
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_00206310
+void FUN_00206310(void)
+{
+    BcmWork* work;
+    s32 i;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    K_ASSERT((work->flags & 0x1000) != 0, 0x1000);
+    FUN_003b0170(work->unk_77A8);
+    if (work->unk_77AC != 0)
+        FUN_003b0170(work->unk_77AC);
+    for (i = 0; i < work->unk_0400; i++)
+    {
+        FrFontLineLayout** label = &work->overlayItemLabels[i];
+
+        FUN_003b0170(*label);
+    }
+    work->flags &= ~0x1000u;
+}
+#pragma opt_loop_invariants on
+// FUN_002063F0
+void FUN_002063F0(void)
+{
+    BcmWork* work;
+    BcmActionEntry* dispatchRow;
+    BcmActionEntry* row;
+    s32 i;
+    u32 id;
+    u32 type;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    id = work->ids3b0[work->tacticsList.selected];
+    switch (id)
+    {
+    case 7:
+        printf((const char*)&gp0xffff972c);
+        bseRequestSelection(0);
+        func_002085e0();
+        work->unk_001C = 1;
+        break;
+    default:
+        dispatchRow = &work->actions[work->actionList.selected];
+        type = dispatchRow->type;
+        switch (type)
+        {
+        case 0:
+            for (i = 0; i < work->actionCount; i++)
+            {
+                row = &work->actions[i];
+                if ((row->flags & 2) == 0)
+                {
+                    switch (row->type)
+                    {
+                    case 1:
+                        id = work->ids3b0[work->tacticsList.selected];
+                        row->value = id;
+                        row->flags |= 1;
+                        break;
+                    }
+                }
+            }
+            bcmPlayRandomPartyVoice();
+            break;
+        case 1:
+            dispatchRow->value = id;
+            dispatchRow->flags |= 1;
+            FUN_00208860(dispatchRow->id);
+            break;
+        case 2:
+            K_ASSERT(0, 0x104e);
+            break;
+        default:
+            break;
+        }
+        FUN_00205D60();
+        break;
+    }
+}
+
+#pragma opt_loop_invariants off
+
+/* Removing this loses FUN_002065A0 (MATCH nd0 -> MISMATCH nd159) - measured W308. */
+#pragma opt_loop_invariants on
+// FUN_002065A0
+void FUN_002065A0(void)
+{
+    BcmWork* work;
+    BcmActionEntry* dispatchRow;
+    BcmActionEntry* row;
+    s32 i;
+    u32 type;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    K_ASSERT(work->ids3b0[work->tacticsList.selected] == 7,
+             0x105f);
+    dispatchRow = &work->actions[work->actionList.selected];
+    type = dispatchRow->type;
+    switch (type)
+    {
+    case 0:
+        for (i = 0; i < work->actionCount; i++)
+        {
+            row = &work->actions[i];
+            if ((row->flags & 2) == 0)
+            {
+                switch (row->type)
+                {
+                case 1:
+                    row->value = work->ids3b0[work->tacticsList.selected];
+                    row->unk_14 = work->unk_0428;
+                    row->flags |= 1;
+                    break;
+                }
+            }
+        }
+        bcmPlayRandomPartyVoice();
+        break;
+    case 1:
+        dispatchRow->value = work->ids3b0[work->tacticsList.selected];
+        dispatchRow->unk_14 = work->unk_0428;
+        dispatchRow->flags |= 1;
+        FUN_00208860(dispatchRow->id);
+        break;
+    case 2:
+        K_ASSERT(0, 0x108b);
+        break;
+    default:
+        break;
+    }
+    FUN_00205D60();
+}
+#pragma opt_loop_invariants reset
+
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00206740
+void FUN_00206740(void)
+{
+    BcmWork* work;
+    DatPersonaWork* persona;
+    u16* skills;
+    s32* typeEntry;
+    s32 mode;
+    s32 count;
+    FrFontLineLayout* label;
+    s32 skillCount;
+    s32 skillIndex;
+    s32 auxIndex;
+    s32 labelIndex;
+    s32 entryIndex;
+    s32 aux;
+    s32 alpha;
+    s32 targetIndex;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    K_ASSERT((~work->flags & 0x2000) != 0, 0x109f);
+    K_ASSERT(work->unk_0020 != 2, 0x10a0);
+    count = 0;
+    for (mode = 0; mode < 3; mode++)
+    {
+        typeEntry = &work->types408[count];
+        switch (mode)
+        {
+        case 0:
+            *typeEntry = 0;
+            count++;
+            break;
+        case 1:
+            *typeEntry = 1;
+            count++;
+            break;
+        case 2:
+            switch (work->unk_0020)
+            {
+            case 0:
+                break;
+            case 1:
+                persona = datPersonaGetByPcId(6);
+                skills = datPersonaGetSkills(persona);
+                skillCount = datPersonaCountValidSkills(persona);
+                for (skillIndex = 0; skillIndex < skillCount; skillIndex++)
+                {
+                    if (skills[skillIndex] == 0x145)
+                        break;
+                }
+                if (skillIndex != skillCount)
+                {
+                    *typeEntry = 2;
+                    count++;
+                }
+                break;
+            }
+            break;
+        }
+    }
+    work->unk_0420 = count;
+    work->unk_0424 = count;
+    if (count > 4)
+        work->unk_0424 = 4;
+    work->targetList.flags = 0;
+    work->targetList.total = work->unk_0420;
+    work->targetList.shown = work->unk_0424;
+    func_00208570(&work->targetList);
+    if (datGetFlag(0x186) != 0)
+    {
+        aux = datGetAuxData(0x34);
+        if (aux == 0)
+        {
+            work->targetList.selected = 0;
+            work->targetList.scroll = 0;
+        }
+        else
+        {
+            for (auxIndex = 0; auxIndex < work->unk_0420; auxIndex++)
+            {
+                if (aux == work->types408[auxIndex])
+                    break;
+            }
+            if (auxIndex == work->unk_0420)
+            {
+                work->targetList.selected = 0;
+                work->targetList.scroll = 0;
+            }
+            else
+            {
+                work->targetList.selected = auxIndex;
+                work->targetList.scroll = 0;
+            }
+        }
+    }
+    else
+    {
+        work->targetList.selected = 0;
+        work->targetList.scroll = 0;
+    }
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    for (labelIndex = 0; labelIndex < work->unk_0424; labelIndex++)
+    {
+        targetIndex = labelIndex + work->targetList.scroll;
+        typeEntry = work->types408 + targetIndex;
+        alpha = labelIndex == work->targetList.selected - work->targetList.scroll ? 6 : 0;
+        switch (*typeEntry)
+        {
+        case 0:
+            switch (work->unk_0020)
+            {
+            case 0:
+                label = FUN_003b0970(bcmSkillText(0x144), 2, (s8)alpha, 0, NULL);
+                break;
+            case 1:
+                label = FUN_003b0970(bcmSkillText(0x146), 2, (s8)alpha, 0, NULL);
+                break;
+            }
+            break;
+        case 1:
+            label = FUN_003b0970(sBcmLabelRequestHelp, 2, (s8)alpha, 0, NULL);
+            break;
+        case 2:
+            K_ASSERT(work->unk_0020 == 1, 0x1124);
+            label = FUN_003b0970(bcmSkillText(0x145), 2, (s8)alpha, 0, NULL);
+            break;
+        }
+        work->overlayActionLabels[labelIndex] = label;
+    }
+    switch (work->unk_0020)
+    {
+    case 0:
+        label = FUN_003b0970(func_001775a0(4), 2, 6, 0, NULL);
+        break;
+    case 1:
+        label = FUN_003b0970(func_001775a0(6), 2, 6, 0, NULL);
+        break;
+    default:
+        K_ASSERT(0, 0x113d);
+        break;
+    }
+    work->unk_77A8 = label;
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+    work->flags |= 0x2000;
+    work->panel.overlay.progress = work->unk_0420;
+    work->panel.overlay.count = work->unk_0424;
+    for (entryIndex = 0; entryIndex < work->panel.overlay.count; entryIndex++)
+    {
+        switch (work->types408[entryIndex])
+        {
+        case 0:
+            if (work->flags & 0x4000)
+                work->panel.overlay.entries[entryIndex].kind = 2;
+            else
+                work->panel.overlay.entries[entryIndex].kind = 0;
+            break;
+        case 1:
+            if (work->flags & 0x200000)
+                work->panel.overlay.entries[entryIndex].kind = 1;
+            else if (work->flags & 0x10000)
+                work->panel.overlay.entries[entryIndex].kind = 2;
+            else
+                work->panel.overlay.entries[entryIndex].kind = 0;
+            break;
+        case 2:
+            if (work->flags & 0x100000)
+                work->panel.overlay.entries[entryIndex].kind = 1;
+            else if (work->flags & 0x8000)
+                work->panel.overlay.entries[entryIndex].kind = 2;
+            else
+                work->panel.overlay.entries[entryIndex].kind = 0;
+            break;
+        }
+        work->panel.overlay.entries[entryIndex].label = work->overlayActionLabels[entryIndex];
+    }
+    work->panel.overlay.selected = work->targetList.selected;
+    work->panel.overlay.offset = work->targetList.scroll;
+    work->panel.overlay.detailLabel = work->unk_77A8;
+    work->panel.overlay.detailDescription = NULL;
+    FUN_002254A0();
+    sdkSndStartStream(0, 0, 0, 3);
+    work->unk_0018 = 0;
+    work->state = 6;
+}
+#pragma pop
+
+// FUN_00206E40
+void FUN_00206E40(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    FUN_002255F0();
+    sdkSndStartStream(0, 0, 0, 4);
+    work->unk_0018 = 9;
+}
+
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_00206EB0
+void FUN_00206EB0(void)
+{
+    s32 i;
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    K_ASSERT((work->flags & 0x2000) != 0, 0x1192);
+    FUN_003b0170(work->unk_77A8);
+    for (i = 0; i < work->unk_0424; i++)
+    {
+        FrFontLineLayout** label = &work->overlayActionLabels[i];
+
+        FUN_003b0170(*label);
+    }
+    work->flags &= ~0x2000u;
+}
+
+/* Removing this loses FUN_002063F0 (MATCH nd0 -> MISMATCH nd128) - measured W308. */
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_00206F70
+void FUN_00206F70(void)
+{
+    BcmWork* p;
+    s32 i;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    p = (BcmWork*)gBcmWork;
+    FUN_00207010();
+    for (i = 0; i < p->panel.overlay.count; i++)
+    {
+        FrFontLineLayout** label = &p->overlayActionLabels[i];
+        BcmPanelOverlayEntry* entry = &p->panel.overlay.entries[i];
+
+        entry->label = *label;
+    }
+    p->panel.overlay.selected = p->targetList.selected;
+    p->panel.overlay.offset = 0;
+    FUN_00225670();
+}
+// Element addresses are held as pointer values: b210 adds base + scaled index before the member displacement (docs/matching-levers.md E.5).
+// FUN_00207010
+void FUN_00207010(void)
+{
+    s32 alpha;
+    BcmWork* work;
+    FrFontLineLayout* label;
+    s32 rowIndex;
+    s32 targetIndex;
+    s32* typeEntry;
+    FrFontLineLayout** slot;
+    u32 type;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    for (rowIndex = 0; rowIndex < work->unk_0424; rowIndex++)
+    {
+        slot = &work->overlayActionLabels[rowIndex];
+        FUN_003b0170(*slot);
+    }
+    if (work->flags & 0x800000)
+    {
+        bcmDestroyOwnedResource();
+    }
+    typeEntry = &work->types408[(s32)work->targetList.selected + (s32)work->targetList.scroll];
+    type = *typeEntry;
+    switch (type)
+    {
+    case 0:
+        switch (work->unk_0020)
+        {
+        case 0:
+            alpha = 0;
+            break;
+        case 1:
+            alpha = 1;
+            break;
+        }
+        break;
+    case 1:
+        alpha = 2;
+        break;
+    case 2:
+        alpha = 3;
+        break;
+    }
+    label = FUN_003a5540(100, 100, 0.0f, -1, 2, 6,
+                                    work->actionArchive, alpha);
+    bcmStoreOwnedResource(label);
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    for (rowIndex = 0; rowIndex < work->unk_0424; rowIndex++)
+    {
+        targetIndex = rowIndex + work->targetList.scroll;
+        typeEntry = work->types408 + targetIndex;
+        alpha = rowIndex == (s32)work->targetList.selected -
+                              (s32)work->targetList.scroll ? 6 : 0;
+        switch (*typeEntry)
+        {
+        case 0:
+            switch (work->unk_0020)
+            {
+            case 0:
+                label = FUN_003b0970(bcmSkillText(0x144),
+                                        2, (s8)alpha, 0, NULL);
+                break;
+            case 1:
+                label = FUN_003b0970(bcmSkillText(0x146),
+                                        2, (s8)alpha, 0, NULL);
+                break;
+            }
+            break;
+        case 1:
+            label = FUN_003b0970(sBcmLabelRequestHelp,
+                                    2, (s8)alpha, 0, NULL);
+            break;
+        case 2:
+            K_ASSERT(work->unk_0020 == 1, 0x1209);
+            label = FUN_003b0970(bcmSkillText(0x145),
+                                    2, (s8)alpha, 0, NULL);
+            break;
+        }
+        slot = &work->overlayActionLabels[rowIndex];
+        *slot = label;
+    }
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+}
+// FUN_00207340
+void FUN_00207340(void)
+{
+    BcmWork* work;
+    s32* typeEntry;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    typeEntry = &work->types408[work->targetList.selected];
+    switch (*typeEntry)
+    {
+    case 0:
+        if (work->flags & 0x4000)
+        {
+            FUN_002dba80();
+            nmMesWindowOpenCurrent(func_0021c720());
+            switch (bpMisc001ff740())
+            {
+            case 0:
+                FUN_003c7430(0);
+                FUN_003c74e0(1);
+                break;
+            case 1:
+                switch (btlGetEncountId())
+                {
+                case 0x1a1:
+                    FUN_003c7430(6);
+                    FUN_003c74e0(7);
+                    break;
+                default:
+                    FUN_003c7430(3);
+                    FUN_003c74e0(4);
+                    break;
+                }
+                break;
+            default:
+                K_ASSERT(0, 0x1246);
+                break;
+            }
+            work->unk_0018 = 3;
+        }
+        else
+        {
+            bseRequestSelection(1);
+            work->unk_0018 = 1;
+        }
+        break;
+    case 1:
+        if (work->flags & 0x200000)
+        {
+            switch (work->unk_77B0)
+            {
+            case 1:
+                FUN_002dba80();
+                FUN_002db9f0(0x20, 0xbc);
+                break;
+            case 2:
+                FUN_002dba80();
+                FUN_002db9f0(0x20, 0xbd);
+                break;
+            case 3:
+                FUN_002dba80();
+                FUN_002db9f0(0x20, 0xbe);
+                break;
+            default:
+                K_ASSERT(0, 0x126e);
+                break;
+            }
+            FUN_00206E40();
+        }
+        else if (work->flags & 0x10000)
+        {
+            FUN_002dba80();
+            nmMesWindowOpenCurrent(func_0021c720());
+            switch (bpMisc001ff740())
+            {
+            case 0:
+                FUN_003c7430(9);
+                FUN_003c74e0(0xa);
+                break;
+            case 1:
+                FUN_003c7430(0xc);
+                FUN_003c74e0(0xd);
+                break;
+            default:
+                K_ASSERT(0, 0x1288);
+                break;
+            }
+            work->unk_0018 = 5;
+        }
+        else
+        {
+            FUN_002dba80();
+            FUN_002db9f0(0x20, 0xb8);
+            work->flags |= 0x10000;
+            FUN_00206E40();
+        }
+        break;
+    case 2:
+        if (work->flags & 0x100000)
+        {
+            FUN_002dba80();
+            FUN_002db9f0(0x20, 0xb0);
+            FUN_00206E40();
+        }
+        else if (work->flags & 0x8000)
+        {
+            FUN_002dba80();
+            nmMesWindowOpenCurrent(func_0021c720());
+            switch (bpMisc001ff740())
+            {
+            case 1:
+                FUN_003c7430(0xf);
+                FUN_003c74e0(0x10);
+                break;
+            default:
+            case 0:
+                K_ASSERT(0, 0x12b3);
+                break;
+            }
+            work->unk_0018 = 7;
+        }
+        else
+        {
+            FUN_002dba80();
+            FUN_002db9f0(0x20, 0xaf);
+            work->flags |= 0x8000;
+            FUN_00206E40();
+        }
+        break;
+    }
+    datSetAuxData(0x34, *typeEntry);
+}
+
+// FUN_002078A0
+void FUN_002078A0(void)
+{
+    u16* values;
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    values = (u16*)func_0030c0c0();
+    K_ASSERT(values != NULL, 0x12d0);
+    func_00249420(values[0], values[1], values[2]);
+    work->state = 9;
+}
+
+// FUN_00207930
+u32 bcmIsItemUsable(u32 id)
+{
+    return FUN_0017d2e0((u32)id) != 0xc;
+}
+
+#pragma push
+/* measured: the canonical u32 input lets CSE share one mask (nd 12).
+ * Retail masks each argument separately at 00207970 and 002079A0 (nd 0 with CSE off). */
+#pragma opt_common_subs off
+// FUN_00207960
+u32 FUN_00207960(u32 id)
+{
+    u32 status;
+    u32 valid;
+
+    status = FUN_0017d2e0(id);
+    valid = (status ^ 0xc) != 0;
+    K_ASSERT(valid, 0x12f2);
+    return FUN_0017d2e0(id);
+}
+#pragma pop
+
+
+
+// FUN_002079C0
+void FUN_002079C0(void)
+{
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    ((BcmWork*)gBcmWork)->panelFlags |= 1;
+}
+
+// FUN_00207a10
+void bcm00207a10(void)
+{
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    ((BcmWork*)gBcmWork)->panelFlags |= 2;
+}
+
+// FUN_00207A60
+void FUN_00207A60(void)
+{
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    ((BcmWork*)gBcmWork)->panelFlags |= 4;
+}
+
+// FUN_00207AB0
+void FUN_00207AB0(void)
+{
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    ((BcmWork*)gBcmWork)->panelFlags |= 8;
+}
+
+// FUN_00207B00
+void FUN_00207B00(void)
+{
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    ((BcmWork*)gBcmWork)->panelFlags |= 0x10;
+}
+
+// FUN_00207B50
+void FUN_00207B50(void)
+{
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    ((BcmWork*)gBcmWork)->panelFlags |= 0x20;
+}
+
+// FUN_00207BA0
+void FUN_00207BA0(void)
+{
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    ((BcmWork*)gBcmWork)->panelFlags |= 0x40;
+}
+
+// FUN_00207bf0
+void bcm00207bf0(void)
+{
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    ((BcmWork*)gBcmWork)->panelFlags &= ~1;
+}
+
+
+
+
+
+
+
+
+
+
+ 
+
+
+
+
+
+
+
+/* Shared command work is owned by bcm_main.c. */
+
+
+
+
+// FUN_00207C40
+void func_00207c40(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    work->panelFlags &= ~2u;
+}
+
+// FUN_00207C90
+void func_00207c90(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    work->panelFlags &= ~4u;
+}
+
+// FUN_00207CE0
+void func_00207ce0(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    work->panelFlags &= ~8u;
+}
+
+// FUN_00207D30
+void func_00207d30(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    work->panelFlags &= ~0x10u;
+}
+
+// FUN_00207D80
+void func_00207d80(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    work->panelFlags &= ~0x20u;
+}
+
+// FUN_00207DD0
+void func_00207dd0(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    work->panelFlags &= ~0x40u;
+}
+
+// FUN_00207e20
+void bcmStartTacticsTutorial(void)
+{
+    BcmWork* work;
+    s32 mode;
+    u32 state;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    state = btlGetEncountId();
+    switch (state) {
+    case 0x1d2:
+        mode = 0;
+        break;
+    case 0x1d3:
+        mode = 1;
+        break;
+    case 0x1d4:
+        mode = 2;
+        break;
+    case 0x1d5:
+        mode = 3;
+        break;
+    default:
+        K_ASSERT(0, 0x1365);
+        break;
+    }
+    func_002518b0(mode);
+    bppMain0020fc40();
+    work->state = 0xa;
+}
+
+// FUN_00207f10
+void bcmStartBasicTutorial(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    bpTutaStart();
+    bppMain0020fc40();
+    work->state = 0xb;
+}
+
+// FUN_00207F70
+u32 func_00207f70(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    return work->flags & 0x02000000;
+}
+
+// FUN_00207FC0
+u32 func_00207fc0(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    return work->flags & 0x04000000;
+}
+
+// FUN_00208010
+u32 bcmIsCurrentUnitTutorialPending(void)
+{
+    void* unit;
+
+    unit = func_0030c0c0();
+    if (unit != NULL) {
+        return func_00249650(*(u16*)unit);
+    }
+    return 0;
+}
+
+// FUN_00208050
+u32 bcmIsTacticsTutorialPending(void)
+{
+    u32 mode;
+
+    mode = btlGetEncountId();
+    switch (mode) {
+    case 0x1d2:
+        if (datGetFlag(0x1307) == 0) {
+            return 1;
+        }
+        break;
+    case 0x1d3:
+        if (datGetFlag(0x1308) == 0) {
+            return 1;
+        }
+        break;
+    case 0x1d4:
+        if (datGetFlag(0x1309) == 0) {
+            return 1;
+        }
+        break;
+    case 0x1d5:
+        if (datGetFlag(0x130a) == 0) {
+            return 1;
+        }
+        break;
+    }
+    return 0;
+}
+
+// FUN_00208130
+u32 bcmCanStartBasicTutorial(void)
+{
+    u64 status;
+
+    if (datGetScenarioMode() == 0) {
+        if (bpMisc001ff7f0(3) == 0) {
+            return 0;
+        }
+    } else {
+        if (bpMisc001ff7f0(9) == 0) {
+            return 0;
+        }
+    }
+    if (datGetScenarioMode() == 0 && datGetFlag(0xdf) != 0) {
+        return 0;
+    }
+    if (datGetFlag(0x1306) != 0) {
+        return 0;
+    }
+    if ((gBtl->flags & 0x200000) != 0) {
+        return 0;
+    }
+    if (datGetScenarioMode() != 0) {
+        status = (u64)(datGetBadStatusNoDown(9) & 0xfffff);
+    } else {
+        status = (u64)(datGetBadStatusNoDown(3) & 0xfffff);
+    }
+    if (status == 1 || status == 2 || status == 4 || status == 8 ||
+        status == 0x10 || status == 0x20 || status == 0x40 ||
+        status == 0x80000 || status == 0x100000) {
+        return 0;
+    }
+    return 1;
+}
+
+// FUN_002082c0
+void bcmStoreOwnedResource(FrFontLineLayout* value)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    K_ASSERT((~work->flags & 0x00800000) != 0, 0x13e6);
+    work->ownedLayout = value;
+    work->panel.ownedLayout = value;
+    work->flags |= 0x00800000;
+}
+
+// FUN_00208360
+void bcmDestroyOwnedResource(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    K_ASSERT((work->flags & 0x00800000) != 0, 0x13f1);
+    bcmDestroyOwnedResourceImpl();
+}
+
+// FUN_002083d0
+void bcmDestroyOwnedResourceImpl(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    K_ASSERT((work->flags & 0x00800000) != 0, 0x13f9);
+    FUN_003b0170(work->ownedLayout);
+    work->flags &= ~0x00800000u;
+}
+
+// FUN_00208460
+void bcmFinishPanelTransition(void)
+{
+    BcmWork* work;
+    s32 state;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    state = work->state;
+    switch (state) {
+    case 1:
+        work->unk_0004 |= 1;
+        bcmPanel00222ed0();
+        break;
+    case 2:
+        work->unk_0004 |= 2;
+        bcmPanel00222ed0();
+        break;
+    case 3:
+        bcmPanel00222ed0();
+        break;
+    case 4:
+        bcmPanel00222ed0();
+        break;
+    default:
+        K_ASSERT(0, 0x1414);
+        break;
+    }
+    sdkSndStartStream(0, 0, 0, 4);
+    work->state = 0;
+}
+
+// FUN_00208570
+void bcmInitCommandPanelEntries(u32* panel)
+{
+    s32 i;
+    u8* entry;
+
+    panel[0] |= 4;
+    for (i = 0; i < 8; i++) {
+        entry = (u8*)&panel[i];
+        entry[0x14] = 0;
+        entry[0x15] = 0;
+        entry[0x16] = 0;
+    }
+    ((u8*)panel)[0x17] = 0;
+    ((u8*)panel)[0x1b] = 0;
+    ((u8*)panel)[0x1f] = 5;
+    ((u8*)panel)[0x23] = 5;
+    ((u8*)panel)[0x2b] = 0;
+    ((u8*)panel)[0x27] = 0;
+    ((u8*)panel)[0x33] = 5;
+    ((u8*)panel)[0x2f] = 5;
+}
+
+// FUN_002085E0
+void func_002085e0(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    work->flags |= 0x08000000;
+}
+
+// FUN_00208630
+void func_00208630(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    work->flags &= ~0x08000000u;
+}
+
+// FUN_00208680
+void func_00208680(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    work->flags |= 0x10000000;
+}
+
+// FUN_002086D0
+void func_002086d0(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    work->flags &= ~0x10000000u;
+}
+
+// FUN_00208720
+u32 bcmIsCommandInputReady(void)
+{
+    BcmWork* work;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    if (work->state == 0 && (~work->flags & 0x20) != 0) {
+        return 1;
+    }
+    return 0;
+}
+
+/* Removing the schedule pragma below loses FUN_00208790 (MATCH nd0 -> MISMATCH nd117) - measured W161. */
+// FUN_00208790
+#pragma push
+#pragma optimization_level 3
+#pragma schedule off
+void bcmPlayRandomPartyVoice(void)
+{
+    u32 ids[4];
+    s32 count;
+    s32 i;
+    s32 total;
+    BcmWork* work;
+    BcmActionEntry* entry;
+
+    K_ASSERT(gBcmWork != NULL, 0x164);
+    work = (BcmWork*)gBcmWork;
+    count = 0;
+    i = 0;
+    total = work->actionCount;
+    while (i < total) {
+        entry = &work->actions[i];
+        switch (entry->type) {
+        case 1:
+            ids[count++] = (u16)entry->id;
+            break;
+        }
+        i++;
+    }
+    func_00208860((u16)ids[RpRandom() % count]);
+}
+#pragma pop
+
+// FUN_00208860
+void func_00208860(u32 unitId)
+{
+    u32 status;
+    u32 id;
+
+    status = datGetBadStatusNoDown((s16)unitId);
+    if ((status & 0x80371) != 0) {
+        return;
+    }
+    id = unitId & 0xffff;
+    switch (id) {
+    case 0:
+    case 1:
+        break;
+    case 2:
+        if (func_002ddc10(unitId) == 0) {
+            func_002ddba0(0xa2);
+        } else {
+            func_002ddba0(0xa3);
+        }
+        break;
+    case 3:
+        if (func_002ddc10(unitId) == 0) {
+            func_002ddba0(0xf3);
+        } else {
+            func_002ddba0(0xf4);
+        }
+        break;
+    case 4:
+        if (func_002ddc10(unitId) == 0) {
+            func_002ddba0(0x158);
+        } else {
+            func_002ddba0(0x159);
+        }
+        break;
+    case 5:
+        if (func_002ddc10(unitId) == 0) {
+            func_002ddba0(0x1a1);
+        } else {
+            func_002ddba0(0x1a2);
+        }
+        break;
+    case 6:
+        K_ASSERT(0, 0x149a);
+        break;
+    case 7:
+        if (func_002ddc10(unitId) == 0) {
+            func_002ddba0(0x1ea);
+        } else {
+            func_002ddba0(0x1eb);
+        }
+        break;
+    case 8:
+        if (func_002ddc10(unitId) == 0) {
+            func_002ddba0(0x233);
+        } else {
+            func_002ddba0(0x234);
+        }
+        break;
+    case 9:
+        if (datGetScenarioMode() == 0) {
+            func_002ddba0(0x279);
+        } else {
+            func_002ddba0(0x46b);
+        }
+        break;
+    case 10:
+        if (func_002ddc10(unitId) == 0) {
+            func_002ddba0(0x2bd);
+        } else {
+            func_002ddba0(0x2be);
+        }
+        break;
+    default:
+        break;
+    }
+}

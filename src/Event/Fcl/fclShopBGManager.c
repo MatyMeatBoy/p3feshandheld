@@ -1,0 +1,2229 @@
+
+
+
+
+
+
+void* FUN_003c5470(NmNode* node);
+void* FUN_003c5460();
+
+
+
+
+
+void H_Maestro_00111c50(KwlnTask* hmaestroTask);
+void H_Maestro_SetAlphaMult(KwlnTask* hmaestroTask, f32 alphaMult);
+extern float gRadToDegFactor2;
+float gHalfPi;
+float fGpffff8168;
+float fGpffff81fc;
+
+
+
+
+
+
+
+/* FUSION_EXACT_PROTOS */
+
+
+
+
+
+void* FUN_003c5470(NmNode* node);
+const char *func_00171110(s16 id, s16 field);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* FUSION_GLOBALS */
+float gRadToDegFactor2;
+/* Text id table of the shop background: four floats the draw call converts back. */
+
+float gTwoPi;
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// FUN_00410E70
+u32 FUN_00410e70(FclShopTitleWork* work, FclShopTitleRow* row, const FclShopTitleEvent* event)
+{
+    FclMaestroTransition* group = row->extra;
+
+    if (event != NULL) {
+        switch (FUN_00401600(work, group->task, event->operation)) {
+        case 1:
+            H_Maestro_SetAlphaMult(group->task, 1.0f);
+            break;
+        case 2:
+            break;
+        case 3:
+            H_Maestro_SetAlphaMult(group->task, 0.0f);
+            group->flags |= 1;
+            group->fadeIn = 10;
+            group->elapsed = 0;
+            break;
+        case 4:
+            H_Maestro_SetAlphaMult(group->task, 1.0f);
+            group->flags |= 2;
+            group->fadeOut = 10;
+            group->elapsed = 0;
+            break;
+        }
+        return 0;
+    } else if (group->task != NULL) {
+        if (kwlnTaskGetState(group->task) == 3) {
+            K_Assert("fclShopBGManager.c", 0x33c);
+        }
+        if ((group->flags & 1) != 0) {
+            group->elapsed++;
+            H_Maestro_SetAlphaMult(group->task, (f32)(group->elapsed) / (f32)group->fadeIn);
+            if (group->elapsed >= group->fadeIn) {
+                group->flags &= ~1;
+            }
+        } else if ((group->flags & 2) != 0) {
+            group->elapsed++;
+            H_Maestro_SetAlphaMult(group->task, 1.0f - (f32)(group->elapsed) / (f32)group->fadeOut);
+            if (group->elapsed >= group->fadeOut) {
+                group->flags &= ~2;
+                H_Maestro_00111c50(group->task);
+                return 2;
+            }
+        }
+        H_Maestro_00111cb0(group->task);
+        return 1;
+    } else {
+        return 1;
+    }
+}
+
+// FUN_004110E0
+u32 fclShopTitleNoDraw(FclShopTitleWork* unusedWork, FclShopTitleRow* unusedRow)
+{
+    return 0;
+}
+// FUN_004110F0
+u32 FUN_004110f0(u32 unused0, FclShopBgObject *object, FclShopBgMessage *message)
+{
+    if (message != NULL) {
+        switch (message->type) {
+        case 0:
+            break;
+        case 2:
+        case 4:
+            FUN_003eec60(1);
+            break;
+        case 1:
+        case 3:
+            FUN_003eec60(0);
+            break;
+        case 5:
+            FUN_003eec60(2);
+            break;
+        case 6:
+            FUN_003eec60(3);
+        }
+    }
+    return 1;
+}
+
+// FUN_00411190
+u32 FUN_00411190(u32 unused0, FclShopBgObject *object, FclShopBgMessage *message)
+{
+    if (message != NULL) {
+        switch (message->type) {
+        case 0:
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            break;
+        case 5:
+            FUN_003ef970(0);
+            break;
+        case 10:
+            FUN_003ef970(1);
+            break;
+        case 6:
+            FUN_003ef970(2);
+            break;
+        case 11:
+            FUN_003ef970(3);
+            break;
+        case 7:
+            FUN_003ef970(4);
+            break;
+        case 12:
+            FUN_003ef970(5);
+            break;
+        case 8:
+            FUN_003ef970(6);
+            break;
+        case 13:
+            FUN_003ef970(7);
+            break;
+        case 9:
+            FUN_003ef970(8);
+            break;
+        case 14:
+            FUN_003ef970(9);
+            break;
+        case 15:
+            FUN_003ef970(10);
+            break;
+        case 16:
+            FUN_003ef970(11);
+            break;
+        case 17:
+            FUN_003ef970(12);
+            break;
+        case 18:
+            FUN_003ef970(13);
+            break;
+        case 19:
+            FUN_003ef970(14);
+            break;
+        case 20:
+            FUN_003ef970(15);
+            break;
+        case 21:
+            FUN_003ef970(16);
+            break;
+        case 22:
+            FUN_003ef970(17);
+        }
+    }
+    return 1;
+}
+
+// FUN_00411340
+u32 FUN_00411340(u32 unused0, FclShopBgObject *object, FclShopBgMessage *message)
+{
+    if (message != NULL) {
+        switch (message->type) {
+        case 0:
+        case 1:
+        case 2:
+        case 3:
+        case 4:
+            break;
+        case 5:
+            FUN_003e9790(0);
+            break;
+        case 6:
+            FUN_003ea560(0);
+            break;
+        case 7:
+            FUN_003eacb0(0);
+            break;
+        case 8:
+            FUN_003eb9b0(0);
+            break;
+        case 9:
+            FUN_003ec030(0);
+        }
+    }
+    return 1;
+}
+
+static inline void fclShopBgIconFadeIn(FclShopBgIcon *icon)
+{
+    icon->baseAlpha = 255;
+    icon->flags |= 1;
+    icon->flags &= ~8;
+}
+
+static inline void fclShopBgIconFadeOut(FclShopBgIcon *icon)
+{
+    icon->flags |= 2;
+    icon->flags |= 8;
+}
+
+/* measured: 004113F0 nd 335 -> 0; keep the fade constants outside the icon loop. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_004113F0
+u32 FUN_004113f0(u32 unused, FclShopBgObject *object, const FclShopBgMessage *message)
+{
+    FclShopBgIconWork *work = object->work;
+
+    if (message != NULL) {
+        switch (message->type) {
+        case 1:
+            memset(work->icon, 0, sizeof(work->icon));
+            fclShopBgIconFadeIn(&work->icon[0]);
+            fclShopBgIconFadeIn(&work->icon[1]);
+            fclShopBgIconFadeIn(&work->icon[2]);
+            fclShopBgIconFadeIn(&work->icon[3]);
+            work->state = 0;
+            break;
+        case 2:
+            break;
+        case 4:
+            fclShopBgIconFadeOut(&work->icon[0]);
+            fclShopBgIconFadeOut(&work->icon[1]);
+            fclShopBgIconFadeOut(&work->icon[2]);
+            fclShopBgIconFadeOut(&work->icon[3]);
+            break;
+        }
+    }
+    switch (work->state) {
+    case 0: {
+        s32 i;
+        s32 done;
+        work->frame++;
+        done = 0;
+        for (i = 0; i < 4; i++) {
+            FclShopBgIcon *icon = &work->icon[i];
+            u32 flags = icon->flags;
+            if ((flags & 4) != 0) {
+                if ((flags & 8) != 0) {
+                    done++;
+                } else {
+                    icon->delay--;
+                    if (icon->delay <= 0) {
+                        icon->delay = -100;
+                        icon->flags &= ~4;
+                        icon->flags |= 1;
+                    }
+                }
+            } else if ((flags & 1) != 0) {
+                icon->frame++;
+                icon->alpha = icon->baseAlpha * icon->frame / 10;
+                if (icon->frame >= 10) {
+                    icon->flags &= ~1;
+                    icon->alpha = icon->baseAlpha;
+                    icon->frame = 0;
+                }
+            } else if ((flags & 2) != 0) {
+                s16 alpha;
+                icon->frame++;
+                alpha = icon->baseAlpha;
+                icon->alpha = alpha - alpha * icon->frame / 10;
+                if (icon->frame >= 10) {
+                    icon->flags &= ~2;
+                    icon->flags |= 4;
+                    icon->alpha = 0;
+                    icon->frame = 0;
+                    icon->delay = 126;
+                }
+            }
+        }
+        if (done >= 4) {
+            work->state = 1;
+            return 2;
+        }
+        break;
+    }
+    case 1:
+    case 2:
+        break;
+    }
+    return 1;
+}
+#pragma pop
+#pragma opt_loop_invariants reset
+
+// FUN_00411710
+u32 FUN_00411710(u32 unused0, FclShopBgObject *object)
+{
+    FclShopBgIconWork *work = object->work;
+    s32 i;
+
+    for (i = 0; i < 4; i++) {
+        FclShopBgIcon *icon = &work->icon[i];
+        FUN_0040e3c0(icon->x, icon->y, 0.0f, icon->alpha, i + 0x61, 0);
+    }
+    return 0;
+}
+
+typedef struct {
+    FclShopBgIcon icon[5];
+    s16 state;
+    s16 frame;
+} FclShopBgBadgeWork;
+
+static inline void fclShopBgIconReset(FclShopBgIcon *icon)
+{
+    icon->flags |= 4;
+    icon->flags &= ~8;
+}
+
+static inline void fclShopBgBadgeSet(FclShopBgIcon *icon, s16 x, s16 y, s16 delay)
+{
+    icon->startX = x;
+    icon->x = x;
+    icon->startY = y;
+    icon->y = y;
+    icon->baseAlpha = 255;
+    icon->delay = delay;
+    icon->flags |= 4;
+    icon->flags |= 1;
+    icon->flags &= ~8;
+}
+
+// FUN_00411790
+u32 FUN_00411790(u32 unused, FclShopBgObject *object, const FclShopBgMessage *message)
+{
+    FclShopBgBadgeWork *work = object->work;
+    RwV2d drift[5] = {{-5.932f, -2.8f}, {-6.132f, 2.732f}, {-6.132f, 2.732f}, {-7.04f, -2.0f}, {-7.04f, -2.0f}};
+
+    if (message != NULL) {
+        switch (message->type) {
+        case 2:
+            break;
+        case 5:
+            work->state = 0;
+            work->frame = 0;
+            memset(work->icon, 0, sizeof(work->icon));
+            fclShopBgBadgeSet(&work->icon[0], 0x1bf0, 0x3d0, 2);
+            fclShopBgBadgeSet(&work->icon[1], 0xb10, 0x310, 6);
+            fclShopBgBadgeSet(&work->icon[2], 0x1fe0, 0xfe0, 0);
+            break;
+        case 10:
+            fclShopBgIconFadeOut(&work->icon[0]);
+            fclShopBgIconFadeOut(&work->icon[1]);
+            fclShopBgIconFadeOut(&work->icon[2]);
+            break;
+        case 6:
+            work->state = 0;
+            work->frame = 0;
+            memset(work->icon, 0, sizeof(work->icon));
+            fclShopBgIconReset(&work->icon[0]);
+            fclShopBgIconReset(&work->icon[1]);
+            fclShopBgIconReset(&work->icon[2]);
+            fclShopBgBadgeSet(&work->icon[3], 0x1ae0, 0x270, 2);
+            fclShopBgBadgeSet(&work->icon[4], 0x740, 0x16f0, 6);
+            break;
+        case 11:
+            fclShopBgIconFadeOut(&work->icon[3]);
+            fclShopBgIconFadeOut(&work->icon[4]);
+            break;
+        case 7:
+            work->state = 0;
+            work->frame = 0;
+            memset(work->icon, 0, sizeof(work->icon));
+            fclShopBgIconReset(&work->icon[0]);
+            fclShopBgIconReset(&work->icon[1]);
+            fclShopBgIconReset(&work->icon[2]);
+            fclShopBgBadgeSet(&work->icon[3], 0x19a0, 0x2a0, 2);
+            fclShopBgBadgeSet(&work->icon[4], 0x740, 0x1730, 6);
+            break;
+        case 12:
+            fclShopBgIconFadeOut(&work->icon[3]);
+            fclShopBgIconFadeOut(&work->icon[4]);
+            break;
+        }
+    }
+    switch (work->state) {
+    case 0: {
+        s32 i;
+        s32 done = 0;
+        for (i = 0; i < 5; i++) {
+            FclShopBgIcon *icon = &work->icon[i];
+            if ((icon->flags & 4) != 0) {
+                if ((icon->flags & 8) != 0) {
+                    done++;
+                } else {
+                    if (--icon->delay <= 0) {
+                        icon->delay = 0;
+                        icon->flags &= ~4;
+                        icon->flags |= 1;
+                        icon->x = icon->startX;
+                        icon->y = icon->startY;
+                    }
+                }
+            } else {
+                s16 delay = ++icon->delay;
+                RwV2d *motion;
+                if (delay >= 80) {
+                    if ((icon->flags & 2) == 0) {
+                        icon->flags |= 2;
+                    }
+                }
+                motion = &drift[i];
+                icon->x = (s16)(icon->x + ((255 - icon->alpha) * (64.0f * motion->x)) / 255.0f);
+                icon->y = (s16)(icon->y + ((255 - icon->alpha) * (64.0f * motion->y)) / 255.0f);
+                if ((icon->flags & 1) != 0) {
+                    icon->frame++;
+                    icon->alpha = icon->baseAlpha * icon->frame / 10;
+                    if (icon->frame >= 10) {
+                        icon->flags &= ~1;
+                        icon->alpha = icon->baseAlpha;
+                        icon->frame = 0;
+                    }
+                } else if ((icon->flags & 2) != 0) {
+                    s16 alpha;
+                    icon->frame++;
+                    alpha = icon->baseAlpha;
+                    icon->alpha = (s16)(alpha - alpha * sinf(gHalfPi * icon->frame / 14.0f));
+                    if (icon->frame >= 14) {
+                        icon->flags &= ~2;
+                        icon->flags |= 4;
+                        icon->alpha = 0;
+                        icon->frame = 0;
+                        icon->delay = 25;
+                    }
+                }
+            }
+        }
+        if (done >= 5) {
+            work->state = 1;
+            return 2;
+        }
+        break;
+    }
+    case 1:
+    case 2:
+        break;
+    }
+    return 1;
+}
+
+/* measured: 00411EE0 nd 8 -> 0; keep the sprite ID load before rotation and origin setup. */
+#pragma push
+#pragma opt_propagation off
+// FUN_00411EE0
+u32 FUN_00411ee0(u32 unused, FclShopBgObject *object)
+{
+    FclShopBgIcon *work = object->work;
+    s32 spriteIds[5] = {103, 102, 102, 104, 104};
+    s32 i;
+
+    for (i = 0; i < 5; i++) {
+        FclShopBgIcon *icon = &work[i];
+        if (icon->alpha != 0) {
+            s32 x;
+            s32 y;
+            f32 depth;
+            u8 alpha;
+            s32 spriteId;
+            f32 rotation;
+            f32 scale;
+            s32 flags;
+            s32 originX;
+            s32 originY;
+
+            if (i == 3) {
+                RwRenderStateSetFunc *setState = &rwGlobals.device.setRenderState;
+                (*setState)(rwRENDERSTATEZWRITEENABLE, (void *)1);
+                (*setState)(rwRENDERSTATEZTESTENABLE, (void *)0);
+                RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void *)SCE_GS_SET_TEST(1, 6, 0, 2, 0, 0, 1, 1));
+                FUN_0040d610(0x102, 0x1d, 0.0f, 0x80, 2, 0, 1);
+                (*setState)(rwRENDERSTATEZWRITEENABLE, (void *)0);
+                (*setState)(rwRENDERSTATEZTESTENABLE, (void *)1);
+                RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void *)SCE_GS_SET_TEST(1, 6, 0, 0, 0, 0, 1, 3));
+            }
+            x = icon->x >> 4;
+            y = icon->y >> 4;
+            depth = 1.0f;
+            alpha = icon->alpha;
+            spriteId = spriteIds[i];
+            rotation = 0.0f;
+            flags = 0;
+            originX = 0;
+            originY = 0;
+            scale = 1.07f;
+            FUN_0040e420(x, y, depth, alpha, spriteId, flags, originX, originY, rotation, scale, scale);
+        }
+    }
+    RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void *)SCE_GS_SET_ALPHA(0, 1, 0, 1, 0));
+    RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void *)SCE_GS_SET_TEST(1, 5, 127, 1, 0, 0, 1, 3));
+    return 0;
+}
+#pragma pop
+#pragma opt_propagation reset
+
+/* The first pose supplies the starting values; the second supplies the target
+ * and its duration. Both shop background phases run this same interpolation. */
+#define FCL_SHOP_BG_ADVANCE(work, poses, spriteCount, i, done) \
+    do { \
+        for (i = 0; (i) < (spriteCount); i++) { \
+            FclShopBgSprite *sprite = &(work)->sprite[i]; \
+            s16 delay = sprite->delay; \
+            if ((work)->frame >= delay) { \
+                s32 elapsed = (work)->frame - delay; \
+                FclShopBgSprite *from = &(poses)[0][i]; \
+                s16 *durationField = &(poses)[1][i].delay; \
+                s16 duration = (poses)[1][i].delay; \
+                if (elapsed <= duration) { \
+                    s16 x = from->x; \
+                    s16 y; \
+                    s16 alpha; \
+                    f32 scale; \
+                    sprite->x = (s16)(x + (f32)(elapsed * ((poses)[1][i].x - x)) / duration); \
+                    y = from->y; \
+                    sprite->y = (s16)(y + (f32)(elapsed * ((poses)[1][i].y - y)) / *durationField); \
+                    alpha = from->alpha; \
+                    sprite->alpha = (s16)(alpha + (f32)(elapsed * ((poses)[1][i].alpha - alpha)) / *durationField); \
+                    scale = from->scale; \
+                    sprite->scale = scale + (f32)elapsed * ((poses)[1][i].scale - scale) / *durationField; \
+                } else { \
+                    done++; \
+                } \
+            } \
+        } \
+    } while (0)
+
+typedef struct {
+    FclShopBgSprite sprite[5];
+    s16 state;
+    s16 frame;
+} FclShopBgKeyWork5;
+
+typedef struct {
+    FclShopBgSprite sprite[4];
+    s16 state;
+    s16 frame;
+} FclShopBgKeyWork4;
+
+typedef struct {
+    FclShopBgSprite sprite[3];
+    s16 state;
+    s16 frame;
+} FclShopBgKeyWork3;
+
+/* measured: 004120A0 nd 124 -> 0; retain the typed pose stride and phase counters. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_004120A0
+u32 FUN_004120a0(u32 unused, FclShopBgObject *object, const FclShopBgMessage *message)
+{
+    FclShopBgKeyWork5 *work = object->work;
+    FclShopBgSprite appear[2][5] = {
+        {
+            {24, 183, 0, 10, 1.0f},
+            {-32, 0, 0, 9, 1.0f},
+            {24, 123, 0, 0, 1.5f},
+            {24, 123, 0, 0, 1.5f},
+            {24, 123, 0, 0, 1.5f},
+        },
+        {
+            {24, 183, 255, 12, 1.0f},
+            {0, 0, 255, 3, 1.0f},
+            {24, 183, 255, 12, 1.0f},
+            {24, 183, 255, 12, 1.0f},
+            {24, 183, 255, 12, 1.0f},
+        },
+    };
+    FclShopBgSprite disappear[2][5] = {
+        {
+            {24, 183, 255, 0, 1.0f},
+            {0, 0, 255, 0, 1.0f},
+            {24, 183, 255, 0, 1.0f},
+            {24, 183, 255, 0, 1.0f},
+            {24, 183, 255, 0, 1.0f},
+        },
+        {
+            {14, 173, 0, 5, 1.20000005f},
+            {0, 0, 0, 4, 1.0f},
+            {14, 173, 0, 5, 1.20000005f},
+            {14, 173, 0, 5, 1.20000005f},
+            {14, 173, 0, 5, 1.20000005f},
+        },
+    };
+
+    if (message != NULL) {
+        switch (message->type) {
+        case 1:
+            memcpy(work->sprite, appear[0], sizeof(work->sprite));
+            work->state = 0;
+            work->frame = 0;
+            break;
+        case 2:
+            break;
+        case 4:
+            memcpy(work->sprite, disappear[0], sizeof(work->sprite));
+            work->state = 2;
+            work->frame = 0;
+            break;
+        }
+    }
+    switch (work->state) {
+    case 0: {
+        s32 i;
+        s32 done;
+        work->frame++;
+        done = 0;
+        FCL_SHOP_BG_ADVANCE(work, appear, 5, i, done);
+        if (done >= 5) {
+            work->state = 1;
+            work->frame = 0;
+        }
+        return 0;
+    }
+    case 1:
+        break;
+    case 2: {
+        s32 done;
+        s32 i;
+        work->frame++;
+        done = 0;
+        FCL_SHOP_BG_ADVANCE(work, disappear, 5, i, done);
+        if (done >= 5) {
+            work->state = 1;
+            work->frame = 0;
+            return 2;
+        }
+        return 0;
+    }
+    }
+    return 1;
+}
+#pragma pop
+#pragma opt_loop_invariants reset
+
+/* opt_propagation off keeps the per-argument locals in source order; with it on the compiler
+   loads the alpha byte after the sprite id (measured against retail). */
+#pragma push
+#pragma opt_propagation off
+// FUN_00412580
+u32 FUN_00412580(u32 unused0, FclShopBgObject *object)
+{
+    FclShopBgSprite *work = object->work;
+    s32 i;
+
+    for (i = 0; i < 5; i++) {
+        FclShopBgSprite *sprite = &work[i];
+        f32 scale = sprite->scale;
+        s32 x = sprite->x;
+        s32 y = sprite->y;
+        f32 depth = 0.0f;
+        u8 alpha = sprite->alpha;
+        s32 spriteId = i + 0x51;
+        FUN_0040e3f0(x, y, depth, alpha, spriteId, 0, 0, 0, 0.0f, scale, scale);
+    }
+    return 0;
+}
+#pragma pop
+
+/* measured: 00412610 nd 124 -> 0; keep the shared pose-stride computation loop invariant. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00412610
+u32 FUN_00412610(u32 unused, FclShopBgObject *object, const FclShopBgMessage *message)
+{
+    FclShopBgKeyWork4 *work = object->work;
+    FclShopBgSprite appear[2][4] = {
+        {
+            {-64, 300, 0, 0, 1.0f},
+            {-64, 300, 0, 1, 1.0f},
+            {-64, 300, 0, 2, 1.0f},
+            {0, 0, 0, 12, 1.0f},
+        },
+        {
+            {0, 0, 255, 10, 1.0f},
+            {0, 0, 255, 10, 1.0f},
+            {0, 0, 255, 10, 1.0f},
+            {0, 0, 255, 1, 1.0f},
+        },
+    };
+    FclShopBgSprite disappear[2][4] = {
+        {
+            {0, 0, 255, 2, 1.0f},
+            {0, 0, 255, 1, 1.0f},
+            {0, 0, 255, 0, 1.0f},
+            {0, 0, 0, 0, 1.0f},
+        },
+        {
+            {300, -64, 255, 10, 1.0f},
+            {300, -64, 255, 10, 1.0f},
+            {300, -64, 255, 10, 1.0f},
+            {0, 0, 0, 1, 1.0f},
+        },
+    };
+
+    if (message != NULL) {
+        switch (message->type) {
+        case 1:
+            memcpy(work->sprite, appear[0], sizeof(work->sprite));
+            work->state = 0;
+            work->frame = 0;
+            break;
+        case 2:
+            break;
+        case 4:
+            memcpy(work->sprite, disappear[0], sizeof(work->sprite));
+            work->state = 2;
+            work->frame = 0;
+            break;
+        }
+    }
+    switch (work->state) {
+    case 0: {
+        s32 i;
+        s32 done;
+        work->frame++;
+        done = 0;
+        FCL_SHOP_BG_ADVANCE(work, appear, 4, i, done);
+        if (done >= 4) {
+            work->state = 1;
+            work->frame = 0;
+        }
+        return 0;
+    }
+    case 1:
+        break;
+    case 2: {
+        s32 done;
+        s32 i;
+        work->frame++;
+        done = 0;
+        FCL_SHOP_BG_ADVANCE(work, disappear, 4, i, done);
+        if (done >= 4) {
+            work->state = 1;
+            work->frame = 0;
+            return 2;
+        }
+        return 0;
+    }
+    }
+    return 1;
+}
+#pragma pop
+#pragma opt_loop_invariants reset
+
+// FUN_00412AF0
+u32 FUN_00412af0(u32 unused0, FclShopBgObject *object)
+{
+    FclShopBgSprite *work = object->work;
+    s32 ids[4] = {38, 37, 36, 35};
+    s32 i;
+
+    for (i = 0; i < 4; i++) {
+        FclShopBgSprite *sprite = &work[i];
+        f32 scale = sprite->scale;
+        s32 x = sprite->x;
+        s32 y = sprite->y;
+        f32 depth = 0.0f;
+        u8 alpha = sprite->alpha;
+        s32 spriteId = ids[i];
+        FUN_0040e3f0(x, y, depth, alpha, spriteId, 0, 0, 0, 0.0f, scale, scale);
+    }
+    return 0;
+}
+
+/* One sprite of the title spin: where it sits, how long it holds, and its angle. */
+typedef struct FclTitleSpinKey {
+    s16 x;              /* 0x00 */
+    s16 y;              /* 0x02 */
+    s16 alpha;          /* 0x04 */
+    s16 duration;       /* 0x06. Frames the tween takes */
+    f32 angle;          /* 0x08 */
+} FclTitleSpinKey;
+
+typedef struct FclTitleSpinWork {
+    FclTitleSpinKey keys[10];   /* 0x00. Current state of each sprite */
+    s16 mode;                   /* 0x78. 0 tweens, 1 rotates */
+    s16 timer;                  /* 0x7a */
+    s32 index;                  /* 0x7c. Phase: keys set index >> 1, from/to group index & 1 */
+} FclTitleSpinWork;
+
+typedef struct FclTitleSpinSet {
+    FclTitleSpinKey *keys;
+    u32 size;                   /* Bytes of the first group, four per sprite */
+} FclTitleSpinSet;
+
+/* measured: FUN_00412bc0 edits 45 -> 38 with opt_loop_invariants on (the rotate loop's pi/2 and zero are hoisted as in retail); the pi/2 is the pooled literal in the loop (hoisted after the zero, as retail numbers them: 6 -> 0), not a copy of the global. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00412BC0
+u32 FUN_00412bc0(FclShopTitleWork *unused, FclShopTitleRow *row, const FclShopTitleEvent *event)
+{
+    FclTitleSpinWork *work = row->extra;
+    FclTitleSpinKey keysA[40] = {
+        {-64, 300, 0, 0, 6.1959186f}, {-64, 300, 0, 0, 5.934119f}, {-64, 300, 0, 0, 0.6981317f}, {-64, 300, 0, 0, 1.2217305f}, {-64, 300, 0, 0, 0.17453292f}, {-64, 300, 0, 0, 5.2359877f}, {-64, 300, 0, 0, 6.0213857f}, {-64, 300, 0, 0, 0.87266463f}, {-64, 300, 0, 0, 1.5707964f}, {-64, 300, 0, 0, 0.6981317f},
+        {0, 0, 255, 10, 0.006544985f}, {0, 0, 255, 10, 0.010471975f}, {0, 0, 255, 10, 0.05235988f}, {0, 0, 255, 10, 0.01308997f}, {0, 0, 255, 10, 0.008726646f}, {0, 0, 255, 10, 0.03926991f}, {0, 0, 255, 10, 0.010471975f}, {0, 0, 255, 10, 0.010471975f}, {0, 0, 255, 10, 0.034906585f}, {0, 0, 255, 10, 0.006544985f},
+        {0, 0, 255, 0, 6.1959186f}, {0, 0, 255, 0, 5.934119f}, {0, 0, 255, 0, 0.6981317f}, {0, 0, 255, 0, 1.2217305f}, {0, 0, 255, 0, 0.17453292f}, {0, 0, 255, 0, 5.2359877f}, {0, 0, 255, 0, 6.0213857f}, {0, 0, 255, 0, 0.87266463f}, {0, 0, 255, 0, 1.5707964f}, {0, 0, 255, 0, 0.6981317f},
+        {300, -64, 0, 10, 6.1959186f}, {300, -64, 0, 10, 5.934119f}, {300, -64, 0, 10, 0.6981317f}, {300, -64, 0, 10, 1.2217305f}, {300, -64, 0, 10, 0.17453292f}, {300, -64, 0, 10, 5.2359877f}, {300, -64, 0, 10, 6.0213857f}, {300, -64, 0, 10, 0.87266463f}, {300, -64, 0, 10, 1.5707964f}, {300, -64, 0, 10, 0.6981317f},
+    };
+    FclTitleSpinKey keysB[24] = {
+        {-64, 300, 0, 0, 6.0213857f}, {-64, 300, 0, 0, 5.846853f}, {-64, 300, 0, 0, 0.5235988f}, {-64, 300, 0, 0, 0.08726646f}, {-64, 300, 0, 0, 1.2217305f}, {-64, 300, 0, 0, 0.5235988f},
+        {0, 0, 255, 10, 0.008726646f}, {0, 0, 255, 10, 0.01308997f}, {0, 0, 255, 10, 0.03926991f}, {0, 0, 255, 10, 0.0074799825f}, {0, 0, 255, 10, 0.034906585f}, {0, 0, 255, 10, 0.05235988f},
+        {0, 0, 255, 0, 6.1959186f}, {0, 0, 255, 0, 5.934119f}, {0, 0, 255, 0, 0.6981317f}, {0, 0, 255, 0, 1.2217305f}, {0, 0, 255, 0, 0.17453292f}, {0, 0, 255, 0, 5.2359877f},
+        {300, -64, 0, 10, 6.1959186f}, {300, -64, 0, 10, 5.934119f}, {300, -64, 0, 10, 0.6981317f}, {300, -64, 0, 10, 1.2217305f}, {300, -64, 0, 10, 0.17453292f}, {300, -64, 0, 10, 5.2359877f},
+    };
+    s32 i;
+    s32 j;
+    s32 index;
+    FclTitleSpinSet *set;
+    FclTitleSpinKey *from;
+    FclTitleSpinKey *to;
+    FclTitleSpinKey *keys;
+    s32 count;
+    s32 done;
+    s32 scene;
+    s32 group;
+    FclTitleSpinSet sets[2] = {{keysA, 40}, {keysB, 24}};
+
+    if (event != NULL) {
+        switch (event->operation) {
+        case 1:
+            index = 0;
+            break;
+        case 4:
+            index = 1;
+            break;
+        case 5:
+            index = 2;
+            break;
+        case 10:
+            index = 3;
+            break;
+        }
+        work->index = index;
+        set = &sets[index >> 1];
+        keys = set->keys;
+        count = set->size >> 2;
+        scene = index & 1;
+        group = scene * 2;
+        memcpy(work, keys + group * count, count * sizeof(FclTitleSpinKey));
+        work->mode = 0;
+        work->timer = 0;
+    }
+    index = work->index;
+    switch (work->mode) {
+    case 0:
+        set = &sets[index >> 1];
+        keys = set->keys;
+        count = set->size >> 2;
+        work->timer++;
+        done = 0;
+        i = 0;
+        scene = index & 1;
+        group = scene * 2;
+        to = keys + (group + 1) * count;
+        from = keys + group * count;
+        for (; i < count; i++) {
+            FclTitleSpinKey *key = &work->keys[i];
+
+            if (work->timer >= key->duration) {
+                s32 n = work->timer - key->duration;
+
+                if (n <= to[i].duration) {
+                    key->x = from[i].x + (f32)(n * (to[i].x - from[i].x)) / to[i].duration;
+                    key->y = from[i].y + (f32)(n * (to[i].y - from[i].y)) / to[i].duration;
+                    key->alpha = from[i].alpha + (f32)(n * (to[i].alpha - from[i].alpha)) / to[i].duration;
+                } else {
+                    done++;
+                }
+            }
+        }
+        if (done >= count) {
+            work->mode = 1;
+            work->timer = 0;
+            if (scene != 0) {
+                return 2;
+            }
+        }
+        return 0;
+    case 1:
+        set = &sets[index >> 1];
+        keys = set->keys;
+        count = set->size >> 2;
+        j = 0;
+        scene = index & 1;
+        group = scene * 2;
+        to = keys + (group + 1) * count;
+        for (; j < count; j++) {
+            FclTitleSpinKey *key = &work->keys[j];
+
+            key->angle += to[j].angle;
+            if (key->angle < 0.0f) {
+                key->angle += 1.5707964f;
+            }
+        }
+        break;
+    }
+    return 1;
+}
+#pragma opt_loop_invariants reset
+#pragma pop
+
+#pragma opt_propagation off
+/* W442: MATCH at 400/400 via the interleaved FUN_0040e3f0_i2f1i3f3 alias, the
+ * gRadToDegFactor2 extern, and scalar staging of x/y/zero/color/z/one. */
+// FUN_00413010
+u32 FUN_00413010(u32 unused0, FclShopBgObject *object)
+{
+    FclShopBgInfoWork *work = object->work;
+    FclShopBgRect large[10] = {
+        { 620, 140, 95, 40 }, { 595, 250, 85, 50 }, { 510, 255, 50, 47 }, { 570, 340, 70, 43 }, { 490, 320, 100, 49 },
+        { 540, 395, 50, 44 }, { 485, 445, 70, 51 }, { 415, 360, 80, 41 }, { 380, 405, 40, 48 }, { 395, 485, 85, 45 },
+    };
+    FclShopBgRect small[6] = {
+        { 630, 205, 95, 40 }, { 605, 300, 75, 42 }, { 550, 305, 50, 47 }, { 550, 375, 100, 49 }, { 480, 420, 50, 47 },
+        { 705, 375, 70, 43 },
+    };
+    FclShopBgRectSet set[2] = { { 0, 10 }, { 0, 6 } };
+    FclShopBgRect *rect;
+    s32 count;
+    s32 i;
+
+    set[0].rect = large;
+    set[1].rect = small;
+    rect = set[work->slot >> 1].rect;
+    count = set[work->slot >> 1].count;
+    for (i = 0; i < count; i++) {
+        FclShopBgSprite *sprite = &work->sprite[i];
+        FclShopBgRect *r = &rect[i];
+        s32 size = r->size;
+        s32 half = size >> 1;
+        s32 x = sprite->x + r->x - size;
+        s32 y = sprite->y + r->y - size;
+        f32 depth = 0.0f;
+        u8 alpha = sprite->alpha;
+        s32 spriteId = r->spriteId;
+        f32 rotation = gRadToDegFactor2 * sprite->scale;
+        FUN_0040e3f0(x, y, depth, alpha, spriteId, 0, half, half, rotation, 1.0f, 1.0f);
+    }
+    return 0;
+}
+
+#pragma opt_propagation reset
+/* measured: 004131A0 nd 124 -> 0; retain the typed pose stride and phase counters. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_004131A0
+u32 FUN_004131a0(u32 unused, FclShopBgObject *object, const FclShopBgMessage *message)
+{
+    FclShopBgKeyWork3 *work = object->work;
+    FclShopBgSprite appear[2][3] = {
+        {
+            {50, 45, 0, 7, 45.0f},
+            {-50, -45, 0, 7, 45.0f},
+            {0, 0, 0, 1, 1.0f},
+        },
+        {
+            {50, 45, 255, 8, 0.0f},
+            {-50, -45, 255, 8, 0.0f},
+            {0, 0, 255, 8, 1.0f},
+        },
+    };
+    FclShopBgSprite disappear[2][3] = {
+        {
+            {0, 0, 255, 0, 1.0f},
+            {0, 0, 255, 0, 1.0f},
+            {0, 0, 255, 0, 1.0f},
+        },
+        {
+            {0, 0, 0, 5, 1.0f},
+            {0, 0, 0, 5, 1.0f},
+            {0, 0, 0, 5, 1.0f},
+        },
+    };
+
+    if (message != NULL) {
+        switch (message->type) {
+        case 1:
+            memcpy(work->sprite, appear[0], sizeof(work->sprite));
+            work->state = 0;
+            work->frame = 0;
+            break;
+        case 2:
+            break;
+        case 4:
+            memcpy(work->sprite, disappear[0], sizeof(work->sprite));
+            work->state = 2;
+            work->frame = 0;
+            break;
+        }
+    }
+    switch (work->state) {
+    case 0: {
+        s32 i;
+        s32 done;
+        work->frame++;
+        done = 0;
+        FCL_SHOP_BG_ADVANCE(work, appear, 3, i, done);
+        if (done >= 3) {
+            work->state = 1;
+            work->frame = 0;
+        }
+        return 0;
+    }
+    case 1:
+        break;
+    case 2: {
+        s32 done;
+        s32 i;
+        work->frame++;
+        done = 0;
+        FCL_SHOP_BG_ADVANCE(work, disappear, 3, i, done);
+        if (done >= 3) {
+            work->state = 1;
+            work->frame = 0;
+            return 2;
+        }
+        return 0;
+    }
+    }
+    return 1;
+}
+#pragma pop
+#pragma opt_loop_invariants reset
+
+// W415 census: 8 calls exactly match retail; cosf/sinf aliases resolve to 0x0052e6d8/0x0052e878, so no source defect was found.
+/* measured: 00413680 nd 29 -> 0; retain the shared pair of sprite IDs and draw-argument staging. */
+#pragma push
+#pragma opt_propagation off
+// FUN_00413680
+u32 FUN_00413680(u32 unused, FclShopBgObject *object)
+{
+    FclShopBgSprite *work = object->work;
+    s16 ids[6] = {244, 246, 245, 241, 243, 242};
+    s32 i;
+
+    for (i = 0; i < 3; i++) {
+        FclShopBgSprite *sprite = &work[i];
+        const s16 *id;
+        if (i < 2) {
+            f32 angle = 0.017453292f * sprite->scale;
+            s16 centerX = sprite->x;
+            s32 x = (s32)((f32)centerX - ((f32)centerX * cosf(angle) + (f32)sprite->y * sinf(angle)));
+            s32 y;
+            f32 depth;
+            u8 alpha;
+            s32 spriteId;
+
+            y = (s32)((f32)sprite->y - ((f32)-sprite->x * sinf(angle) + (f32)sprite->y * cosf(angle)));
+            id = &ids[i];
+            depth = 0.0f;
+            alpha = sprite->alpha;
+            spriteId = *id;
+            FUN_0040e3c0(x, y, depth, alpha, spriteId, 0);
+            depth = 0.0f;
+            alpha = sprite->alpha;
+            spriteId = id[3];
+            FUN_0040e3c0(x, y, depth, alpha, spriteId, 0);
+        } else {
+            f32 scale = sprite->scale;
+            s32 x;
+            s32 y;
+            f32 depth;
+            u8 alpha;
+            s32 spriteId;
+
+            id = &ids[i];
+            x = sprite->x;
+            y = sprite->y;
+            depth = 0.0f;
+            alpha = sprite->alpha;
+            spriteId = *id;
+            FUN_0040e3f0(x, y, depth, alpha, spriteId, 0, 0, 0, depth, scale, scale);
+            scale = sprite->scale;
+            x = sprite->x;
+            y = sprite->y;
+            depth = 0.0f;
+            alpha = sprite->alpha;
+            spriteId = id[3];
+            FUN_0040e3f0(x, y, depth, alpha, spriteId, 0, 0, 0, depth, scale, scale);
+        }
+    }
+    return 0;
+}
+#pragma pop
+#pragma opt_propagation reset
+
+// W418 negative: declaring fGpffffad18 extern instead of defining it left nd356/obj532 unchanged (window 560); neutral and rejected.
+// FUN_004138E0
+u32 FUN_004138e0(u32 unused, FclShopBgObject *object, const FclShopBgMessage *message)
+{
+    FclShopBgSpinWork *work = object->work;
+    FclShopBgSpinPose poses[1] = { { -0.7853982f, 0.0f } };
+
+    if (message != NULL && message->type != 2) {
+        switch (message->type) {
+        case 5:
+            work->pose = 0;
+            work->angle = poses[0].start;
+            work->alpha = 0;
+            work->phase = 0;
+            work->frame = 0;
+            break;
+        case 10:
+            work->pose = 0;
+            work->angle = poses[0].end;
+            work->alpha = 255;
+            work->phase = 2;
+            work->frame = 0;
+            break;
+        }
+    }
+    switch (work->phase) {
+    case 0: {
+        s16 frame = ++work->frame;
+        s16 variant = work->pose;
+        const FclShopBgSpinPose *pose = &poses[variant];
+        f32 end = poses[variant].end;
+        work->angle = pose->start + ((f32)frame * (end - pose->start)) / 8.0f;
+        work->alpha = (s16)(s32)((f32)(frame * 255) / 8.0f);
+        if (frame >= 8) {
+            work->phase = 1;
+            work->frame = 0;
+        }
+        return 0;
+    }
+    case 1:
+        break;
+    case 2: {
+        s16 frame = ++work->frame;
+        s16 variant = work->pose;
+        const FclShopBgSpinPose *pose = &poses[variant];
+        f32 end = poses[variant].end;
+        work->angle = pose->start + ((f32)frame * (end - pose->start)) / 6.0f;
+        work->alpha = (s16)(s32)(255.0f + (f32)(frame * -255) / 6.0f);
+        if (frame >= 6) {
+            work->phase = 1;
+            work->frame = 0;
+            return 2;
+        }
+        return 0;
+    }
+    }
+    return 1;
+}
+
+#pragma push
+#pragma opt_propagation off
+// FUN_00413B10
+u32 FUN_00413b10(u32 unused0, FclShopBgObject *object)
+{
+    FclShopBgSpinWork *work = object->work;
+    f32 depth = 0.0f;
+    u8 alpha = work->alpha;
+    f32 rotation = gRadToDegFactor2 * work->angle;
+    f32 scale = 1.0f;
+
+    FUN_0040e3f0(0, 0, depth, alpha, 0x68, 0, 0x74, 0x7d, rotation, scale, scale);
+    return 0;
+}
+#pragma pop
+
+
+
+
+// W419 negative: DAT_006b1190 array/absolute alias changed FUN_00413b70 nd986/object1404 to nd990/object1408 (window1424; rate .702279 -> .703125); regressed and reverted.
+typedef struct FclShopBgDrawRow {
+    s16 x;
+    s16 y;
+    s16 alpha;
+    s16 frames;
+    f32 scale;
+} FclShopBgDrawRow;
+
+typedef struct FclShopBgLayerWork {
+    FclShopBgDrawRow parts[6];
+    u8 unk_48[0x30];
+    FclShopItem item;   /* 0x78. Selected item shown by the nameplate */
+    s16 phase;
+    s16 frame;
+    s32 mode;
+} FclShopBgLayerWork;
+
+typedef struct FclShopBgFrameSet {
+    FclShopBgDrawRow *frames;
+    u32 frameCount;
+} FclShopBgFrameSet;
+
+static inline void fclShopBgSeedPose(FclShopBgDrawRow *live, FclShopBgFrameSet *layouts, s32 mode)
+{
+    FclShopBgFrameSet *layout = &layouts[mode >> 1];
+    FclShopBgDrawRow *frames = layout->frames;
+    s32 parts = layout->frameCount / 4;
+    s32 pose = (mode & 1) * 2;
+
+    frames += pose * parts;
+    memcpy(live, frames, parts * sizeof(FclShopBgDrawRow));
+}
+
+// FUN_00413B70
+u32 FUN_00413b70(FclShopTitleWork *title, FclShopTitleRow *row, const FclShopTitleEvent *event)
+{
+    FclShopBgLayerWork *work = row->extra;
+    FclShopBgDrawRow layoutA[12] = {
+        {60, 0, 0, 0, 1.0f}, {60, 0, 0, 2, 1.0f}, {100, 0, 0, 0, 1.0f},
+        {0, 0, 255, 4, 1.0f}, {0, 0, 255, 5, 1.0f}, {0, 0, 255, 5, 1.0f},
+        {0, 0, 255, 0, 1.0f}, {0, 0, 255, 0, 1.0f}, {0, 0, 255, 0, 1.0f},
+        {-50, 0, 0, 5, 1.0f}, {-100, 0, 0, 5, 1.0f}, {-100, 0, 0, 5, 1.0f},
+    };
+    FclShopBgDrawRow layoutB[24] = {
+        {0, 0, 0, 0, 1.0f}, {50, 0, 0, 0, 1.0f}, {60, 0, 0, 1, 1.0f}, {40, 0, 0, 4, 1.0f}, {80, 0, 0, 5, 1.0f}, {100, 0, 0, 2, 1.0f},
+        {0, 0, 255, 5, 1.0f}, {0, 0, 255, 5, 1.0f}, {0, 0, 255, 4, 1.0f}, {0, 0, 255, 5, 1.0f}, {0, 0, 255, 5, 1.0f}, {0, 0, 255, 5, 1.0f},
+        {0, 0, 255, 0, 1.0f}, {0, 0, 255, 0, 1.0f}, {0, 0, 255, 0, 1.0f}, {0, 0, 255, 0, 1.0f}, {0, 0, 255, 0, 1.0f}, {0, 0, 255, 0, 1.0f},
+        {-100, 0, 0, 5, 1.0f}, {-100, 0, 0, 5, 1.0f}, {-100, 0, 0, 5, 1.0f}, {-100, 0, 0, 5, 1.0f}, {-100, 0, 0, 5, 1.0f}, {-100, 0, 0, 5, 1.0f},
+    };
+    FclShopBgDrawRow layoutC[4] = {
+        {100, 0, 0, 0, 1.0f},
+        {0, 0, 255, 5, 1.0f},
+        {0, 0, 255, 0, 1.0f},
+        {-100, 0, 0, 5, 1.0f},
+    };
+    FclShopBgDrawRow layoutD[4] = {
+        {60, 0, 0, 0, 1.0f},
+        {0, 0, 255, 4, 1.0f},
+        {0, 0, 255, 0, 1.0f},
+        {-50, 0, 0, 5, 1.0f},
+    };
+    FclShopBgDrawRow layoutE[8] = {
+        {60, 0, 0, 0, 1.0f}, {100, 0, 0, 1, 1.0f},
+        {0, 0, 255, 4, 1.0f}, {0, 0, 255, 5, 1.0f},
+        {0, 0, 255, 0, 1.0f}, {0, 0, 255, 0, 1.0f},
+        {-50, 0, 0, 5, 1.0f}, {-100, 0, 0, 5, 1.0f},
+    };
+    FclShopBgDrawRow layoutF[8] = {
+        {60, 0, 0, 0, 1.0f}, {100, 0, 0, 1, 1.0f},
+        {0, 0, 255, 4, 1.0f}, {0, 0, 255, 5, 1.0f},
+        {0, 0, 255, 0, 1.0f}, {0, 0, 255, 0, 1.0f},
+        {-50, 0, 0, 5, 1.0f}, {-100, 0, 0, 5, 1.0f},
+    };
+    FclShopBgFrameSet layouts[6] = {{NULL, 12}, {NULL, 24}, {NULL, 4}, {NULL, 4}, {NULL, 8}, {NULL, 8}};
+    s32 mode;
+
+    layouts[0].frames = layoutA;
+    layouts[1].frames = layoutB;
+    layouts[2].frames = layoutC;
+    layouts[3].frames = layoutD;
+    layouts[4].frames = layoutE;
+    layouts[5].frames = layoutF;
+    if (event != NULL) {
+        s32 mode = event->operation - 23;
+        work->mode = mode;
+        if (event->operation == 25 || event->operation == 26) {
+            FclShopMain *main = FUN_003c5460(FUN_003e0940());
+            FclShopSeqWork *itemWindow = FUN_003c5470(main->nodes[6]);
+            FclShopListNode *entry = ((FclShopListMeta *)itemWindow->seq->list.cursor->obj)->data;
+            memcpy(&work->item, &entry->item, sizeof(work->item));
+        }
+        switch (event->operation) {
+        case 23:
+        case 25:
+        case 27:
+        case 29:
+        case 31:
+        case 33:
+        {
+            fclShopBgSeedPose(work->parts, layouts, mode);
+            work->phase = 0;
+            work->frame = 0;
+            break;
+        }
+        case 24:
+        case 26:
+        case 28:
+        case 30:
+        case 32:
+        case 34:
+        {
+            fclShopBgSeedPose(work->parts, layouts, mode);
+            work->phase = 0;
+            work->frame = 0;
+            break;
+        }
+        }
+    }
+    mode = work->mode;
+    switch (work->phase) {
+    case 0: {
+        FclShopBgFrameSet *layout = &layouts[mode >> 1];
+        FclShopBgDrawRow *frames = layout->frames;
+        s32 parts = layout->frameCount / 4;
+        s32 i;
+        s32 completed;
+        s32 fadeOut;
+        s32 startPose;
+        s32 endPose;
+        FclShopBgDrawRow *start;
+        FclShopBgDrawRow *end;
+
+        work->frame++;
+        completed = 0;
+        i = 0;
+        fadeOut = mode & 1;
+        startPose = fadeOut * 2;
+        endPose = startPose + 1;
+        end = &frames[endPose * parts];
+        start = &frames[startPose * parts];
+        for (; i < parts; i++) {
+            FclShopBgDrawRow *live = &work->parts[i];
+            if (work->frame >= live->frames) {
+                s32 elapsed = work->frame - live->frames;
+                FclShopBgDrawRow *finish = &end[i];
+                s16 *duration = &finish->frames;
+                if (elapsed <= finish->frames) {
+                    FclShopBgDrawRow *initial = &start[i];
+                    live->x = (s16)(s32)((f32)initial->x + (f32)(elapsed * (finish->x - initial->x)) / (f32)finish->frames);
+                    live->y = (s16)(s32)((f32)initial->y + (f32)(elapsed * (finish->y - initial->y)) / (f32)*duration);
+                    live->alpha = (s16)(s32)((f32)initial->alpha + (f32)(elapsed * (finish->alpha - initial->alpha)) / (f32)*duration);
+                    live->scale = initial->scale + ((f32)elapsed * (finish->scale - initial->scale)) / (f32)*duration;
+                } else {
+                    completed++;
+                }
+            }
+        }
+        if (completed >= parts) {
+            work->phase = 1;
+            work->frame = 0;
+            if (fadeOut) {
+                return 2;
+            }
+        }
+        return 0;
+    }
+    case 1:
+        break;
+    }
+    return 1;
+}
+
+
+#pragma push
+// FUN_00414100
+void FUN_00414100(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x23, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x24, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x25, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x27, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x29, 0);
+}
+
+// FUN_004141E0
+void FUN_004141e0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x, y, depth, alpha, 0x81, 0);
+    FUN_0040e3c0(x, y, depth, alpha, 0x82, 0);
+}
+
+
+// FUN_00414280
+void FUN_00414280(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x + 0xf9, y + 0x12a, depth, alpha, 0x2f, 0);
+    FUN_0040e3c0(x + 0xf9, y + 0x12a, depth, alpha, 0x30, 0);
+}
+
+// FUN_00414320
+void FUN_00414320(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    f32 dimmed;
+
+    FUN_0040e3c0(x + 0x20, y + 0x65, depth, alpha, 0x92, 0);
+    FUN_0040e3c0(x + 0x20, y + 0x65, depth, alpha, 0x8d, 0);
+    dimmed = 0.2f * (f32)alpha;
+    FUN_0040e3c0(x + 0x20, y + 0x65, depth, dimmed, 0x8e, 0);
+    FUN_0040e3c0(x + 0x20, y + 0x65, depth, dimmed, 0x8f, 0);
+    FUN_0040e3c0(x + 0x20, y + 0x65, depth, alpha, 0x90, 0);
+    FUN_0040e3c0(x + 0x20, y + 0x65, depth, alpha, 0x91, 0);
+}
+
+// FUN_00414500
+void FUN_00414500(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x + 0x178, y + 0x5c, depth, alpha, 0x99, 0);
+    FUN_0040e3c0(x + 0x178, y + 0x5c, depth, alpha, 0x9a, 0);
+    FUN_0040e3c0(x + 0x178, y + 0x5c, depth, alpha, 0x9b, 0);
+    FUN_0040e3c0(x + 0x178, y + 0x5c, depth, alpha, 0x9c, 0);
+}
+
+// FUN_004145F0
+void FUN_004145f0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x - 0xc, y - 0xe, depth, alpha, 0x93, 0);
+    FUN_0040e3c0(x - 0xc, y - 0xe, depth, alpha, 0x94, 0);
+    FUN_0040e3c0(x - 0xc, y - 0xe, depth, alpha, 0x95, 0);
+}
+
+// FUN_004146B0
+void FUN_004146b0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x + 0xf8, y - 1, depth, alpha, 0x96, 0);
+    FUN_0040e3c0(x + 0xf8, y - 1, depth, alpha, 0x97, 0);
+    FUN_0040e3c0(x + 0xf8, y - 1, depth, alpha, 0x98, 0);
+}
+
+// FUN_00414770
+void FUN_00414770(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FclShopBgLayerWork *work = row->extra;
+    const char *name;
+
+    FUN_0040e3c0(x + 0x139, y + 0x27, depth, alpha, 0x8a, 0);
+    FUN_0040e3c0(x + 0x139, y + 0x27, depth, alpha, 0x8b, 0);
+    FUN_0040e3c0(x + 0x139, y + 0x27, depth, alpha, 0x8c, 0);
+    FUN_0040e3c0(x + 0x16a, y + 0x2a, 0.0f, alpha, 0, (u8)work->item.attrs * 2 + 1);
+    name = func_00171110(work->item.id, 2);
+    FUN_003b2cb0(x + 0x18a, y + 0x2c, 0.0f, alpha | 0xffffff00, 6, 1, name, 0, 0);
+}
+
+// FUN_004148B0
+void FUN_004148b0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x + 0xf9, y + 0x11d, depth, alpha, 0x2d, 0);
+    FUN_0040e3c0(x + 0xf9, y + 0x11d, depth, alpha, 0x2e, 0);
+}
+
+// FUN_00414950
+void FUN_00414950(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x + 0xf9, y + 0x12f, depth, alpha, 0x2b, 0);
+    FUN_0040e3c0(x + 0xf9, y + 0x12f, depth, alpha, 0x2c, 0);
+}
+
+#pragma push
+// FUN_004149F0
+void FUN_004149f0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x23, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x24, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x26, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x28, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x29, 0);
+}
+#pragma pop
+
+// FUN_00414AD0
+void FUN_00414ad0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x23, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x24, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x25, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x27, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x29, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0xd7, 0);
+}
+
+// FUN_00414BD0
+void FUN_00414bd0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x + 0x122, y + 0xde, depth, alpha, 0x2b, 0);
+    FUN_0040e3c0(x + 0x122, y + 0xde, depth, alpha, 0x2c, 0);
+}
+
+// FUN_00414C70
+void FUN_00414c70(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x23, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x24, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x25, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x27, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0x2a, 0);
+    FUN_0040e3c0(x - 6, y - 10, 0.0f, alpha, 0xd7, 0);
+}
+#pragma pop
+
+// FUN_00414D70
+void FUN_00414d70(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x + 0x122, y + 0xde, depth, alpha, 0x2b, 0);
+    FUN_0040e3c0(x + 0x122, y + 0xde, depth, alpha, 0x2c, 0);
+}
+
+typedef void (*FclShopBgDrawCallback)(FclShopTitleWork* title, FclShopTitleRow* row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY);
+
+typedef struct FclShopBgDrawCallbacks {
+    FclShopBgDrawCallback* function;
+    s32 count;
+} FclShopBgDrawCallbacks;
+
+typedef struct FclShopBgSingleDraw {
+    FclShopBgDrawCallback draw;
+} FclShopBgSingleDraw;
+
+// FUN_00414E10
+u32 FUN_00414e10(FclShopTitleWork *title, FclShopTitleRow *row)
+{
+    FclShopBgLayerWork *work = row->extra;
+    static FclShopBgSingleDraw defaultDrawC = {FUN_00414950};
+    static FclShopBgSingleDraw defaultDrawD = {FUN_004149f0};
+    FclShopBgSingleDraw layoutC;
+    FclShopBgSingleDraw layoutD;
+    FclShopBgDrawCallback layoutA[3] = {FUN_00414100, FUN_004141e0, FUN_00414280};
+    FclShopBgDrawCallback layoutB[6] = {FUN_00414320, FUN_00414500, FUN_004145f0,
+                                   FUN_004146b0, FUN_00414770, FUN_004148b0};
+    FclShopBgDrawCallback *draw;
+    s32 count;
+    s32 i;
+
+    layoutC = defaultDrawC;
+    layoutD = defaultDrawD;
+    {
+        FclShopBgDrawCallback layoutE[2] = {FUN_00414ad0, FUN_00414bd0};
+        FclShopBgDrawCallback layoutF[2] = {FUN_00414c70, FUN_00414d70};
+        FclShopBgDrawCallbacks layouts[6] = {{NULL, 3}, {NULL, 6}, {NULL, 1}, {NULL, 1}, {NULL, 2}, {NULL, 2}};
+
+        layouts[0].function = layoutA;
+        layouts[1].function = layoutB;
+        layouts[2].function = &layoutC.draw;
+        layouts[3].function = &layoutD.draw;
+        layouts[4].function = layoutE;
+        layouts[5].function = layoutF;
+        draw = layouts[work->mode >> 1].function;
+        count = layouts[work->mode >> 1].count;
+        for (i = 0; i < count; i++) {
+            FclShopBgDrawRow *entry = &work->parts[i];
+            f32 scale = entry->scale;
+            draw[i](title, row, entry->x, entry->y, 0, entry->alpha, 0, 0, 0.0f, scale, scale);
+        }
+        return 0;
+    }
+}
+
+typedef struct FclShopBgModeDrawWork {
+    FclShopBgDrawRow parts[3];
+    u8 unk_24[0x70];
+    s16 phase;
+    s16 frame;
+    s32 mode;
+} FclShopBgModeDrawWork;
+
+// FUN_00414FE0
+u32 FUN_00414fe0(FclShopTitleWork *title, FclShopTitleRow *row, const FclShopTitleEvent *event)
+{
+    FclShopBgModeDrawWork *work = row->extra;
+    FclShopBgDrawRow layoutA[4] = {
+        {-100, 0, 0, 0, 1.0f},
+        {0, 0, 255, 5, 1.0f},
+        {0, 0, 255, 0, 1.0f},
+        {-100, 0, 0, 5, 1.0f},
+    };
+    FclShopBgDrawRow layoutB[8] = {
+        {-48, 0, 0, 0, 1.0f}, {-80, 0, 0, 1, 1.0f},
+        {0, 0, 255, 5, 1.0f}, {0, 0, 255, 4, 1.0f},
+        {0, 0, 255, 0, 1.0f}, {0, 0, 255, 0, 1.0f},
+        {0, 0, 0, 5, 1.0f}, {0, 0, 0, 5, 1.0f},
+    };
+    FclShopBgDrawRow layoutC[12] = {
+        {-48, 0, 0, 0, 1.0f}, {-80, 0, 0, 1, 1.0f}, {60, 0, 0, 2, 1.0f},
+        {0, 0, 255, 5, 1.0f}, {0, 0, 255, 4, 1.0f}, {0, 0, 255, 4, 1.0f},
+        {0, 0, 255, 0, 1.0f}, {0, 0, 255, 0, 1.0f}, {0, 0, 255, 0, 1.0f},
+        {0, 0, 0, 5, 1.0f}, {0, 0, 0, 5, 1.0f}, {0, 0, 0, 5, 1.0f},
+    };
+    FclShopBgDrawRow layoutD[4] = {
+        {100, 0, 0, 0, 1.0f},
+        {0, 0, 255, 5, 1.0f},
+        {0, 0, 255, 0, 1.0f},
+        {0, 0, 0, 5, 1.0f},
+    };
+    FclShopBgDrawRow layoutE[8] = {
+        {-48, 0, 0, 0, 1.0f}, {-80, 0, 0, 1, 1.0f},
+        {0, 0, 255, 5, 1.0f}, {0, 0, 255, 4, 1.0f},
+        {0, 0, 255, 0, 1.0f}, {0, 0, 255, 0, 1.0f},
+        {0, 0, 0, 5, 1.0f}, {0, 0, 0, 5, 1.0f},
+    };
+    FclShopBgFrameSet layouts[5] = {{NULL, 4}, {NULL, 8}, {NULL, 12}, {NULL, 4}, {NULL, 8}};
+    s32 mode;
+
+    layouts[0].frames = layoutA;
+    layouts[1].frames = layoutB;
+    layouts[2].frames = layoutC;
+    layouts[3].frames = layoutD;
+    layouts[4].frames = layoutE;
+    if (event != NULL) {
+        work->phase = 0;
+        work->frame = 0;
+        switch (event->operation) {
+        case 5:
+            work->mode = 0;
+            break;
+        case 10:
+            work->mode = 1;
+            break;
+        case 6:
+            work->mode = 2;
+            break;
+        case 11:
+            work->mode = 3;
+            break;
+        case 7:
+            work->mode = 4;
+            break;
+        case 12:
+            work->mode = 5;
+            break;
+        case 8:
+            work->mode = 6;
+            break;
+        case 13:
+            work->mode = 7;
+            break;
+        case 9:
+            work->mode = 8;
+            break;
+        case 14:
+            work->mode = 9;
+            break;
+        }
+        fclShopBgSeedPose(work->parts, layouts, work->mode);
+    }
+    mode = work->mode;
+    switch (work->phase) {
+    case 0: {
+        FclShopBgFrameSet *layout = &layouts[mode >> 1];
+        FclShopBgDrawRow *frames = layout->frames;
+        s32 parts = layout->frameCount / 4;
+        s32 i;
+        s32 completed;
+        s32 fadeOut;
+        s32 startPose;
+        s32 endPose;
+        FclShopBgDrawRow *start;
+        FclShopBgDrawRow *end;
+
+        work->frame++;
+        completed = 0;
+        i = 0;
+        fadeOut = mode & 1;
+        startPose = fadeOut * 2;
+        endPose = startPose + 1;
+        end = &frames[endPose * parts];
+        start = &frames[startPose * parts];
+        for (; i < parts; i++) {
+            FclShopBgDrawRow *live = &work->parts[i];
+            if (work->frame >= live->frames) {
+                s32 elapsed = work->frame - live->frames;
+                FclShopBgDrawRow *finish = &end[i];
+                const s16 *duration = &finish->frames;
+                if (elapsed <= finish->frames) {
+                    FclShopBgDrawRow *initial = &start[i];
+                    live->x = (s16)(s32)((f32)initial->x + (f32)(elapsed * (finish->x - initial->x)) / (f32)finish->frames);
+                    live->y = (s16)(s32)((f32)initial->y + (f32)(elapsed * (finish->y - initial->y)) / (f32)*duration);
+                    live->alpha = (s16)(s32)((f32)initial->alpha + (f32)(elapsed * (finish->alpha - initial->alpha)) / (f32)*duration);
+                    live->scale = initial->scale + ((f32)elapsed * (finish->scale - initial->scale)) / (f32)*duration;
+                } else {
+                    completed++;
+                }
+            }
+        }
+        if (completed >= parts) {
+            work->phase = 1;
+            work->frame = 0;
+            if (fadeOut) {
+                return 2;
+            }
+        }
+        return 0;
+    }
+    case 1:
+        break;
+    }
+    return 1;
+}
+
+// FUN_004154E0
+void FUN_004154e0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 fade, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    float alpha;
+
+    alpha = (float)fade * 0.5f;
+    FUN_0040e3f0(x, y, (float)depth, (u8)alpha, 0x5a, 0, 0, 0, 0.0f, 2.5f, 2.5f);
+    FUN_0040e3f0(x, y + 0xd8, (float)depth, (u8)alpha, 0x5b, 0, 0, 0, 0.0f, 2.5f, 2.5f);
+}
+// FUN_00415650
+void FUN_00415650(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 fade, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    float alpha;
+
+    alpha = (float)fade * 0.5f;
+    FUN_0040e3f0(x, y, (float)depth, (u8)alpha, 0x5c, 0, 0, 0, 0.0f, 2.5f, 2.5f);
+    FUN_0040e3f0(x, y + 0x196, (float)depth, (u8)alpha, 0x5d, 0, 0, 0, 0.0f, 2.5f, 2.5f);
+}
+
+
+// FUN_004157C0
+void FUN_004157c0(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x + 0x2c, y + 100, depth, alpha, 0x5e, 0);
+    FUN_0040e3c0(x - 0x14, y + 0x32, depth, alpha, 0x5f, 0);
+    FUN_0040e3c0(x - 0x1a, y + 0xb8, depth, alpha, 0x60, 0);
+}
+
+// FUN_00415880
+void FUN_00415880(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 fade, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    float alpha;
+
+    alpha = (float)fade * 0.5f;
+    FUN_0040e3f0(x, y, (float)depth, (u8)alpha, 0x61, 0, 0, 0, 0.0f, 2.5f, 2.5f);
+    FUN_0040e3f0(x, y + 0x132, (float)depth, (u8)alpha, 0x62, 0, 0, 0, 0.0f, 2.5f, 2.5f);
+    FUN_0040e3f0(x, y + 0x197, (float)depth, (u8)alpha, 99, 0, 0, 0, 0.0f, 2.5f, 2.5f);
+}
+
+// FUN_00415A70
+void FUN_00415a70(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x + 0x5b, y + 0x31, depth, alpha, 0x65, 0);
+    FUN_0040e3c0(x - 0x14, y + 0x2f, depth, alpha, 0x66, 0);
+    FUN_0040e3c0(x - 0x26, y + 0x95, depth, alpha, 0x67, 0);
+}
+
+// FUN_00415B30
+void FUN_00415b30(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x + 0x191, y + 0x96, depth, alpha, 100, 0);
+}
+
+// FUN_00415B70
+void FUN_00415b70(FclShopTitleWork *title, FclShopTitleRow *row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FUN_0040e3c0(x + 0x160, y + 0x5c, depth, alpha, 0x69, 0);
+    FUN_0040e3c0(x + 0x160, y + 0x5c, depth, alpha, 0x6a, 0);
+    FUN_0040e3c0(x + 0x160, y + 0x5c, depth, alpha, 0x6b, 0);
+}
+
+// FUN_00415C30
+u32 FUN_00415c30(FclShopTitleWork *title, FclShopTitleRow *row)
+{
+    FclShopBgModeDrawWork *work = row->extra;
+    FclShopBgDrawCallback layoutA[1] = {FUN_004154e0};
+    FclShopBgDrawCallback layoutB[2] = {FUN_00415650, FUN_004157c0};
+    FclShopBgDrawCallback layoutC[3] = {FUN_00415880, FUN_00415a70, FUN_00415b30};
+    FclShopBgDrawCallback layoutD[1] = {FUN_00415b70};
+    FclShopBgDrawCallback layoutE[2] = {FUN_00415880, FUN_00415a70};
+    FclShopBgDrawCallbacks layouts[5] = {{NULL, 1}, {NULL, 2}, {NULL, 3}, {NULL, 1}, {NULL, 2}};
+    FclShopBgDrawCallback *draw;
+    s32 count;
+    s32 index;
+
+    layouts[0].function = layoutA;
+    layouts[1].function = layoutB;
+    layouts[2].function = layoutC;
+    layouts[3].function = layoutD;
+    layouts[4].function = layoutE;
+    draw = layouts[work->mode >> 1].function;
+    count = layouts[work->mode >> 1].count;
+    for (index = 0; index < count; index++) {
+        FclShopBgDrawRow *entry = &work->parts[index];
+        f32 scale = entry->scale;
+        draw[index](title, row, entry->x, entry->y, 0, entry->alpha, 0, 0, 0.0f, scale, scale);
+    }
+    return 0;
+}
+
+// W419 negative: DAT_006b1710 array/absolute alias changed FUN_00415dc0 nd524/object1116 to nd724/object1120 (window1152; rate .469534 -> .646429); regressed and reverted.
+typedef struct FclShopLandmarkDate {
+    u16 flags;
+    s8 month;
+    s8 day;
+    u8 unk_04[0x18];
+} FclShopLandmarkDate;
+
+typedef struct FclShopBgComparisonWork {
+    FclShopBgDrawRow parts[6];
+    s16 phase;
+    s16 frame;
+    s32 mode;
+    FclShopItem bought;
+    DatPersonaWork persona;
+    FclShopItem equipped;
+    FclShopLandmarkDate date;
+} FclShopBgComparisonWork;
+
+typedef struct FclShopLandmarkMenuWork {
+    FclShopSeqWork sequence;
+    FclShopLandmarkDate date;
+    FclShopItem equipped;
+} FclShopLandmarkMenuWork;
+
+// FUN_00415DC0
+u32 FUN_00415dc0(FclShopTitleWork *title, FclShopTitleRow *row, const FclShopTitleEvent *event)
+{
+    FclShopBgComparisonWork *work = row->extra;
+    FclShopBgDrawRow poses[24] = {
+        {0, 0, 0, 0, 1.0f},
+        {0, 0, 0, 0, 1.0f},
+        {200, 0, 0, 6, 1.0f},
+        {0, 0, 0, 0, 1.0f},
+        {0, 0, 0, 0, 1.0f},
+        {-150, -80, 0, 10, 1.0f},
+        {0, 0, 255, 5, 1.0f},
+        {0, 0, 255, 5, 1.0f},
+        {0, 0, 255, 8, 1.0f},
+        {0, 0, 255, 5, 1.0f},
+        {0, 0, 255, 8, 1.0f},
+        {0, 0, 255, 6, 1.0f},
+        {0, 0, 255, 0, 1.0f},
+        {0, 0, 255, 0, 1.0f},
+        {0, 0, 255, 0, 1.0f},
+        {0, 0, 255, 0, 1.0f},
+        {0, 0, 255, 0, 1.0f},
+        {0, 0, 255, 0, 1.0f},
+        {0, 0, 0, 5, 1.0f},
+        {0, 0, 0, 5, 1.0f},
+        {0, 0, 0, 5, 1.0f},
+        {0, 0, 0, 5, 1.0f},
+        {0, 0, 0, 5, 1.0f},
+        {0, 0, 0, 5, 1.0f},
+    };
+    FclShopBgFrameSet layouts[1] = {{NULL, 24}};
+    s32 mode;
+    s16 phase;
+
+    layouts[0].frames = poses;
+    if (event != NULL) {
+        if (event->operation == 1) {
+            work->mode = 0;
+        } else if (event->operation == 4) {
+            work->mode = 1;
+        }
+        switch (event->operation) {
+        case 1: {
+            FclShopMain *main;
+            FclShopLandmarkMenuWork *menu;
+            FclShopSkillNode *personaEntry;
+            FclShopListNode *itemEntry;
+
+            work->phase = 0;
+            work->frame = 0;
+            main = FUN_003c5460(FUN_003e0940());
+            menu = FUN_003c5470(main->nodes[6]);
+            memcpy(&work->equipped, &menu->equipped, sizeof(work->equipped));
+            memcpy(&work->date, &menu->date, sizeof(work->date));
+            personaEntry = ((FclShopListMeta *)menu->sequence.extra->list.cursor->obj)->data;
+            memcpy(&work->persona, personaEntry->persona, sizeof(work->persona));
+            itemEntry = ((FclShopListMeta *)menu->sequence.seq->list.cursor->obj)->data;
+            memcpy(&work->bought, &itemEntry->item, sizeof(work->bought));
+            break;
+        }
+        case 4:
+            work->phase = 0;
+            work->frame = 0;
+            break;
+        case 2:
+            break;
+        }
+        {
+            s32 mode = work->mode;
+            FclShopBgFrameSet *layout = &layouts[mode >> 1];
+            FclShopBgDrawRow *frames = layout->frames;
+            s32 parts = layout->frameCount / 4;
+            s32 i = 0;
+            s32 pose = (mode & 1) * 2;
+            s32 offset = pose * parts;
+            for (; i < parts; i++) {
+                memcpy(&work->parts[i], &frames[i + offset], sizeof(FclShopBgDrawRow));
+            }
+        }
+    }
+    mode = work->mode;
+    phase = work->phase;
+    switch (phase) {
+    case 0: {
+        FclShopBgFrameSet *layout = &layouts[mode >> 1];
+        FclShopBgDrawRow *frames = layout->frames;
+        s32 parts = layout->frameCount / 4;
+        s32 completed;
+        s32 i;
+        s32 fadeOut;
+        s32 startPose;
+        s32 endPose;
+        FclShopBgDrawRow *start;
+        FclShopBgDrawRow *end;
+
+        work->frame++;
+        completed = 0;
+        i = 0;
+        fadeOut = mode & 1;
+        startPose = fadeOut * 2;
+        endPose = startPose + 1;
+        end = &frames[endPose * parts];
+        start = &frames[startPose * parts];
+        for (; i < parts; i++) {
+            FclShopBgDrawRow *live = &work->parts[i];
+            if (work->frame >= live->frames) {
+                s32 elapsed = work->frame - live->frames;
+                FclShopBgDrawRow *finish = &end[i];
+                s16 *duration = &finish->frames;
+                if (elapsed <= finish->frames) {
+                    FclShopBgDrawRow *initial = &start[i];
+                    live->x = (s16)(s32)((f32)initial->x + (f32)(elapsed * (finish->x - initial->x)) / (f32)finish->frames);
+                    live->y = (s16)(s32)((f32)initial->y + (f32)(elapsed * (finish->y - initial->y)) / (f32)*duration);
+                    live->alpha = (s16)(s32)((f32)initial->alpha + (f32)(elapsed * (finish->alpha - initial->alpha)) / (f32)*duration);
+                    live->scale = initial->scale + ((f32)elapsed * (finish->scale - initial->scale)) / (f32)*duration;
+                } else {
+                    completed++;
+                }
+            }
+        }
+        if (completed >= parts) {
+            work->phase = 1;
+            work->frame = 0;
+            if (fadeOut) {
+                return 2;
+            }
+        }
+        return 0;
+    }
+    case 1:
+        return 1;
+    case 2:
+        return 2;
+    default:
+        return 1;
+    }
+}
+
+// FUN_00416240
+void FUN_00416240(FclShopTitleWork* title, FclShopTitleRow* row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FclShopBgComparisonWork *work = row->extra;
+    FclShopItem *bought = &work->bought;
+    s32 left = x + 0x38;
+    s32 top = y + 0x2b;
+    const char* name;
+
+    FUN_0040e3c0(left, top, depth, alpha, 0xa4, 0);
+    FUN_0040e3c0(left, top, depth, alpha, 0xa5, 0);
+    FUN_0040e3c0(left + 0xb, top + 0x12, 0.0f, alpha, 0, (u8)bought->attrs * 2);
+    name = func_00171110(bought->id, (s8)bought->kind);
+    FUN_003b2cb0(left + 0x2b, top + 0x14, 0.0f, alpha | 0xffffff00U, 5, 1, name, 0, 0);
+    {
+        s32 borderX = x - 0x15;
+        s32 borderY = y - 0x1a;
+        FUN_0040e3c0(borderX, borderY, depth, alpha, 0xa1, 0);
+        FUN_0040e3c0(borderX, borderY, depth, alpha, 0xa2, 0);
+        FUN_0040e3c0(borderX, borderY, depth, alpha, 0xa3, 0);
+    }
+}
+
+// FUN_004163F0
+void FUN_004163f0(FclShopTitleWork* title, FclShopTitleRow* row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FclShopBgComparisonWork *work = row->extra;
+    DatPersonaWork *persona = &work->persona;
+    s32 left = x + 0x14e;
+    s32 top = y + 0x2b;
+    char text[8];
+
+    FUN_0040e3c0(left, top, depth, alpha, 0xa9, 0);
+    FUN_0040e3c0(left, top, depth, alpha, 0xaa, 0);
+    FUN_0040e3c0(left, top + 1, depth, alpha, 0xab, 0);
+    FUN_0040e3c0(left, top + 1, depth, alpha, 0xac, 0);
+    FUN_0040e3c0(left, top, depth, alpha, 0xad, 0);
+    FUN_0040e3c0(left, top, depth, alpha, 0xae, 0);
+    FUN_0040e3c0(left + 0x58, top + 7, 0.0f, alpha, 3, (gPersonaTable[persona->id].arcana - 1) * 2 + 1);
+
+    sprintf(text, "%d", persona->level);
+    if (persona->level < 10) {
+        FUN_0040eb50(left + 0x47, top + 0x24, 0.0f, alpha, 2, text, 2);
+    } else {
+        FUN_0040eb50(left + 0x42, top + 0x24, 0.0f, alpha, 2, text, 2);
+    }
+    frFontDrawTextEffect(left + 0x60, top + 0x1b, 0.0f, alpha | 0xffffff00U, 5, 1,
+                 gDatPersonaNames[persona->id].text, 0, 0x78);
+    {
+        s32 borderX = x + 0x143;
+        s32 borderY = y + 0xd;
+        FUN_0040e3c0(borderX, borderY, depth, alpha, 0xa6, 0);
+        FUN_0040e3c0(borderX, borderY, depth, alpha, 0xa7, 0);
+        FUN_0040e3c0(borderX, borderY, depth, alpha, 0xa8, 0);
+    }
+}
+
+// FUN_004166D0
+void FUN_004166d0(FclShopTitleWork* title, FclShopTitleRow* row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FclShopBgComparisonWork *work = row->extra;
+    FclShopItem *equipped = &work->equipped;
+    const char *name;
+
+    FUN_0040e3c0(x + 0x7b, y + 100, 0.0f, alpha, 0xaf, 0);
+    FUN_0040e3c0(x + 0x7b, y + 100, 0.0f, alpha, 0xb0, 0);
+    FUN_0040e3c0(x + 0xcb, y + 0x76, 0.0f, alpha, 4, (u8)equipped->attrs * 2 + 1);
+    name = func_00171110(equipped->id, 2);
+    FUN_003b2cb0(x + 0xed, y + 0x79, 0.0f, alpha | 0xffffff00, 6, 1, name, 0, 0);
+}
+
+/* measured: 004167D0 nd 9 -> 0. */
+#pragma push
+#pragma opt_propagation off
+// FUN_004167D0
+void FUN_004167d0(FclShopTitleWork* title, FclShopTitleRow* row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FclShopBgComparisonWork *work = row->extra;
+    FclShopPairRow offsets[2] = {{133, 13}, {203, 13}};
+    FclShopItem* bought;
+    FclShopItem* equipped;
+    char text[8];
+    s32 equippedX;
+    s16 equippedY;
+    s16 equippedXOffset;
+
+    bought = &work->bought;
+    equipped = &work->equipped;
+    FUN_0040e3c0(x + 0x17d, y + 0x97, depth, alpha, 0xb1, 0);
+    FUN_0040e3c0(x + 0x17d, y + 0x97, depth, alpha, 0xb2, 0);
+    FUN_0040e3c0(x + 0x17d, y + 0x97, depth, alpha, 0xb5, 0);
+    FUN_0040e3c0(x + 0x1ed, y + 0x9f, depth, alpha, 5, (u8)equipped->attrs);
+    FUN_0040e3c0(x + 0x17d, y + 0x97, depth, alpha, 0xb3, 0);
+    FUN_0040e3c0(x + 0x17d, y + 0x97, depth, alpha, 0xb4, 0);
+
+    FUN_0040e3c0(x + 0x17d, y + 0xb3, depth, alpha, 0xb5, 0);
+    if ((u8)bought->attrs != 13) {
+        sprintf(text, "%d", bought->stat[0]);
+        FUN_0040eb50(x + 0x17d + offsets[0].first, y + 0xb3 + offsets[0].second, 0.0f, alpha, 1, text, 2);
+    } else {
+        FUN_0040e3c0(x + 0x17d, y + 0xb3, depth, alpha, 0xb7, 0);
+    }
+    FUN_0040e3c0(x + 0x17d, y + 0xb3, depth, alpha, 0xb6, 0);
+    sprintf(text, "%d", equipped->stat[0]);
+    equippedY = offsets[1].second;
+    equippedXOffset = offsets[1].first;
+    equippedX = x + 0x17d + equippedXOffset;
+    FUN_0040eb50(equippedX, y + 0xb3 + equippedY, 0.0f, alpha, 1, text, 2);
+
+    FUN_0040e3c0(x + 0x17d, y + 0xcf, depth, alpha, 0xb5, 0);
+    if ((u8)bought->attrs != 13) {
+        sprintf(text, "%d", bought->stat[1]);
+        FUN_0040eb50(x + 0x17d + offsets[0].first, y + 0xcf + offsets[0].second, 0.0f, alpha, 1, text, 2);
+    } else {
+        FUN_0040e3c0(x + 0x17d, y + 0xcf, depth, alpha, 0xb7, 0);
+    }
+    FUN_0040e3c0(x + 0x17d, y + 0xcf, depth, alpha, 0xb6, 0);
+    sprintf(text, "%d", equipped->stat[1]);
+    FUN_0040eb50(equippedX, y + 0xcf + equippedY, 0.0f, alpha, 1, text, 2);
+}
+#pragma pop
+#pragma opt_propagation reset
+
+// FUN_00416B90
+void FUN_00416b90(FclShopTitleWork* title, FclShopTitleRow* row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FclShopItem *equipped;
+    float fade;
+
+    FclShopBgComparisonWork *work = row->extra;
+
+    equipped = &work->equipped;
+    fade = 0.82f * (float)(int)alpha;
+    FUN_0040e3c0(x + 0x126, y + 0xf5, (float)depth, (u8)fade, 0xf8, 0);
+    FUN_0040e3c0(x + 0x126, y + 0xf5, (float)depth, (u8)fade, 0xf9, 0);
+    FUN_003c7e20(x + 0x148, y + 0xf9, 0.0f, alpha | 0xffffff00, 1, 5, 1,
+                 FCL_SHOP_PACK_WORD(equipped->id, equipped->effect));
+}
+
+// FUN_00416D20
+void FUN_00416d20(FclShopTitleWork* title, FclShopTitleRow* row, s32 x, s32 y, s32 depth, s32 alpha, s32 flags, s32 part, f32 rotation, f32 scaleX, f32 scaleY)
+{
+    FclShopBgComparisonWork *work = row->extra;
+    FclShopLandmarkDate *date = &work->date;
+    s8 month;
+    s8 day;
+    f32 weekdayDepth;
+
+    FUN_0040e3c0(x - 7, y + 0x47, depth, alpha, 0xba, 0);
+    FUN_0040e3c0(x - 7, y + 0x47, depth, alpha, 0xbb, 0);
+    FUN_0040e3c0(x - 7, y + 0x47, depth, alpha, 0xbc, 0);
+    FUN_0040e3c0(x - 7, y + 0x47, depth, alpha, 0xbd, 0);
+    FUN_0040e3c0(x - 7, y + 0x47, depth, alpha, 0xbe, 0);
+    FUN_0040e3c0(x - 7, y + 0x47, depth, alpha, 0xbf, 0);
+    FUN_0040e3c0(x - 7, y + 0x47, depth, alpha, 0xc0, 0);
+
+    month = date->month;
+    if (month < 10) {
+        FUN_0040e3c0(x + 0x1d, y + 0x9c, depth, alpha, 6, month);
+    } else {
+        FUN_0040e3c0(x + 0xc, y + 0x9c, depth, alpha, 6, month / 10);
+        FUN_0040e3c0(x + 0x21, y + 0x9c, depth, alpha, 6, date->month % 10);
+    }
+    day = date->day;
+    if (day < 10) {
+        FUN_0040e3c0(x + 0x5f, y + 0x9f, depth, alpha, 7, day);
+    } else {
+        FUN_0040e3c0(x + 0x50, y + 0x9f, depth, alpha, 7, day / 10);
+        FUN_0040e3c0(x + 0x6a, y + 0x9f, depth, alpha, 7, date->day % 10);
+    }
+    weekdayDepth = depth;
+    FUN_0040e3c0(x + 0x6b, y + 0xb9, weekdayDepth, alpha, 8, (clndGetWeekDay(clndGetDaysSinceStartFromDate(date->month, date->day)) + 6) % 7);
+}
+
+// FUN_00417030
+u32 FUN_00417030(FclShopTitleWork* title, FclShopTitleRow* row)
+{
+    FclShopBgComparisonWork *work = row->extra;
+    FclShopBgDrawCallback callbacks[] = {
+        FUN_00416240, FUN_004163f0, FUN_004166d0, FUN_004167d0, FUN_00416b90, FUN_00416d20,
+    };
+    FclShopBgDrawCallbacks layers[] = {{NULL, 6}};
+    FclShopBgDrawCallback* draw;
+    s32 count;
+    s32 i;
+
+    /* The low mode bit selects the pose; both poses share these draw callbacks. */
+    layers[0].function = callbacks;
+    draw = layers[work->mode >> 1].function;
+    count = layers[work->mode >> 1].count;
+    for (i = 0; i < count; i++) {
+        FclShopBgDrawRow* entry = &work->parts[i];
+        f32 scale = entry->scale;
+        draw[i](title, row, entry->x, entry->y, 0, entry->alpha, 0, 0, 0.0f, scale, scale);
+    }
+    return 0;
+}

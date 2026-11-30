@@ -1,0 +1,378 @@
+#include "Main/Battle/Panel/bp_tex.h"
+#include "Main/Battle/Cmd/bpc_main.h"
+#include "frFont.h"
+#include "Main/Battle/Cmd/bp_res.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "include_asm.h"
+#include "Kosaka/k_assert.h"
+
+#include "Utils.h"
+#include "rw/rwcore.h"
+#include "Main/Battle/Cmd/bpm_main.h"
+#include "itfMesRecords.h"
+u32* sBpc328;
+typedef void (*BpcRenderState)(s32 property, u32 value);
+typedef void (*BpcRenderQuad)(void* quad, s32 count, s32 group, s32 pass, s32 blend);
+extern BpcRenderState gBpcRenderState;
+extern BpcRenderQuad gBpcRenderQuad;
+extern void* func_0021c550(s32 index);
+extern void nmMesWindowCloseCurrent(s32 mode);
+extern void func_003c7990(s32 mode);
+extern void func_003c7c20(s32 mode, u32 value, s32 count);
+extern void func_003c94e0(void* resource);
+extern void func_003c9790(s32 mode);
+extern void* func_0030c0c0(void);
+void* FUN_00248f40(void*);
+void FUN_002491f0(void);
+void FUN_00248fc0(void*);
+static u32* sBpeWork;
+
+static u32* sBpmWork; // sBpc324
+
+
+
+// FUN_002484A0
+void FUN_002484a0(void)
+{
+    K_ASSERT(sBpc324 != NULL, 0x3d);
+    if ((sBpc324->flags & 1u) != 0) {
+        FUN_002491f0();
+    }
+    sBpc324 = NULL;
+}
+
+
+
+
+
+/* BPC panel subtask state at sBpc324 / GP -0x49CC. */
+/* BPC command subtask state at DAT_007CE328 / GP -0x49C8. */
+
+
+static void bpc324RenderState(u32 state, u32 value)
+{
+    gBpcRenderState(state, value);
+}
+
+static void bpc324Draw(void* quad, s32 pass, s32 blend)
+{
+    gBpcRenderQuad(quad, 4, 0, pass, blend);
+}
+
+static u32 bpc324Flags(void)
+{
+    K_ASSERT(sBpc324 != NULL, 0x3d);
+    return sBpc324->flags;
+}
+
+
+// FUN_00248500
+void FUN_00248500(void* destination)
+{
+    K_ASSERT(sBpc324 != NULL, 0x3d);
+    if ((sBpc324->flags & 1u) != 0) {
+        FUN_002491f0();
+    }
+    FUN_00248fc0(FUN_00248f40(destination));
+}
+
+// FUN_00248580
+void func_00248580(s32 handle, s32 recordIndex)
+{
+    K_ASSERT(sBpc324 != NULL, 0x3d);
+    if ((sBpc324->flags & 1u) != 0) {
+        FUN_002491f0();
+    }
+    FUN_00248fc0(FUN_003a52c0(100, 100, 0.0f, -1, 2, 6, handle, recordIndex));
+}
+
+void func_00248620(void);
+#pragma push
+#pragma opt_dead_assignments off
+#pragma opt_lifetimes on
+/* measured: nd 0 with both options (15 without lifetimes, 16 without dead-assignment control).
+ * The staged cap edges and baseline all feed draw calls. BpTexGeometry is the shared
+ * eight-float geometry type; f32 rect[4] instead gives nd 40 at the stack addresses. */
+// FUN_00248620
+void func_00248620(void)
+{
+    u8 color[4];
+    BpTexGeometry rect;
+    BpcPanelWork* work;
+    void* atlas;
+    const BpTexFrameData* leftFrame;
+    const BpTexFrameData* frame;
+    FrFontLineLayout* line;
+    f32 width;
+    f32 halfWidth;
+    f32 labelLeft;
+    f32 labelRight;
+    f32 cornerHalfWidth;
+    f32 cornerLeft;
+    f32 leftEdge;
+    f32 rightEdge;
+    f32 middleLeft;
+    f32 middleWidth;
+    f32 remaining;
+    s32 labelY;
+    s32 timer;
+
+    K_ASSERT(sBpc324 != NULL, 0x3d);
+    work = sBpc324;
+    atlas = func_0021c3f0(1);
+    if (work->flags & 1) {
+        timer = work->state;
+        if (timer < 45) {
+            work->state = timer + 1;
+        } else {
+            FUN_002491f0();
+            work->flags &= ~1u;
+        }
+    }
+    if ((~work->flags & 1u) != 0) {
+        return;
+    }
+    work->flags |= 2;
+
+    width = 0.0f;
+    for (line = work->font; line != NULL; line = line->prev) {
+        width += (f32)frFontNodeWidth(line);
+    }
+    halfWidth = width / 2.0f;
+    labelLeft = (f32)309 - halfWidth;
+    leftEdge = labelLeft - 57.0f;
+
+    leftFrame = func_0021cca0(atlas, 0x43);
+    rect[0] = leftEdge;
+    rect[1] = 100.0f;
+    rect[2] = (f32)leftFrame->width;
+    rect[3] = (f32)leftFrame->height;
+    func_0021d8e0(&work->glyphs[0], rect);
+    color[0] = 255;
+    color[1] = 255;
+    color[2] = 255;
+    color[3] = 255;
+    func_0021d950(&work->glyphs[0], color);
+
+    middleLeft = (f32)leftFrame->width + leftEdge;
+    labelRight = (f32)309 + halfWidth;
+    rightEdge = 57.0f + labelRight;
+    rightEdge -= 16.0f;
+    middleWidth = rightEdge - middleLeft;
+    rect[0] = middleLeft;
+    rect[1] = 100.0f;
+    rect[2] = middleWidth;
+    rect[3] = (f32)leftFrame->height;
+    func_0021d8e0(&work->glyphs[1], rect);
+    color[0] = 255;
+    color[1] = 255;
+    color[2] = 255;
+    color[3] = 255;
+    func_0021d950(&work->glyphs[1], color);
+
+    frame = func_0021cca0(atlas, 0x44);
+    rect[0] = rightEdge;
+    rect[1] = 100.0f;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->glyphs[2], rect);
+    color[0] = 255;
+    color[1] = 255;
+    color[2] = 255;
+    color[3] = 255;
+    func_0021d950(&work->glyphs[2], color);
+
+    frame = func_0021cca0(atlas, 0);
+    middleLeft = labelLeft - 86.0f;
+    rect[0] = middleLeft;
+    rect[1] = 54.0f;
+    rect[2] = (86.0f + labelRight) - middleLeft;
+    rect[3] = (f32)((frame->height * 390) / 100);
+    func_0021d8e0(&work->glyphs[3], rect);
+    color[0] = 255;
+    color[1] = 255;
+    color[2] = 255;
+    color[3] = 255;
+    func_0021d950(&work->glyphs[3], color);
+
+    remaining = 0.0f;
+    for (line = work->font; line != NULL; line = line->prev) {
+        remaining += (f32)frFontNodeWidth(line);
+    }
+    line = work->font;
+    {
+        f32 fontY = 664.0f;
+        labelY = fontY;
+    }
+    while (line != NULL) {
+        s32 x;
+
+        remaining -= (f32)frFontNodeWidth(line);
+        x = 16.0f * (labelLeft + remaining);
+        FUN_003b0d70(line, x, labelY);
+        line = line->prev;
+    }
+    color[0] = 200;
+    color[1] = 230;
+    color[2] = 255;
+    color[3] = 255;
+    thunk_FUN_003b0e54(work->font,
+                     ((u32)color[0] << 24) | ((u32)color[1] << 16) |
+                     ((u32)color[2] << 8) | color[3]);
+
+    frame = func_0021cca0(atlas, 0x42);
+    cornerHalfWidth = width;
+    cornerHalfWidth /= 2.0f;
+    cornerLeft = (f32)309 - cornerHalfWidth;
+    rect[0] = cornerLeft - 28.0f;
+    rect[1] = 91.0f;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->glyphs[4], rect);
+    color[0] = 255;
+    color[1] = 255;
+    color[2] = 255;
+    color[3] = 255;
+    func_0021d950(&work->glyphs[4], color);
+
+    rect[0] = (28.0f + ((f32)309 + cornerHalfWidth)) - 16.0f;
+    rect[1] = 91.0f;
+    rect[2] = (f32)frame->width;
+    rect[3] = (f32)frame->height;
+    func_0021d8e0(&work->glyphs[5], rect);
+    color[0] = 255;
+    color[1] = 255;
+    color[2] = 255;
+    color[3] = 255;
+    func_0021d950(&work->glyphs[5], color);
+}
+#pragma pop
+
+// FUN_00248BB0
+void FUN_00248bb0(void)
+{
+    BpcPanelWork* work;
+    void*texture;
+    RwRaster* frame;
+    s32 flags;
+
+    K_ASSERT(sBpc324 != NULL, 0x3d);
+    work = sBpc324;
+    texture = func_0021c3f0(1);
+    flags = ~work->flags;
+    if ((flags & 1u) == 0) {
+        if ((flags & 2u) != 0) {
+            func_00248620();
+        }
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+        RwRenderStateSet(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, NULL);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, NULL);
+        frame = func_0021cce0(func_0021cca0(texture, 0));
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, frame);
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        RwIm2DRenderTriangle(work->glyphs[3].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->glyphs[3].vertices, 4, 0, 2, 3);
+        frame = func_0021cce0(func_0021cca0(texture, 0x43));
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, frame);
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        RwIm2DRenderTriangle(work->glyphs[0].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->glyphs[0].vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(work->glyphs[1].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->glyphs[1].vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(work->glyphs[2].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->glyphs[2].vertices, 4, 0, 2, 3);
+        FUN_003b1360(work->font, 1, 0);
+        frame = func_0021cce0(func_0021cca0(texture, 0x42));
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, frame);
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        RwIm2DRenderTriangle(work->glyphs[4].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->glyphs[4].vertices, 4, 0, 2, 3);
+        RwIm2DRenderTriangle(work->glyphs[5].vertices, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->glyphs[5].vertices, 4, 0, 2, 3);
+    }
+}
+
+// FUN_00248F40
+void* FUN_00248f40(void* destination)
+{
+    void* resource;
+
+    frFontSetFlagBits(1);
+    frFontClearFlagBits(2);
+    resource = FUN_003b0970(destination, 2, 6, 0, NULL);
+    frFontClearFlagBits(1);
+    frFontSetFlagBits(2);
+    return resource;
+}
+
+// FUN_00248FC0
+void FUN_00248fc0(void* destination)
+{
+    BpcPanelWork* work;
+    void*texture;
+    void*frame;
+    u32 flags;
+
+    K_ASSERT(sBpc324 != NULL, 0x3d);
+    work = sBpc324;
+    texture = func_0021c3f0(1);
+    FUN_003b0d70(destination, 0x640, 0x320);
+    frFontSetTextScale(destination, 0.0f);
+    thunk_FUN_003b0e54(destination, (u32)-1);
+    work->font = destination;
+    frame = func_0021cca0(texture, 0x43);
+    func_0021d3b0(&work->glyphs[0], frame);
+    func_0021e380(&work->glyphs[1], frame, 1);
+    func_0021d3b0(&work->glyphs[2], func_0021cca0(texture, 0x44));
+    func_0021d3b0(&work->glyphs[3], func_0021cca0(texture, 0));
+    frame = func_0021cca0(texture, 0x42);
+    func_0021d3b0(&work->glyphs[4], frame);
+    func_0021d3b0(&work->glyphs[5], frame);
+    work->state = 0;
+    flags = work->flags | 1u;
+    work->flags = flags;
+    work->flags = flags & ~2u;
+}
+
+// FUN_00249130
+u32 func_00249130(void)
+{
+    K_ASSERT(sBpc324 != NULL, 0x3d);
+    return sBpc324->flags & 1u;
+}
+
+// FUN_00249180
+void bpmUpdate(void)
+{
+    u32* work;
+
+    K_ASSERT(sBpmWork != NULL, 0x3d);
+    work = sBpmWork;
+    if (*work & 1)
+    {
+        FUN_002491f0();
+        *work &= ~1;
+    }
+}
+
+// FUN_002491F0
+void FUN_002491f0(void)
+{
+    K_ASSERT(sBpc324 != NULL, 0x3d);
+    FUN_003b0170(sBpc324->font);
+}
+
+
+
+
+
+// FUN_00249240
+void bpe00249240(u32* work)
+{
+    *work = 0;
+    sBpeWork = work;
+}

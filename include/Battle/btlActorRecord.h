@@ -1,0 +1,43 @@
+#ifndef BTLACTORRECORD_H
+#define BTLACTORRECORD_H
+
+#include "Battle/btlUnit.h"
+
+/* Per-actor battle parameter tables, indexed by held-weapon type (player), charId (party member) and enemy id.
+ * Each record carries the model scale, the three animation-category pairs and the table that btlUnitInitFromCharId
+ * hands to the unit. */
+typedef struct BtlUnitAnimPair
+{
+    s16 first;
+    s16 second;
+} BtlUnitAnimPair;
+
+// 0x10a bytes. Party member record, indexed by character id (gp-relative table pointer gBtlPartyActorRecords).
+typedef struct BtlPartyActorRecord
+{
+    BtlActorGeometry geometry; // 0x00
+    BtlActorGeometry geometry9; // 0x0a. Sphere for animation 9
+    u16 scale;                // 0x14
+    s16 unk_16;               // 0x16
+    BtlUnitAnimPair anim[3];  // 0x18
+    BtlUnitAnimInfo table[23]; // 0x24
+} BtlPartyActorRecord;
+typedef char BtlPartyActorRecordSizeCheck[(sizeof(BtlPartyActorRecord) == 0x10a) ? 1 : -1];
+
+// 0xe8 bytes. Enemy record, indexed by character id (gp-relative table pointer gBtlEnemyActorRecordTable).
+typedef struct BtlEnemyActorRecord
+{
+    BtlActorGeometry geometry; // 0x00
+    BtlActorGeometry geometry9; // 0x0a. Sphere for animation 9
+    u16 scale;                // 0x14. Model scale in percent
+    u16 unk_16;               // 0x16
+    s16 modelFlags;           // 0x18. Model setup bits used by the load packet (btlAction tests bit 0 through a signed load)
+    BtlUnitAnimPair anim[4];  // 0x1a. Pairs 0..2 are the animation categories; btlAction reads pair 2 .first (== 1), pair 3 .first (== 1) and pair 2/3 .second (the move speed index of slot 0/1)
+    BtlUnitAnimInfo table[19]; // 0x2a
+} BtlEnemyActorRecord;
+typedef char BtlEnemyActorRecordSizeCheck[(sizeof(BtlEnemyActorRecord) == 0xe8) ? 1 : -1];
+
+extern const BtlEnemyActorRecord* gBtlEnemyActorRecordTable;
+extern BtlPartyActorRecord* gBtlPartyActorRecords;
+
+#endif

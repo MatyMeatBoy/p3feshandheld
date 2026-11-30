@@ -1,0 +1,4 @@
+# Runtime-data parsers the byte_cursor check (tools/plausibility_audit.py) allows: a byte-pointer local built from a raw sum and
+# dereferenced through a pointer cast is a flat byte cursor, unless the offsets come from the data at runtime and no fixed struct exists.
+# One function per line: file | FUN address | reason. The list may only shrink; a line whose function no longer has a cursor fails the gate.
+src/Main/g_data.c | 0016c2f0 | parses a variable-length table blob: each of the 13 tables is preceded by a 0x10-byte section header whose first word is the record count, and the next table starts count * record-size bytes later; every offset depends on counts read from the file at runtime, so there is no fixed struct to subscript

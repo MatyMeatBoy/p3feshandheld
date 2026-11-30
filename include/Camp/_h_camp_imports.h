@@ -1,0 +1,52 @@
+#ifndef _H_CAMP_IMPORTS_H
+#define _H_CAMP_IMPORTS_H
+
+// Engine routines called from the camp screens (h_camp.c). One prototype per
+// routine: every camp translation-unit section shares these declarations.
+#include "Utils.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "Main/Battle/Data/datPersonaGetByPcId.h"
+
+// Frees a maestro/archive resource obtained from the sprite loaders.
+
+// Releases a maestro sprite-set resource.
+
+// Resource table of the target/equipment list screens (two sprite sets).
+extern void* gCampScreenSprites[12];
+
+// (declared in Camp/h_camp.h)
+
+void* h_campUpdatePersonaKaniControlTask(KwlnTask* task);
+
+typedef struct KwlnTask KwlnTask;
+typedef struct CampMainDrawItem CampMainDrawItem;
+struct MaestroBlobNode;
+
+// Persona display-control screen (camp main menu / status persona selector).
+void* h_campPersonaUpdateDispCtlDrawTask(KwlnTask* task);
+KwlnTask* h_campPersonaCreateDispCtlDrawTask(KwlnTask* parent, u32 priority, f32 alpha, u32 personaId, u32 mode);
+void FUN_00133a80(KwlnTask* task);
+u32 FUN_001344b0(CampMainDrawItem* items, struct MaestroBlobNode* const* resources,
+                 const s16* personaIds, s16 selected);
+void FUN_001345b0(CampMainDrawItem* item, struct MaestroBlobNode* const* resources, s32 mode,
+                  const s16* personaIds, s16 selected, s16 personaIndex);
+u32 FUN_00134900(CampMainDrawItem* items, struct MaestroBlobNode* const* resources,
+                 const s16* personaIds, s16 selected, s16 personaIndex);
+
+// Draws a number or string field at a fixed width (same declaration as Event/Fcl/fclShopDraw.h).
+s32 FUN_0040eb50(s32 x, s32 y, f32 depth, u8 color, s32 font, const void* text, s32 width);
+
+// Returns the sprite set of a font/UI resource slot.
+void* FUN_001120a0(s32 font);
+
+// Persona skill-slot lookup.
+s32 FUN_001733b0(DatPersonaWork* persona, s32 skillIdx);
+
+u32 func_001712d0(s16 id);
+
+// Bridge screen task controls (work: CampBridgeScreenWork).
+void FUN_00167ef0(KwlnTask* task);
+void FUN_00167f10(KwlnTask* task);
+u32 FUN_00167f30(KwlnTask* task);
+
+#endif

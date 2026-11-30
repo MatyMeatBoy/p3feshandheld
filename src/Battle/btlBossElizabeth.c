@@ -1,0 +1,3240 @@
+#include "rw/std/math.h"
+#include "Battle/btlFormation.h"
+#include "Battle/btlBoss.h"
+#include "include_asm.h"
+#include "Battle/btlAction.h"
+#include "Battle/btlUnit.h"
+#include "Battle/btlVoice.h"
+#include "Battle/btlCamera.h"
+#include "Kosaka/k_assert.h"
+#include "Battle/battle.h"
+#include "Battle/btlOrder.h"
+#include "Graphics/Model/mdlManager.h"
+#include "h_cdvd.h"
+#include "Script/scrScriptProcess.h"
+#include "Script/scr.h"
+#include "dds3Process.h"
+#include "rw/rwcore.h"
+#include "Battle/btlBossTwinTypes.h"
+#include "Main/Battle/Data/datCalc.h"
+#include "Kernel/Kwln/kwln.h"
+#include "Main/Battle/Panel/bp_root.h"
+#include "Battle/btlBossElizabeth.h"
+#include "Main/Battle/Data/datPersona.h"
+
+
+/* Recovered battle-misc support prelude */
+/* The Elizabeth call at 0x002fd258 passes only the two unit pointers. */
+typedef int (*code)(...);
+u32 func_002fcaa0(BtlAction* action, u32* outSlots);
+u32 func_002fd060(BtlAction* action);
+u32 func_002fd160(BtlAction* action);
+u8 FUN_002fd500(void);
+u8 FUN_002fdfa0(void);
+u32 FUN_002fdfe0(int cameraAddress);
+/* The view this file has of FUN_00301750 (datCalc.c, where it returns s8): retail tests its raw result at 002fbfcc
+ * (jal; bnez v0) and narrows it itself where it wants the sign (dsll32/dsra32 24 at 002fbf94 and in func_002fd160).
+ * With the s8 prototype both tests are sign-extended (measured: two extra instructions at 002fbfcc). */
+s32 FUN_00301750(DatUnit* unit, u32 buffIndex);
+/* Single-precision. Left implicitly declared these promoted their float
+   argument to double, emitting fptodp calls retail does not make. */
+
+/* Absolute vtable aliases preserve the retail address materialization. */
+extern ScrHeader* DAT_007ce4d0;
+/* W442: FUN_002fd2e0 indexes the battle work block through its own extern
+ * declaration of the same object; that separate declaration is what reproduces
+ * retail's relocation there. Measured nd 200 -> 62 at 448/448B. */
+extern void* FUN_004e3630(void);
+
+extern const BtlCameraStateEntry gBtlBossCameraStateEntries[][BTLCAMERA_STATE_MAX];
+
+
+
+const BtlCameraStateEntry gBtlBossCameraStateEntries[3][BTLCAMERA_STATE_MAX] =
+{
+    {
+        {NULL, NULL, 0, 0, NULL},
+        {NULL, NULL, 1, 0, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e8d20, func_002e8d40, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e4a40, NULL, 1, 0, NULL},
+        {func_002e70b0, (void(*)(BtlCamera*))func_002e71c0, 1, 1, NULL},
+        {func_002e7210, (void(*)(BtlCamera*))func_002e7320, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e7330, (void(*)(BtlCamera*))func_002e7680, 1, 1, NULL},
+        {func_002e76a0, func_002e7710, 1, 1, NULL},
+        {func_002e77c0, (void(*)(BtlCamera*))func_002e7810, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {func_002e4f50, (void(*)(BtlCamera*))func_002e5040, 1, 0, NULL},
+        {(void(*)(BtlCamera*))func_002e5060, NULL, 1, 0, NULL},
+        {(void(*)(BtlCamera*))func_002e58a0, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e58a0, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e7880, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e7890, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e82b0, func_002e87b0, 1, 1, NULL},
+        {NULL, NULL, 1, 0, NULL},
+        {NULL, NULL, 1, 0, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {func_002e8820, NULL, 0, 1, NULL},
+        {func_002e8a40, (void(*)(BtlCamera*))func_002e8c80, 0, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e8c90, NULL, 0, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e8c90, NULL, 0, 1, NULL},
+        {NULL, NULL, 1, 0, NULL},
+        {NULL, NULL, 1, 0, NULL},
+        {(void(*)(BtlCamera*))func_002e8d70, NULL, 1, 1, NULL},
+        {NULL, NULL, 0, 1, NULL},
+        {NULL, NULL, 0, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e8e20, NULL, 1, 0, NULL},
+        {(void(*)(BtlCamera*))func_002e8f40, NULL, 1, 0, NULL},
+        {NULL, NULL, 1, 0, NULL},
+    },
+    {
+        {NULL, NULL, 0, 0, NULL},
+        {NULL, NULL, 1, 0, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 0, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e5060, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e7890, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e82b0, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 0, NULL},
+        {NULL, NULL, 1, 0, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {func_002e8820, NULL, 0, 1, NULL},
+        {func_002e8a40, (void(*)(BtlCamera*))func_002e8c80, 0, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e8c90, NULL, 0, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e8c90, NULL, 0, 1, NULL},
+        {NULL, NULL, 1, 0, NULL},
+        {NULL, NULL, 1, 0, NULL},
+        {(void(*)(BtlCamera*))func_002e8d70, NULL, 1, 1, NULL},
+        {NULL, NULL, 0, 1, NULL},
+        {NULL, NULL, 0, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e8e20, NULL, 1, 0, NULL},
+        {(void(*)(BtlCamera*))func_002e8f40, NULL, 1, 0, NULL},
+        {NULL, NULL, 1, 0, NULL},
+    },
+    {
+        {NULL, NULL, 0, 0, NULL},
+        {NULL, NULL, 1, 0, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {func_002e8820, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {func_002e8820, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e9060, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e9060, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e9060, NULL, 1, 0, NULL},
+        {(void(*)(BtlCamera*))func_002e9060, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e9060, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e9060, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {func_002e8820, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e4a30, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e4a30, NULL, 1, 1, NULL},
+        {(void(*)(BtlCamera*))func_002e4a30, NULL, 1, 1, NULL},
+        {func_002e8820, NULL, 1, 1, NULL},
+        {func_002e8820, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 0, NULL},
+        {NULL, NULL, 1, 0, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {NULL, NULL, 1, 1, NULL},
+        {func_002e8820, NULL, 0, 1, NULL},
+        {func_002e8a40, (void(*)(BtlCamera*))func_002e8c80, 0, 1, NULL},
+        {func_002e8820, NULL, 0, 1, NULL},
+        {func_002e8820, NULL, 0, 1, NULL},
+        {NULL, NULL, 1, 0, NULL},
+        {NULL, NULL, 1, 0, NULL},
+        {(void(*)(BtlCamera*))func_002e8d70, NULL, 1, 1, NULL},
+        {NULL, NULL, 0, 1, NULL},
+        {NULL, NULL, 0, 1, NULL},
+        {func_002e8820, NULL, 1, 0, NULL},
+        {func_002e8820, NULL, 1, 0, NULL},
+        {NULL, NULL, 1, 0, NULL},
+    },
+};
+extern u32 func_002f6ab0(BtlAction* action);
+extern void func_002d3fe0(BtlUnit* unit);
+typedef struct BtlBossAnimRecord
+{
+    u16 unk_0;
+    BtlActorGeometry bounds;
+} BtlBossAnimRecord;
+extern BtlActorGeometry gBtlBossGeometryChar10dFlagged;
+extern BtlActorGeometry gBtlBossGeometryChar0f1Alt;
+extern BtlBossAnimRecord* D_007CE4C0;
+
+static inline u16 btlBossGetEncounterId()
+{
+    return gBtl->startInfo.enmUnits->encountId;
+}
+static inline BtlUnit* btlBossGetEnemyHead()
+{
+    return gBtl->unitLists[UNIT_GENUS_EC].head;
+}
+static inline u32 btlBossCreateModePacket(u16 archiveIndex)
+{
+    void* object;
+    void* file;
+    void* work;
+    void* generated;
+    u32 fileSize;
+    BtlUnit* unit;
+
+    object = func_002b8f90(0);
+    file = H_Cdvd_ArchiveGetFile(gBtl->bossPakCdvd, archiveIndex, &fileSize);
+    btlFormationCopyRecord(object, file);
+    work = gBtl->actionList.head;
+    unit = ((BtlAction*)work)->unit;
+    generated = btlFormationCreatePacket(object, unit, unit, 0, 0x200);
+    btlPacketRegister(generated, 2);
+    btlFormationSetPlacement(object);
+    return 1;
+}
+static inline BtlActorGeometry* btlBossGetSpecialAnim1A8(BtlUnit* unit)
+{
+    if (unit->genus != 1)
+    {
+        return NULL;
+    }
+    if (unit->charId != 0x10d)
+    {
+        return NULL;
+    }
+    if (gBtl->bossFlag == 1)
+    {
+        return &gBtlBossGeometryChar10dFlagged;
+    }
+    return NULL;
+}
+static inline BtlActorGeometry* btlBossGetSpecialAnim1B4(BtlUnit* unit)
+{
+    u32 resource;
+
+    if (unit->genus != 1)
+    {
+        return NULL;
+    }
+    if (unit->charId != 0xf1)
+    {
+        return NULL;
+    }
+    resource = btlBossGetEncounterId() == 0x1b4
+        ? gBtl->bossSlots[1].value
+        : 0;
+    if (resource == 1)
+    {
+        return &gBtlBossGeometryChar0f1Alt;
+    }
+    return NULL;
+}
+
+/* Defeat checks for encounters 0x1a4 and 0x1b4: 0 once one of the listed boss units is down (FUN_0030b5a0 == 0).
+ * Encounters 0x1a0 and 0x1a8 call the out-of-line counterparts func_002e97e0 / func_002ef9d0; these two are inlined
+ * into FUN_002fd660, whose early "return 0" jumps to the shared copy-to-result block (docs/matching-levers.md C.5). */
+static inline u32 btlBossCheck1A4(void)
+{
+    BtlUnit* unit;
+
+    for (unit = gBtl->unitLists[1].head; unit != NULL; unit = unit->next)
+    {
+        switch (unit->charId)
+        {
+        case 0x105:
+        case 0x106:
+            if (datCalcIsDead(unit->datUnit, 0) == 0)
+            {
+                return 0;
+            }
+            break;
+        default:
+            break;
+        }
+    }
+    return 1;
+}
+
+static inline u32 btlBossCheck1B4(void)
+{
+    BtlUnit* unit;
+
+    for (unit = gBtl->unitLists[1].head; unit != NULL; unit = unit->next)
+    {
+        switch (unit->charId)
+        {
+        case 0xf1:
+            if (datCalcIsDead(unit->datUnit, 0) == 0)
+            {
+                return 0;
+            }
+            break;
+        default:
+            break;
+        }
+    }
+    return 1;
+}
+
+/* Removing this worsens func_002f88c0 (nd2 -> nd85) - measured W161. */
+// FUN_002F8EB0
+s16 func_002f8eb0(BtlUnit* unit, s16 index)
+{
+    s8 value;
+    u16 result;
+    switch (btlBossGetEncounterId())
+    {
+        case 0x1ae:
+            if (unit->genus != 1)
+            {
+                result = -1;
+            }
+            else if (unit->charId != 0x126)
+            {
+                result = -1;
+            }
+            else
+            {
+                K_ASSERT(index < 0x1d0, 417);
+                value = gDatSkillAttrTable[index].attr;
+                switch (value)
+                {
+                    case 0:
+                        result = 4;
+                        break;
+                    case 1:
+                        result = 5;
+                        break;
+                    case 2:
+                        result = 6;
+                        break;
+                    default:
+                        result = -1;
+                        break;
+                }
+            }
+            return result;
+        default:
+            return -1;
+    }
+}
+
+#pragma opt_loop_invariants reset
+typedef struct BossSkillAnimationRow {
+    u16 commands[4];
+} BossSkillAnimationRow;
+
+extern const BossSkillAnimationRow* gBossCommandAnimRows; /* 007CE4A4: command rows for unit IDs 0x95..0x9c. */
+
+/* Measured: hoist the command comparison and slot constants out of the row scan (nd 174 without). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_002F8FD0
+s16 func_002f8fd0(BtlUnit* unit, s16 command)
+{
+    Battle* battle = gBtl;
+    u16 animation;
+    u16 unitId;
+
+    switch (battle->startInfo.enmUnits->encountId) {
+    case 0x1a1:
+        if (unit->genus != UNIT_GENUS_EC) {
+            animation = (u16)-1;
+        } else if (command != 0x170) {
+            animation = (u16)-1;
+        } else {
+            switch (unit->charId) {
+            case 0x101:
+            case 0x102:
+                animation = 0x17;
+                break;
+            default:
+                animation = (u16)-1;
+                break;
+            }
+        }
+        return (s16)animation;
+    case 0x1a2:
+        if (unit->genus != UNIT_GENUS_EC) {
+            animation = (u16)-1;
+        } else if (command != 0x163) {
+            animation = (u16)-1;
+        } else {
+            switch (unit->charId) {
+            case 0x103:
+                animation = 0x17;
+                break;
+            default:
+                animation = (u16)-1;
+                break;
+            }
+        }
+        return (s16)animation;
+    case 0x1a3:
+        if (unit->genus != UNIT_GENUS_EC) {
+            animation = (u16)-1;
+        } else {
+            switch (unit->charId) {
+            case 0x104:
+                if (FUN_002d6370(command) != 0) {
+                    animation = 0x18;
+                    break;
+                }
+            default:
+                animation = (u16)-1;
+                break;
+            }
+        }
+        return (s16)animation;
+    case 0x1a5:
+        if (unit->genus != UNIT_GENUS_EC) {
+            animation = (u16)-1;
+        } else {
+            switch (unit->charId) {
+            case 0x107:
+                if (command == 0x16b) {
+                    animation = 0x17;
+                    break;
+                }
+                if (command == 0x16c) {
+                    animation = 0x19;
+                    break;
+                }
+            default:
+                animation = (u16)-1;
+                break;
+            }
+        }
+        return (s16)animation;
+    case 0x1a6:
+        if (unit->genus != UNIT_GENUS_EC) {
+            animation = (u16)-1;
+        } else {
+            if (unit->charId != 0x10a) {
+                goto invalidSkill; /* shared exit: typed early return nd 12; combined test -2 words, nested switch +4. */
+            }
+            switch (command) {
+            case 0x73:
+            case 0x75:
+            case 0x77:
+            case 0x7f:
+            case 0x80:
+            case 0x83:
+            case 0x8d:
+            case 0x8e:
+            case 0x90:
+                animation = 0x18;
+                break;
+            default:
+            invalidSkill: /* Retail joins failures from 002F926C and 002F92E8 at 002F92FC. */
+                animation = (u16)-1;
+                break;
+            }
+        }
+        return (s16)animation;
+    case 0x1a8:
+        if (unit->genus != UNIT_GENUS_EC) {
+            animation = (u16)-1;
+        } else {
+            switch (unit->charId) {
+            case 0x10d:
+                if (command == 0x134) {
+                    if (battle->bossFlag == 0) {
+                        animation = 7;
+                    } else {
+                        animation = 0x15;
+                    }
+                    break;
+                }
+            default:
+                animation = (u16)-1;
+                break;
+            }
+        }
+        return (s16)animation;
+    case 0x1b4:
+        if (unit->genus != UNIT_GENUS_EC) {
+            animation = (u16)-1;
+        } else if (unit->charId != 0xf1) {
+            animation = (u16)-1;
+        } else {
+            switch (command) {
+            case 0x125:
+            case 0x127:
+            case 0x128:
+            case 0x126:
+                animation = 0;
+                break;
+            default:
+                animation = (u16)-1;
+                break;
+            }
+        }
+        return (s16)animation;
+    default:
+        if (unit->genus == UNIT_GENUS_EC) {
+            unitId = unit->charId;
+            switch (unitId) {
+            case 0x95:
+            case 0x96:
+            case 0x97:
+            case 0x98:
+            case 0x99:
+            case 0x9a:
+            case 0x9b:
+            case 0x9c:
+            {
+                u32 row = (u16)(unitId - 0x95);
+                u16 index = 0;
+                for (; index < 4; index++) {
+                    if (command == gBossCommandAnimRows[row].commands[index]) {
+                        switch (index) {
+                        case 0: return 4;
+                        case 1: return 7;
+                        case 2: return 0x17;
+                        case 3: return 0x18;
+                        }
+                    }
+                }
+                return 7;
+            }
+            }
+        }
+        return -1;
+    }
+}
+#pragma pop
+
+// FUN_002F9560
+s16 func_002f9560(BtlUnit* unit, u16* flags)
+{
+    s16 result;
+    u16 encounterId;
+    void* resource;
+    encounterId = btlBossGetEncounterId();
+    switch (encounterId)
+    {
+        case 0x1a5:
+            if (unit->genus != 1)
+            {
+                result = -1;
+            }
+            else if (unit->charId != 0x107)
+            {
+                result = -1;
+            }
+            else if (flags[1] == 0x17)
+            {
+                result = 0;
+            }
+            else
+            {
+                resource = encounterId == 0x1a5
+                    ? gBtl->bossSlots[0].object
+                    : NULL;
+                if (resource != NULL)
+                {
+                    result = 0xc;
+                }
+                else
+                {
+                    result = -1;
+                }
+            }
+            return result;
+        case 0x1a8:
+            if (unit->genus != 1)
+            {
+                result = -1;
+            }
+            else if (unit->charId != 0x10d)
+            {
+                result = -1;
+            }
+            else if (flags[1] == 0x19)
+            {
+                result = 0;
+            }
+            else
+            {
+                result = -1;
+            }
+            return result;
+        default:
+            return -1;
+    }
+}
+
+// FUN_002F9690
+s16 func_002f9690(BtlUnit* unit)
+{
+    u16 encounterId;
+    encounterId = btlBossGetEncounterId();
+    switch (encounterId)
+    {
+        case 0x1af:
+        case 0x1b0:
+        case 0x1b1:
+        case 0x1b2:
+        case 0x1b3:
+            if (unit->genus == 1)
+            {
+                return 0;
+            }
+            break;
+        default:
+            break;
+    }
+    return -1;
+}
+
+/* W373 pragma sweep nd/obj: base 879/1300; singles LI=874/1296 LT=879/1300 CS=938/1428(over) PR=884/1300 SR=879/1300 DA=884/1308; retain LI on. */
+// FUN_002F9710
+void btlBossInitLoadPakPacket(void* work)
+{
+    u16 encountId;
+    encountId = gBtl->startInfo.enmUnits->encountId;
+    switch (encountId)
+    {
+    case 0x1c8:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1C8.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1a0:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1A0.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1a1:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1A1.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1a2:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1A2.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1a3:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1A3.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1a4:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1A4.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1a5:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1A5.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1a6:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1A6.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1a7:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1A7.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1a8:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1A8.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1a9:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1A9.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1aa:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1AA.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1ab:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1AB.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1ac:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1AC.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1ad:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1AD.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1ae:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1AE.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1af:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1AF.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1b0:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1B0.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1b1:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1B1.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1b2:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1B2.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1b3:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1B3.pak", HCDVD_FILEARCHIVE);
+        break;
+    case 0x1b4:
+        gBtl->bossPakCdvd = H_Cdvd_Request("snd_benc/boss/e1B4.pak", HCDVD_FILEARCHIVE);
+        break;
+    default:
+        break;
+    }
+}
+
+// FUN_002f9b60
+u32 btlBossUpdateLoadPakPacket(void* work)
+{
+    if (gBtl->bossPakCdvd == NULL)
+    {
+        return 1;
+    }
+
+    if (H_Cdvd_IsFileLoaded(gBtl->bossPakCdvd))
+    {
+        btlBossInitEncounterResources();
+
+        return 1;
+    }
+
+    return 0;
+}
+
+// FUN_002f9bc0
+BtlPacket* btlBossCreateLoadPakPacket(void)
+{
+    BtlPacket* packet;
+
+    packet = btlPacketCreate(BTLBOSS_PACKET_LOADPAK, 0);
+
+    packet->unk_47 &= ~(1 << 0);
+    packet->initFunc = btlBossInitLoadPakPacket;
+    packet->updateFunc = btlBossUpdateLoadPakPacket;
+
+    return packet;
+}
+
+
+/* Marks the boss units of an encounter when their action is created: flag bits on the unit, the persona of the three
+ * encounters that summon one, or the encounter's own routine. Each arm reads the unit after the action's flag test and
+ * picks the boss with a switch on its id (retail: beq, b at 002f9c7c). The three persona arms test the id twice. */
+// FUN_002f9c10
+u32 func_002f9c10(BtlAction* action)
+{
+    switch (btlBossGetEncounterId())
+    {
+        case 0x1a0:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0x100:
+                            unit->flags3 |= 0x100;
+                            unit->flags3 |= 0x40;
+                            unit->flags3 |= 0x400;
+                            break;
+                    }
+                }
+            }
+            return 1;
+        case 0x1a1:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0x101:
+                        case 0x102:
+                            *(u16*)unit->datUnit |= 0x40;
+                            unit->flags3 |= 0x100;
+                            break;
+                    }
+                }
+            }
+            return 1;
+        case 0x1a2:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0x103:
+                            unit->flags3 |= 0x100;
+                            unit->flags3 |= 0x40;
+                            unit->flags3 |= 0x400;
+                            break;
+                    }
+                }
+            }
+            return 1;
+        case 0x1a3:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0x104:
+                            unit->flags3 |= 0x100;
+                            unit->flags3 |= 0x40;
+                            unit->flags3 |= 0x400;
+                            break;
+                    }
+                }
+            }
+            return 1;
+        case 0x1a4:
+            func_002ea780(action);
+            return 1;
+        case 0x1a5:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0x107:
+                            unit->flags3 |= 0x100;
+                            unit->flags3 |= 0x40;
+                            unit->flags3 |= 0x400;
+                            break;
+                    }
+                }
+            }
+            return 1;
+        case 0x1a6:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0x109:
+                        case 0x10a:
+                            *(u16*)unit->datUnit |= 0x40;
+                            unit->flags3 |= 0x100;
+                            break;
+                    }
+                }
+            }
+            return 1;
+        case 0x1a7:
+            func_002eeb70(action);
+            return 1;
+        case 0x1a8:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0x10d:
+                            action->unk_1a &= ~8;
+                            unit->flags3 |= 0x100;
+                            unit->flags3 |= 0x40;
+                            unit->flags3 |= 0x400;
+                            break;
+                        case 0x116:
+                        case 0x117:
+                        case 0x118:
+                            *(u16*)unit->datUnit |= 0x40;
+                            unit->flags3 |= 0x100;
+                            break;
+                    }
+                }
+            }
+            return 1;
+        case 0x1a9:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0x108:
+                            action->unk_1a |= 0x10;
+                            unit->flags3 |= 0x100;
+                            unit->flags3 |= 0x40;
+                            unit->flags3 |= 0x80;
+                            break;
+                    }
+                    switch (unit->charId)
+                    {
+                        case 0x108:
+                            btlUnitInitPersona(unit, 0xd2);
+                            break;
+                    }
+                }
+            }
+            break;
+        case 0x1aa:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0x10f:
+                            action->unk_1a |= 0x10;
+                            unit->flags3 |= 0x100;
+                            unit->flags3 |= 0x40;
+                            unit->flags3 |= 0x80;
+                            break;
+                    }
+                    switch (unit->charId)
+                    {
+                        case 0x10f:
+                            btlUnitInitPersona(unit, 0xd1);
+                            break;
+                    }
+                }
+            }
+            break;
+        case 0x1ab:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0x110:
+                            action->unk_1a |= 0x10;
+                            unit->flags3 |= 0x100;
+                            unit->flags3 |= 0x40;
+                            unit->flags3 |= 0x80;
+                            break;
+                    }
+                    switch (unit->charId)
+                    {
+                        case 0x110:
+                            btlUnitInitPersona(unit, 0xd0);
+                            break;
+                    }
+                }
+            }
+            break;
+        case 0x1ac:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0x111:
+                            unit->flags3 |= 0x100;
+                            unit->flags3 |= 0x40;
+                            *(u16*)unit->datUnit |= 0x40;
+                            unit->flags3 |= 0x400;
+                            btlOrderAddAction(action);
+                            break;
+                    }
+                }
+            }
+            return 1;
+        case 0x1ad:
+            func_002f3670(action);
+            return 1;
+        case 0x1ae:
+            func_002f4490(action);
+            return 1;
+        case 0x1af:
+            func_002f4890(action);
+            break;
+        case 0x1b0:
+            func_002f4c00(action);
+            break;
+        case 0x1b1:
+        case 0x1b2:
+        case 0x1b3:
+            func_002f5330(action);
+            break;
+        case 0x1b4:
+            func_002f5980(action);
+            break;
+    }
+    return 0;
+}
+
+// FUN_002fa240
+u32 func_002fa240(void)
+{
+    switch (btlBossGetEncounterId())
+    {
+        case 0x1c8: func_002e9170(); return 1;
+        case 0x1a0: func_002e92c0(); return 1;
+        case 0x1a1: func_002e9950(); return 1;
+        case 0x1a2: func_002ea060(); return 1;
+        case 0x1a3: func_002ea400(); return 1;
+        case 0x1a4: func_002ea860(); return 1;
+        case 0x1a5: func_002ec000(); return 1;
+        case 0x1a6: func_002ec5c0(); return 1;
+        case 0x1a7: func_002eec60(); return 1;
+        case 0x1a8: func_002ef360(); return 1;
+        case 0x1a9: func_002f1680(); return 1;
+        case 0x1aa: func_002f19d0(); return 1;
+        case 0x1ab: func_002f1f00(); return 1;
+        case 0x1ac: func_002f2250(); return 1;
+        case 0x1ad: func_002f3760(); return 1;
+        case 0x1ae: func_002f4540(); return 1;
+        case 0x1af: func_002f4950(); return 1;
+        case 0x1b0: func_002f4ce0(); return 1;
+        case 0x1b1:
+        case 0x1b2:
+        case 0x1b3: func_002f5490(); return 1;
+        case 0x1b4: func_002f5a70(); return 1;
+        default: return 0;
+    }
+}
+
+/* Registers the voice scene of a boss encounter when one of its bosses acts: `phase` is 0 before the action and 1 after
+ * it. Same arm shape as func_002f9c10 (flag test, the unit, a switch on its id). Encounter 0x1a8 also records the
+ * acting action in the next free boss slot (the count is read once: lhu at 002fa854, +1 stored at 002fa86c). */
+// FUN_002fa510
+void func_002fa510(BtlAction* action, u32 phase)
+{
+    switch (btlBossGetEncounterId())
+    {
+        case 0x1a1:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0x101:
+                        case 0x102:
+                            if (phase == 1)
+                            {
+                                func_002e4220(func_002e9c20, func_002e9f10, action);
+                            }
+                            break;
+                    }
+                }
+            }
+            break;
+        case 0x1a4:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0x115:
+                            if (phase == 1)
+                            {
+                                func_002e4220(func_002eabf0, func_002eb250, action);
+                            }
+                            break;
+                        case 0x105:
+                        case 0x106:
+                            if (phase == 0)
+                            {
+                                if (func_002e4250() != 0)
+                                {
+                                    action = NULL;
+                                }
+                                func_002e4220(func_002eba50, func_002ebec0, action);
+                            }
+                            break;
+                    }
+                }
+            }
+            break;
+        case 0x1a6:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0x109:
+                        case 0x10a:
+                            if (phase == 1 && func_002e4250() == 0)
+                            {
+                                func_002e4220(func_002ee640, func_002eea10, action);
+                            }
+                            break;
+                    }
+                }
+            }
+            break;
+        case 0x1a7:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0x10b:
+                        case 0x10c:
+                            if (phase != 0 && func_002e4250() == 0)
+                            {
+                                func_002e4220(func_002ef000, func_002ef250, action);
+                            }
+                            break;
+                    }
+                }
+            }
+            break;
+        case 0x1a8:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0x116:
+                        case 0x117:
+                        case 0x118:
+                            if (phase == 1)
+                            {
+                                u16 count = gBtl->bossSlots[3].count;
+                                gBtl->bossSlots[count].object = action;
+                                gBtl->bossSlots[3].count = count + 1;
+                                func_002e4220(func_002f0ea0, func_002f14a0, action);
+                            }
+                            break;
+                    }
+                }
+            }
+            break;
+        case 0x1ac:
+            if ((action->unk_1a & 1) != 0)
+            {
+                if (action->unit->genus == 1 && func_002e4250() == 0)
+                {
+                    if (gBtlVoiceBossForms[gBtl->bossSlots[1].count].charId == 0)
+                    {
+                        func_002e4220(func_002f3320, func_002f3520, action);
+                    }
+                    else
+                    {
+                        func_002e4220(func_002f2b90, func_002f3190, action);
+                    }
+                }
+            }
+            break;
+        case 0x1b1:
+        case 0x1b2:
+        case 0x1b3:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0xeb:
+                        case 0xec:
+                        case 0xed:
+                        case 0xee:
+                        case 0xef:
+                        case 0xf0:
+                            if (phase != 0 && func_002e4250() == 0)
+                            {
+                                func_002e4220(func_002f5660, func_002f5870, action);
+                            }
+                            break;
+                    }
+                }
+            }
+            break;
+        case 0x1b4:
+            if ((action->unk_1a & 1) != 0)
+            {
+                BtlUnit* unit = action->unit;
+                if (unit->genus == 1)
+                {
+                    switch (unit->charId)
+                    {
+                        case 0xf1:
+                            if (phase != 0 && func_002e4250() == 0)
+                            {
+                                gBtl->bossSlots[2].value = 0;
+                                func_002e4220(func_002f6840, func_002f6ab0, action);
+                            }
+                            break;
+                    }
+                }
+            }
+            break;
+    }
+}
+
+
+// FUN_002faa50
+void func_002faa50(BtlAction* source, BtlAction* target, BtlTargetResult* result)
+{
+    switch (btlBossGetEncounterId())
+    {
+        case 0x1a5:
+            func_002ec190(source, target, result);
+            break;
+
+        case 0x1b4:
+            func_002f5bf0(source, target, result);
+            break;
+    }
+}
+/* Measured: invariant motion hoists the character IDs out of the unit loops (nd 40 without). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_002FAAB0
+void func_002faab0(void)
+{
+    switch (btlBossGetEncounterId())
+    {
+    case 0x1a4:
+        func_002eaa40();
+        break;
+    case 0x1a5:
+    {
+        BtlUnit* unit = btlBossGetEnemyHead();
+        while (unit != NULL)
+        {
+            switch (unit->charId)
+            {
+            case 0x107:
+                unit->mdl->unk_388 |= 8;
+                gBtl->bossSlots[2].value = 0;
+                unit->mdl->runtimeData.cueState.tint.a = 0;
+                break;
+            }
+            unit = unit->next;
+        }
+        break;
+    }
+    case 0x1a8:
+        func_002ef5a0();
+        break;
+    case 0x1ac:
+    {
+        BtlUnit* unit = btlBossGetEnemyHead();
+        while (unit != NULL)
+        {
+            switch (unit->charId)
+            {
+            case 0x111:
+                unit->mdl->unk_388 |= 8;
+                gBtl->bossSlots[3].value = 0;
+                unit->mdl->runtimeData.cueState.tint.a = 0;
+                break;
+            }
+            unit = unit->next;
+        }
+        break;
+    }
+    case 0x1b4:
+    {
+        BtlUnit* unit;
+        s8 resumeMode;
+        for (unit = btlBossGetEnemyHead(); unit != NULL; unit = unit->next)
+        {
+            switch (unit->charId)
+            {
+            case 0xf2:
+                func_002d3fe0(unit);
+                func_002831c0(unit, 0);
+                resumeMode = unit->unk_9e8;
+                btlUnitAnimate(unit, unit->unk_9e0, 0, unit->unk_9e4, resumeMode);
+                FUN_00287510(unit);
+                btlUnitSetPos(unit, &gZeroVector3);
+                break;
+            }
+        }
+        break;
+    }
+    default:
+        break;
+    }
+}
+#pragma pop
+
+
+
+
+
+// FUN_002fac80
+void func_002fac80(void)
+{
+    FUN_0029a690(0);
+    FUN_0029a470(gBtl->actionList.head);
+}
+
+/* Starts the opening of a boss encounter: most encounters play a formation record of the boss archive (three of them
+ * without reporting it, so the caller does not wait), four have their own routines. */
+// FUN_002facc0
+u32 btl002facc0()
+{
+    switch (btlBossGetEncounterId())
+    {
+        case 0x1c8:
+            return btlBossCreateModePacket(0);
+        case 0x1a0:
+            func_002e9450();
+            return 1;
+        case 0x1a1:
+            func_002e9ac0();
+            return 1;
+        case 0x1a2:
+            return btlBossCreateModePacket(1);
+        case 0x1a3:
+            return btlBossCreateModePacket(1);
+        case 0x1a4:
+            return btlBossCreateModePacket(1);
+        case 0x1a5:
+            return btlBossCreateModePacket(1);
+        case 0x1a6:
+            func_002ec790();
+            return 1;
+        case 0x1a7:
+            return btlBossCreateModePacket(1);
+        case 0x1a8:
+            func_002ef670();
+            return 1;
+        case 0x1a9:
+            btlBossCreateModePacket(1);
+            break;
+        case 0x1aa:
+            btlBossCreateModePacket(1);
+            break;
+        case 0x1ab:
+            btlBossCreateModePacket(1);
+            break;
+        case 0x1ac:
+            return btlBossCreateModePacket(1);
+        case 0x1ad:
+            return btlBossCreateModePacket(1);
+        case 0x1ae:
+            return btlBossCreateModePacket(1);
+        case 0x1af:
+            return btlBossCreateModePacket(1);
+        case 0x1b0:
+            return btlBossCreateModePacket(1);
+        case 0x1b1:
+        case 0x1b2:
+        case 0x1b3:
+            return btlBossCreateModePacket(1);
+        case 0x1b4:
+            return btlBossCreateModePacket(1);
+    }
+    return 0;
+}
+
+// FUN_002FB690
+u32 func_002fb690(void)
+{
+    switch (btlBossGetEncounterId())
+    {
+        case 0x1a0:
+            func_002e95f0();
+            return 1;
+        case 0x1a2:
+            func_002ea210();
+            return 1;
+        case 0x1a3:
+            func_002ea590();
+            return 1;
+        case 0x1a5:
+            func_002ec2c0();
+            return 1;
+        case 0x1a8:
+            func_002ef7e0();
+            return 1;
+        case 0x1a9:
+            func_002f1810();
+            return 1;
+        case 0x1aa:
+            func_002f1d40();
+            return 1;
+        case 0x1ab:
+            func_002f2090();
+            return 1;
+        case 0x1ad:
+            func_002f3840();
+            return 1;
+        case 0x1ae:
+            func_002f46d0();
+            return 1;
+        case 0x1af:
+            func_002f4a40();
+            return 1;
+        case 0x1b0:
+            func_002f4e70();
+            return 1;
+        case 0x1b4:
+            func_002f6120();
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+/* The animation tables of the boss forms: for each of the 26 unit animation ids (the index of DAT_00693290 in btlUnit.c)
+ * the animation that form plays. They lie in the read-only data of the boss scenes, one group per encounter, and only
+ * func_002fb860 reads them. */
+extern const u8 kBtlBossAnimsChar100[26];
+extern const u8 kBtlBossAnimsChar101[26];
+extern const u8 kBtlBossAnimsChar102[26];
+extern const u8 kBtlBossAnimsChar103[26];
+extern const u8 kBtlBossAnimsChar104[26];
+extern const u8 kBtlBossAnimsChar105[26];
+extern const u8 kBtlBossAnimsChar106[26];
+extern const u8 kBtlBossAnimsChar115[26];
+extern const u8 kBtlBossAnimsChar107[26];
+extern const u8 kBtlBossAnimsChar109[26];
+extern const u8 kBtlBossAnimsChar10a[26];
+extern const u8 kBtlBossAnimsChar10b[26];
+extern const u8 kBtlBossAnimsChar10c[26];
+extern const u8 kBtlBossAnimsChar10d[26];
+extern const u8 kBtlBossAnimsChar10dFlagged[26];
+extern const u8 kBtlBossAnimsChar116[26];
+extern const u8 kBtlBossAnimsChar119[26];
+extern const u8 kBtlBossAnimsChar108[26];
+extern const u8 kBtlBossAnimsChar10f[26];
+extern const u8 kBtlBossAnimsChar110[26];
+extern const u8 kBtlBossAnimsEnc1ac[26];
+extern const u8 kBtlBossAnimsChar112[26];
+extern const u8 kBtlBossAnimsChar126[26];
+extern const u8 kBtlBossAnimsChar0e9[26];
+extern const u8 kBtlBossAnimsChar0ea[26];
+extern const u8 kBtlBossAnimsChar0f0[26];
+extern const u8 kBtlBossAnimsChar0f1[26];
+extern const u8 kBtlBossAnimsChar0f1Alt[26];
+
+
+/* Same body as func_002ec590 (btlVoice.c); retail expands it twice inside func_002fb860 (002fbb90, 002fbbc8). */
+static inline u32 btlBoss1a5GetState(void)
+{
+    u32 state;
+
+    if (btlBossGetEncounterId() == 0x1a5)
+    {
+        state = gBtl->bossSlots[0].value;
+    }
+    else
+    {
+        state = 0;
+    }
+    return state;
+}
+
+static inline s16 btlBoss1a0GetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+        case 0x100:
+            return kBtlBossAnimsChar100[id];
+    }
+    return -1;
+}
+
+static inline s16 btlBoss1a2GetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+        case 0x103:
+            return kBtlBossAnimsChar103[id];
+    }
+    return -1;
+}
+
+static inline s16 btlBoss1a1GetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+        case 0x101:
+            return kBtlBossAnimsChar101[id];
+        case 0x102:
+            return kBtlBossAnimsChar102[id];
+    }
+    return -1;
+}
+
+static inline s16 btlBoss1a3GetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    if (unit->charId != 0x104)
+    {
+        return -1;
+    }
+    return kBtlBossAnimsChar104[id];
+}
+
+static inline s16 btlBoss1a4GetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+        case 0x105:
+            return kBtlBossAnimsChar105[id];
+        case 0x106:
+            return kBtlBossAnimsChar106[id];
+        case 0x115:
+            return kBtlBossAnimsChar115[id];
+    }
+    return -1;
+}
+
+static inline s16 btlBoss1a5GetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    if (unit->charId != 0x107)
+    {
+        return -1;
+    }
+    switch (id)
+    {
+        case 0:
+        case 3:
+        case 0x11:
+            if (btlBoss1a5GetState() != 0)
+            {
+                gBtl->bossSlots[2].value = 1;
+                return 0xf;
+            }
+            break;
+    }
+    if (btlBoss1a5GetState() == 0)
+    {
+        gBtl->bossSlots[2].value = 0;
+    }
+    return kBtlBossAnimsChar107[id];
+}
+
+static inline s16 btlBoss1a6GetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+        case 0x109:
+            switch (id)
+            {
+                case 0:
+                case 3:
+                case 0x11:
+                case 9:
+                    if (gBtl->bossSlots[3].value == 1)
+                    {
+                        return 6;
+                    }
+                    break;
+            }
+            return kBtlBossAnimsChar109[id];
+        case 0x10a:
+            return kBtlBossAnimsChar10a[id];
+        case 0xe2:
+        case 0xe3:
+        case 0xe4:
+        case 0xe5:
+        case 0xe6:
+        case 0xe7:
+        case 0xe8:
+            return -1;
+    }
+    return -1;
+}
+
+static inline s16 btlBoss1a7GetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+        case 0x10b:
+            return kBtlBossAnimsChar10b[id];
+        case 0x10c:
+            return kBtlBossAnimsChar10c[id];
+    }
+    return -1;
+}
+
+static inline s16 btlBoss1a8GetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+        case 0x10d:
+            if (gBtl->bossFlag == 0)
+            {
+                return kBtlBossAnimsChar10d[id];
+            }
+            return kBtlBossAnimsChar10dFlagged[id];
+        case 0x116:
+        case 0x117:
+        case 0x118:
+            return kBtlBossAnimsChar116[id];
+        case 0x119:
+        case 0x127:
+            if (id == 3 && datCalcChkBadStatus(unit->datUnit, 0x400) != 0)
+            {
+                return 0xf;
+            }
+            return kBtlBossAnimsChar119[id];
+    }
+    return -1;
+}
+
+static inline s16 btlBoss1acGetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    switch (id)
+    {
+        case 0:
+        case 3:
+        case 0x11:
+            if ((s8)FUN_00301750(unit->datUnit, 0xb) > 0)
+            {
+                gBtl->bossSlots[3].value = 1;
+                return 0xf;
+            }
+            break;
+    }
+    if (FUN_00301750(unit->datUnit, 0xb) == 0)
+    {
+        gBtl->bossSlots[3].value = 0;
+    }
+    return kBtlBossAnimsEnc1ac[id];
+}
+
+static inline s16 btlBoss1adGetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    if (unit->charId != 0x112)
+    {
+        return -1;
+    }
+    return kBtlBossAnimsChar112[id];
+}
+
+static inline s16 btlBoss1a9GetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+        case 0x108:
+            return kBtlBossAnimsChar108[id];
+    }
+    return -1;
+}
+
+static inline s16 btlBoss1aaGetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+        case 0x10f:
+            return kBtlBossAnimsChar10f[id];
+    }
+    return -1;
+}
+
+static inline s16 btlBoss1abGetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+        case 0x110:
+            return kBtlBossAnimsChar110[id];
+    }
+    return -1;
+}
+
+static inline s16 btlBoss1aeGetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+        case 0x126:
+            return kBtlBossAnimsChar126[id];
+    }
+    return -1;
+}
+
+static inline s16 btlBoss1afGetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+        case 0xe9:
+            return kBtlBossAnimsChar0e9[id];
+    }
+    return -1;
+}
+
+static inline s16 btlBoss1b0GetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+        case 0xea:
+            return kBtlBossAnimsChar0ea[id];
+    }
+    return -1;
+}
+
+static inline s16 btlBoss1b1GetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+        case 0xeb:
+        case 0xec:
+        case 0xed:
+        case 0xee:
+        case 0xef:
+        case 0xf0:
+            return kBtlBossAnimsChar0f0[id];
+    }
+    return -1;
+}
+
+static inline s16 btlBoss1b4GetAnimation(BtlUnit* unit, u16 id)
+{
+    if (unit->genus != UNIT_GENUS_EC)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+        case 0xf1:
+            if (gBtl->bossSlots[1].value == 0)
+            {
+                if (id == 2 && datCalcIsLowHp(unit->datUnit) != 0)
+                {
+                    return 6;
+                }
+                return kBtlBossAnimsChar0f1[id];
+            }
+            return kBtlBossAnimsChar0f1Alt[id];
+    }
+    return -1;
+}
+/* The animation a boss unit plays for a unit animation id, or -1 to use the default table: one resolver per encounter,
+ * all expanded in place in retail (each arm ends on its own jump to the shared exit). Some resolvers also keep the
+ * boss slots up to date while they pick: 0x1a5 and 0x1ac latch slot 2 / slot 3 while the boss state or buff 0xb holds. */
+// FUN_002fb860
+s16 func_002fb860(BtlUnit* unit, u16 id)
+{
+    switch (btlBossGetEncounterId())
+    {
+        case 0x1a0:
+            return btlBoss1a0GetAnimation(unit, id);
+        case 0x1a2:
+            return btlBoss1a2GetAnimation(unit, id);
+        case 0x1a1:
+            return btlBoss1a1GetAnimation(unit, id);
+        case 0x1a3:
+            return btlBoss1a3GetAnimation(unit, id);
+        case 0x1a4:
+            return btlBoss1a4GetAnimation(unit, id);
+        case 0x1a5:
+            return btlBoss1a5GetAnimation(unit, id);
+        case 0x1a6:
+            return btlBoss1a6GetAnimation(unit, id);
+        case 0x1a7:
+            return btlBoss1a7GetAnimation(unit, id);
+        case 0x1a8:
+            return btlBoss1a8GetAnimation(unit, id);
+        case 0x1ac:
+            return btlBoss1acGetAnimation(unit, id);
+        case 0x1ad:
+            return btlBoss1adGetAnimation(unit, id);
+        case 0x1a9:
+            return btlBoss1a9GetAnimation(unit, id);
+        case 0x1aa:
+            return btlBoss1aaGetAnimation(unit, id);
+        case 0x1ab:
+            return btlBoss1abGetAnimation(unit, id);
+        case 0x1ae:
+            return btlBoss1aeGetAnimation(unit, id);
+        case 0x1af:
+            return btlBoss1afGetAnimation(unit, id);
+        case 0x1b0:
+            return btlBoss1b0GetAnimation(unit, id);
+        case 0x1b1:
+        case 0x1b2:
+        case 0x1b3:
+            return btlBoss1b1GetAnimation(unit, id);
+        case 0x1b4:
+            return btlBoss1b4GetAnimation(unit, id);
+        default:
+            return -1;
+    }
+}
+
+
+
+// FUN_002fc410
+BtlActorGeometry* func_002fc410(BtlUnit* unit)
+{
+    switch (btlBossGetEncounterId())
+    {
+    case 0x1a8:
+        return btlBossGetSpecialAnim1A8(unit);
+    case 0x1b4:
+        return btlBossGetSpecialAnim1B4(unit);
+    default:
+        return NULL;
+    }
+}
+
+// FUN_002fc520
+BtlActorGeometry* func_002fc520(BtlUnit* unit)
+{
+    s16 animation;
+
+    if (unit->genus != 1)
+    {
+        return NULL;
+    }
+    animation = func_002f6c50(unit->charId);
+    if (animation == -1)
+    {
+        return NULL;
+    }
+    switch (animation)
+    {
+    case 0x14:
+    case 0x15:
+        return NULL;
+    default:
+        return &D_007CE4C0[animation].bounds;
+    }
+}
+
+// FUN_002FC5D0
+f32 func_002fc5d0(const BtlUnit* actor, const BtlUnit* target, u16 mode)
+{
+    if ((gBtl->flags & 0x200000) == 0) {
+        return -1.0f;
+    }
+    if (target->genus != UNIT_GENUS_EC) {
+        return -1.0f;
+    }
+    if (actor->genus == UNIT_GENUS_PS) {
+        switch (target->charId) {
+        case 0xf1:
+            if (mode != 2 && mode != 0) {
+                return -1.0f;
+            }
+            return target->sphereRadius * target->scale + 500.0f;
+        }
+    }
+    if (mode != 11 && mode != 6 && mode != 5 && mode != 4) {
+        return -1.0f;
+    }
+    switch (target->charId) {
+    case 0x100:
+        return target->sphereRadius * target->scale + 150.0f;
+    case 0x101:
+    case 0x102:
+        return target->sphereRadius * target->scale + 100.0f;
+    case 0x103:
+        return target->sphereRadius * target->scale + 100.0f;
+    case 0x104:
+        return target->sphereRadius * target->scale + 150.0f;
+    case 0x105:
+        return target->sphereRadius * target->scale + 150.0f;
+    case 0x106:
+        return target->sphereRadius * target->scale + 175.0f;
+    case 0x115:
+        return target->sphereRadius * target->scale + 50.0f;
+    case 0x107:
+        return target->sphereRadius * target->scale + 125.0f;
+    case 0x108:
+        break;
+    case 0x109:
+        return target->sphereRadius * target->scale;
+    case 0x10a:
+        return target->sphereRadius * target->scale + 200.0f;
+    case 0x10b:
+    case 0x10c:
+        break;
+    case 0x10d:
+        return target->sphereRadius * target->scale + 100.0f;
+    case 0x10f:
+    case 0x110:
+        break;
+    case 0x111:
+    case 0x11a:
+    case 0x11b:
+    case 0x11c:
+    case 0x11d:
+    case 0x11e:
+    case 0x11f:
+    case 0x120:
+    case 0x121:
+    case 0x122:
+    case 0x123:
+    case 0x124:
+    case 0x125:
+    case 0x128:
+        return target->sphereRadius * target->scale + 375.0f;
+    case 0x112:
+    case 0x126:
+    case 0x1af:
+        break;
+    case 0xf1:
+        return 100.0f + (target->sphereRadius * target->scale + 450.0f);
+    }
+    return -1.0f;
+}
+
+/* Recovered battle-misc harvest: 0x002FCAA0-0x002FED10 */
+// FUN_002FCAA0
+
+
+u32 func_002fcaa0(BtlAction* action, u32* outSlots)
+{
+    u16 encounterId;
+    u32 result;
+    u32 caseResult;
+
+    encounterId = gBtl->startInfo.enmUnits->encountId;
+    switch (encounterId)
+    {
+    case 0x1a7:
+        if ((action->unk_1a & 1) == 0)
+            caseResult = 0;
+        else
+        {
+            if (action->unit->genus != 1)
+                caseResult = 0;
+            else
+            {
+                switch (action->unit->charId)
+                {
+                case 0x10b:
+                case 0x10c:
+                    *outSlots = gBtl->bossSlots[0].value;
+                    outSlots[1] = gBtl->bossSlots[1].value;
+                    outSlots[2] = gBtl->bossSlots[2].value;
+                    caseResult = 1;
+                    break;
+                default:
+                    caseResult = 0;
+                    break;
+                }
+            }
+        }
+        result = caseResult;
+        break;
+    case 0x1a9:
+        if ((action->unk_1a & 1) == 0)
+            caseResult = 0;
+        else
+        {
+            if (action->unit->genus != 1)
+                caseResult = 0;
+            else
+            {
+                switch (action->unit->charId)
+                {
+                case 0x108:
+                    *outSlots = gBtl->bossSlots[0].value;
+                    outSlots[1] = gBtl->bossSlots[1].value;
+                    outSlots[2] = gBtl->bossSlots[2].value;
+                    caseResult = 1;
+                    break;
+                default:
+                    caseResult = 0;
+                    break;
+                }
+            }
+        }
+        result = caseResult;
+        break;
+    case 0x1aa:
+        if ((action->unk_1a & 1) == 0)
+            caseResult = 0;
+        else
+        {
+            if (action->unit->genus != 1)
+                caseResult = 0;
+            else
+            {
+                switch (action->unit->charId)
+                {
+                case 0x10f:
+                    *outSlots = gBtl->bossSlots[0].value;
+                    outSlots[1] = gBtl->bossSlots[1].value;
+                    outSlots[2] = gBtl->bossSlots[2].value;
+                    caseResult = 1;
+                    break;
+                default:
+                    caseResult = 0;
+                    break;
+                }
+            }
+        }
+        result = caseResult;
+        break;
+    case 0x1ab:
+        if ((action->unk_1a & 1) == 0)
+            caseResult = 0;
+        else
+        {
+            if (action->unit->genus != 1)
+                caseResult = 0;
+            else
+            {
+                switch (action->unit->charId)
+                {
+                case 0x110:
+                    *outSlots = gBtl->bossSlots[0].value;
+                    outSlots[1] = gBtl->bossSlots[1].value;
+                    outSlots[2] = gBtl->bossSlots[2].value;
+                    caseResult = 1;
+                    break;
+                default:
+                    caseResult = 0;
+                    break;
+                }
+            }
+        }
+        result = caseResult;
+        break;
+    case 0x1ae:
+        if ((action->unk_1a & 1) == 0)
+            caseResult = 0;
+        else
+        {
+            if (action->unit->genus != 1)
+                caseResult = 0;
+            else
+            {
+                switch (action->unit->charId)
+                {
+                case 0x126:
+                    *outSlots = gBtl->bossSlots[0].value;
+                    outSlots[1] = gBtl->bossSlots[1].value;
+                    outSlots[2] = gBtl->bossSlots[2].value;
+                    caseResult = 1;
+                    break;
+                default:
+                    caseResult = 0;
+                    break;
+                }
+            }
+        }
+        result = caseResult;
+        break;
+    case 0x1af:
+        if ((action->unk_1a & 1) == 0)
+            caseResult = 0;
+        else
+        {
+            if (action->unit->genus != 1)
+                caseResult = 0;
+            else
+            {
+                switch (action->unit->charId)
+                {
+                case 0xe9:
+                    *outSlots = gBtl->bossSlots[0].value;
+                    outSlots[1] = gBtl->bossSlots[1].value;
+                    outSlots[2] = gBtl->bossSlots[2].value;
+                    caseResult = 1;
+                    break;
+                default:
+                    caseResult = 0;
+                    break;
+                }
+            }
+        }
+        result = caseResult;
+        break;
+    case 0x1b0:
+        if ((action->unk_1a & 1) == 0)
+            caseResult = 0;
+        else
+        {
+            if (action->unit->genus != 1)
+                caseResult = 0;
+            else
+            {
+                switch (action->unit->charId)
+                {
+                case 0xea:
+                    *outSlots = gBtl->bossSlots[0].value;
+                    outSlots[1] = gBtl->bossSlots[1].value;
+                    outSlots[2] = gBtl->bossSlots[2].value;
+                    caseResult = 1;
+                    break;
+                default:
+                    caseResult = 0;
+                    break;
+                }
+            }
+        }
+        result = caseResult;
+        break;
+    case 0x1b1:
+    case 0x1b2:
+    case 0x1b3:
+        if ((action->unk_1a & 1) == 0)
+            caseResult = 0;
+        else
+        {
+            if (action->unit->genus != 1)
+                caseResult = 0;
+            else
+            {
+                switch (action->unit->charId)
+                {
+                case 0xeb:
+                case 0xec:
+                case 0xed:
+                case 0xee:
+                case 0xef:
+                case 0xf0:
+                    *outSlots = gBtl->bossSlots[0].value;
+                    outSlots[1] = gBtl->bossSlots[1].value;
+                    outSlots[2] = gBtl->bossSlots[2].value;
+                    caseResult = 1;
+                    break;
+                default:
+                    caseResult = 0;
+                    break;
+                }
+            }
+        }
+        result = caseResult;
+        break;
+    default:
+        result = 0;
+        break;
+    }
+    return result;
+}
+
+// FUN_002FCF50
+
+
+struct BtlFormationState* FUN_002fcf50(BtlAction* action)
+{
+    u16 encounterId;
+    struct BtlFormationState* result;
+    struct BtlFormationState* caseResult;
+
+    encounterId = gBtl->startInfo.enmUnits->encountId;
+    switch (encounterId)
+    {
+    case 0x1ae:
+        if ((action->unk_1a & 1) == 0)
+            caseResult = 0;
+        else
+        {
+            if (action->unit->genus != 1)
+                caseResult = 0;
+            else
+            {
+                switch (action->unit->charId)
+                {
+                case 0x126:
+                    caseResult = gBtl->bossSlots[3].object;
+                    break;
+                default:
+                    caseResult = 0;
+                    break;
+                }
+            }
+        }
+        result = caseResult;
+        break;
+    case 0x1b0:
+        if ((action->unk_1a & 1) == 0)
+            caseResult = 0;
+        else
+        {
+            if (action->unit->genus != 1)
+                caseResult = 0;
+            else
+            {
+                switch (action->unit->charId)
+                {
+                case 0xea:
+                    caseResult = gBtl->bossSlots[3].object;
+                    break;
+                default:
+                    caseResult = 0;
+                    break;
+                }
+            }
+        }
+        result = caseResult;
+        break;
+    default:
+        result = 0;
+        break;
+    }
+    return result;
+}
+// FUN_002FD060
+
+
+u32 func_002fd060(BtlAction* action)
+{
+    u16 encounterId;
+    u32 result;
+    u32 caseResult;
+
+    encounterId = gBtl->startInfo.enmUnits->encountId;
+    switch (encounterId)
+    {
+    case 0x1ad:
+        if ((action->unk_1a & 1) == 0)
+            caseResult = 0;
+        else
+        {
+            if (action->unit->genus != UNIT_GENUS_EC)
+                caseResult = 0;
+            else
+            {
+                if (action->unit->charId == 0x112)
+                    caseResult = gBtl->bossSlots[0].value;
+                else
+                    caseResult = 0;
+            }
+        }
+        result = caseResult;
+        break;
+    case 0x1b4:
+        if ((action->unk_1a & 1) == 0)
+            caseResult = 0;
+        else
+        {
+            if (action->unit->genus != UNIT_GENUS_EC)
+                caseResult = 0;
+            else
+            {
+                if (action->unit->charId == 0xf1)
+                    caseResult = gBtl->bossSlots[0].value;
+                else
+                    caseResult = 0;
+            }
+        }
+        result = caseResult;
+        break;
+    default:
+        result = 0;
+        break;
+    }
+    return result;
+}
+
+// FUN_002FD160
+
+
+u32 func_002fd160(BtlAction* action)
+{
+    s8 helperResult;
+    u32 result;
+    u32 caseResult;
+    u16 encounterId;
+
+    encounterId = gBtl->startInfo.enmUnits->encountId;
+    switch (encounterId)
+    {
+    case 0x1ac:
+        if ((action->unk_1a & 1) == 0)
+            caseResult = 0;
+        else
+        {
+            if (action->unit->genus != UNIT_GENUS_EC)
+                caseResult = 0;
+            else
+            {
+                helperResult = (s8)FUN_00301750(action->unit->datUnit, 0xb);
+                if (helperResult > 0)
+                    caseResult = gBtl->bossSlots[0].value;
+                else
+                    caseResult = 0;
+            }
+        }
+        result = caseResult;
+        break;
+    default:
+        result = 0;
+        break;
+    }
+    return result;
+}
+
+/* skillId, outcome, hitKind and options are never read: the call at 002d6c74 (func_002d6620) sets $a2..$a5 as well. */
+// FUN_002FD220
+u32 FUN_002fd220(BtlAction* action, BtlAction* target, u16 skillId, u16 outcome, u16 hitKind, u32 options)
+{
+    u32 encounterResult;
+    u32 result;
+    int bossState;
+    int helperResult;
+
+    switch (gBtl->startInfo.enmUnits->encountId)
+    {
+    case 0x1a5:
+        helperResult = FUN_0030af00(action->unit->datUnit, target->unit->datUnit, skillId, outcome, hitKind);
+        if (helperResult == 0)
+        {
+            encounterResult = 0;
+        }
+        else
+        {
+            if (gBtl->startInfo.enmUnits->encountId == 0x1a5)
+            {
+                bossState = gBtl->bossSlots[0].state;
+            }
+            else
+            {
+                bossState = 0;
+            }
+            if (bossState == 0)
+            {
+                encounterResult = 0;
+            }
+            else
+            {
+                encounterResult = gBtl->bossSlots[1].state == 0;
+            }
+        }
+        result = encounterResult;
+        break;
+    default:
+        result = 0;
+        break;
+    }
+    return result;
+}
+
+// FUN_002FD2E0
+s32 FUN_002fd2e0(BtlAction* action, u16 kind)
+{
+    // The prcdIdx of an unlisted kind is retail's untouched third argument register ($a2): the original local was never set on that path.
+    u32 prcdIdx;
+    KwlnTask* task;
+    ScrData* scr;
+
+    if (gBtl->bossVoiceActionId[kind] == action->id && gBtl->bossVoiceActionTarget[kind] == action->unk_20)
+    {
+        return 0;
+    }
+    switch (kind)
+    {
+    case 0:
+        if (gBtl->bossFile[0] == -1)
+        {
+            return 0;
+        }
+        prcdIdx = gBtl->bossFile[0];
+        break;
+    case 1:
+        if (gBtl->bossFile[1] == -1)
+        {
+            return 0;
+        }
+        prcdIdx = gBtl->bossFile[1];
+        break;
+    case 2:
+        if (gBtl->bossFile[2] == -1)
+        {
+            return 0;
+        }
+        prcdIdx = gBtl->bossFile[2];
+        break;
+    }
+    task = scrCreateTaskFromHeader(gBtl->btlTask->priority - 1, DAT_007ce4d0, prcdIdx);
+    func_0035c1a0(task, gBtl->actionList.head);
+    scr = dds3GetProcessWorkData(task);
+    if (scr->mesHandleIdx >= 0)
+    {
+        FUN_003a4220(scr->mesHandleIdx, 0, func_001778b0(1));
+    }
+    kwlnTaskAddChild(gBtl->btlTask, task);
+    gBtl->bossPakTask = task;
+    gBtl->bossVoiceActionId[kind] = action->id;
+    gBtl->bossVoiceActionTarget[kind] = action->unk_20;
+    return 1;
+}
+
+// FUN_002FD4A0
+u32 FUN_002fd4a0(void)
+{
+    KwlnTask* task;
+    task = gBtl->bossPakTask;
+    if (task == NULL)
+    {
+        return 0;
+    }
+    if (kwlnTaskExists(task) == 0)
+    {
+        gBtl->bossPakTask = NULL;
+        return 0;
+    }
+    return 1;
+}
+
+// FUN_002FD500
+u8 FUN_002fd500(void)
+{
+  return gBtl->bossPakTask != NULL;
+}
+
+// FUN_002FD520
+void FUN_002fd520(BtlUnit* unit)
+{
+    u16 encounterId;
+    u8* text;
+    u8 value;
+    encounterId = gBtl->startInfo.enmUnits->encountId;
+    switch (encounterId)
+    {
+    case 0x1a5:
+        func_002ec4b0();
+        break;
+    case 0x1a6:
+        func_002ec990();
+        break;
+    case 0x1a8:
+        func_002efb40(unit);
+        break;
+    case 0x1ac:
+        if (unit->genus == 1 && (unit->flags2 & 2) != 0)
+        {
+            if (gBtl->bossSlots[3].value != 0)
+            {
+                text = &unit->mdl->runtimeData.cueState.tint.a;
+                value = *text;
+                if (value < 0xdf)
+                {
+                    *text = value + 0x20;
+                }
+                else
+                {
+                    *text = 0xff;
+                }
+            }
+            else
+            {
+                text = &unit->mdl->runtimeData.cueState.tint.a;
+                if (*text > 0x20)
+                {
+                    *text -= 0x20;
+                }
+                else
+                {
+                    *text = 0;
+                }
+            }
+        }
+        break;
+    case 0x1b4:
+        func_002f5d80();
+        break;
+    default:
+        break;
+    }
+}
+
+/* Residual: retail leaves the party scan through a case-local return block reached by a jump; the early return compiles to a branch to the shared epilogue (nd 2, branch targets only). */
+// FUN_002FD660
+u32 FUN_002fd660(void)
+{
+    u16 encounterId;
+    u32 result;
+
+    encounterId = gBtl->startInfo.enmUnits->encountId;
+    switch (encounterId)
+    {
+    case 0x1a0:
+        result = func_002e97e0();
+        break;
+    case 0x1a4:
+        result = btlBossCheck1A4();
+        break;
+    case 0x1a8:
+        result = func_002ef9d0();
+        break;
+    case 0x1b4:
+        result = btlBossCheck1B4();
+        break;
+    default:
+        result = 0;
+        break;
+    }
+    return result;
+}
+
+// FUN_002FD7C0
+u32 FUN_002fd7c0(void)
+{
+    DatUnitEc* encounter;
+    u16 encounterId;
+    encounter = gBtl->startInfo.enmUnits;
+    if (encounter == NULL) {
+        return 0;
+    }
+    encounterId = encounter->encountId;
+    switch (encounterId) {
+    case 0x1c8:
+    case 0x1ad:
+        return 0;
+    default:
+        break;
+    }
+    return 1;
+}
+
+// FUN_002FD820
+void FUN_002fd820(void)
+{
+    Battle* work;
+    u16 encounterId;
+    work = gBtl;
+    encounterId = work->startInfo.enmUnits->encountId;
+    switch (encounterId) {
+    case 0x1ad:
+        if (3 < work->bossSlots[1].count) {
+            bpRoot001fece0();
+            FUN_001fee20();
+        }
+        bpRoot001fed60();
+        bpRoot001feda0();
+        FUN_001fee60();
+        bpRoot001fede0();
+        break;
+    default:
+        break;
+    }
+}
+
+/* BtlCore2 W419 negative: fd8a0 direct action->unit expressions held nd43 at 716/720B; retain cached data local. */
+// FUN_002FD8A0
+void FUN_002fd8a0(BtlAction* action)
+{
+    BtlUnit* data;
+
+    switch (gBtl->startInfo.enmUnits->encountId)
+    {
+    case 0x1a7:
+        if ((action->unk_1a & 1) != 0)
+        {
+            data = action->unit;
+            if (data->genus == 1)
+            {
+                switch (data->charId)
+                {
+                case 0x10b:
+                case 0x10c:
+                    btlActionIdleWeaponAnim(action);
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+        break;
+    case 0x1a9:
+        if ((action->unk_1a & 1) != 0)
+        {
+            data = action->unit;
+            if (data->genus == 1)
+            {
+                switch (data->charId)
+                {
+                case 0x108:
+                    btlActionIdleWeaponAnim(action);
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+        break;
+    case 0x1aa:
+        if ((action->unk_1a & 1) != 0)
+        {
+            data = action->unit;
+            if (data->genus == 1)
+            {
+                switch (data->charId)
+                {
+                case 0x10f:
+                    btlActionIdleWeaponAnim(action);
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+        break;
+    case 0x1ab:
+        if ((action->unk_1a & 1) != 0)
+        {
+            data = action->unit;
+            if (data->genus == 1)
+            {
+                switch (data->charId)
+                {
+                case 0x110:
+                    btlActionIdleWeaponAnim(action);
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+        break;
+    case 0x1ae:
+        if ((action->unk_1a & 1) != 0)
+        {
+            data = action->unit;
+            if (data->genus == 1)
+            {
+                switch (data->charId)
+                {
+                case 0x126:
+                    btlActionIdleWeaponAnim(action);
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+        break;
+    case 0x1af:
+        if ((action->unk_1a & 1) != 0)
+        {
+            data = action->unit;
+            if (data->genus == 1)
+            {
+                switch (data->charId)
+                {
+                case 0xe9:
+                    btlActionIdleWeaponAnim(action);
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+        break;
+    case 0x1b0:
+        if ((action->unk_1a & 1) != 0)
+        {
+            data = action->unit;
+            if (data->genus == 1)
+            {
+                switch (data->charId)
+                {
+                case 0xea:
+                    btlActionIdleWeaponAnim(action);
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+        break;
+    case 0x1b1:
+    case 0x1b2:
+    case 0x1b3:
+        if ((action->unk_1a & 1) != 0)
+        {
+            data = action->unit;
+            if (data->genus == 1)
+            {
+                switch (data->charId)
+                {
+                case 0xeb:
+                case 0xec:
+                case 0xed:
+                case 0xee:
+                case 0xef:
+                case 0xf0:
+                    btlActionIdleWeaponAnim(action);
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+        break;
+    default:
+        break;
+    }
+}
+
+// FUN_002FDB70
+
+
+u32 FUN_002fdb70(void)
+
+
+
+{
+
+  return ((gBtl->flags & 0x200000) != 0) ^ 1;
+
+}
+
+// FUN_002FDB90
+
+
+u32 FUN_002fdb90(void)
+
+
+
+{
+
+  return ((gBtl->flags & 0x200000) != 0) ^ 1;
+
+}
+
+// FUN_002FDBB0
+s32 FUN_002fdbb0(BtlAction* action, BtlUnit* unit)
+{
+    if ((gBtl->flags & 0x200000) != 0)
+    {
+        if ((gBtlCharRecords[unit->charId].flags & 1) != 0)
+        {
+            return !btlCommandIsMovement(unit, (s32)((s16*)&action->target)[27],
+                                 btlActionHasNoTargetClass(action));
+        }
+        if (btlActionHasNoTargetClass(action) == 0 &&
+            (gBtlCharRecords[unit->charId].flags & 0x20) != 0)
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+
+/* int-width return: retail's caller (btlActionUpdateStateSkill, 0x00290ed4) tests $v0 unmasked. */
+// FUN_002FDCB0
+u32 FUN_002fdcb0(BtlUnit* unit)
+{
+  u32 result;
+  if ((gBtl->flags & 0x200000) == 0) {
+    result = 0;
+  }
+  else {
+    result = unit->genus == 1;
+  }
+  return result;
+}
+
+// FUN_002FDCF0
+u32 btlBossFlagPairOk(BtlUnit* first, BtlUnit* second)
+{
+    u8 value;
+
+    if ((((BtlBattleState *)gBtl)->flags & 0x200000) != 0)
+    {
+        value = first->genus;
+        if (value == 1 && value == second->genus)
+        {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+// FUN_002FDD40
+
+
+u32 btlBossUnitsSameGenus(BtlUnit* first, BtlUnit* second)
+{
+    if ((gBtl->flags & 0x200000) == 0)
+    {
+        return 0;
+    }
+    if (first->genus == UNIT_GENUS_EC)
+    {
+        return 0;
+    }
+    if (first == second)
+    {
+        return 0;
+    }
+    return first->genus == second->genus;
+}
+
+// FUN_002FDDB0
+
+
+void FUN_002fddb0(BtlUnit* unit, RwV3d* position)
+{
+    position->x = (f32)(unit->unk_94 * 25 - 0x6d6);
+    position->y = unit->pos.y;
+    position->z = (f32)(unit->unk_96 * 25 - 0x6d6);
+    position->z = unit->sphereRadius * unit->scale + 200.0f + position->z;
+}
+
+// FUN_002FDE40
+u32 FUN_002fde40(BtlAction* action, f32* position)
+{
+    u16 encounterId;
+
+    if ((gBtl->flags & 0x200000) == 0)
+    {
+        return 0;
+    }
+    encounterId = gBtl->startInfo.enmUnits->encountId;
+    switch (encounterId)
+    {
+    case 0x1a7:
+        return func_002eee20(action, position);
+    case 0x1aa:
+        return func_002f1b60(action, position);
+    default:
+        return 0;
+    }
+}
+
+// FUN_002FDED0
+BtlPacketUpdateFunc FUN_002fded0(s16 param)
+{
+    BtlPacketUpdateFunc result;
+    BtlPacketUpdateFunc caseResult;
+    u16 encounterId;
+
+    encounterId = gBtl->startInfo.enmUnits->encountId;
+    switch (encounterId)
+    {
+    case 0x1b4:
+        /* Source case order is intentional: MWCC emits the retail reverse order. */
+        switch (param)
+        {
+        case 0x125:
+        case 0x127:
+        case 0x128:
+        case 0x126:
+            gBtl->encounter = param;
+            break;
+        default:
+            gBtl->encounter = -1;
+            break;
+        }
+        switch (param)
+        {
+        case 0x125:
+        case 0x127:
+        case 0x128:
+            caseResult = (BtlPacketUpdateFunc)func_002f6bc0;
+            break;
+        default:
+            caseResult = 0;
+            break;
+        }
+        result = caseResult;
+        break;
+    default:
+        result = 0;
+        break;
+    }
+    return result;
+}
+
+// FUN_002FDFA0
+
+
+u8 FUN_002fdfa0(void)
+{
+    u16 encounterId;
+
+    encounterId = gBtl->startInfo.enmUnits->encountId;
+    switch (encounterId)
+    {
+        case 0x1b4:
+            return 0;
+        default:
+            return 1;
+    }
+}
+
+// FUN_002FDFE0
+u32 FUN_002fdfe0(int cameraAddress)
+{
+    BtlCamera* camera;
+    BtlAction* action;
+    BtlAction* targetAction;
+    u16 encounterId;
+    camera = (BtlCamera*)cameraAddress;
+    encounterId = gBtl->startInfo.enmUnits->encountId;
+    switch (encounterId)
+    {
+    case 0x1b4:
+        action = camera->action;
+        targetAction = action->target.targetedActions[0];
+        if (targetAction != NULL &&
+            action->target.targetedCount == 1 &&
+            FUN_002d6370((s16)action->target.specificId) == 1 &&
+            FUN_003088b0(camera->action->target.specificId) == 0 &&
+            targetAction->unit->genus == UNIT_GENUS_EC &&
+            targetAction->unit->charId == 0xf1)
+            return 1;
+        break;
+    default:
+        break;
+    }
+    return 0;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Native Im2D vertex stride is 0x40. */
+typedef struct BtlBossScreenVertex {
+  f32 x, y, z;
+  u32 unkC;
+  f32 u, v;
+  f32 reciprocalDepth;
+  u32 unk1C;
+  f32 red, green, blue, alpha;
+  u8 pad30[0x10];
+} BtlBossScreenVertex;
+
+/* RenderWare raster prefix and camera clip distances used by the screen texture draw. */
+typedef struct BtlBossRaster {
+  u8 pad0[0xC];
+  s32 width, height;
+} BtlBossRaster;
+typedef struct BtlBossCamera {
+  u32 unk0;
+  u8* frame;
+  u8 pad8[0x58];
+  s32 raster;
+  s32 depthRaster;
+  u8 pad68[0x18];
+  f32 nearPlane, farPlane;
+} BtlBossCamera;
+
+
+/* Draw the display-buffer texture over the full screen or a centered, tinted quad. */
+/* measured: FUN_002fe0b0 nd 39 -> 0 with opt_propagation off; retain the render-state callback address. */
+#pragma push
+#pragma opt_propagation off
+// FUN_002FE0B0
+void FUN_002fe0b0(float scale, const RwRGBA* color, s32 blendMode, s32 testMode, RwTextureFilterMode textureFilter)
+{
+  struct {
+    BtlBossScreenVertex vertices[4];
+  } work;
+  f32 sx;
+  f32 sy;
+  f32 x0;
+  f32 y0;
+  f32 x1;
+  f32 y1;
+  f32 z;
+  f32 inv;
+  f32 cx;
+  f32 cy;
+  f32 w320;
+  f32 w224;
+  f32 n320;
+  f32 n224;
+  f32 f;
+  f32 g;
+  u8* cam;
+  u8* disp;
+
+  cam = (u8*)kwlnGetMainCamera();
+  disp = (u8*)FUN_004e3630();
+  f = (f32)((BtlBossRaster*)disp)->width;
+  sx = 640.0f / f;
+  g = (f32)((BtlBossRaster*)disp)->height;
+  sy = 448.0f / g;
+  x1 = 640.0f;
+  y1 = 448.0f;
+  if (scale == 0.0f) {
+    x0 = 0.0f;
+    y0 = 0.0f;
+  } else {
+    w320 = 320.0f;
+    n320 = -w320;
+    cx = 319.5f;
+    x0 = cx + n320 * scale;
+    w224 = 224.0f;
+    n224 = -w224;
+    cy = 223.5f;
+    y0 = cy + n224 * scale;
+    x1 = cx + w320 * scale;
+    y1 = cy + w224 * scale;
+  }
+  RwRenderStateSet(rwRENDERSTATESHADEMODE, 2);
+  RwRenderStateSet(rwRENDERSTATECULLMODE, 1);
+  RwRenderStateSet(rwRENDERSTATEFOGENABLE, 0);
+  RwRenderStateSet(rwRENDERSTATEZTESTENABLE, 0);
+  RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, 0);
+  RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, textureFilter);
+  RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, 1);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, disp);
+  RpSkyRenderStateSet(2, (void*)blendMode);
+  RpSkyRenderStateSet(3, (void*)testMode);
+  z = RwIm2DGetFarScreenZ();
+  inv = 1.0f / ((BtlBossCamera*)cam)->farPlane;
+  work.vertices[0].x = x0;
+  work.vertices[0].y = y0;
+  work.vertices[0].z = z;
+  work.vertices[0].red = (f32)(u32)color->r;
+  work.vertices[0].green = (f32)(u32)color->g;
+  work.vertices[0].blue = (f32)(u32)color->b;
+  work.vertices[0].alpha = (f32)(u32)color->a;
+  work.vertices[0].reciprocalDepth = inv;
+  work.vertices[0].u = 0.0f;
+  work.vertices[0].v = 0.0f;
+  work.vertices[1].x = x0;
+  work.vertices[1].y = y1;
+  work.vertices[1].z = z;
+  work.vertices[1].red = (f32)(u32)color->r;
+  work.vertices[1].green = (f32)(u32)color->g;
+  work.vertices[1].blue = (f32)(u32)color->b;
+  work.vertices[1].alpha = (f32)(u32)color->a;
+  work.vertices[1].reciprocalDepth = inv;
+  work.vertices[1].u = 0.0f;
+  work.vertices[1].v = sy;
+  work.vertices[2].x = x1;
+  work.vertices[2].y = y0;
+  work.vertices[2].z = z;
+  work.vertices[2].red = (f32)(u32)color->r;
+  work.vertices[2].green = (f32)(u32)color->g;
+  work.vertices[2].blue = (f32)(u32)color->b;
+  work.vertices[2].alpha = (f32)(u32)color->a;
+  work.vertices[2].reciprocalDepth = inv;
+  work.vertices[2].u = sx;
+  work.vertices[2].v = 0.0f;
+  work.vertices[3].x = x1;
+  work.vertices[3].y = y1;
+  work.vertices[3].z = z;
+  work.vertices[3].red = (f32)(u32)color->r;
+  work.vertices[3].green = (f32)(u32)color->g;
+  work.vertices[3].blue = (f32)(u32)color->b;
+  work.vertices[3].alpha = (f32)(u32)color->a;
+  work.vertices[3].reciprocalDepth = inv;
+  work.vertices[3].u = sx;
+  work.vertices[3].v = sy;
+  RwIm2DRenderPrimitive(rwPRIMTYPETRISTRIP, (RwIm2DVertex*)work.vertices, 4);
+  RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+}
+#pragma pop
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Retail reconstruction: state setup 0x2fe7d4-0x2fe880, vertex setup
+   0x2fe888-0x2fe9cc, 40-iteration strip 0x2fe9e0-0x2feb60, and final
+   vertex/draw path 0x2feb70-0x2fecbc. */
+enum { BOSS_FAN_RIM_SEGMENTS = 40 };
+
+// FUN_002FE780
+void FUN_002fe780(f32 scale, const RwRGBA* centerColor, const RwRGBA* edgeColor, s32 blendMode, s32 testMode)
+{
+    RwCamera* camera;
+    RwIm2DVertex vertices[BOSS_FAN_RIM_SEGMENTS + 2];
+    RwIm2DVertex* vertex;
+    f32 angle;
+    f32 radius;
+    f32 farZ;
+    f32 reciprocalZ;
+    f32 x;
+    f32 y;
+    u16 i;
+    u16 vertexCount;
+
+    camera = kwlnGetMainCamera();
+    RwRenderStateSet(rwRENDERSTATESHADEMODE, rwSHADEMODEGOURAUD);
+    RwRenderStateSet(rwRENDERSTATECULLMODE, rwCULLMODECULLNONE);
+    RwRenderStateSet(rwRENDERSTATEFOGENABLE, NULL);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, NULL);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, NULL);
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, 1);
+    RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+    RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)blendMode);
+    RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)testMode);
+    farZ = RwIm2DGetFarScreenZ();
+    reciprocalZ = 1.0f / camera->farPlane;
+    radius = scale * sqrtf(320.0f * 320.0f + 224.0f * 224.0f);
+    angle = 0.0f;
+    vertices[0].u.els.scrVertex.x = 320.0f;
+    vertices[0].u.els.scrVertex.y = 224.0f;
+    vertices[0].u.els.scrVertex.z = farZ;
+    vertices[0].u.els.recipZ = reciprocalZ;
+    vertices[0].u.els.color.r = (f32)(u32)centerColor->r;
+    vertices[0].u.els.color.g = (f32)(u32)centerColor->g;
+    vertices[0].u.els.color.b = (f32)(u32)centerColor->b;
+    vertices[0].u.els.color.a = (f32)(u32)centerColor->a;
+    vertexCount = 1;
+    for (i = 0; i < BOSS_FAN_RIM_SEGMENTS; i++) {
+        x = 320.0f + radius * cosf(angle);
+        y = 224.0f + radius * sinf(angle);
+        vertex = &vertices[vertexCount];
+        vertex->u.els.scrVertex.x = x;
+        vertex->u.els.scrVertex.y = y;
+        vertex->u.els.scrVertex.z = farZ;
+        vertex->u.els.recipZ = reciprocalZ;
+        vertex->u.els.color.r = (f32)(u32)edgeColor->r;
+        vertex->u.els.color.g = (f32)(u32)edgeColor->g;
+        vertex->u.els.color.b = (f32)(u32)edgeColor->b;
+        vertex->u.els.color.a = (f32)(u32)edgeColor->a;
+        vertexCount++;
+        angle += (f32)(6.283185307179586 / BOSS_FAN_RIM_SEGMENTS);
+    }
+    /* Close the fan at its first rim point. Retail copies XYZ at 002FEB78..94
+       before installing the current far depth at 002FEB98. */
+    vertices[vertexCount].u.els.scrVertex.x = vertices[1].u.els.scrVertex.x;
+    vertices[vertexCount].u.els.scrVertex.y = vertices[1].u.els.scrVertex.y;
+    vertices[vertexCount].u.els.scrVertex.z = vertices[1].u.els.scrVertex.z;
+    vertices[vertexCount].u.els.scrVertex.z = farZ;
+    vertices[vertexCount].u.els.recipZ = reciprocalZ;
+    vertices[vertexCount].u.els.color.r = (f32)(u32)edgeColor->r;
+    vertices[vertexCount].u.els.color.g = (f32)(u32)edgeColor->g;
+    vertices[vertexCount].u.els.color.b = (f32)(u32)edgeColor->b;
+    vertices[vertexCount].u.els.color.a = (f32)(u32)edgeColor->a;
+    RwIm2DRenderPrimitive(rwPRIMTYPETRIFAN, vertices, sizeof(vertices) / sizeof(vertices[0]));
+}

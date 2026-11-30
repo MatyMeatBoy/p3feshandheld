@@ -1,0 +1,56 @@
+#ifndef MDL_EFFECT_H
+#define MDL_EFFECT_H
+
+#include "rw/rwcore.h"
+#include "tmx.h"
+
+struct MdlEffectNode;
+struct MdlEffectRoot;
+struct EffectVuVector;
+struct BtlUnit;
+
+/* The effect-tree API the battle units call (definitions in mdlEffect.c). FUN_00325500 and FUN_00326030 are not here: their callers hold
+ * the effect root as a u8* (BtlEffectNode::effect) or a u32 handle (btlFormation's item tables), which an MdlEffectRoot* parameter rejects. */
+struct MdlEffectRoot* FUN_00324bd0(void* data);
+struct MdlEffectRoot* FUN_00325920(const struct MdlEffectRoot* source);
+void FUN_00325d60(struct MdlEffectNode* effect, const struct EffectVuVector* rotation);
+void mdlSetFileStatePair(struct BtlUnit* first, struct BtlUnit* second);
+void mdlSetFileStateTriple(struct BtlUnit* first, struct BtlUnit* second, struct BtlUnit* third);
+
+/* Texture pack loaded during model-effect initialization. */
+extern RwTexture *gEffectTextures[22];
+RwTexture *FUN_003210a0(u32 index);
+RwTexture *FUN_003210c0(const TmxHeader *image);
+
+void mdlEffectSetEulerRotation(struct MdlEffectNode* effect, f32 angleX, f32 angleY, f32 angleZ);
+void mdlEffectSetMatrixPose(struct MdlEffectNode* effect, const RwMatrix* matrix);
+void mdlEffectSetPackedColor(void *object, s32 *packedColor);
+void mdlEffectSeqStart(s32 duration, s16 sequenceId);
+void FUN_003500e0(void);
+void FUN_0034fd30(void* effect);
+void mdlEffectSetChildPositionVec(void *object, const f32 *position);
+void* FUN_0034fcd0(const void* source);
+void FUN_0034fcf0(void* effect);
+void FUN_0034fd10(void* effect);
+void* FUN_0034fd50(void* source);
+void FUN_0034ff70(void* effect, f32 value);
+void FUN_0034fd30(void* effect);
+void mdlEffectBuildObjectMatrix(void* object, RwMatrix* matrix);
+void kwlnSetDrawLayer(u16 layer);
+u16 kwlnGetDrawLayer(void);
+
+/* Copy the camera origin to a 16-byte VU vector. */
+void mdlEffectCopyCameraAim(struct EffectVuVector* output);
+void mdlFileEmitMaskedFrame1Packet(void);
+void mdlFileRestoreFrame1Packet(void);
+struct EffMultipartBlock;
+void mdlEffectDestroyMultipartGeometry(struct EffMultipartBlock* block);
+u32 FUN_00351bb0(u16 slot);
+void FUN_00321320(RwMatrix *matrix);
+void FUN_003252a0(u8 *effect);
+void FUN_00325c10(u8 *effect, f32 *position);
+void FUN_00350080(u32 row);
+void FUN_0034fdb0(u8 *effect, u16 row);
+void FUN_003257e0(void *effect);
+
+#endif

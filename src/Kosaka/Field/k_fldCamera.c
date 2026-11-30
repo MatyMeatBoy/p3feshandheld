@@ -1,0 +1,936 @@
+#include "Kosaka/Field/k_fldCamera.h"
+#include "include_asm.h"
+#include "Kosaka/Field/k_field.h"
+#include "Kosaka/Field/k_fldrc.h"
+#include "Kosaka/Field/k_sceneDraw.h"
+#include "Kosaka/k_assert.h"
+#include "Kosaka/k_draw.h"
+#include "Kosaka/k_view.h"
+#include "Graphics/Model/mdlManager.h"
+#include "Kernel/Kwln/kwln.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Scene/mt_scene.h"
+#include "Scene/resrcManager.h"
+#include "h_cdvd.h"
+#include "libm.h"
+#include "rw/std/math.h"
+#include "temporary.h"
+
+#include "Kosaka/Field/k_encount.h"
+#include "Kosaka/Field/k_dungeon.h"
+#include "Kosaka/Field/k_unit.h"
+#include "Kosaka/Field/k_fldFrame.h"
+#include "Kosaka/Field/k_event.h"
+#include "Main/g_data.h"
+#include "Main/Battle/Data/datUnit.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "Script/scrScriptProcess.h"
+#include "rw/rprandom.h"
+extern f32 acosf(f32 value);
+extern RwV3d sEncountAxis;
+extern RwV3d sEncountForward;
+extern void* func_001a91b0(KwlnTask* task, const RwV3d* position);
+extern void func_001a9390(KwlnTask* task, void* handle, u32 value);
+extern void func_001a9400(KwlnTask* task, void* handle);
+#include "Kosaka/Field/k_fldFilter.h"
+#include "rw/rwcore.h"
+#define FLDFILTER_QUAD_XPIXELS 80
+#define FLDFILTER_QUAD_YPIXELS 64
+#define FLDFILTER_GRID_WIDTH  (SCREEN_WIDTH / FLDFILTER_QUAD_XPIXELS)  // 8
+#define FLDFILTER_GRID_HEIGHT (SCREEN_HEIGHT / FLDFILTER_QUAD_YPIXELS) // 7
+typedef struct
+{
+    RwIm2DVertex vert[4]; // 0x00
+} FilterQuad;
+extern FilterQuad sFilterGrid[FLDFILTER_GRID_HEIGHT][FLDFILTER_GRID_WIDTH];
+extern void func_004cb420(RwFrame* parent, RwFrame* child);
+extern void func_004cb590(RwFrame* frame);
+extern RwFrame* func_004caf10(void);
+extern RwFrame* FUN_004caf80(RwFrame* frame);
+extern void func_004cb930(RwFrame* frame);
+typedef struct FldFilterCameraWork
+{
+    u32 state;                 // 0x00
+    u32 flags;                 // 0x04
+    u32 type;                  // 0x08
+    RwFrame* frame;            // 0x0c
+    RwFrame* parentFrame;      // 0x10
+    RwV3d posOffset;            // 0x14
+    f32 xzDeadZone;            // 0x20
+    f32 yDeadZone;             // 0x24
+    u8 unknown28[0x1c];         // 0x28
+    KwlnTask* pointTask0;       // 0x44
+    KwlnTask* pointTask1;       // 0x48
+    KwlnTask* pointTask2;       // 0x4c
+    u8 unknown50[0x10];         // 0x50
+    RwV3d cameraPoints[9];       // 0x60
+    ResrcModelChar* playerResrc;// 0xcc
+} FldFilterCameraWork;
+extern void* K_FldFilter_UpdateFieldCameraControlerTask(KwlnTask* cameraTask);
+extern void K_FldFilter_DestroyFieldCameraControlerTask(KwlnTask* cameraTask);
+
+
+
+
+
+typedef struct FldCameraResource
+{
+    u8 unkData[0x100];
+    u32 type;               // 0x100
+    f32 fov;                // 0x104
+    const RwMatrix* matrix; // 0x108
+    RwV3d posOffset;        // 0x10c
+    f32 xzDeadZone;         // 0x118
+    f32 yDeadZone;          // 0x11c
+} FldCameraResource;
+
+extern void FUN_0048d270(void* curve, s32 index, RwV3d* dst);
+extern void FUN_0048d480(f32 time, void* curve, s32 mode, RwV3d* dst, void* aux);
+extern void FUN_004cb7f0(RwFrame* frame, const RwMatrix* matrix, u32 flags);
+extern void func_004c2330(RwMatrix* dst, const RwMatrix* src);
+extern void thunk_FUN_004c2330(RwMatrix* dst, const RwMatrix* src);
+static const RwRGBA sFldCameraPointRed = { 255, 0, 0, 200 }; // 00683a8c
+static const RwRGBA sFldCameraPointBlue = { 0, 0, 255, 200 }; // 00683a90
+static const RwV3d sKFldCameraUpAxis = { 0.0f, 1.0f, 0.0f }; // 00683a98
+extern void* sSmapFloors;
+extern void func_00521250(void* destination, const void* source, s32 size);
+
+/* Creates the field camera controller task: its own frame goes between the main camera's frame and that frame's parent.
+ * measured: K_FldCamera_CreateFieldCameraControlerTask edits 20 -> 0 with optimization_level 1 + opt_common_subs on (level 1 alone: 1 edit, the frame
+ * passed to func_004cb930 is reloaded). Retail colours work $s0, task $s1, frame $s2, parentFrame $s3, which needs the two
+ * field-address locals to keep their declared virtual registers (tools/rareduce.py capture: v33, v34 below task v35 and
+ * work v36). At level 2 b210 replaces a single-definition local by its expression temporary, numbered after every declared
+ * local, so the addresses are coloured first: 24 declaration orders, parameter reuse, block scopes, initialisers, inline
+ * helpers and 8 pointer/member mixes stay at 20-29 edits. No level-2 knob gives it: 31 documented knobs singly, the 26
+ * subsets of common_subs / propagation / dead_assignments / dead_code / strength_reduction off, and 35 undocumented opt_*
+ * names; level 1 with those five knobs back on is still 0 edits, so it is a level-gated backend copy pass with no knob.
+ * H003 waiver, measured for this function only: the pair at file scope breaks 9 of the unit's 19 other functions, and the
+ * neighbours by address K_FldFilter_UpdateFieldCameraControlerTask (0 -> 101 edits), K_FldFilter_InitQuads (0 -> 86), K_FldFilter_Main (183 -> 226) get worse. */
+#pragma push
+#pragma optimization_level 1
+#pragma opt_common_subs on
+// FUN_001d5a90
+KwlnTask* K_FldCamera_CreateFieldCameraControlerTask(KwlnTask* parentTask)
+{
+    RwFrame** parentFrame;
+    RwFrame** frame;
+    KwlnTask* task;
+    FldFilterCameraWork* work;
+
+    work = RwCalloc(1, 0xd0, rwMEMHINTDUR_GLOBAL);
+    if (work == NULL)
+    {
+        return NULL;
+    }
+    task = kwlnTaskCreateWithAutoPriority(parentTask,
+                                          10,
+                                          "field camera controler",
+                                          (KwlnTaskUpdateFunc)K_FldFilter_UpdateFieldCameraControlerTask,
+                                          (KwlnTaskDestroyFunc)K_FldFilter_DestroyFieldCameraControlerTask,
+                                          work);
+    frame = &work->frame;
+    *frame = func_004caf10();
+    if (*frame == NULL)
+    {
+        kwlnTaskDestroyWithHierarchy(task);
+        return NULL;
+    }
+    func_004cb930(*frame);
+    parentFrame = &work->parentFrame;
+    *parentFrame = ((RwFrame*)kwlnGetMainCamera()->object.object.parent)->object.parent;
+    if (*parentFrame != NULL)
+    {
+        func_004cb590(kwlnGetMainCamera()->object.object.parent);
+        func_004cb420(*parentFrame, work->frame);
+        func_004cb420(*frame, kwlnGetMainCamera()->object.object.parent);
+    }
+    else
+    {
+        K_Assert("k_fldCamera.c", 0x1b4);
+    }
+    K_Draw_CreateCylinderTask(task);
+    return task;
+}
+#pragma opt_common_subs reset
+#pragma pop
+
+// FUN_001d5c00
+u32 K_FldCamera_GetType(KwlnTask* fldCameraTask)
+{
+    return ((FldCamera*)fldCameraTask->workData)->type;
+}
+
+// FUN_001d5c10
+void func_001d5c10(KwlnTask* fldCameraTask, u32 type)
+{
+    FldCamera* fldCamera;
+    FldrcRes* res;
+    void* curve;
+    s32 i;
+    RwV3d center;
+
+    fldCamera = (FldCamera*)fldCameraTask->workData;
+    fldCamera->type = type;
+    if (fldCamera->type == 3 || fldCamera->type == 4)
+    {
+        curve = K_Field_Get()->rcRes[0]->curve;
+        if (curve == NULL)
+        {
+            return;
+        }
+        for (i = 0; i < 9; i++)
+        {
+            res = K_Field_Get()->rcRes[0];
+            FUN_0048d480((f32)i * 0.125f, res->curve, 10,
+                         &fldCamera->deadZonePath[i], NULL);
+        }
+        if (fldCamera->pointTask0 == NULL)
+        {
+            fldCamera->pointTask0 = K_Draw_CreatePointTask(fldCameraTask);
+            fldCamera->pointTask1 = K_Draw_CreatePointTask(fldCameraTask);
+            fldCamera->pointTask2 = K_Draw_CreatePointTask(fldCameraTask);
+        }
+        K_Draw_SetPointDrawEnabled(fldCamera->pointTask0, true);
+        K_Draw_SetPointDrawEnabled(fldCamera->pointTask1, true);
+        K_Draw_SetPointDrawEnabled(fldCamera->pointTask2, true);
+        curve = K_Field_Get()->rcRes[0]->curve;
+        FUN_0048d270(curve, 0, &center);
+        K_Draw_SetPointCenter(fldCamera->pointTask0, &center);
+        K_Draw_SetPointColor(fldCamera->pointTask0,
+                             &sFldCameraPointRed);
+        K_Draw_SetPointColor(fldCamera->pointTask1,
+                             &sFldCameraPointBlue);
+        K_Draw_SetPointColor(fldCamera->pointTask2,
+                             &sFldCameraPointBlue);
+        return;
+    }
+    if (fldCamera->deadZoneTask != NULL)
+    {
+        kwlnTaskDestroyWithHierarchy(fldCamera->deadZoneTask);
+        fldCamera->deadZoneTask = NULL;
+    }
+    if (fldCamera->pointTask0 != NULL)
+    {
+        kwlnTaskDestroyWithHierarchy(fldCamera->pointTask0);
+        fldCamera->pointTask0 = NULL;
+        kwlnTaskDestroyWithHierarchy(fldCamera->pointTask1);
+        kwlnTaskDestroyWithHierarchy(fldCamera->pointTask2);
+    }
+}
+
+// FUN_001d5e10
+RwV3d* K_FldCamera_GetPos(KwlnTask* fldCameraTask)
+{
+    return &((FldCamera*)fldCameraTask->workData)->frame->modelling.pos;
+}
+// FUN_001d5e30
+void func_001d5e30(KwlnTask* fldCameraTask, f32 amount)
+{
+    FldCamera* fldCamera;
+    RwCamera* camera;
+    RwFrame* cameraFrame;
+    RwV3d cameraPosition;
+
+    fldCamera = (FldCamera*)fldCameraTask->workData;
+    if (fldCamera->type != FLDCAMERA_TYPE_0)
+    {
+        return;
+    }
+
+    camera = kwlnGetMainCamera();
+    cameraFrame = (RwFrame*)camera->object.object.parent;
+    cameraPosition = cameraFrame->modelling.pos;
+    {
+        RwV3d target = {0.0f, 0.0f, 0.0f};
+        RwV3d axis = sKFldCameraUpAxis;
+
+        RwFrameRotate(cameraFrame, &axis, amount, rwCOMBINEPOSTCONCAT);
+        cameraPosition = cameraFrame->modelling.pos;
+        camera = kwlnGetMainCamera();
+        K_ClumpLookAtBasis(camera, &cameraPosition, &target, NULL);
+    }
+}
+
+// Reconstructed the complete camera-rotation state machine and gated look-at updates.
+// Remaining differences are MWCC branch/layout scheduling and axis setup ordering.
+// FUN_001d5f30
+void K_FldCamera_SetPlayerResrcByTypeid(KwlnTask* fldCameraTask, u16 resTypeId)
+{
+    FldCamera* fldCam;
+
+    fldCam = (FldCamera*)fldCameraTask->workData;
+
+    if (RESRC_GET_TYPE(resTypeId) == RESRC_TYPE_MODELCHAR)
+    {
+        fldCam->playerResrc = (ResrcModelChar*)MT_Scene_GetRes(resTypeId);
+    }
+}
+
+// FUN_001d5f90. Retail repeats the body of func_001d5e30 inline for both rotation steps.
+void* func_001d5f90(KwlnTask* cameraRotationTask)
+{
+    FldCameraRotationWork* work;
+    f32 initialRotation;
+    f32 sine;
+    f32 sineDelta;
+    RwCamera* camera;
+    RwFrame* cameraFrame;
+    Field* field;
+
+    work = (FldCameraRotationWork*)cameraRotationTask->workData;
+    switch (work->state)
+    {
+    case 0:
+        initialRotation = work->initialRotation;
+        field = K_Field_Get();
+        if (((FldCamera*)field->cameraCtlTask->workData)->type == FLDCAMERA_TYPE_0)
+        {
+            RwV3d cameraPosition;
+
+            camera = kwlnGetMainCamera();
+            cameraFrame = (RwFrame*)camera->object.object.parent;
+            cameraPosition = cameraFrame->modelling.pos;
+            {
+                RwV3d target = {0.0f, 0.0f, 0.0f};
+                RwV3d axis = sKFldCameraUpAxis;
+
+                RwFrameRotate(cameraFrame, &axis, initialRotation, rwCOMBINEPOSTCONCAT);
+                cameraPosition = cameraFrame->modelling.pos;
+                camera = kwlnGetMainCamera();
+                K_ClumpLookAtBasis(camera, &cameraPosition, &target, NULL);
+            }
+        }
+        work->state++;
+        /* fall through */
+    case 1:
+        if (work->frame < work->duration)
+        {
+            work->frame++;
+            sine = sinf((1.5707964f * (f32)work->frame) / (f32)work->duration);
+            sineDelta = work->angleDelta * (sine - work->lastSine);
+            field = K_Field_Get();
+            if (((FldCamera*)field->cameraCtlTask->workData)->type == FLDCAMERA_TYPE_0)
+            {
+                RwV3d cameraPosition;
+
+                camera = kwlnGetMainCamera();
+                cameraFrame = (RwFrame*)camera->object.object.parent;
+                cameraPosition = cameraFrame->modelling.pos;
+                {
+                    RwV3d target = {0.0f, 0.0f, 0.0f};
+                    RwV3d axis = sKFldCameraUpAxis;
+
+                    RwFrameRotate(cameraFrame, &axis, sineDelta, rwCOMBINEPOSTCONCAT);
+                    cameraPosition = cameraFrame->modelling.pos;
+                    camera = kwlnGetMainCamera();
+                    K_ClumpLookAtBasis(camera, &cameraPosition, &target, NULL);
+                }
+            }
+            work->lastSine = sine;
+        }
+        else
+        {
+            work->state++;
+        }
+        break;
+    case 2:
+        return KWLNTASK_STOP;
+    }
+
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_001d6240
+void func_001d6240(KwlnTask* cameraRotationTask)
+{
+    RwFree(cameraRotationTask->workData);
+}
+
+extern f32 KDraw_MatrixYawDeg(const RwMatrix* matrix);
+
+/* measured: func_001d6270 nd 244 -> 0 with opt_loop_invariants for the angle wraps. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001D6270
+KwlnTask* func_001d6270(KwlnTask* parentTask, s32 duration, s32 heading)
+{
+    KwlnTask* task;
+    FldCameraRotationWork* work;
+    RwFrame* cameraFrame;
+    f32 desiredHeading;
+    f32 cameraHeading;
+    f32 directDelta;
+    f32 wrappedDelta;
+
+    task = NULL;
+    if (gFldUnitsPc[0].genusBase != NULL) {
+        work = RwCalloc(1, sizeof(*work), rwMEMHINTDUR_GLOBAL);
+        if (work == NULL) {
+            return NULL;
+        }
+        task = kwlnTaskCreateWithAutoPriority(parentTask, 10, "field camera rotation",
+                                             func_001d5f90, func_001d6240, work);
+        work->duration = duration;
+        desiredHeading = KDraw_MatrixYawDeg(mdlGetMatrix(gFldUnitsPc[0].mdl));
+        if (desiredHeading < 0.0f) {
+            desiredHeading += 360.0f;
+        }
+        cameraFrame = (RwFrame*)kwlnGetMainCamera()->object.object.parent;
+        cameraHeading = KDraw_MatrixYawDeg(RwFrameGetLTM(cameraFrame));
+        if (cameraHeading < 0.0f) {
+            cameraHeading += 360.0f;
+        }
+        if (heading == -1) {
+            if (desiredHeading < 45.0f || !(desiredHeading < 315.0f)) {
+                desiredHeading = 0.0f;
+            } else if (desiredHeading < 135.0f && !(desiredHeading < 45.0f)) {
+                desiredHeading = 90.0f;
+            } else if (desiredHeading < 225.0f && !(desiredHeading < 135.0f)) {
+                desiredHeading = 180.0f;
+            } else if (desiredHeading < 315.0f && !(desiredHeading < 225.0f)) {
+                desiredHeading = 270.0f;
+            } else {
+                K_Assert("k_fldCamera.c", 0x34e);
+            }
+        } else {
+            desiredHeading += (f32)heading;
+            while (desiredHeading > 360.0f) {
+                desiredHeading -= 360.0f;
+            }
+        }
+        directDelta = desiredHeading - cameraHeading;
+        if (!(cameraHeading <= 180.0f)) {
+            wrappedDelta = (360.0f - cameraHeading) + desiredHeading;
+        } else {
+            wrappedDelta = -((360.0f - desiredHeading) + cameraHeading);
+        }
+        while (directDelta > 360.0f) {
+            directDelta -= 360.0f;
+        }
+        while (wrappedDelta > 360.0f) {
+            wrappedDelta -= 360.0f;
+        }
+        if (fabs(directDelta) < fabs(wrappedDelta)) {
+            work->angleDelta = directDelta;
+        } else {
+            work->angleDelta = wrappedDelta;
+        }
+    }
+    return task;
+}
+#pragma pop
+
+/* measured: func_001d6630 nd 179 -> 0 with opt_loop_invariants for the angle wraps. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001d6630
+KwlnTask* func_001d6630(KwlnTask* parentTask, s32 duration, s32 heading)
+{
+    KwlnTask* task;
+    FldCameraRotationWork* work;
+    RwFrame* cameraFrame;
+    f32 desiredHeading;
+    f32 cameraHeading;
+    f32 directDelta;
+    f32 wrappedDelta;
+
+    task = NULL;
+    if (gFldUnitsPc[0].genusBase != NULL)
+    {
+        work = RwCalloc(1, sizeof(*work), rwMEMHINTDUR_GLOBAL);
+        if (work == NULL)
+        {
+            return NULL;
+        }
+        task = kwlnTaskCreateWithAutoPriority(parentTask, 10,
+                                              "field camera rotation",
+                                              func_001d5f90,
+                                              func_001d6240,
+                                              work);
+        work->duration = duration;
+
+        /* Retail calls the yaw helper for the player model before reading the camera yaw. */
+        KDraw_MatrixYawDeg(mdlGetMatrix(gFldUnitsPc[0].mdl));
+        cameraFrame = (RwFrame*)kwlnGetMainCamera()->object.object.parent;
+        cameraHeading = KDraw_MatrixYawDeg(RwFrameGetLTM(cameraFrame));
+        if (cameraHeading < 0.0f)
+        {
+            cameraHeading += 360.0f;
+        }
+
+        desiredHeading = (f32)heading;
+        while (desiredHeading > 360.0f)
+        {
+            desiredHeading -= 360.0f;
+        }
+        while (desiredHeading < -360.0f)
+        {
+            desiredHeading += 360.0f;
+        }
+
+        directDelta = desiredHeading - cameraHeading;
+        if (cameraHeading > 180.0f)
+        {
+            wrappedDelta = (360.0f - cameraHeading) + desiredHeading;
+        }
+        else
+        {
+            wrappedDelta = -((360.0f - desiredHeading) + cameraHeading);
+        }
+        while (directDelta > 360.0f)
+        {
+            directDelta -= 360.0f;
+        }
+        while (wrappedDelta > 360.0f)
+        {
+            wrappedDelta -= 360.0f;
+        }
+
+        if (fabs(directDelta) < fabs(wrappedDelta))
+        {
+            work->angleDelta = directDelta;
+        }
+        else
+        {
+            work->angleDelta = wrappedDelta;
+        }
+    }
+    return task;
+}
+#pragma pop
+
+// FUN_001d68e0
+void func_001d68e0(FldCameraRuntimeCmr* cmr, KwlnTask* fldCameraTask)
+{
+    u8 data[0x60] __attribute__((aligned(16)));
+    FldCamera* fldCamera;
+    RwCamera* camera;
+    RwFrame* cameraFrame;
+
+    fldCamera = (FldCamera*)fldCameraTask->workData;
+    camera = kwlnGetMainCamera();
+    cameraFrame = (RwFrame*)camera->object.object.parent;
+    memset(data, 0, 0x60);
+    ((FldCameraRuntimeCmr*)data)->fov =
+        K_View_GetFov(kwlnGetMainCamera());
+    ((FldCameraRuntimeCmr*)data)->mat = cameraFrame->modelling;
+    ((FldCameraRuntimeCmr*)data)->type = (u16)fldCamera->type;
+    ((FldCameraRuntimeCmr*)data)->posOffset = fldCamera->posOffset;
+    ((FldCameraRuntimeCmr*)data)->xzDeadZone = fldCamera->xzDeadZone;
+    ((FldCameraRuntimeCmr*)data)->yDeadZone = fldCamera->yDeadZone;
+    *cmr = *(FldCameraRuntimeCmr*)data;
+}
+
+// FUN_001d69e0
+void func_001d69e0(KwlnTask* fldCameraTask, const FldCameraRuntimeCmr* cmr)
+{
+    KwlnTask* task;
+    const FldCameraRuntimeCmr* runtime;
+    RwFrame* cameraFrame;
+    RwCamera* mainCamera;
+    RwV3d* targetPosition;
+
+    runtime = cmr;
+    task = fldCameraTask;
+    K_View_SetFov(kwlnGetMainCamera(), runtime->fov);
+    FUN_004cb7f0(
+        (RwFrame*)kwlnGetMainCamera()->object.object.parent,
+        &runtime->mat, 0);
+    func_001d5c10(task, runtime->type);
+
+    ((FldCamera*)task->workData)->posOffset = runtime->posOffset;
+    ((FldCamera*)task->workData)->xzDeadZone = runtime->xzDeadZone;
+    ((FldCamera*)task->workData)->yDeadZone = runtime->yDeadZone;
+
+    switch (((FldCamera*)task->workData)->type)
+    {
+        case 0:
+        case 5:
+            func_001d5e30(K_Field_Get()->cameraCtlTask, 0.0f);
+            break;
+        case 2:
+            cameraFrame =
+                (RwFrame*)kwlnGetMainCamera()->object.object.parent;
+            targetPosition =
+                &((FldCamera*)task->workData)->frame->modelling.pos;
+            mainCamera = kwlnGetMainCamera();
+            K_ClumpLookAtBasis(
+                mainCamera, &cameraFrame->modelling.pos,
+                targetPosition, NULL);
+            break;
+    }
+}
+// FUN_001d6b10
+HCdvd* func_001d6b10(void)
+{
+    char path[128];
+    HCdvd* result;
+
+    if (gMtScene->fldMajorId == 0xffffffff)
+    {
+        return NULL;
+    }
+
+    if (K_Fldrc_GetFldPacCdvd() == NULL)
+    {
+        sprintf(path, "field/env/f%03d_%03d.CMR", gMtScene->fldMajorId, gMtScene->fldMinorId);
+        if (H_Cdvd_FileExists(path) == false)
+        {
+            return NULL;
+        }
+        result = H_Cdvd_Request(path, HCDVD_FILENORMAL);
+    }
+    else
+    {
+        result = (HCdvd*)1;
+    }
+    return result;
+}
+
+// CMR apply step shared by the request and the cache lookups of func_001d6bc0.
+static inline void FldCamera_ApplyCmr(CmrFile* cmr)
+{
+    RwFrame* cameraFrame;
+    KwlnTask* cameraTask;
+    RwV3d* focus;
+
+    K_View_SetFov(kwlnGetMainCamera(), cmr->fov);
+    cameraFrame = (RwFrame*)kwlnGetMainCamera()->object.object.parent;
+    FUN_004cb7f0(cameraFrame, &cmr->mat, 0);
+    func_001d5c10(K_Field_Get()->cameraCtlTask, cmr->type);
+    ((FldCamera*)K_Field_Get()->cameraCtlTask->workData)->posOffset = cmr->posOffset;
+    if (cmr->xzDeadZone == 0.0f && K_Scene_001a0250() == false)
+    {
+        cmr->xzDeadZone = 50.0f;
+    }
+    ((FldCamera*)K_Field_Get()->cameraCtlTask->workData)->xzDeadZone = cmr->xzDeadZone;
+    ((FldCamera*)K_Field_Get()->cameraCtlTask->workData)->yDeadZone = cmr->yDeadZone;
+    cameraTask = K_Field_Get()->cameraCtlTask;
+    switch (((FldCamera*)cameraTask->workData)->type)
+    {
+    case 0:
+    case 5:
+        func_001d5e30(K_Field_Get()->cameraCtlTask, 0.0f);
+        break;
+    case 2:
+        cameraFrame = (RwFrame*)kwlnGetMainCamera()->object.object.parent;
+        focus = &((FldCamera*)cameraTask->workData)->frame->modelling.pos;
+        K_ClumpLookAtBasis(kwlnGetMainCamera(), &cameraFrame->modelling.pos, focus, NULL);
+        break;
+    }
+}
+
+/* measured: func_001d6bc0 nd 446 -> 0 with opt_propagation off (keeps the look-at focus address across the second camera call). */
+#pragma push
+#pragma opt_propagation off
+// FUN_001d6bc0
+u32 func_001d6bc0(HCdvd* cmrRequest, RwMatrix* matrix, f32* fov, u32* type,
+                  RwV3d* posOffset, f32* xzDeadZone, f32* yDeadZone)
+{
+    CmrFile* cmr;
+    char path[76];
+    u32 fileSize;
+
+    if (cmrRequest == NULL)
+    {
+        return true;
+    }
+
+    if (K_Fldrc_GetFldPacCdvd() == NULL)
+    {
+        if (H_Cdvd_IsFileLoaded(cmrRequest))
+        {
+            cmr = (CmrFile*)cmrRequest->fileMemory;
+            if (matrix != NULL)
+            {
+                *matrix = cmr->mat;
+                *fov = cmr->fov;
+                *type = cmr->type;
+                *posOffset = cmr->posOffset;
+                *xzDeadZone = cmr->xzDeadZone;
+                *yDeadZone = cmr->yDeadZone;
+            }
+            else
+            {
+                FldCamera_ApplyCmr(cmr);
+            }
+            H_Cdvd_Destroy(cmrRequest);
+            return true;
+        }
+    }
+    else
+    {
+        sprintf(path, "field/pack/f%03d_%03d.CMR", gMtScene->fldMajorId, gMtScene->fldMinorId);
+        cmr = (CmrFile*)H_Cdvd_CacheFindFile(path, &fileSize);
+        if (cmr != NULL)
+        {
+            if (matrix != NULL)
+            {
+                *matrix = cmr->mat;
+                *fov = cmr->fov;
+                *type = cmr->type;
+                *posOffset = cmr->posOffset;
+                *xzDeadZone = cmr->xzDeadZone;
+                *yDeadZone = cmr->yDeadZone;
+            }
+            else
+            {
+                FldCamera_ApplyCmr(cmr);
+            }
+            return true;
+        }
+        return true; /* retail ends the cache lookup with a second return-true block */
+    }
+
+    return false;
+}
+#pragma pop
+
+// FUN_001d70a0
+void func_001d70a0(void)
+{
+    FldCameraResource* resource;
+    KwlnTask* task;
+    RwCamera* camera;
+    RwFrame* cameraFrame;
+    RwV3d* targetPosition;
+    RwMatrix matrix;
+    f32 xzDeadZone;
+    f32 yDeadZone;
+
+    resource = (FldCameraResource*)MT_Scene_GetResListHead(RESRC_TYPE_20);
+    if (resource == NULL)
+    {
+        return;
+    }
+
+    K_View_SetFov(kwlnGetMainCamera(), resource->fov);
+    thunk_FUN_004c2330(&matrix, resource->matrix);
+    FUN_004cb7f0((RwFrame*)kwlnGetMainCamera()->object.object.parent,
+                 &matrix, 0);
+    func_001d5c10(K_Field_Get()->cameraCtlTask, resource->type);
+    ((FldCamera*)K_Field_Get()->cameraCtlTask->workData)->posOffset =
+        resource->posOffset;
+
+    if (resource->xzDeadZone == 0.0f && K_Scene_001a0250() == false)
+    {
+        resource->xzDeadZone = 50.0f;
+    }
+    xzDeadZone = resource->xzDeadZone;
+    ((FldCamera*)K_Field_Get()->cameraCtlTask->workData)->xzDeadZone =
+        xzDeadZone;
+    yDeadZone = resource->yDeadZone;
+    ((FldCamera*)K_Field_Get()->cameraCtlTask->workData)->yDeadZone =
+        yDeadZone;
+
+    task = K_Field_Get()->cameraCtlTask;
+    switch (((FldCamera*)task->workData)->type)
+    {
+    case 0:
+    case 5:
+        func_001d5e30(K_Field_Get()->cameraCtlTask, 0.0f);
+        break;
+    case 2:
+        cameraFrame =
+            (RwFrame*)kwlnGetMainCamera()->object.object.parent;
+        targetPosition =
+            &((FldCamera*)task->workData)->frame->modelling.pos;
+        camera = kwlnGetMainCamera();
+        K_ClumpLookAtBasis(camera, &cameraFrame->modelling.pos,
+                     targetPosition, NULL);
+        break;
+    }
+}
+
+
+
+
+
+
+// FUN_001d7260
+void func_001d7260(void)
+{
+    char path[128];
+    u32 fileSize;
+    HCdvd* object;
+    void* opmap;
+
+    sprintf(path, "field/table/opmap.bin");
+    object = (HCdvd*)H_Cdvd_Request(path, 0);
+    H_Cdvd_ReadSync(object);
+    fileSize = object->fileSize;
+    opmap = sSmapFloors = RwCalloc(1, fileSize, rwMEMHINTDUR_GLOBAL);
+    fileSize = object->fileSize;
+    func_00521250(opmap, object->fileMemory, fileSize);
+    H_Cdvd_Destroy(object);
+}
+
+
+/* Measured: opt_loop_invariants hoists the table-record address out of both slot loops (retail loads it once before each); nd 24 -> 5 -> 0 with a separate accumulator for the second loop. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001d7300
+u32 K_Encount_001d7300(u32 mapId, u16 flag, u32 areaId)
+{
+    EncounterAreaData* areas;
+    EncounterAreaData (*rows)[20];
+    EncountTable* table;
+    s32 map;
+    u16 groupId;
+    u16 id;
+    u32 total;
+    s32 roll;
+    s32 kind;
+    s32 first;
+    s32 last;
+    s32 i;
+    s32 sum;
+    u32 weightSum;
+
+    id = 0xffff;
+    map = mapId & 0xffff;
+    if ((0x14 <= map && map < 0x1d && flag == 0) ||
+        (0x28 <= map && map < 0x31 && flag == 0) ||
+        (0x33 <= map && map <= 0x3a) ||
+        (0x47 <= map && map < 0x4f))
+    {
+        areas = gFldEncountAreas;
+        groupId = areas[areaId & 0xffff].groupId;
+    }
+    else if (0x1f <= map && map < 0x28)
+    {
+        rows = (EncounterAreaData (*)[20])gFldEncountMaps;
+        groupId = rows[map - 31][(flag & 0xffff) - 1].groupId;
+    }
+    else
+    {
+        return -1;
+    }
+    table = &gFldEncountGroupTables[groupId];
+    total = table->rates[0] + table->rates[1] + table->rates[2];
+    roll = RpRandom() % total;
+    if (roll < gFldEncountGroupTables[groupId].rates[0])
+    {
+        kind = 1;
+        first = 0;
+        last = 20;
+    }
+    else if (roll < gFldEncountGroupTables[groupId].rates[0] + gFldEncountGroupTables[groupId].rates[1])
+    {
+        kind = 2;
+        first = 20;
+        last = 25;
+    }
+    else
+    {
+        kind = 4;
+        first = 25;
+        last = 30;
+    }
+    if (func_001c0040() == 3)
+    {
+        kind = 4;
+        first = 25;
+        last = 30;
+    }
+    weightSum = 0;
+    for (i = first; i < last; i++)
+    {
+        if (gFldEncountGroupTables[groupId].slots[i].id != 0)
+        {
+            weightSum += gFldEncountGroupTables[groupId].slots[i].weight;
+        }
+    }
+    if (weightSum == 0)
+    {
+        return -1;
+    }
+    roll = RpRandom() % weightSum;
+    sum = 0;
+    for (; first < last; first++)
+    {
+        sum += gFldEncountGroupTables[groupId].slots[first].weight;
+        if (roll < sum)
+        {
+            id = gFldEncountGroupTables[groupId].slots[first].id;
+            break;
+        }
+    }
+    return (kind << 16) | id;
+}
+#pragma pop
+
+// FUN_001d75f0
+u32 K_Encount_001d75f0(u16 mapId, u16 flag, u16 areaId)
+{
+    u32 result;
+    int map;
+
+    result = 0;
+    map = mapId;
+    if ((0x14 <= map && map < 0x1d && flag == 0) ||
+        (0x28 <= map && map < 0x31 && flag == 0) ||
+        (0x33 <= map && map <= 0x3a) ||
+        (0x47 <= map && map < 0x4f))
+    {
+        result = gFldEncountAreas[areaId].unk_03;
+    }
+    else if (0x1e <= map && map < 0x28)
+    {
+        result = gFldEncountMaps[map - 30].unk_00[3];
+    }
+    return result;
+}
+
+// FUN_001d76e0
+u32 K_Encount_001d76e0(u16 mapId, u16 flag, u16 areaId)
+{
+    u32 result;
+    int map;
+
+    result = 0;
+    map = mapId;
+    if ((0x14 <= map && map < 0x1d && flag == 0) ||
+        (0x28 <= map && map < 0x31 && flag == 0) ||
+        (0x33 <= map && map <= 0x3a) ||
+        (0x47 <= map && map < 0x4f))
+    {
+        result = gFldEncountAreas[areaId].unk_02;
+    }
+    else if (0x1e <= map && map < 0x28)
+    {
+        result = gFldEncountMaps[map - 30].unk_00[2];
+    }
+    return result;
+}
+
+// FUN_001d77d0
+u8 K_Encount_001d77d0(u32 mapId, u16 flag, u32 areaId)
+{
+    u8 result;
+    int map;
+
+    result = 0;
+    map = mapId & 0xffff;
+    if ((0x14 <= map && map < 0x1d && flag == 0) ||
+        (0x28 <= map && map < 0x31 && flag == 0) ||
+        (0x33 <= map && map <= 0x3a) ||
+        (0x47 <= map && map < 0x4f))
+    {
+        EncounterAreaData* table = gFldEncountAreas;
+
+        result = table[areaId & 0xffff].unk_04;
+    }
+    else if (0x1e <= map && map < 0x28)
+    {
+        EncounterMapData* table = gFldEncountMaps;
+
+        result = table[map - 30].unk_04;
+    }
+    return result;
+}
+
+
+
+
+

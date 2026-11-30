@@ -1,0 +1,645 @@
+#include "Kosaka/Field/k_fldCamera.h"
+#include "include_asm.h"
+#include "Kosaka/Field/k_field.h"
+#include "Kosaka/Field/k_fldrc.h"
+#include "Kosaka/Field/k_sceneDraw.h"
+#include "Kosaka/k_assert.h"
+#include "Kosaka/k_draw.h"
+#include "Kosaka/k_view.h"
+#include "Graphics/Model/mdlManager.h"
+#include "Kernel/Kwln/kwln.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Scene/mt_scene.h"
+#include "Scene/resrcManager.h"
+#include "h_cdvd.h"
+#include "libm.h"
+#include "temporary.h"
+
+#include "Kosaka/Field/k_encount.h"
+#include "Kosaka/Field/k_unit.h"
+#include "Kosaka/Field/k_fldFrame.h"
+#include "Kosaka/Field/k_event.h"
+#include "Main/g_data.h"
+#include "Main/Battle/Data/datUnit.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "Main/Battle/Data/datCalc.h"
+#include "Script/scrScriptProcess.h"
+#include "rw/rprandom.h"
+#include "h_permixefc.h"
+#include "Kosaka/Field/k_dungeon.h"
+extern f32 acosf(f32 value);
+extern RwV3d sEncountAxis;
+extern RwV3d sEncountForward;
+#include "Kosaka/Field/k_fldFilter.h"
+#include "rw/rwcore.h"
+#define FLDFILTER_QUAD_XPIXELS 80
+#define FLDFILTER_QUAD_YPIXELS 64
+#define FLDFILTER_GRID_WIDTH  (SCREEN_WIDTH / FLDFILTER_QUAD_XPIXELS)  // 8
+#define FLDFILTER_GRID_HEIGHT (SCREEN_HEIGHT / FLDFILTER_QUAD_YPIXELS) // 7
+typedef struct
+{
+    RwIm2DVertex vert[4]; // 0x00
+} FilterQuad;
+extern FilterQuad sFilterGrid[FLDFILTER_GRID_HEIGHT][FLDFILTER_GRID_WIDTH];
+extern void func_004cb420(RwFrame* parent, RwFrame* child);
+extern void func_004cb590(RwFrame* frame);
+extern RwFrame* func_004caf10(void);
+extern RwFrame* FUN_004caf80(RwFrame* frame);
+extern void func_004cb930(RwFrame* frame);
+extern void* K_FldFilter_UpdateFieldCameraControlerTask(KwlnTask* cameraTask);
+extern void K_FldFilter_DestroyFieldCameraControlerTask(KwlnTask* cameraTask);
+
+
+
+
+
+
+
+extern f32 func_001a5aa0(const RwMatrix* matrix);
+extern void FUN_0048d270(void* curve, s32 index, RwV3d* dst);
+extern void FUN_0048d480(f32 time, void* curve, s32 mode, RwV3d* dst, void* aux);
+extern void FUN_004cb7f0(RwFrame* frame, const RwMatrix* matrix, u32 flags);
+extern void func_004c2330(RwMatrix* dst, const RwMatrix* src);
+extern void thunk_FUN_004c2330(RwMatrix* dst, const RwMatrix* src);
+extern s32 fptodp(f32 value);
+
+/* W421 probe floors for K_FldCamera_CreateFieldCameraControlerTask: declaration-order variants and the
+ * scalar field-address helper stayed nd16/object356/window368 (0.044944);
+ * parent-local materialization also stayed nd16/356/368. Direct frame-field
+ * expressions worsened to nd188/object332/window368 (0.566265). */
+/* W423 retained parent/task local merge: nd16/object356/window368
+ * (0.044944) -> nd14/356/368 (0.039326); parentTask carries the created
+ * task through destruction, cylinder creation, and return. */
+/* measured: K_Encount_001d78c0 nd 49 -> 14 with scoped opt_lifetimes (retail frees the loop temporaries early), -> 0 with a separate pointer local per weight loop. */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_001d78c0
+EncounterGroupEntry* K_Encount_001d78c0(u32 mapId, u16 flag, u32 areaId)
+{
+    s32 roll;
+    EncounterGroupEntry* chosen;
+    s32 i;
+    s32 sum;
+    EncounterAreaData* areas;
+    EncounterGroup* group;
+    s32 map;
+    EncounterGroupEntry* entry;
+    EncounterGroupEntry* candidate;
+    u32 total;
+    s32 multiplier;
+    EncounterAreaData (*rows)[20];
+
+    chosen = NULL;
+    map = mapId & 0xffff;
+    if ((0x14 <= map && map < 0x1d && flag == 0) ||
+        (0x28 <= map && map < 0x31 && flag == 0) ||
+        (0x33 <= map && map <= 0x3a) ||
+        (0x47 <= map && map < 0x4f))
+    {
+        areas = gFldEncountAreas;
+        group = gFldEncountGroups + areas[areaId & 0xffff].unk_06;
+    }
+    else if (0x1f <= map && map < 0x28)
+    {
+        rows = (EncounterAreaData (*)[20])gFldEncountMaps;
+        group = gFldEncountGroups + rows[map - 31][(flag & 0xffff) - 1].unk_06;
+    }
+    else
+    {
+        return NULL;
+    }
+    multiplier = 1;
+    if (func_001c0040() == 2)
+    {
+        multiplier = 2;
+    }
+    i = 0;
+    total = 0;
+    for (; i < 15; i++)
+    {
+        entry = &group->entries[i];
+        if (entry->id != 0)
+        {
+            if (entry->flags & 1)
+            {
+                total += multiplier * entry->weight;
+            }
+            else
+            {
+                total += entry->weight;
+            }
+        }
+    }
+    K_ASSERT(total != 0, 0x147);
+    roll = RpRandom() % total;
+    i = 0;
+    sum = 0;
+    for (; i < 15; i++)
+    {
+        candidate = &group->entries[i];
+        if (candidate->id != 0)
+        {
+            if (candidate->flags & 1)
+            {
+                sum += multiplier * candidate->weight;
+            }
+            else
+            {
+                sum += candidate->weight;
+            }
+            if (roll < sum)
+            {
+                chosen = candidate;
+                break;
+            }
+        }
+    }
+    return chosen;
+}
+#pragma pop
+
+
+
+/* measured: func_001d7b70 nd 144 -> 0 with scoped opt_loop_invariants (retail loads each count once) and one counter per loop. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001d7b70
+static DatUnit* func_001d7b70(KwlnTask* task, s32 index)
+{
+    EncounterWork* work;
+    s32 pcIndex;
+    s32 unitIndex;
+    s32 counted;
+    s32 ecIndex;
+
+    work = (EncounterWork*)task->workData;
+    counted = 0;
+    for (pcIndex = 0; pcIndex < work->pcCount; pcIndex++) {
+        if (index == counted) {
+            return work->pc[pcIndex]->genusBase->unit;
+        }
+        counted++;
+    }
+    for (ecIndex = 0; ecIndex < work->ecCount; ecIndex++) {
+        for (unitIndex = 0; unitIndex < 6; unitIndex++) {
+            if (work->ec[ecIndex]->genusBase->unit[unitIndex].id != 0) {
+                if (index == counted) {
+                    return &work->ec[ecIndex]->genusBase->unit[unitIndex];
+                }
+                counted++;
+            }
+        }
+    }
+    return NULL;
+}
+#pragma pop
+
+static void K_Encount_CompactEc(EncounterWork* work)
+{
+    u32 i;
+    u32 out = 0;
+    for (i = 0; i < work->ecCount && i < 4; ++i)
+    {
+        if (work->ec[i] != NULL)
+        {
+            work->ec[out++] = work->ec[i];
+        }
+    }
+    while (out < 4)
+    {
+        work->ec[out++] = NULL;
+    }
+}
+
+/* measured: opt_loop_invariants hoists the encounter index base in the typed walk (nd 98 -> 0). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001D7C60
+static FldUnit* func_001d7c60(KwlnTask* task, s32 flatIndex)
+{
+    s32 unitIndex;
+    s32 flatUnitIndex;
+    s32 pcIndex;
+    s32 pcCount;
+    s32 ecIndex;
+    s32 ecCount;
+    EncounterWork* work;
+
+    work = (EncounterWork*)task->workData;
+    flatUnitIndex = 0;
+    pcIndex = 0;
+    pcCount = work->pcCount;
+    while (pcIndex < pcCount)
+    {
+        if (flatIndex == flatUnitIndex)
+        {
+            return work->pc[pcIndex];
+        }
+        flatUnitIndex++;
+        pcIndex++;
+    }
+
+    ecIndex = 0;
+    ecCount = work->ecCount;
+    while (ecIndex < ecCount)
+    {
+        unitIndex = 0;
+        while (unitIndex < 6)
+        {
+            if (work->ec[ecIndex]->genusBase->unit[unitIndex].id != 0)
+            {
+                if (flatIndex == flatUnitIndex)
+                {
+                    return work->ec[ecIndex];
+                }
+                flatUnitIndex++;
+            }
+            unitIndex++;
+        }
+        ecIndex++;
+    }
+    return NULL;
+}
+
+#pragma pop
+#pragma opt_loop_invariants reset
+extern void sdkSndStartStream(s32 bank, s32 stream, s32 variant, s32 pan);
+extern u32 func_001fc720(DatUnit* unit);
+extern u32 func_001fc590(DatUnit* unit, DatUnit* target);
+extern void* func_001a91b0(KwlnTask* task, const RwV3d* position);
+extern void func_001a9390(KwlnTask* task, void* handle, u32 value);
+extern void func_001a9400(KwlnTask* task, void* handle);
+
+/* The address of an enemy slot as a value (retail forms it base first at every use, and again after the calls of the removal loop). */
+static inline FldUnit** encounterEnemySlot(EncounterWork* work, u32 index)
+{
+    return &work->ec[index];
+}
+
+// FUN_001d7d40
+void* func_001d7d40(KwlnTask* task)
+{
+    RwV3d center;
+    RwV3d direction;
+    RwV3d axis;
+    RwV3d forward;
+    RwV3d position;
+    RwV3d ecPosition;
+    RwMatrix* matrix;
+    f32 angle;
+    FldUnit* unit;
+    DatUnit* victim;
+    s32 pcIndex;
+    s32 ecIndexB;
+    s32 ecIndex;
+    s32 pcIndexD;
+    s32 compactIndex;
+    FldUnit** pcSlot;
+    FldUnit** selectedSlot;
+    FldUnit** compactSlot;
+    FldUnit** slotB;
+    FldUnit** sumSlot;
+    FldUnit** ecSlot;
+    FldUnit** pcSlotD;
+    s32 dead;
+    u32 level;
+    EncounterWork* work;
+    EncounterWork* encounter;
+
+    work = (EncounterWork*)task->workData;
+    if (work->paused == 1)
+    {
+        return KWLNTASK_CONTINUE;
+    }
+    switch (work->state)
+    {
+        case 0:
+            axis = sEncountAxis;
+            forward = sEncountForward;
+            center.x = mdlGetMatrix(work->pc[0]->mdl)->pos.x + mdlGetMatrix(work->ec[0]->mdl)->pos.x;
+            center.y = mdlGetMatrix(work->pc[0]->mdl)->pos.y + mdlGetMatrix(work->ec[0]->mdl)->pos.y;
+            center.z = mdlGetMatrix(work->pc[0]->mdl)->pos.z + mdlGetMatrix(work->ec[0]->mdl)->pos.z;
+            center.x = center.x / 2.0f;
+            center.y = center.y / 2.0f;
+            center.y = center.y + 3.0f;
+            center.z = center.z / 2.0f;
+            work->effectHandle = func_001a91b0(K_Field_Get()->battleEffectTasks[3], &center);
+            func_001a9390(K_Field_Get()->battleEffectTasks[3], work->effectHandle, 3);
+            matrix = RwMatrixCreate();
+            direction.x = mdlGetMatrix(work->ec[0]->mdl)->pos.x - mdlGetMatrix(work->pc[0]->mdl)->pos.x;
+            direction.y = mdlGetMatrix(work->ec[0]->mdl)->pos.y - mdlGetMatrix(work->pc[0]->mdl)->pos.y;
+            direction.z = mdlGetMatrix(work->ec[0]->mdl)->pos.z - mdlGetMatrix(work->pc[0]->mdl)->pos.z;
+            RwV3dNormalize(&direction, &direction);
+            angle = 57.295776f *
+                    acosf(direction.x * forward.x + direction.y * forward.y + direction.z * forward.z);
+            if (direction.x < 0.0f)
+            {
+                angle = angle * -1.0f;
+            }
+            matrix->at.z = 1.0f;
+            matrix->up.y = 1.0f;
+            matrix->right.x = 1.0f;
+            matrix->up.x = 0.0f;
+            matrix->right.z = 0.0f;
+            matrix->right.y = 0.0f;
+            matrix->at.y = 0.0f;
+            matrix->at.x = 0.0f;
+            matrix->up.z = 0.0f;
+            matrix->pos.z = 0.0f;
+            matrix->pos.y = 0.0f;
+            matrix->pos.x = 0.0f;
+            matrix->flags |= 0x20003;
+            RwMatrixRotate(matrix, &axis, angle, 1);
+            K_FldFrame_CtlUpdateMdlMat(work->pc[0]->resrc->collisCtlTask, matrix);
+            direction.x = -direction.x;
+            direction.y = -direction.y;
+            direction.z = -direction.z;
+            angle = 57.295776f *
+                    acosf(direction.x * forward.x + direction.y * forward.y + direction.z * forward.z);
+            if (direction.x < 0.0f)
+            {
+                angle = angle * -1.0f;
+            }
+            matrix->at.z = 1.0f;
+            matrix->up.y = 1.0f;
+            matrix->right.x = 1.0f;
+            matrix->up.x = 0.0f;
+            matrix->right.z = 0.0f;
+            matrix->right.y = 0.0f;
+            matrix->at.y = 0.0f;
+            matrix->at.x = 0.0f;
+            matrix->up.z = 0.0f;
+            matrix->pos.z = 0.0f;
+            matrix->pos.y = 0.0f;
+            matrix->pos.x = 0.0f;
+            matrix->flags |= 0x20003;
+            RwMatrixRotate(matrix, &axis, angle, 1);
+            K_FldFrame_CtlUpdateMdlMat(work->ec[0]->resrc->collisCtlTask, matrix);
+            RwMatrixDestroy(matrix);
+            mdlAnimSet(work->pc[0]->mdl, 0, 4, 0, 1);
+            mdlAnimSetSpeed(work->pc[0]->mdl, 0, 1.0f);
+            mdlAnimSet(work->ec[0]->mdl, 0, 3, 0, 1);
+            mdlAnimSetSpeed(work->ec[0]->mdl, 0, 1.0f);
+            func_001b00c0(work->pc[0]->unk_170);
+            func_001b00c0(work->ec[0]->unk_170);
+            encounter = (EncounterWork*)task->workData;
+            encounter->pcTotal = encounter->pcCount;
+            encounter->ecTotal = 0;
+            {
+                s32 k;
+
+                for (k = 0; k < encounter->ecCount; k++)
+                {
+                    sumSlot = encounterEnemySlot(encounter, k);
+                    encounter->ecTotal += (*sumSlot)->genusBase->count;
+                }
+            }
+            encounter->totalActive = encounter->pcTotal + encounter->ecTotal;
+            work->selectedFlatIndex = RpRandom() % work->totalActive;
+            while (datCalcIsDead(func_001d7b70(task, work->selectedFlatIndex), 0) != 0)
+            {
+                work->selectedFlatIndex++;
+                if (work->selectedFlatIndex >= work->totalActive)
+                {
+                    work->selectedFlatIndex = 0;
+                }
+            }
+            if (K_Field_Get()->unk_28 != NULL)
+            {
+                func_0018bee0(K_Field_Get()->unk_28, work->pc[0]->charId, 1);
+            }
+            work->state++;
+            break;
+
+        case 1:
+            if (work->progress > work->duration)
+            {
+                if (work->selectedFlatIndex < work->pcTotal)
+                {
+                    if (work->reaperFlag == 0)
+                    {
+                        if (func_001fc720(func_001d7b70(task, work->selectedFlatIndex)) != 0)
+                        {
+                            position = mdlGetMatrix(work->pc[work->selectedFlatIndex]->mdl)->pos;
+                            func_001a91b0(K_Field_Get()->battleEffectTasks[6], &position);
+                            if (K_FldEvent_IsUnitWithinDistOfHero(work->pc[work->selectedFlatIndex], 2400.0f) == 1)
+                            {
+                                sdkSndStartStream(1, 8, 3, 1);
+                            }
+                        }
+                        else
+                        {
+                            if (K_FldEvent_IsUnitWithinDistOfHero(work->pc[work->selectedFlatIndex], 2400.0f) == 1)
+                            {
+                                sdkSndStartStream(1, 8, 3, 0);
+                            }
+                            encounter = (EncounterWork*)task->workData;
+                            do
+                            {
+                                victim = func_001d7b70(task, RpRandom() % encounter->ecTotal + encounter->pcTotal);
+                            } while (victim->hp <= 0);
+                            func_001fc590(func_001d7b70(task, work->selectedFlatIndex), victim);
+                            unit = func_001d7c60(task, work->selectedFlatIndex);
+                            level = datPersonaGetLevelByPcId(unit->charId);
+                            if ((u32)unit->unk_184 < level)
+                            {
+                                unit->unk_184 = level;
+                                if (K_Field_Get()->unk_28 != NULL)
+                                {
+                                    func_0018bee0(K_Field_Get()->unk_28, unit->charId, 3);
+                                    scrCreateTaskFromScriptMemory(10, unit->unk_1b4, unit->scrSize, 8);
+                                }
+                            }
+                        }
+                    }
+                }
+                else
+                {
+                    if (K_FldEvent_IsUnitWithinDistOfHero(work->ec[0], 2400.0f) == 1)
+                    {
+                        sdkSndStartStream(1, 8, 3, 0);
+                    }
+                    encounter = (EncounterWork*)task->workData;
+                    do
+                    {
+                        victim = func_001d7b70(task, RpRandom() % encounter->pcTotal);
+                    } while (victim->hp <= 0);
+                    func_001fc590(func_001d7b70(task, work->selectedFlatIndex), victim);
+                }
+                dead = 0;
+                for (pcIndex = 0; pcIndex < work->pcCount; pcIndex++)
+                {
+                    pcSlot = &work->pc[pcIndex];
+                    if (func_002ff790((*pcSlot)->genusBase) == 0)
+                    {
+                        dead++;
+                    }
+                    else
+                    {
+                        if (K_Field_Get()->unk_28 != NULL)
+                        {
+                            func_0018bee0(K_Field_Get()->unk_28, (*pcSlot)->charId, 2);
+                        }
+                        if (mdlAnimGetId((*pcSlot)->mdl, 0) != 0x15)
+                        {
+                            mdlAnimSet((*pcSlot)->mdl, 0, 0x15, 2, 0);
+                        }
+                    }
+                }
+                if (dead == 0)
+                {
+                    for (ecIndexB = 0; ecIndexB < work->ecCount; ecIndexB++)
+                    {
+                        slotB = encounterEnemySlot(work, ecIndexB);
+                        if (*slotB != NULL && (*slotB)->genusBase != NULL)
+                        {
+                            mdlAnimSet((*slotB)->mdl, 0, 0, 2, 1);
+                        }
+                    }
+                    func_001a9400(K_Field_Get()->battleEffectTasks[3], work->effectHandle);
+                    work->state = 2;
+                }
+                else
+                {
+                    dead = 0;
+                    for (ecIndex = 0; ecIndex < work->ecCount; ecIndex++)
+                    {
+                        ecSlot = encounterEnemySlot(work, ecIndex);
+                        if (*ecSlot != NULL)
+                        {
+                            if (func_002ff790((*ecSlot)->genusBase) == 0)
+                            {
+                                dead++;
+                            }
+                            else
+                            {
+                                ecPosition = mdlGetMatrix((*ecSlot)->mdl)->pos;
+                                ecPosition.y = ecPosition.y + 100.0f;
+                                selectedSlot = &work->pc[work->selectedFlatIndex];
+                                if (K_FldEvent_IsUnitWithinDistOfHero(*selectedSlot, 2400.0f) == 1)
+                                {
+                                    sdkSndStartStream(1, 8, 2, 8);
+                                }
+                                func_001a91b0(K_Field_Get()->battleEffectTasks[4], &ecPosition);
+                                K_FldUnit_Destroy(*encounterEnemySlot(work, ecIndex));
+                                func_001d2a10();
+                                *encounterEnemySlot(work, ecIndex) = NULL;
+                                work->ecCount--;
+                                for (compactIndex = 0; compactIndex < work->ecCount; compactIndex++)
+                                {
+                                    compactSlot = encounterEnemySlot(work, compactIndex);
+                                    if (work->ec[compactIndex] == NULL)
+                                    {
+                                        *compactSlot = work->ec[compactIndex + 1];
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if (dead == 0)
+                    {
+                        for (pcIndexD = 0; pcIndexD < work->pcCount; pcIndexD++)
+                        {
+                            pcSlotD = &work->pc[pcIndexD];
+                            if (*pcSlotD != NULL && (*pcSlotD)->genusBase != NULL &&
+                                func_002ff790((*pcSlotD)->genusBase) != 1)
+                            {
+                                mdlAnimSet((*pcSlotD)->mdl, 0, 0, 2, 1);
+                            }
+                        }
+                        func_001a9400(K_Field_Get()->battleEffectTasks[3], work->effectHandle);
+                        work->state = 2;
+                    }
+                    else
+                    {
+                        do
+                        {
+                            work->selectedFlatIndex++;
+                            if (work->selectedFlatIndex >= work->totalActive)
+                            {
+                                work->selectedFlatIndex = 0;
+                            }
+                        } while (datCalcIsDead(func_001d7b70(task, work->selectedFlatIndex), 0) != 0);
+                        if (work->duration > 0x16)
+                        {
+                            work->duration = 0x16;
+                        }
+                        work->progress = 0;
+                    }
+                }
+            }
+            else
+            {
+                work->progress = work->progress + 1;
+            }
+            break;
+
+        case 2:
+            return KWLNTASK_STOP;
+    }
+    return KWLNTASK_CONTINUE;
+}
+
+// Retail offsets 0x00-0x4a8 reconstruct unit registration, facing rotation,
+// field updates, and active-count aggregation; 1196 of 1200 bytes are implemented.
+
+
+
+
+
+
+
+
+
+
+
+// num of pixels in a single quad
+
+// 256 bytes
+
+/* The filter controller keeps the first six words in the small-BSS block. */
+
+/* This word belongs to the neighbouring field-resource work block. */
+
+
+/* Work data for the field camera controller (the public header intentionally
+ * keeps the post-camera fields opaque). */
+
+
+
+
+
+
+/* Return the closest camera point to the controlled character. */
+
+
+// FUN_001d89b0
+void func_001d89b0(KwlnTask* task)
+{
+    EncounterWork* work;
+    u32 i;
+
+    work = (EncounterWork*)task->workData;
+    for (i = 0; i < work->pcCount; ++i)
+    {
+        FldUnit** slot = &work->pc[i];
+        if ((*slot)->genusBase != NULL)
+        {
+            if (datGetFlag(0xC22) == 0 &&
+                datGetScenarioMode() == 0 &&
+                RpRandom() % 100 < 50)
+            {
+                func_002ffb00((*slot)->genusBase);
+            }
+            if (func_002ff790((*slot)->genusBase) == 0)
+            {
+                if (K_Field_Get()->unk_28 != NULL)
+                {
+                    func_0018bee0(K_Field_Get()->unk_28, (*slot)->charId, 0);
+                }
+            }
+        }
+    }
+    gFldEncounterTasks[work->taskSlot] = NULL;
+    RwFree(task->workData);
+}

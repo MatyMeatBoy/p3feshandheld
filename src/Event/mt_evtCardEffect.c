@@ -1,0 +1,586 @@
+#include "temporary.h"
+#include "include_asm.h"
+#include "Event/mt_evtMessage.h"
+#include "h_cdvd.h"
+#include "rw/rwcore.h"
+#include "Scene/resrcManager.h"
+#include "Scene/mt_scene.h"
+#include "Kernel/Kwln/kwlnTask.h"
+
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Camp/_h_camp_persona.h"
+#include "Event/mt_misc.h"
+#include "Graphics/Model/mdlManager.h"
+#include "Graphics/Model/mdlEffect.h"
+#include "Main/g_data.h"
+#include "h_sfd_async.h"
+#include "h_snd.h"
+
+// Message work helpers defined in this unit.
+void FUN_0039f2a0(void);
+void FUN_003a3060(s32 stream);
+typedef int (*code)(...);
+
+extern u8 *FUN_003c3f40(u32 param_1);
+extern int FUN_0030bbb0(u8 param_1);
+extern u8 *comuDataGetUltimatePersonaName(int param_1);
+extern void FUN_0039f2a0_narg(void);
+void FUN_003a25f0(s32 stream, s32 enable);
+void FUN_003a2a30(s32 stream);
+void FUN_003a3420(s32 stream, s32 enable);
+void FUN_003a3e90(s32 stream, u32 mask);
+extern u8 *FUN_003c3f80(int param_1);
+extern u8 *func_0013bcb0(s32 param_1, s32 param_2);
+extern u32 FUN_003a51a0(int param_1);
+extern u32 FUN_00530da0_evtmsg(f32);
+extern void FUN_003a4010(); // unprototyped in retail callers (arguments keep their own widths)
+extern u32 FUN_003a5120(int param_1, int param_2);
+extern void FUN_003b7090(u16 param_1);
+
+#ifndef CONCAT44
+#define CONCAT44(hi,lo) ((((u64)(hi)) << 32) | (u32)(lo))
+#endif
+
+/* Region 0x390000-0x3CFFFF recovered prototypes */
+s32 func_0039ec70(EvtMessageWindow* window, u32 resource);
+s32 FUN_0039ed20(EvtMessageWindow* window, u32 resource);
+s32 func_0039edd0(EvtMessageWindow* window, u32 resource);
+void FUN_0039eef0(EvtMessageWindow* window, s32 channel, s32 value);
+void FUN_0039ef70(EvtMessageWindow* window, u32 channel, s32 id);
+void FUN_0039efd0(EvtMessageWindow* window, s32 channel, s32 id);
+void FUN_0039f050(EvtMessageWindow* window, u32 channel, u16 socialLink);
+void FUN_0039f0c0(EvtMessageWindow* window, u32 channel, u8 id);
+void FUN_0039f120(EvtMessageWindow* window, s32 channel, s32 eventNo, s32 arcana);
+void FUN_0039f190(EvtMessageWindow* window, s32 channel, s32 id);
+extern int FUN_0039ec70_call(int *param_1, u32 param_2);
+extern int FUN_0039ed20_call(int *param_1, u32 param_2);
+extern void FUN_0039eef0_call(int *param_1, int param_2, int param_3);
+extern void FUN_0039ef70_call(int *param_1, int param_2, int param_3);
+extern void FUN_0039efd0_call(int *param_1, int param_2, int param_3);
+extern void FUN_0039f120_call(int *param_1, int param_2, int param_3, int param_4);
+extern void FUN_0039f190_call(int *param_1, int param_2, int param_3);
+void evtMessageWindowReset(EvtMessageWindow* window);
+s32 FUN_0039f800(EvtMessageWindow* window);
+void FUN_0039fbd0(int param_1);
+extern void FUN_0039fbd0_call(int param_1);
+void* evtCardEffectCreateEffTask(KwlnTask* task);
+void* FUN_003a0e90(KwlnTask* task);
+void* evtMessageUpdateCardEffDrawProcTask(KwlnTask* task);
+void FUN_003a05b0(EvtMessageWork* work, s32 kind);
+u32 FUN_003a0b50(EvtMessageWork* work);
+u32 FUN_0039f850(EvtMessageWork* work);
+void FUN_0039fb10(void);
+extern u32 mtMiscPlayCue(s32 cueId);
+extern void mdlEffectGetPackedColor(void* effect, void* color);
+void FUN_003a1f30(KwlnTask* task);
+
+/* Region call-cast macros */
+
+/* Card effect task: steps the card through its phases (fade in, flip, split, fade out) and mirrors the card alpha on the scene effect. */
+// FUN_003A0E90
+void* FUN_003a0e90(KwlnTask* task)
+{
+  EvtMessageWork* work;
+  EvtMessageCard* card;
+  EvtMessageWindow* window;
+  Resrc* res;
+  s32 i;
+  f32 speed;
+  EvtMessageResState* entry;
+
+  work = task->workData;
+  card = &work->card;
+  window = &work->windowA;
+  switch (card->phase) {
+  case 0:
+    kwlnTaskCreate(task, "CardEff DrawProc", 0x106f, evtMessageUpdateCardEffDrawProcTask, NULL, work);
+    card->phase = 1;
+    break;
+  case 1:
+    work->textureArchives[0] = H_Cdvd_Request("event/sys/arc_back.tmx", 0);
+    card->phase = 2;
+    break;
+  case 2:
+    if (H_Cdvd_IsFileLoaded(work->textureArchives[0]) == 1) {
+      work->textureRequests[0] = func_0010c1a0(0, "event/sys/arc_back.tmx", 0, 0, 0, 0, 0, 0, 0, 0, __FILE__, 0x340);
+      work->loadCount = 1;
+      card->phase = 3;
+    }
+    break;
+  case 3: {
+    char path[0x40];
+
+    sprintf(path, "event/sys/arc_c%03d.tmx", func_0016df30(work->eventNo));
+    work->textureArchives[1] = H_Cdvd_Request(path, 0);
+    card->phase = 4;
+    break;
+  }
+  case 4: {
+    char path[0x40];
+
+    if (H_Cdvd_IsFileLoaded(work->textureArchives[1]) == 1) {
+      sprintf(path, "event/sys/arc_c%03d.tmx", func_0016df30(work->eventNo));
+      work->textureRequests[1] = func_0010c1a0(0, path, 0, 0, 0, 0, 0, 0, 0, 0, __FILE__, 0x353);
+      work->loadCount = 2;
+      card->phase = 5;
+    }
+    break;
+  }
+  case 5:
+    if (FUN_0039f850(work) == 1) {
+      card->tint.g = 0xff;
+      card->tint.b = 0xff;
+      card->tint.r = 0xff;
+      card->tint.a = 0;
+      switch (work->kind) {
+      case 0:
+      case 1:
+        card->phase = 6;
+        break;
+      case 2:
+      case 3:
+        card->phase = 10;
+        break;
+      }
+      switch (work->kind) {
+      case 0:
+      case 1:
+        if (datGetSocialLinkLevel(work->eventNo) == 10) {
+          mtMiscPlayCue(0x2e);
+        } else {
+          mtMiscPlayCue(0x56);
+        }
+        break;
+      case 2:
+        mtMiscPlayCue(0x27);
+        break;
+      case 3:
+        mtMiscPlayCue(0x27);
+        break;
+      }
+      card->shown = 1;
+    }
+    break;
+  case 6:
+    FUN_0039f210(window, 0, -1, -1);
+    card->phase = 7;
+    break;
+  case 7:
+    card->phase = 10;
+    break;
+  case 8:
+    card->phase = 9;
+    break;
+  case 9:
+    card->phase = 10;
+    break;
+  case 10:
+    FUN_003a05b0(work, 5);
+    sdkSndStartStream(1, 0, 2, 4);
+    card->slide = 0;
+    card->phase = 11;
+    break;
+  case 11:
+    card->slide += 4;
+    if (card->slide > 0x80) {
+      card->slide = 0x80;
+      FUN_0039fb10();
+      if (evtMessageWindowIsDone(window) == 1) {
+        card->phase = 13;
+        FUN_00398390(&card->timer, 0);
+      }
+    }
+    break;
+  case 13:
+    switch (work->kind) {
+    case 0:
+      card->angle = 0.0f;
+      break;
+    case 1:
+    case 2:
+    case 3:
+      card->angle = 180.0f;
+      break;
+    }
+    card->phase = 12;
+    break;
+  case 12:
+    if (FUN_003983a0(&card->timer) != 0) {
+      FUN_003952d0(0, 0x1f5, 4);
+      FUN_003a05b0(work, 0);
+      FUN_003a05b0(work, 6);
+      FUN_00398390(&card->timer, 0x1e);
+      card->phase = 14;
+    }
+    break;
+  case 14:
+    if (FUN_003983a0(&card->timer) != 0) {
+      card->alpha += 3;
+      if (card->alpha > 0xff) {
+        card->alpha = 0xff;
+        switch (work->kind) {
+        case 0:
+          FUN_003952d0(0, 0xb0, 3);
+          card->phase = 15;
+          break;
+        case 1:
+          card->flipFrame[0] = 1;
+          card->phase = 19;
+          break;
+        case 2:
+        case 3:
+          card->phase = 19;
+          break;
+        }
+      }
+    }
+    break;
+  case 15:
+    card->angle += 8.0f;
+    if (!(card->angle <= 90.0f)) {
+      card->angle = 90.0f;
+      card->phase = 16;
+    }
+    break;
+  case 16:
+    card->angle += 4.0f;
+    if (!(card->angle < 180.0f)) {
+      card->angle = 180.0f;
+      FUN_003a05b0(work, 1);
+      card->flipFrame[0] = 1;
+      FUN_00398390(&card->timer, 20);
+      card->phase = 17;
+    }
+    break;
+  case 17:
+    if (FUN_003983a0(&card->timer) != 0) {
+      card->phase = 19;
+    }
+    break;
+  case 19:
+    if (FUN_003a0b50(work) == 1) {
+      card->phase = 20;
+    }
+    break;
+  case 20:
+    switch (work->kind) {
+    case 0:
+      card->phase = 26;
+      break;
+    case 1:
+      card->phase = 26;
+      break;
+    case 2:
+      card->phase = 21;
+      FUN_003952d0(0, 0x1f6, 3);
+      break;
+    case 3:
+      card->phase = 23;
+      break;
+    }
+    break;
+  case 21:
+    if (card->tint.g > 20) {
+      card->tint.g -= 6;
+      card->tint.b = card->tint.g;
+    } else {
+      card->tint.g = 14;
+      card->tint.b = card->tint.g;
+    }
+    if (card->tint.g < 160) {
+      card->depth += 12.0f;
+      if (!(card->depth < 180.0f)) {
+        card->depth = 180.0f;
+      }
+    }
+    if (card->tint.g == 14 && !(card->depth < 180.0f)) {
+      FUN_00398390(&card->timer, 30);
+      card->phase = 26;
+    }
+    break;
+  case 22:
+    if (FUN_003983a0(&card->timer) != 0) {
+      card->depth += 12.0f;
+      if (!(card->depth < 180.0f)) {
+        card->depth = 180.0f;
+        FUN_00398390(&card->timer, 10);
+        card->phase = 26;
+      }
+    }
+    break;
+  case 23:
+    if (FUN_003983a0(&card->timer) != 0) {
+      FUN_003952d0(0, 0x1f8, 3);
+      FUN_003a05b0(work, 3);
+      card->phase = 24;
+    }
+    break;
+  case 24:
+    card->splitAngle += 16;
+    if (card->splitAngle >= 180) {
+      card->splitAngle = 180;
+      card->phase = 25;
+    }
+    break;
+  case 25:
+    card->alpha -= 4;
+    if (card->alpha < 0) {
+      card->alpha = 0;
+      FUN_00398390(&card->timer, 20);
+      card->phase = 32;
+    }
+    break;
+  case 26:
+    if (FUN_003983a0(&card->timer) != 0) {
+      switch (work->kind) {
+      case 0:
+      case 1:
+        FUN_003952d0(0, 0x1f5, 4);
+        FUN_003a05b0(work, 2);
+        break;
+      case 2:
+      case 3:
+        break;
+      }
+      card->flag3c = 1;
+      card->phase = 27;
+    }
+    break;
+  case 27:
+    card->alpha -= 4;
+    if (card->alpha <= 0) {
+      card->alpha = 0;
+      switch (work->kind) {
+      case 0:
+      case 1:
+        card->phase = 28;
+        break;
+      case 2:
+      case 3:
+        card->phase = 32;
+        break;
+      }
+    }
+    break;
+  case 28:
+    evtMessageAttachSceneEffect(work, 4, work->actorId);
+    FUN_003952d0(0, 3, 3);
+    FUN_00398390(&card->timer, 60);
+    card->phase = 29;
+    break;
+  case 29:
+    if (FUN_003983a0(&card->timer) != 0) {
+      card->phase = 32;
+    }
+    break;
+  case 30:
+    card->phase = 31;
+    break;
+  case 31:
+    if (card->slide < 4) {
+      card->slide = 0;
+      card->phase = 34;
+      if (work->resStates != NULL) {
+        for (i = 0; i < work->sceneResourceCount; i++) {
+          entry = work->resStates;
+          entry += i;
+          speed = entry->animSpeed;
+          if (entry->enabled == 0) {
+            MT_Scene_SetResEnabled(&entry->res->base, 0);
+          }
+          entry = &work->resStates[i];
+          mdlAnimSetSpeed(entry->mdl, 0, speed);
+        }
+      }
+      FUN_00398390(&card->timer, 20);
+    } else {
+      card->slide -= 2;
+    }
+    break;
+  case 32:
+    switch (work->kind) {
+    case 0:
+      FUN_0039f210(window, 2, -1, -1);
+      break;
+    case 1:
+      if (datGetSocialLinkLevel(work->eventNo) == 10) {
+        FUN_0039f210(window, 4, -1, -1);
+      } else {
+        FUN_0039f210(window, 3, -1, -1);
+      }
+      break;
+    case 2:
+      FUN_0039f210(window, 5, -1, -1);
+      break;
+    case 3:
+      FUN_0039f210(window, 6, -1, -1);
+      break;
+    }
+    card->phase = 33;
+    break;
+  case 33:
+    if (evtMessageWindowIsDone(window) == 1) {
+      card->phase = 30;
+    }
+    break;
+  case 34:
+    FUN_00398390(&card->timer, 5);
+    card->phase = 35;
+    break;
+  case 35:
+    if (FUN_003983a0(&card->timer) != 0) {
+      if (work->cueId != -1) {
+        mtMiscPlayCue(work->cueId);
+      } else {
+        H_Snd_StopBgm();
+      }
+      return KWLNTASK_STOP;
+    }
+    break;
+  }
+  res = MT_Scene_GetRes(work->resIds[6]);
+  if (res != NULL) {
+    ResrcEffect* effect = (ResrcEffect*)res;
+    RwRGBA packed;
+    RwRGBA color;
+
+    mdlEffectGetPackedColor(effect->handle, &packed);
+    color = packed;
+    color.a = card->alpha / 2;
+    mdlEffectSetPackedColor(effect->handle, (s32*)&color);
+  }
+  FUN_0039f410(window);
+  FUN_0039f410(&work->windowB);
+  return KWLNTASK_CONTINUE;
+}
+// FUN_003A1C00
+void* evtCardEffectCreateEffTask(KwlnTask* task)
+{
+  EvtMessageWork* work;
+  EvtMessageWindow* window;
+  u32 fileSize;
+  s8 arcana;
+  u16 channel;
+  s32 tmp;
+  u32 data;
+  KwlnTask* task90;
+
+  work = task->workData;
+  window = &work->windowA;
+
+  switch (work->phase) {
+  case 0:
+    work->handle10 = H_Cdvd_Request("event/sys/cardeff.pak", 1);
+    work->phase = 1;
+    break;
+  case 1:
+    if (H_Cdvd_IsFileLoaded(work->handle10) == 1) {
+      data = (u32)H_Cdvd_CacheFindFile("event/sys/cardeff.bmd", &fileSize);
+      work->data5c = (void *)data;
+      func_0039ec70(window,data);
+      channel = func_001099a0();
+      work->cueId = channel;
+      FUN_0039efd0(window,0,(s16)work->eventNo);
+      FUN_0039ef70(window,2,(s16)work->eventNo);
+      arcana = datGetSocialLinkLevel((s16)work->eventNo);
+      if (arcana > 1) {
+        FUN_0039f120(window,3,(s16)work->eventNo,arcana - 1);
+      }
+      if (arcana > 0) {
+        FUN_0039f120(window,4,(s16)work->eventNo,arcana);
+      }
+      FUN_0039eef0(window,5,arcana);
+      data = (u32)H_Cdvd_CacheFindFile("event/sys/arcana.bmd", &fileSize);
+      FUN_0039ed20(&work->windowB,data);
+      FUN_0039efd0(&work->windowB,0,(s16)work->eventNo);
+      FUN_0039f190(&work->windowB,1,(s16)work->eventNo);
+      work->messages[0] = (u32)H_Cdvd_CacheFindFile("event/sys/CMY01_02.EPL", &fileSize);
+      work->messages[1] = (u32)H_Cdvd_CacheFindFile("event/sys/CMY02_01.EPL", &fileSize);
+      work->messages[2] = (u32)H_Cdvd_CacheFindFile("event/sys/CMY01_02.EPL", &fileSize);
+      work->messages[3] = (u32)H_Cdvd_CacheFindFile("event/sys/CMY04_06.EPL", &fileSize);
+      work->messages[4] = (u32)H_Cdvd_CacheFindFile("event/sys/CMY05_05.EPL", &fileSize);
+      work->messages[5] = (u32)H_Cdvd_CacheFindFile("event/sys/FLASH.EPL", &fileSize);
+      work->messages[6] = (u32)H_Cdvd_CacheFindFile("event/sys/CMY06_01.EPL", &fileSize);
+      for (tmp = 0; tmp < 7; tmp = tmp + 1) {
+        u16* entry = &work->resIds[tmp];
+        *entry = 0;
+      }
+      work->phase = 2;
+    }
+    break;
+  case 2:
+    task90 = kwlnTaskCreate(task, "CardEff", 0x10, FUN_003a0e90, NULL, work);
+    FUN_0039f950(work);
+    work->task90 = task90;
+    work->phase = 3;
+    break;
+  case 3:
+    if (kwlnTaskExists(work->task90) == 0) {
+      work->phase = 4;
+    }
+    break;
+  case 4:
+    return (void*)-1;
+  }
+  return 0;
+}
+// FUN_003A1F30
+void FUN_003a1f30(KwlnTask* task)
+{
+  s32 i;
+  RwTexture** texture;
+  u16* resId;
+  EvtMessageWork* work;
+
+  work = task->workData;
+  for (i = 0; i < work->loadCount; i++) {
+    texture = &work->textures[i];
+    if (*texture != NULL) {
+      RwTextureDestroy(*texture);
+    }
+  }
+  for (i = 0; i < 7; i++) {
+    resId = &work->resIds[i];
+    if (*resId != 0) {
+      FUN_003b7090(*resId);
+    }
+  }
+  if (work->handle10 != NULL) {
+    H_Cdvd_Destroy(work->handle10);
+    work->handle10 = NULL;
+  }
+  if (work->textureArchives[0] != NULL) {
+    if (work->textureRequests[0] != NULL) {
+      h_campPersonaCreateDispCtlFreeTask(work->textureRequests[0],work->textureArchives[0]);
+    }
+    H_Cdvd_Destroy(work->textureArchives[0]);
+    work->textureArchives[0] = NULL;
+  }
+  if (work->textureArchives[1] != NULL) {
+    if (work->textureRequests[1] != NULL) {
+      h_campPersonaCreateDispCtlFreeTask(work->textureRequests[1],work->textureArchives[1]);
+    }
+    H_Cdvd_Destroy(work->textureArchives[1]);
+    work->textureArchives[1] = NULL;
+  }
+  FUN_0039ee80(&work->windowA);
+  FUN_0039ee80(&work->windowB);
+  if (work->resStates != 0) {
+    RwFree((void *)work->resStates);
+  }
+  RwFree(work);
+  return;
+}
+// FUN_003A2090
+KwlnTask* FUN_003a2090(KwlnTask* parent, s32 eventNo, s32 kind, u16 arg)
+{
+  EvtMessageWork* work;
+
+  work = (EvtMessageWork *)RwMalloc(0xfc, 0x40000);
+  memset(work,0,0xfc);
+  work->eventNo = eventNo;
+  work->kind = kind;
+  work->actorId = arg;
+  return kwlnTaskCreate(parent, "Card Effect", 0x10,
+                        evtCardEffectCreateEffTask, FUN_003a1f30, work);
+}

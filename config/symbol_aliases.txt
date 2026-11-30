@@ -1,0 +1,13 @@
+# alias = existing name   (tools/symnames.py)
+# A second name a source uses for an address that already has a name, resolved through that
+# name so the address is registered once. Say why after `//`.
+#
+# Not for prototypes. A second name whose only job is to give one function another type
+# (`int f()` for the callers, `s8 f(char)` for the definition) is a per-call typed alias:
+# give the function one real prototype and demote the call sites with a residual instead.
+ourGlobals = rwGlobals   // the RenderWare b119 sources call the engine globals ourGlobals (inferred from 163 references to 0x00960070)
+sfh_IsAnlyOk = func_0059d240   // the name the MATCH sfh_GetElem and SFH_IsExistStmId call (retail's function is assembly-only)
+sfh_SearchElem = func_0059d4e0   // the name the MATCH sfh_GetElem and SFH_IsExistStmId call (retail's function is assembly-only)
+sfh_GetStmType = func_0059e760   // the name eight MATCH functions of sfh_main.c call (retail's function is assembly-only)
+svm_lock = func_00564978   // the name the MATCH func_005655e8 and SVM_SetCbErr call (retail's own function; the unit's P4 body was removed)
+svm_unlock = func_00564990   // the name the MATCH func_005655e8 and SVM_SetCbErr call (retail's own function; the unit's P4 body was removed)

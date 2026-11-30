@@ -1,0 +1,33 @@
+#ifndef H_MALLOC_H
+#define H_MALLOC_H
+
+#include "Utils.h"
+typedef struct HHeapAlloc
+{
+    void* memory;
+    u32 size;
+} HHeapAlloc;
+
+typedef void (*HFreeCallback)(void* memory);
+
+// 12 bytes (0x0c). Work data shared by the deferred CDVD load tasks.
+typedef struct HmallocLoadWork
+{
+    u32 state;          // 0x00
+    void* resourceA;    // 0x04. HCdvd request, passed through as an opaque handle
+    void* resourceB;    // 0x08. Second request for the paired load task
+} HmallocLoadWork;
+
+typedef char HmallocLoadWork_size_must_be_0x0c[sizeof(HmallocLoadWork) == 0x0c ? 1 : -1];
+
+
+/* The two deferred-load tasks (CDVD requests for the setup screens): h_fileSetup's step tables hold their addresses. */
+struct KwlnTask* hmallocCreateTaskA(struct KwlnTask* parent);
+struct KwlnTask* hmallocCreateTaskB(struct KwlnTask* parent);
+
+void H_Free(void* memory);
+void* H_Malloc(size_t size);
+void* H_Calloc(u32 count, size_t size);
+void H_Malloc_Init(void* memory, u32 size);
+
+#endif

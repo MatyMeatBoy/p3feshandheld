@@ -1,0 +1,1947 @@
+#include "Kosaka/k_assert.h"
+#include "frFont.h"
+#include "include_asm.h"
+extern void FUN_0035ac50();
+#include "temporary.h"
+extern const char sAbort2FONTSYSStyleXHave[];
+#include "rw/rwplcore.h"
+#include "temporary.h"
+#include "fr_font_internal.h"
+#include "itfMesCmd.h"
+#include "h_cdvd.h"
+#include "h_snd.h"
+#include "dds3Process.h"
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+typedef int (*code)(...);
+
+
+#define CONCAT13(a,b) ((((u32)(a) & 0xffu) << 24) | ((u32)(b) & 0x00ffffffu))
+/* The font layout state is carried by the command context (include/itfMesCmd.h). */
+
+typedef s32 (*FrFontTagHandler)(u32 tag, void* context);
+extern FrFontTagHandler gFrFontTagHandlers[76]; /* The callback table stays in retail .data. */
+extern s8 gFrFontSlotHeights[8];
+extern const char sFontFont0Fnt[];
+extern u8 DAT_006a2830[];
+extern u8 DAT_006a2860[];
+extern FrFontManagerData gFrFontManager;
+extern u32 DAT_0095acf4[];
+
+/* 0x20-byte glyph slot: a pointer to the metrics record plus 0x1c spare words. */
+typedef struct FrFontGlyphSlot
+{
+    u8* record;          // 0x00
+    u8 pad04[0x1c];
+} FrFontGlyphSlot;
+
+typedef struct FrFontGlyphMetrics
+{
+    u8 pad00[0x10];
+    u16 width;           // 0x10
+    u16 height;          // 0x12
+} FrFontGlyphMetrics;
+extern u32 LAB_003b28b8;
+extern u8 bGpffffb950;
+/* Empty string used when creating a fresh line in the text interpreter. */
+static char sFrFontEmptyText[4] = {0};
+extern u32 iGpffffa800;
+extern u32 iGpffffb944;
+extern u32 uGpffffa7fc;
+extern u32 uGpffffa800;
+extern u32 uGpffffb940;
+
+#ifndef CONCAT44
+#define CONCAT44(hi,lo) ((((u64)(hi)) << 32) | (u32)(lo))
+#endif
+
+/* Region 0x390000-0x3CFFFF recovered prototypes */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+void FUN_003b0e04(int param_1,u8 param_2);
+void func_003b0e54(int param_1,u32 param_2);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#undef FUN_003afa40
+
+static inline s8 *frFontBlockOffset(int offset, s8 *base) {
+  return base + offset;
+}
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+
+#undef FUN_003afad0
+// FUN_003AFAD0
+void FUN_003afad0(int slot_id, int font_data, int resource)
+{
+  u8 id;
+  FrFontSlot *slot;
+  FrFontFileHeader *header;
+  u8 *data;
+  int offset;
+
+  if ((font_data == 0) && (resource != 0)) {
+    font_data = resource;
+  }
+  if (font_data == 0) {
+    K_Assert("frFont.c", 0x3ff);
+  }
+  id = slot_id;
+  slot = &gFrFontManager.slots[id];
+  if (id >= 9) {
+    FUN_0035ac50("FONT SYS : Illegal style no error.(%x)\n", id);
+  }
+  slot->resource = (void *)resource;
+  slot->font_data = (void *)font_data;
+  header = (FrFontFileHeader *)font_data;
+  data = (u8 *)font_data;
+  offset = header->dataOffset + header->entryCount * 0x40;
+  if (header->hasBlocks != 0) {
+    slot->block0_size = *(u32 *)(data + offset);
+    slot->block0 = data + (offset + 4);
+    offset += slot->block0_size + 4;
+    slot->block1_size = *(u32 *)(data + offset);
+    slot->block1 = data + (offset + 4);
+    offset += slot->block1_size + 4;
+  } else {
+    slot->block0_size = 0;
+    slot->block0 = NULL;
+    slot->block1_size = 0;
+    slot->block1 = NULL;
+  }
+  slot->flags = (u32)(data + offset);
+  printf("font trans ADDR=0x%x tbloffset=0x%x fontNum=%d\n", data + offset, offset,
+               ((FrFontFileHeader *)slot->font_data)->glyphCount);
+  slot->object = (u8 *)font_data +
+                 (offset + ((FrFontFileHeader *)slot->font_data)->glyphCount * 4);
+}
+// FUN_003AFC30
+void frFontSlotFree(u32 slot)
+{
+    RwFree(gFrFontManager.slots[slot & 0xff].resource);
+}
+// FUN_003AFC70
+void FUN_003afc70(void)
+{
+    HCdvd* cdvd;
+    void* fontData;
+    u32 fileSize;
+
+    if (gFrFontManager.slots[0].object != NULL) {
+        printf(sAbort2FONTSYSStyleXHave, 0);
+    }
+
+    if (gFrFontManager.allocations[0] == NULL) {
+        cdvd = H_Cdvd_Request(sFontFont0Fnt, 0);
+        gFrFontManager.allocations[0] = cdvd;
+        H_Cdvd_ReadSync(cdvd);
+        fontData = H_Cdvd_CacheFindFile(sFontFont0Fnt, &fileSize);
+        FUN_003afad0(0, 0, (u32)fontData);
+    }
+
+    gFrFontManager.slots[1] = gFrFontManager.slots[0];
+    gFrFontManager.slots[2] = gFrFontManager.slots[0];
+    gFrFontManager.slots[3] = gFrFontManager.slots[0];
+    gFrFontManager.slots[4] = gFrFontManager.slots[0];
+    gFrFontManager.slots[5] = gFrFontManager.slots[0];
+
+    gFrFontHeightScale = 0;
+    gFrFontWidthScale = 0;
+}
+
+#undef FUN_003afe30
+/* W340 loop probe: opt_loop_invariants on; without nd=61/object=284, with nd=2/object=288; window=288. */
+#pragma opt_loop_invariants on
+// FUN_003AFE30
+
+
+void FUN_003afe30(void)
+{
+  s32 i;
+  s32 checkedIndex;
+  u8 slotIndex;
+  FrFontSlot *slot;
+
+  for (i = 0; i < 9; i++) {
+    slot = &gFrFontManager.slots[i];
+    if (slot->object != NULL) {
+      checkedIndex = (u8)i;
+      if (checkedIndex >= 9) {
+        FUN_0035ac50("FONT SYS : Illegal style no error.(%x)\n", checkedIndex);
+      }
+
+      slotIndex = (u8)i;
+      slot = &gFrFontManager.slots[slotIndex];
+      if (slot->object == NULL) {
+        K_Assert("frFont.c", 0x432);
+      }
+
+      if (gFrFontManager.allocations[(u8)i] != NULL) {
+        H_Cdvd_Destroy(gFrFontManager.allocations[(u8)i]);
+        gFrFontManager.allocations[(u8)i] = NULL;
+        printf("font cdvd free StyleNo=%d\n", checkedIndex);
+        slot->resource = NULL;
+        slot->object = NULL;
+      }
+        slot->flags = 0;
+    }
+  }
+}
+#pragma opt_loop_invariants reset
+#undef FUN_003aff50
+// FUN_003AFF50 MATCHING
+void FUN_003aff50(void)
+{
+  int col;
+  int row;
+
+  for (row = 0; row < 6; row = row + 1) {
+    for (col = 0; col < 0x10; col = col + 1) {
+    }
+    printf("load clut data for font :%s\n", "frFont.c");
+  }
+  return;
+}
+
+#undef FUN_003affd0
+// FUN_003AFFD0
+FrFontLineLayout* FUN_003affd0(FrFontLineLayout* list)
+{
+    s8 fading = frFontFadeNodes(list);
+    if (fading != 0)
+    {
+        return list;
+    }
+    return frFontListRelease(list);
+}
+// FUN_003B0030
+FrFontLineLayout* frFontListRelease(FrFontLineLayout* line)
+{
+  FrFontGlyphData* glyph;
+  FrFontGlyphData* nextGlyph;
+  FrFontLineLayout* nextLine;
+  FrFontRasterRef* ref;
+  FrFontRasterEntry* raster;
+
+  if (line == NULL) {
+    return line;
+  }
+  while (line != NULL) {
+    glyph = line->glyphs;
+    while (glyph != NULL) {
+      nextGlyph = glyph->next;
+      if (glyph->unk20 == 0) {
+        glyph->raster->refCount--;
+        ref = glyph->raster;
+        if (ref != NULL && ref->refCount == 0) {
+          raster = ref->entry;
+          if (raster != NULL) {
+            raster->flags &= ~1u;
+            raster->references = 0;
+          }
+          FUN_003b4580(ref->slotId);
+          DAT_0095ae10[0]--;
+        }
+      }
+      fmGslContPushNode(glyph, DAT_0095ae1c[0]);
+      glyph = nextGlyph;
+      DAT_0095ae14[0]--;
+    }
+    nextLine = line->prev;
+    fmGslContPushNode(line, DAT_0095ae20[0]);
+    line = nextLine;
+    DAT_0095ae18[0]--;
+  }
+  return NULL;
+}
+#undef FUN_003b0170
+// FUN_003B0170
+FrFontLineLayout* FUN_003b0170(FrFontLineLayout* list)
+{
+    s8 fading = frFontFadeNodes(list);
+    if (fading != 0)
+    {
+        return list;
+    }
+    return frFontListRelease(list);
+}
+#undef FUN_003b01d0
+/* measured: FUN_003b01d0 nd 205 -> 0 with opt_propagation off (retail forms the right-edge pointer with its own addiu). */
+#pragma push
+#pragma opt_propagation off
+// FUN_003B01D0
+void FUN_003b01d0(FrFontGlyphData* glyph, s32 index)
+{
+    FrFontSlot* slot;
+    s32 offset;
+    s8* block;
+    s8* second;
+    s32 left;
+    s32 right;
+    s32 glyphId;
+    s32 x;
+    s32 width;
+
+    slot = &gFrFontManager.slots[glyph->slot];
+    glyph->width = gFrFontSlotHeights[glyph->slot];
+    glyph->height = gFrFontSlotHeights[glyph->slot];
+    glyph->advance = gFrFontSlotHeights[glyph->slot];
+    if ((glyph->flags & 1) != 0 && ((FrFontFileHeader*)slot->font_data)->hasBlocks != 0) {
+        offset = index * 2;
+        if (offset < slot->block0_size) {
+            block = slot->block0;
+            second = block + 1;
+            right = second[offset];
+            if (right != 0) {
+                left = block[offset];
+                x = left * 16;
+                width = right - left;
+                glyphId = offset >> 1;
+                switch (glyphId + 0x20) {
+                case 0x31:
+                case 0x21:
+                    x -= 0x20;
+                    width += 4;
+                    break;
+                }
+                if (glyphId >= 0x1c6) {
+                    width += 3;
+                } else {
+                    width += 2;
+                }
+                glyph->x = -x * gFrFontSlotHeights[glyph->slot] / 32;
+                glyph->advance = width * gFrFontSlotHeights[glyph->slot] / 32;
+                if (gFrFontWidthScale > 0) {
+                    glyph->width = glyph->width * gFrFontWidthScale / 128;
+                    glyph->advance = glyph->advance * gFrFontWidthScale / 128;
+                }
+                if (gFrFontHeightScale > 0) {
+                    glyph->height = glyph->height * gFrFontHeightScale / 128;
+                }
+            }
+        }
+    }
+}
+#pragma pop
+#undef FUN_003b03a0
+// FUN_003B03A0
+FrFontRasterRef *FUN_003b03a0(u32 width, u32 height, void *data, u32 mode)
+{
+  FrFontRasterRef *ref;
+  FrFontCacheNode *node;
+
+  node = (FrFontCacheNode *)FUN_003b4520();
+  if (node == NULL) {
+    FUN_0019d400(DAT_006a2830, "frFont.c", 0x63f);
+  }
+  ref = node->ref;
+  if (ref == NULL) {
+    K_Assert("frFont.c", 0x644);
+  }
+  ref->refCount = 1;
+  ref->slotId = (u32)node;
+  return ref;
+}
+#undef FUN_003b0430
+// FUN_003B0430
+FrFontRasterRef *FUN_003b0430(FrFontGlyphData *glyph, u32 glyphIndex)
+{
+    u32 width;
+    FrFontRasterRef* ref;
+    u8* buffer;
+    FrFontRasterEntry* entry;
+    FrFontSlot* slot;
+    u8* subBlocks[3];
+
+    if ((entry = (FrFontRasterEntry*)frFontRasterLookup(glyphIndex, glyph->palette)) != NULL && entry->references != NULL) {
+        ref = entry->references;
+        ref->refCount++;
+        return ref;
+    }
+    if (entry == NULL) {
+        slot = &gFrFontManager.slots[glyph->slot];
+        buffer = RwMalloc(0x200, rwMEMHINTDUR_GLOBAL);
+        fmGslContSetupSubBlocks(slot->object, subBlocks);
+        fmGslContDecodeRun(buffer, glyphIndex, slot->object, subBlocks);
+        entry = (FrFontRasterEntry*)frFontFindOrLoadEntry(glyphIndex, (u32)buffer, glyph->palette);
+        if (entry == NULL) {
+            K_Assert("frFont.c", 0x6c2);
+        }
+        RwFree(buffer);
+        buffer = NULL;
+    }
+    /* Retail passes buffer's register unwritten when the lookup hit an entry without a ref (0x3b0560 reads $s3 first). */
+    width = FUN_003b1a10(glyph->slot);
+    ref = FUN_003b03a0(width, FUN_003b1a40(glyph->slot), buffer, 1);
+    ref->character = glyphIndex;
+    ref->entry = entry;
+    entry->references = ref;
+    gFrFontManager.rasterCount++;
+    return ref;
+}
+#undef FUN_003b05c0
+// FUN_003B05C0
+void FUN_003b05c0(FrFontLineLayout *line)
+{
+  line->x = 0;
+  line->y = 0;
+  line->spacing = 0;
+  line->width = 0;
+  line->scale = 0.0f;
+  line->mode = 0xff;
+  line->unk00 = 0x20;
+  line->prev = NULL;
+  line->next = NULL;
+  line->line = line;
+  line->glyphs = NULL;
+  line->lastGlyph = NULL;
+  line->glyphCount = 0;
+  line->commandOwner = 0;
+  line->commandPending = 0;
+  line->commandChanged = 0;
+  line->commandValue = 0;
+  line->enabled = 0;
+}
+#undef FUN_003b01d0
+#undef FUN_003b0430
+// FUN_003B0620
+FrFontGlyphData* FUN_003b0620(u16 character,u8 slotId,u8 palette,u8 effect)
+{
+  FrFontGlyphData *glyph;
+  u16 ch;
+  s32 width;
+  s32 encodedIndex;
+  s32 shiftedIndex;
+  u16 glyphCount;
+  FrFontSlot *slot;
+  s8 hit;
+  s32 value;
+
+  glyph = (FrFontGlyphData *)fmGslContPopNode((FmGslContPool*)DAT_0095ae1c[0]);
+  DAT_0095ae14[0] += 1;
+  if (glyph == NULL) {
+    FUN_0019d400(DAT_006a2860, "frFont.c", 0x743);
+  }
+  glyph->character = character;
+  glyph->slot = slotId;
+  glyph->x = 0;
+  glyph->y = 0;
+  glyph->advance = 0;
+  glyph->palette = palette;
+  glyph->color = -0x100;
+  glyph->effect = effect;
+  glyph->flags = gFrFontGlyphFlags;
+  glyph->frame = 0;
+  glyph->raster = 0;
+  glyph->unk20 = 0;
+  glyph->previous = 0;
+  glyph->next = 0;
+  ch = glyph->character;
+  if (ch < 0x80) {
+    if (ch == 0x20) {
+      width = 0x1F7;
+    } else {
+      width = ch - 0x20;
+    }
+  } else {
+    encodedIndex = ch - 0x8000;
+    shiftedIndex = encodedIndex - 0x80;
+    width = ((shiftedIndex & 0xFF00) >> 1) + (shiftedIndex & 0x7F);
+  }
+  slot = &gFrFontManager.slots[slotId & 0xFF];
+  glyphCount = ((FrFontFileHeader *)slot->font_data)->glyphCount;
+  if (glyphCount <= width) {
+    width = 0x147;
+  }
+  glyph->raster = FUN_003b0430(glyph, width);
+  FUN_003b01d0(glyph, width);
+  if ((glyph->flags & 0x10) != 0) {
+    hit = 0;
+    switch (width + 0x20) {
+    case 0x51:
+    case 0x67:
+    case 0x6A:
+    case 0x70:
+    case 0x71:
+    case 0x79:
+      hit = 1;
+      break;
+    default:
+      break;
+    }
+    if ((s8)hit == 0) {
+      value = 0;
+    } else {
+      value = 0x10;
+    }
+    glyph->y = (s8)value;
+  } else {
+    glyph->y = 0;
+  }
+  return glyph;
+}
+#undef FUN_003b0840
+// FUN_003B0840
+int FUN_003b0840(FrFontGlyphData *glyph)
+{
+  FrFontGlyphData *prev;
+  u16 ch;
+  int kerning;
+  int scale;
+
+  prev = glyph->previous;
+  kerning = 0;
+  if ((glyph->slot == 0 || glyph->slot == 1) && prev != NULL) {
+    switch (glyph->character) {
+    case 0x61:
+    case 0x65:
+    case 0x6f:
+    case 0x75:
+    case 0x80c1:
+    case 0x80c5:
+    case 0x80cf:
+    case 0x80d5:
+      ch = prev->character;
+      if (ch == 0x54 || ch == 0x80b4) {
+        kerning = 3;
+        scale = gFrFontWidthScale;
+        if (scale > 0) {
+          scale = scale * 3;
+          kerning = scale >> 7;
+          if (scale < 0) {
+            kerning = (scale + 0x7f) >> 7;
+          }
+        }
+      }
+      if (ch == 0x59 || ch == 0x80b9) {
+        kerning = 2;
+        scale = gFrFontWidthScale;
+        if (scale > 0) {
+          scale = scale * 2;
+          kerning = scale >> 7;
+          if (scale < 0) {
+            kerning = (scale + 0x7f) >> 7;
+          }
+        }
+      }
+      break;
+    default:
+      break;
+    }
+  }
+  return kerning;
+}
+/* measured: FUN_003b0970 nd 12 -> 0; evaluate the trail-byte load before
+ * shifting the lead byte to assemble the encoded glyph. */
+#pragma push
+#pragma opt_propagation off
+// FUN_003B0970
+FrFontLineLayout* FUN_003b0970(const char* text, int slot, int palette, int style, FrFontLineLayout* line)
+{
+    u32 length = 0;
+    u32 textIndex;
+    FrFontGlyphData* glyph;
+    FrFontGlyphData* tail;
+    u8 textStyle;
+    u8 textPalette;
+
+    if ((s8)slot >= 0) {
+        bGpffffb950 = slot;
+    }
+    if (gFrFontManager.slots[bGpffffb950].object == NULL) {
+        return NULL;
+    }
+    if (text != NULL) {
+        length = strlen(text);
+    }
+    if (line == NULL) {
+        line = fmGslContPopNode(DAT_0095ae20[0]);
+        DAT_0095ae18[0]++;
+        if (line == NULL) {
+            K_Assert("frFont.c", 0x7da);
+        }
+        FUN_003b05c0(line);
+    }
+    glyph = NULL;
+    tail = line->lastGlyph;
+    textIndex = 0;
+    textStyle = style;
+    textPalette = palette;
+    for (; textIndex < length; textIndex++) {
+        u16 character = (u8)text[textIndex];
+        s32 kerning;
+
+        if (character >= 0x80) {
+            u8 trail;
+            u32 lead;
+
+            textIndex++;
+            trail = (u8)text[textIndex];
+            lead = character << 8;
+            character = (u16)(lead | trail);
+        }
+        glyph = FUN_003b0620(character, bGpffffb950, textPalette, textStyle);
+        if (tail == NULL) {
+            line->glyphs = glyph;
+        } else {
+            tail->next = glyph;
+        }
+        if (glyph == NULL) {
+            K_Assert("frFont.c", 0x7ef);
+        }
+        glyph->previous = tail;
+        tail = glyph;
+        line->width += glyph->advance;
+        line->glyphCount++;
+        kerning = FUN_003b0840(glyph);
+        if (kerning != 0) {
+            FrFontGlyphData* previous = glyph->previous;
+
+            if (previous != NULL) {
+                previous->advance -= kerning;
+            }
+            line->width -= kerning;
+        }
+    }
+    if (glyph != NULL) {
+        line->lastGlyph = glyph;
+        line->glyphWidth = glyph->width;
+        line->glyphHeight = glyph->height;
+    }
+    return line;
+}
+#pragma pop
+#undef FUN_003b0bb0
+// FUN_003B0BB0
+void FUN_003b0bb0(FrFontLineLayout* line, u8 mode)
+{
+    if (line == NULL) {
+        K_Assert("frFont.c", 0x818);
+    }
+    for (; line != NULL; line = line->prev) {
+        line->mode = mode;
+    }
+}
+#undef FUN_003b0c20
+// FUN_003B0C20
+void FUN_003b0c20(FrFontLineLayout* line, u16 nodeId)
+{
+    if (line == NULL) {
+        K_Assert("frFont.c", 0x82c);
+    }
+    line->unk00 = nodeId;
+}
+#undef FUN_003b0c70
+// FUN_003B0C70
+
+void FUN_003b0c70(FrFontLineLayout *node)
+{
+  FrFontLineLayout *iter;
+
+  node->enabled = 1;
+  iter = node;
+  if (node == NULL) {
+    K_Assert("frFont.c", 0x818);
+  }
+  for (; iter != NULL; iter = iter->prev) {
+    iter->mode = 0xff;
+  }
+}
+#undef FUN_003b0ce0
+// FUN_003B0CE0
+void FUN_003b0ce0(FrFontLineLayout* line, u8 slot)
+{
+    FrFontGlyphData* glyph;
+
+    if (line == NULL) {
+        K_Assert("frFont.c", 0x877);
+    }
+    for (; line != NULL; line = line->prev) {
+        for (glyph = line->glyphs; glyph != NULL; glyph = glyph->next) {
+            glyph->slot = slot;
+        }
+    }
+}
+#undef FUN_003b0d70
+// FUN_003B0D70
+void FUN_003b0d70(FrFontLineLayout* line, s32 x, s32 y)
+{
+    if (line == NULL) {
+        K_Assert("frFont.c", 0x88c);
+    }
+    line->x = x;
+    line->y = y;
+}
+
+
+
+
+
+/* Both functions are rotated loops (`b test; body; test: bnez ...`); the loop test at +0x34 /
+ * +0x34 was split off as a separate function by the Ghidra boundary pass. */
+// FUN_003B0DD0 thunk_FUN_003b0e04
+void thunk_FUN_003b0e04(FrFontLineLayout *line, u8 palette)
+{
+  for (; line != NULL; line = line->prev) {
+    FrFontGlyphData *glyph;
+    for (glyph = line->glyphs; glyph != NULL; glyph = glyph->next) {
+      glyph->palette = palette;
+    }
+  }
+}
+
+// FUN_003B0E20 thunk_FUN_003b0e54
+void thunk_FUN_003b0e54(FrFontLineLayout *line, u32 color)
+{
+  for (; line != NULL; line = line->prev) {
+    FrFontGlyphData *glyph;
+    for (glyph = line->glyphs; glyph != NULL; glyph = glyph->next) {
+      glyph->color = (s32)color;
+    }
+  }
+}
+#undef frFontSetFlagBits
+// FUN_003B0E70
+u16 frFontSetFlagBits(s16 bits)
+{
+    u16 previousFlags;
+
+    previousFlags = gFrFontGlyphFlags;
+    gFrFontGlyphFlags = gFrFontGlyphFlags | bits;
+    return previousFlags;
+}
+#undef frFontClearFlagBits
+// FUN_003B0E90
+u16 frFontClearFlagBits(u16 bits)
+{
+    u16 previousFlags;
+    long mask;
+
+    previousFlags = gFrFontGlyphFlags;
+    mask = (s16)~bits;
+    gFrFontGlyphFlags = gFrFontGlyphFlags & mask;
+    return previousFlags;
+}
+// Retail hoists the loop-invariant mask/type constants here; without
+// opt_loop_invariants this function measures nd102 at 136B instead of nd1 at 140B.
+// FUN_003B0EC0
+#pragma push
+#pragma opt_loop_invariants on
+
+u32 frFontFadeNodes(FrFontLineLayout* line)
+{
+  u32 result = 0;
+  u32 mask = ~0xff;
+  u32 changed = 1;
+  u32 type = 2;
+
+  while (line != NULL) {
+    FrFontGlyphData* fadeNode = line->glyphs;
+
+    while (fadeNode != NULL) {
+      if (fadeNode->effect == type) {
+        u32 word = fadeNode->color;
+        u32 fade = word & 0xff;
+        u32 merged;
+
+        if (fade != 0) {
+          fade -= 8;
+          if ((s32)fade < 0) {
+            fade = 0;
+          }
+          merged = word & mask;
+          merged |= fade;
+          fadeNode->color = merged;
+          fadeNode->y += 0x10;
+          result = changed;
+        }
+      }
+      fadeNode = fadeNode->next;
+    }
+    line = line->prev;
+  }
+  return result;
+}
+#pragma opt_loop_invariants off
+#pragma pop
+// FUN_003B0F50
+int FUN_003b0f50(FrFontLineLayout* line, FrFontGlyphData* glyph, u8 step, u8 speed)
+{
+    s32 offset = 0;
+    u8 canFade = 0;
+    u8 alpha = 255;
+    u8 previousEffect = 0;
+    s32 clearPending = 1;
+    FrFontGlyphData* previous;
+    FrFontLineLayout* previousLine;
+    s32* color;
+    s32 frame;
+
+    previous = glyph->previous;
+    if (previous == NULL) {
+        previousLine = line->prev;
+        if (previousLine != NULL) {
+            previous = previousLine->lastGlyph;
+            if (previous != NULL) {
+                alpha = previous->color;
+                previousEffect = previous->effect;
+            }
+        }
+    } else {
+        alpha = previous->color;
+    }
+
+    if (step > 0 && glyph->character < 0x80) {
+        step += 20;
+    }
+    color = &glyph->color;
+    if (previousEffect == 0 || previousEffect == glyph->effect) {
+        if (alpha >= step) {
+            canFade = 1;
+        }
+    } else if (alpha == 255) {
+        canFade = 1;
+    }
+
+    previousLine = line->prev;
+    if (previousLine != NULL && line->glyphs == glyph && line->enabled == 0) {
+        s32 remaining;
+        switch (previousLine->commandOwner) {
+        case 0xf214:
+            remaining = previousLine->commandValue;
+            if (remaining > 0) {
+                canFade = 0;
+                if (alpha == 255) {
+                    previousLine->commandValue = remaining - 1;
+                }
+            }
+            break;
+        case 0xf215:
+            remaining = previousLine->commandValue;
+            if (remaining != -1) {
+                if (remaining > 0) {
+                    canFade = 0;
+                    previousLine->commandValue = remaining - 1;
+                }
+            } else if (func_0010a500(2) != 0) {
+                canFade = 0;
+            }
+            break;
+        case 0xf247:
+            remaining = previousLine->commandValue;
+            if (remaining != -1) {
+                if (remaining > 0) {
+                    canFade = 0;
+                    previousLine->commandValue = remaining - 1;
+                }
+            } else if (func_0010a500(2) != 0) {
+                canFade = 0;
+            }
+            break;
+        }
+    }
+    if (line->commandPending == 0xf117 && (u8)line->lastGlyph->color == 255) {
+        if (line->commandChanged == 0 && line->commandValue > 0) {
+            if (line->commandValue == 65535) {
+                if (FUN_0035ae90() != 0) {
+                    clearPending = 0;
+                }
+            } else {
+                clearPending = 0;
+            }
+        }
+        if (clearPending != 0) {
+            line->commandPending = 0;
+        }
+    }
+    if (canFade) {
+        s32 delta;
+        u8 increment;
+        u32 current;
+        const u32 maxAlpha = 255;
+        u32 lowAlpha;
+        u32 capacity;
+
+        if (speed < 255) {
+            delta = (s32)((f32)(speed << 5) / (f32)(glyph->advance + line->spacing));
+        } else {
+            delta = 255;
+        }
+        if (delta > 255) {
+            delta = 255;
+        } else {
+            delta = (u8)delta;
+        }
+        increment = delta;
+        current = *color;
+        lowAlpha = (u8)current;
+        capacity = maxAlpha - lowAlpha;
+        if (capacity >= increment) {
+            *color = current + increment;
+        } else {
+            *color = (current & 0xffffff00) | maxAlpha;
+        }
+    }
+
+    frame = glyph->frame;
+    if ((u8)*color < 255) {
+        switch (glyph->effect) {
+        case 1:
+            offset = -(((frame * 2) % 5 - 2) * 16);
+            break;
+        }
+    }
+
+    return offset;
+}
+
+#undef FUN_003b1300
+#undef frFontDrawListMode
+#undef FUN_003b1360
+// FUN_003B1300
+s32 FUN_003b1300(FrFontLineLayout* list)
+{
+    return frFontDrawListMode(list, 0);
+}
+
+// FUN_003B1330
+s32 frFontDrawListMode(FrFontLineLayout* list, u32 mode)
+{
+    return FUN_003b1360(list, mode, uGpffffb940);
+}
+#undef FUN_003b1360
+/* measured: FUN_003b1360 nd 461 -> 0; keep render and loop invariants
+ * in the same live ranges as the retail glyph walk. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_003B1360
+int FUN_003b1360(FrFontLineLayout* line, u32 mode, u32 unusedColor)
+{
+    FrFontGlyphData* glyph;
+    s32 count = 0;
+    s32 x, y;
+    s32 ready = 1;
+    s8 spacing;
+    s8 instant;
+    f32 scale;
+
+    if ((gFrFontGlyphFlags & 0x40) == 0) {
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, ready);
+        RwRenderStateSet(rwRENDERSTATESHADEMODE, rwSHADEMODEGOURAUD);
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+        RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, ready);
+        RwRenderStateSet(rwRENDERSTATESRCBLEND, rwBLENDSRCALPHA);
+        RwRenderStateSet(rwRENDERSTATEDESTBLEND, rwBLENDINVSRCALPHA);
+        RwRenderStateSet(rwRENDERSTATETEXTUREADDRESS, 4);
+        RwRenderStateSet(rwRENDERSTATEFOGENABLE, NULL);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEALPHA_1, (void*)0x44);
+        RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void*)0x5100d);
+    }
+    if (line == NULL) {
+        return 0;
+    }
+    line = line->line;
+    instant = mode;
+    while (line != NULL) {
+        x = line->x;
+        y = line->y;
+        spacing = line->spacing;
+        for (glyph = line->glyphs; glyph != NULL; glyph = glyph->next) {
+            s32 offset;
+            s32 xFixed;
+            s32 yFixed;
+            u8 palette, width, height;
+            if (instant == 0) {
+                offset = FUN_003b0f50(line, glyph, (u8)line->unk00, line->mode);
+            } else {
+                offset = 0;
+            }
+            xFixed = offset + (x + glyph->x);
+            yFixed = y + glyph->y;
+            palette = glyph->palette;
+            width = glyph->width;
+            height = glyph->height;
+            scale = line->scale;
+            FUN_003b38f0(xFixed, yFixed, scale, glyph, palette, width, height, glyph->color);
+            if ((u8)glyph->color != 0) {
+                glyph->frame++;
+            }
+            if ((u8)glyph->color < 255U) {
+                ready = 0;
+            }
+            x += (glyph->advance + spacing) << 4;
+        }
+        if (line->next == NULL && line->enabled == 0) {
+            s32 delay;
+            switch (line->commandOwner) {
+            case 0xf214:
+                if (ready != 0) {
+                    delay = line->commandValue;
+                    if (delay > 0) {
+                        line->commandValue = delay - 1;
+                        ready = 0;
+                    }
+                }
+                break;
+            case 0xf215:
+                if (func_0010a500(2) != 0) {
+                    ready = 0;
+                } else {
+                    delay = line->commandValue;
+                    if (delay != -1 && delay > 0) {
+                        line->commandValue = delay - 1;
+                        ready = 0;
+                    }
+                }
+                break;
+            case 0xf246:
+                delay = line->commandValue;
+                if (delay != -1 && delay > 0) {
+                    line->commandValue = delay - 1;
+                    ready = 0;
+                }
+                break;
+            case 0xf247:
+                if (func_0010a500(2) != 0) {
+                    ready = 0;
+                } else {
+                    delay = line->commandValue;
+                    if (delay != -1 && delay > 0) {
+                        line->commandValue = delay - 1;
+                        ready = 0;
+                    }
+                }
+                break;
+            }
+        }
+        count += line->glyphCount;
+        line = line->next;
+    }
+    if ((s32)iGpffffb944 > 0) {
+        iGpffffb944--;
+        return 0;
+    }
+    if ((s8)ready == 0) {
+        count = 0;
+    }
+    return count;
+}
+#pragma pop
+
+#undef FUN_003b1710
+// FUN_003B1710
+s32 FUN_003b1710(FrFontLineLayout* line)
+{
+    s8 complete = 1;
+    s32 count = 0;
+
+    if (line == NULL) {
+        return 0;
+    }
+    for (line = line->line; line != NULL; line = line->next) {
+        if (line->next == NULL && line->enabled == 0) {
+            switch (line->commandOwner) {
+            case 0xf214:
+                if (complete && line->commandValue > 0) {
+                    complete = 0;
+                }
+                break;
+            case 0xf215:
+                if (func_0010a500(2) != 0) {
+                    complete = 0;
+                } else {
+                    s32 value = line->commandValue;
+
+                    if (value != -1 && value > 0) {
+                        complete = 0;
+                    }
+                }
+                break;
+            case 0xf246:
+            {
+                s32 value = line->commandValue;
+
+                if (value != -1 && value > 0) {
+                    line->commandValue = value - 1;
+                    complete = 0;
+                }
+                break;
+            }
+            case 0xf247:
+                if (func_0010a500(2) != 0) {
+                    complete = 0;
+                } else {
+                    s32 value = line->commandValue;
+
+                    if (value != -1 && value > 0) {
+                        complete = 0;
+                    }
+                }
+                break;
+            }
+        }
+        count += line->glyphCount;
+    }
+    if (complete == 0) {
+        count = 0;
+    }
+    return count;
+}
+
+#undef FUN_003b18c0
+// FUN_003B18C0
+u32 FUN_003b18c0(void)
+{
+    u32 index;
+    FrFontLineLayout **entry;
+
+    index = FUN_0035aea0() & 0xff;
+    entry = &DAT_0095ae60[index];
+    *entry = frFontListRelease(*entry);
+    frFontRasterEvictExpired();
+    return 0;
+}
+
+#undef frFontAppendList
+#undef frFontLoadSystemSlot
+// FUN_003B1920
+FrFontLineLayout *frFontAppendList(FrFontLineLayout *firstList,
+                                   FrFontLineLayout *secondList,int mode)
+{
+    FrFontLineLayout* destination;
+    FrFontLineLayout* source;
+
+    if (firstList == NULL)
+    {
+        return secondList;
+    }
+    if (secondList == NULL)
+    {
+        return firstList;
+    }
+    destination = firstList;
+    source = secondList;
+    destination->next = source->line;
+    source->line->prev = destination;
+    source->line = destination->line;
+    if (mode == 1)
+    {
+        source->x = destination->x + destination->width * 0x10;
+        source->y = destination->y;
+    }
+    return secondList;
+}
+
+#undef FUN_003afad0
+// FUN_003B19A0
+void frFontLoadSystemSlot(u32 fontDataAddress)
+{
+  FUN_003afad0(8, (s32)fontDataAddress, 0);
+}
+#undef frFontNodeWidth
+// FUN_003B19D0
+
+int frFontNodeWidth(FrFontLineLayout *node)
+{
+  int total = 0;
+  FrFontGlyphData *glyph;
+
+  for (glyph = node->glyphs; glyph != NULL; glyph = glyph->next) {
+    total += glyph->advance;
+    total += node->spacing;
+  }
+  return total;
+}
+#undef FUN_003b1a10
+// FUN_003B1A10
+
+
+u32 FUN_003b1a10(u32 glyphIndex)
+{
+    FrFontGlyphSlot* slots = (FrFontGlyphSlot*)DAT_0095acf4;
+    FrFontGlyphMetrics* metrics = (FrFontGlyphMetrics*)slots[glyphIndex & 0xff].record;
+
+    return metrics->width;
+}
+#undef FUN_003b1a40
+// FUN_003B1A40
+
+
+u32 FUN_003b1a40(u32 glyphIndex)
+{
+    FrFontGlyphSlot* slots = (FrFontGlyphSlot*)DAT_0095acf4;
+    FrFontGlyphMetrics* metrics = (FrFontGlyphMetrics*)slots[glyphIndex & 0xff].record;
+
+    return metrics->height;
+}
+#undef FUN_003b1a70
+// FUN_003B1A70
+
+
+void FUN_003b1a70(void)
+
+
+
+{
+
+  uGpffffa800 = 0x19;
+
+  return;
+
+}
+#undef FUN_003b1a80
+// FUN_003B1A80
+void FUN_003b1a80(s32 pending)
+{
+    iGpffffa800 = pending;
+}
+#undef FUN_003b1a90
+/* Removing this loses FUN_003b1a90 (MATCH nd0 -> MISMATCH nd45) - measured W161. */
+#pragma opt_loop_invariants on
+// FUN_003B1A90
+
+
+int FUN_003b1a90(FrFontLineLayout *line)
+{
+  int rowCount;
+  FrFontLineLayout *scan;
+
+  rowCount = 0;
+  if (line == NULL) {
+    return rowCount;
+  }
+  line = line->line;
+  for (; line != NULL; line = line->next) {
+    int limitY;
+    scan = line;
+    limitY = line->y;
+    limitY = limitY + 100;
+    while (scan != NULL) {
+      if (scan->y >= limitY) {
+        break;
+      }
+      scan = scan->next;
+    }
+    rowCount = rowCount + 1;
+  }
+
+  return rowCount;
+}
+#pragma opt_loop_invariants reset
+#undef FUN_003b1b00
+// FUN_003B1B00
+
+
+int FUN_003b1b00(int targetRow, FrFontLineLayout *line)
+{
+  int lineWidth;
+  FrFontLineLayout *scan;
+  int rowWidth;
+  int rowIndex;
+  FrFontGlyphData *glyph;
+  int limitY;
+
+  rowWidth = 0;
+  rowIndex = 0;
+  if (line == NULL) {
+    return 0;
+  } else {
+    for (line = line->line; line != NULL; line = line->next) {
+      rowWidth = 0;
+      scan = line;
+      limitY = line->y + 100;
+      while (scan != NULL) {
+        if (scan->y >= limitY) {
+          break;
+        }
+        lineWidth = 0;
+        glyph = scan->glyphs;
+        while (glyph != NULL) {
+          lineWidth = lineWidth + glyph->advance;
+          lineWidth = lineWidth + (int)scan->spacing;
+          glyph = glyph->next;
+        }
+        rowWidth = rowWidth + lineWidth;
+        scan = scan->next;
+      }
+      {
+        int prevRow = rowIndex;
+        rowIndex = rowIndex + 1;
+        if (prevRow == targetRow) {
+          break;
+        }
+      }
+    }
+    rowWidth = rowWidth << 4;
+  }
+  return rowWidth;
+}
+#undef FUN_003b1bc0
+/* Removing this loses FUN_003b1bc0 (MATCH nd0 -> MISMATCH nd57) - measured W161. */
+#pragma opt_loop_invariants on
+// FUN_003B1BC0
+
+
+void FUN_003b1bc0(u32 *outPos, int targetRow, FrFontLineLayout *line)
+{
+  FrFontLineLayout *scan;
+  int rowIndex;
+
+  rowIndex = 0;
+  if (line == NULL) {
+    return;
+  }
+  line = line->line;
+  for (; line != NULL; line = line->next) {
+    int limitY;
+    scan = line;
+    *outPos = (u32)line->x;
+    outPos[1] = (u32)line->y;
+    limitY = line->y;
+    limitY = limitY + 100;
+    while (scan != NULL) {
+      if (scan->y >= limitY) {
+        break;
+      }
+      scan = scan->next;
+    }
+    {
+      int prevRow;
+      prevRow = rowIndex;
+      rowIndex = rowIndex + 1;
+      if (prevRow == targetRow) {
+        return;
+      }
+    }
+  }
+
+  return;
+}
+#pragma opt_loop_invariants reset
+#undef FUN_003b1c40
+// FUN_003B1C40
+
+
+void FUN_003b1c40(int x, int y, FrFontLineLayout *line)
+{
+  int dx;
+  int dy;
+
+  if (line == NULL) {
+    return;
+  }
+  line = line->line;
+  dx = x - line->x;
+  dy = y - line->y;
+  for (; line != NULL; line = line->next) {
+    line->x = line->x + dx;
+    line->y = line->y + dy;
+  }
+
+  return;
+}
+#undef FUN_003b1c90
+// FUN_003B1C90
+
+
+void FUN_003b1c90(int x, int y, FrFontLineLayout *line)
+{
+  int yDelta;
+  FrFontLineLayout *scan;
+  int totalWidth;
+  FrFontGlyphData *glyph;
+  int firstY;
+  int limit;
+  int secondLimit;
+  int lineWidth;
+  int xDelta;
+  int halfWidth;
+  int scaledHalfWidth;
+
+  if (line == NULL) {
+    return;
+  }
+
+  line = line->line;
+  yDelta = y - line->y;
+  while (line != NULL) {
+    totalWidth = 0;
+    scan = line;
+    firstY = line->y;
+    limit = firstY + 100;
+
+    while (scan != NULL) {
+      if (scan->y >= limit) {
+        break;
+      }
+      lineWidth = 0;
+      glyph = scan->glyphs;
+      while (glyph != NULL) {
+        lineWidth += glyph->advance;
+        lineWidth += scan->spacing;
+        glyph = glyph->next;
+      }
+      totalWidth += lineWidth;
+      scan = scan->next;
+    }
+
+    xDelta = x - line->x;
+    halfWidth = totalWidth / 2;
+    scaledHalfWidth = halfWidth * 0x10;
+    secondLimit = firstY + 100;
+    while (line != NULL) {
+      if (line->y >= secondLimit) {
+        break;
+      }
+      line->x += xDelta;
+      line->x -= scaledHalfWidth;
+      line->y += yDelta;
+      line = line->next;
+    }
+  }
+}
+/* Both text appenders clear three bytes before parsing the first character:
+ * 003b1dd0 and 003b204c guard identical inlined byte loops. */
+static inline void frFontInitGlyphBuffer(char* bytes)
+{
+    s32 remaining = 3;
+
+    if (bytes != NULL) {
+        do {
+            *bytes++ = 0;
+        } while (--remaining);
+    }
+}
+
+#undef FUN_003b1d90
+/* measured: FUN_003b1d90 nd 29 -> 0 with lifetimes enabled for the inlined glyph buffer. */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_003B1D90
+void FUN_003b1d90(u32 glyphId, ItfMesCmdCtx* ctx)
+{
+    const char* text;
+    char encoded[4];
+    s32 length;
+    s32 i;
+    s8 previousSlot;
+
+    text = gFrFontTextSlots[(u8)glyphId];
+
+    frFontInitGlyphBuffer(encoded);
+    if (text != NULL) {
+        length = strlen(text);
+        previousSlot = ctx->slot[0];
+        for (i = 0; i < length; i++) {
+            s8 slot;
+            FrFontLineLayout* line;
+            s8 spacing;
+            FrFontGlyphData* glyph;
+            s32 width;
+
+            encoded[0] = text[i];
+            encoded[1] = 0;
+            if ((u8)text[i] >= 0x80) {
+                i++;
+                encoded[1] = text[i];
+            }
+            slot = ctx->slot[0];
+            if (slot != previousSlot) {
+                u8 mode;
+
+                line = ctx->target;
+                if (line != NULL) {
+                    if (line->glyphs != NULL) {
+                        s8 fontMode = ctx->slot[1];
+                        s8 glyphStyle = ctx->slot[2];
+                        FrFontLineLayout* newLine = FUN_003b0970(sFrFontEmptyText, 0, fontMode, glyphStyle, NULL);
+
+                        line = newLine == NULL ? line : frFontAppendList(line, newLine, 1);
+                        ctx->target = line;
+                    }
+                } else {
+                    s8 fontMode = ctx->slot[1];
+                    s8 glyphStyle = ctx->slot[2];
+                    FrFontLineLayout* newLine = FUN_003b0970(sFrFontEmptyText, 0, fontMode, glyphStyle, NULL);
+
+                    line = newLine == NULL ? line : frFontAppendList(line, newLine, 1);
+                    ctx->target = line;
+                }
+                mode = ctx->slot[3];
+                line = ctx->target;
+                if (line == NULL) {
+                    K_Assert("frFont.c", 0x818);
+                }
+                for (; line != NULL; line = line->prev) {
+                    line->mode = mode;
+                }
+                previousSlot = slot;
+            }
+            {
+                s8 fontMode = ctx->slot[1];
+                s8 glyphStyle = ctx->slot[2];
+                ctx->target = FUN_003b0970(encoded, slot, fontMode, glyphStyle, ctx->target);
+            }
+            spacing = uGpffffa7fc;
+            line = ctx->target;
+            if (line == NULL) {
+                K_Assert("frFont.c", 0x848);
+            }
+            line->spacing = spacing;
+            width = 0;
+            for (glyph = line->glyphs; glyph != NULL; glyph = glyph->next) {
+                width += glyph->advance;
+                width += line->spacing;
+            }
+            line->width = width;
+        }
+    }
+}
+#pragma pop
+
+#undef FUN_003b2020
+/* measured: FUN_003b2020 nd 29 -> 0 with lifetimes enabled for the inlined glyph buffer. */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_003B2020
+void FUN_003b2020(const char* text, ItfMesCmdCtx* ctx)
+{
+    char encoded[4];
+    s32 length;
+    s32 i;
+    s8 previousSlot;
+
+    frFontInitGlyphBuffer(encoded);
+    if (text != NULL) {
+        length = strlen(text);
+        previousSlot = ctx->slot[0];
+        for (i = 0; i < length; i++) {
+            s8 slot;
+            FrFontLineLayout* line;
+            s8 spacing;
+            FrFontGlyphData* glyph;
+            s32 width;
+
+            encoded[0] = text[i];
+            encoded[1] = 0;
+            if ((u8)text[i] >= 0x80) {
+                i++;
+                encoded[1] = text[i];
+            }
+            slot = ctx->slot[0];
+            if (slot != previousSlot) {
+                u8 mode;
+
+                line = ctx->target;
+                if (line != NULL) {
+                    if (line->glyphs != NULL) {
+                        s8 fontMode = ctx->slot[1];
+                        s8 glyphStyle = ctx->slot[2];
+                        FrFontLineLayout* newLine = FUN_003b0970(sFrFontEmptyText, 0, fontMode, glyphStyle, NULL);
+
+                        line = newLine == NULL ? line : frFontAppendList(line, newLine, 1);
+                        ctx->target = line;
+                    }
+                } else {
+                    s8 fontMode = ctx->slot[1];
+                    s8 glyphStyle = ctx->slot[2];
+                    FrFontLineLayout* newLine = FUN_003b0970(sFrFontEmptyText, 0, fontMode, glyphStyle, NULL);
+
+                    line = newLine == NULL ? line : frFontAppendList(line, newLine, 1);
+                    ctx->target = line;
+                }
+                mode = ctx->slot[3];
+                line = ctx->target;
+                if (line == NULL) {
+                    K_Assert("frFont.c", 0x818);
+                }
+                for (; line != NULL; line = line->prev) {
+                    line->mode = mode;
+                }
+                previousSlot = slot;
+            }
+            {
+                s8 fontMode = ctx->slot[1];
+                s8 glyphStyle = ctx->slot[2];
+                ctx->target = FUN_003b0970(encoded, slot, fontMode, glyphStyle, ctx->target);
+            }
+            spacing = uGpffffa7fc;
+            line = ctx->target;
+            if (line == NULL) {
+                K_Assert("frFont.c", 0x848);
+            }
+            line->spacing = spacing;
+            width = 0;
+            for (glyph = line->glyphs; glyph != NULL; glyph = glyph->next) {
+                width += glyph->advance;
+                width += line->spacing;
+            }
+            line->width = width;
+        }
+    }
+}
+#pragma pop
+
+#undef FUN_003b22a0
+// FUN_003B22A0
+void FUN_003b22a0(ItfMesCmdCtx* ctx)
+{
+    FrFontLineLayout* line;
+
+    line = ctx->target;
+    if (line != NULL && line->glyphs == NULL) {
+        ctx->layout_dirty = 0;
+    }
+    if (ctx->layout_dirty) {
+        FrFontLineLayout* newLine;
+        u8 mode;
+        s16 extra;
+        s8 fontMode = ctx->slot[1];
+        s8 glyphStyle = ctx->slot[2];
+
+        line = ctx->target;
+        newLine = FUN_003b0970(sFrFontEmptyText, 0, fontMode, glyphStyle, NULL);
+        line = newLine == NULL ? line : frFontAppendList(line, newLine, 1);
+        ctx->target = line;
+        mode = ctx->slot[3];
+        if (line == NULL) {
+            K_Assert("frFont.c", 0x818);
+        }
+        while (line != NULL) {
+            line->mode = mode;
+            line = line->prev;
+        }
+        extra = ctx->extra;
+        line = ctx->target;
+        if (line == NULL) {
+            K_Assert("frFont.c", 0x82c);
+        }
+        line->unk00 = extra;
+        ctx->layout_dirty = 0;
+    }
+    if (ctx->position_dirty) {
+        s32 y = ctx->text_position;
+        s32 x = ctx->text_x;
+
+        line = ctx->target;
+        if (line == NULL) {
+            K_Assert("frFont.c", 0x88c);
+        }
+        line->x = x;
+        line->y = y;
+        ctx->position_dirty = 0;
+    }
+}
+#undef FUN_003b2400
+// FUN_003B2400
+
+void FUN_003b2400(ItfMesCmdCtx* ctx)
+{
+  ctx->text_position += iGpffffa800 * 8;
+  ctx->layout_dirty = 1;
+  ctx->position_dirty = 1;
+}
+// FUN_003B2430
+FrFontLineLayout* FUN_003b2430(FrFontDrawParams* params)
+{
+    s32 token;
+    char encoded[4]; /* One or two encoded glyph bytes and a terminator. */
+
+    if ((params->text[0] & 0xf0) != 0xf0 && params->text[1] == 8) {
+        params->cursor += 4;
+    }
+    gFrFontStateFlags &= ~0xff;
+    gFrFontGlyphFlags = (s64)(s16)(gFrFontGlyphFlags | 1) & -3;
+
+    while ((token = params->text[params->cursor++]) != 0) {
+        if ((token & 0xf0) == 0xf0) {
+            u32 command;
+            s32 handled;
+            s32 completed;
+
+            token = (token << 8) | params->text[params->cursor++];
+            command = (u8)token;
+            if (command > 0x4cU) {
+                K_Assert("frFont.c", 0xdf9);
+            }
+            if ((s32)command < 2) {
+                K_Assert("frFont.c", 0xdfa);
+            }
+            handled = gFrFontTagHandlers[command](token, params);
+            params->cursor += (((token & 0xf00) >> 8) - 1) * 2;
+            if (handled != 0) {
+                completed = 1;
+            } else {
+                if ((s8)params->unk1c == 0) {
+                    params->unk1c = 1;
+                }
+                completed = 0;
+            }
+            if (completed != 0) {
+                break;
+            }
+        } else if (token == '\n') {
+            if ((gFrFontGlyphFlags & 4) != 0) {
+                params->y += iGpffffa800 * 8;
+                params->unk1c = 1;
+                params->unk1d = 1;
+            }
+        } else {
+            FrFontLineLayout* line;
+            FrFontGlyphData* glyph;
+            s8 spacing;
+            s32 width;
+            u32 fixedScale;
+
+            if (params->layout != NULL && params->layout->glyphs == NULL) {
+                params->unk1c = 0;
+            }
+            if ((s8)params->unk1c != 0) {
+                FrFontLineLayout* newLine;
+                s16 flags;
+                line = params->layout;
+                newLine = FUN_003b0970(sFrFontEmptyText, 0, (s8)params->unk0d, (s8)params->unk0e, NULL);
+                {
+                    FrFontLineLayout* updated;
+                    if (newLine == NULL) {
+                        updated = line;
+                    } else {
+                        updated = frFontAppendList(line, newLine, 1);
+                    }
+                    line = updated;
+                    params->layout = line;
+                }
+                FUN_003b0bb0(line, params->alpha);
+                flags = params->flags;
+                line = params->layout;
+                if (line == NULL) {
+                    K_Assert("frFont.c", 0x82c);
+                }
+                line->unk00 = flags;
+                params->unk1c = 0;
+            }
+            if ((s8)params->unk1d != 0) {
+                s32 y = params->y;
+                s32 x = params->x;
+                line = params->layout;
+                if (line == NULL) {
+                    K_Assert("frFont.c", 0x88c);
+                }
+                line->x = x;
+                line->y = y;
+                params->unk1d = 0;
+            }
+            if (token < 0x80) {
+                if (token == ' ') {
+                    encoded[0] = (char)0x83;
+                    encoded[1] = (char)0xf7;
+                    encoded[2] = 0;
+                } else {
+                    encoded[0] = token;
+                    encoded[1] = 0;
+                }
+                params->layout = FUN_003b0970(encoded, (s8)params->slot, (s8)params->unk0d, (s8)params->unk0e, params->layout);
+            } else {
+                s32 character = (token << 8) | params->text[params->cursor++];
+                if (character < 0xc080) {
+                    encoded[0] = (character & 0xff00) >> 8;
+                    encoded[1] = character;
+                    encoded[2] = 0;
+                    params->layout = FUN_003b0970(encoded, (s8)params->slot, (s8)params->unk0d, (s8)params->unk0e, params->layout);
+                } else {
+                    character -= 0x4000;
+                    encoded[0] = (character & 0xff00) >> 8;
+                    encoded[1] = character;
+                    encoded[2] = 0;
+                    params->layout = FUN_003b0970(encoded, 8, (s8)params->unk0d, (s8)params->unk0e, params->layout);
+                }
+            }
+            spacing = (-gFrFontSlotHeights[params->slot] * 2) / 32;
+            line = params->layout;
+            if (line == NULL) {
+                K_Assert("frFont.c", 0x848);
+            }
+            line->spacing = spacing;
+            width = 0;
+            for (glyph = line->glyphs; glyph != NULL; glyph = glyph->next) {
+                width += glyph->advance;
+                width += line->spacing;
+            }
+            line->width = width;
+            fixedScale = params->width;
+            line = params->layout;
+            if (line == NULL) {
+                K_Assert("frFont.c", 0x8a5);
+            }
+            line->scaleFixed = fixedScale >> 4;
+        }
+    }
+    gFrFontGlyphFlags = (s64)(s16)(gFrFontGlyphFlags & -2) | 2;
+    return params->layout;
+}
+#undef FUN_003b2900
+#undef FUN_003b2990
+// FUN_003B2900
+
+
+FrFontLineLayout* FUN_003b2900(u32 x, u32 y, u32 text, FrFontLineLayout* layout)
+{
+  return FUN_003b2990(x, y, 0, 0, 0, 0, 0xff, text, layout);
+}
+
+// FUN_003B2940
+FrFontLineLayout* frFontBuildTextSimple(u32 x, u32 y, u8 style, u8 palette, u8 effect, u8 intensity,
+                           u32 text, FrFontLineLayout* list)
+{
+  return FUN_003b2990(x, y, 0, style, palette, effect, intensity, text, list);
+}
+
+#undef FUN_003b2990
+#undef FUN_003b2430
+// FUN_003B2990
+FrFontLineLayout* FUN_003b2990(u32 x, u32 y, s32 width, u8 slot,
+                  u8 unk0d, u8 unk0e, u8 alpha, u32 text,
+                  FrFontLineLayout* layout)
+{
+  FrFontDrawParams data;
+
+  data.x = x;
+  data.y = y;
+  data.width = width << 4;
+  data.slot = slot;
+  data.unk0d = unk0d;
+  data.unk0e = unk0e;
+  data.alpha = alpha;
+  data.text = (u8 *)text;
+  data.layout = layout;
+  data.cursor = 0;
+  data.unk1c = 1;
+  data.unk1d = 1;
+  data.flags = 0x20;
+  return FUN_003b2430(&data);
+}
+#undef frFontMaskFlags
+// FUN_003B2A00
+u32 frFontMaskFlags(u32 value)
+{
+    return (u32)gFrFontStateFlags & value;
+}
+#undef FUN_003b2a10
+// FUN_003B2A10
+void FUN_003b2a10(s32 index, const void* entry)
+{
+    gFrFontTextSlots[index] = entry;
+}
+#undef FUN_003b2a30
+// FUN_003B2A30
+u32 FUN_003b2a30(FrFontDrawParams* params, u32 requestedTag)
+{
+    s32 ch;
+    s32 endOfText;
+
+    if ((params->text[0] & 0xf0) != 0xf0 && params->text[1] == 8) {
+        params->cursor += 4;
+    }
+    gFrFontStateFlags &= ~0x3f;
+    while ((ch = params->text[params->cursor++]) != 0) {
+        if ((ch & 0xf0) == 0xf0) {
+            s32 handlerResult = 0;
+            u32 tag = (ch << 8) | params->text[params->cursor++];
+
+            if (requestedTag != 0 && tag == requestedTag) {
+                handlerResult = gFrFontTagHandlers[(u8)tag](tag, params);
+            }
+            /* The low nibble of the first tag byte counts the two-byte units. */
+            params->cursor += (((s32)(tag & 0xf00) >> 8) - 1) * 2;
+            if (handlerResult != 0) {
+                endOfText = 1;
+            } else {
+                switch (tag) {
+                case 0xf104:
+                case 0xf110:
+                case 0xf131:
+                    endOfText = 1;
+                    break;
+                default:
+                    endOfText = 0;
+                    break;
+                }
+            }
+            if (endOfText) {
+                break;
+            }
+        } else if (ch != '\n' && ch >= 0x80) {
+            params->cursor++;
+        }
+    }
+    return 0;
+}
+
+#undef FUN_003b2bf0
+#undef FUN_003b2a30
+// FUN_003B2BF0
+
+
+s8 FUN_003b2bf0(u32 text, u32 layoutArg, u32 slotId)
+{
+  FrFontDrawParams data;
+
+  data.x = 0;
+  data.y = 0;
+  data.width = 0;
+  data.slot = 0;
+  data.unk0d = 0;
+  data.unk0e = 0;
+  data.alpha = 0;
+  data.text = (u8 *)text;
+  data.layout = (FrFontLineLayout *)layoutArg;
+  data.cursor = 0;
+  data.unk1c = 1;
+  data.unk1d = 1;
+  data.flags = 0x20;
+  return (s8)FUN_003b2a30(&data, slotId);
+}

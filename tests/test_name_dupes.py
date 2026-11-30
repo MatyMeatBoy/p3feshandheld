@@ -1,0 +1,442 @@
+#!/usr/bin/env python3
+"""tools/name_dupes.py: the census, the canonical choice, the identifier rewrite and the gate."""
+
+import io
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "tools"))
+
+import name_dupes as D  # noqa: E402
+
+
+def write(root, rel, text, newline="\n"):
+    path = Path(root) / rel
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(text.replace("\n", newline).encode("latin-1"))
+    return path
+
+
+def tree(splat, recovered):
+    root = tempfile.mkdtemp()
+    write(root, "config/symbol_addrs.txt", splat)
+    write(root, "config/symbols_recovered.txt", recovered)
+    return Path(root)
+
+
+class RegistryTests(unittest.TestCase):
+    def test_parse_entry(self):
+        self.assertEqual(D.parse_entry("H_Cdvd_Init = 0x00100800; // type:func"),
+                         ("H_Cdvd_Init", 0x100800, "func"))
+        self.assertEqual(D.parse_entry("gX = 0x007ce290; // type:data (inferred from a.c:f)"),
+                         ("gX", 0x7CE290, "data"))
+        self.assertEqual(D.parse_entry("K_Seq = 0x001B7900; // type:func allow_duplicated:true"),
+                         ("K_Seq", 0x1B7900, "func"))
+        self.assertIsNone(D.parse_entry("// a comment = 0x10;"))
+        self.assertIsNone(D.parse_entry(""))
+
+    def test_the_same_name_in_both_files_is_one_name(self):
+        root = tree("a = 0x100000; // type:func\n", "a = 0x100000; // type:func\n")
+        table = D.by_address(D.read_registry(root))
+        self.assertEqual(sorted(table[0x100000]), ["a"])
+        self.assertEqual(D.duplicates(table), {})
+
+    def test_two_names_are_a_duplicate(self):
+        root = tree("func_00100000 = 0x100000; // type:func\n", "FUN_00100000 = 0x00100000; // type:func\n"
+                    "other = 0x100010; // type:func\n")
+        dupes = D.duplicates(D.by_address(D.read_registry(root)))
+        self.assertEqual(dupes, {0x100000: ["FUN_00100000", "func_00100000"]})
+
+    def test_gp_pair_is_allowed_but_a_third_name_is_not(self):
+        root = tree("", "_gp = 0x007d2cf0; // type:gp\n_mips_gp0_value = 0x007d2cf0; // type:data\n")
+        self.assertEqual(D.duplicates(D.by_address(D.read_registry(root))), {})
+        root = tree("", "_gp = 0x007d2cf0; // type:gp\n_mips_gp0_value = 0x007d2cf0; // type:data\n"
+                    "gGp = 0x007d2cf0; // type:data\n")
+        self.assertEqual(list(D.duplicates(D.by_address(D.read_registry(root)))), [0x7D2CF0])
+
+    def test_a_name_at_two_addresses_is_a_conflict(self):
+        root = tree("a = 0x100000; // type:func\n", "a = 0x100010; // type:func\n")
+        self.assertEqual(D.conflicts(D.read_registry(root)), {"a": {0x100000, 0x100010}})
+
+
+class TierTests(unittest.TestCase):
+    def test_tiers(self):
+        self.assertEqual(D.tier("H_Cdvd_Destroy", 0x100EC0), "named")
+        self.assertEqual(D.tier("btlFade002ff310", 0x2FF310), "addr-named")
+        self.assertEqual(D.tier("bpd00252e90", 0x252E90), "addr-named")
+        self.assertEqual(D.tier("FUN_00100ec0", 0x100EC0), "placeholder")
+        self.assertEqual(D.tier("func_00100ec0", 0x100EC0), "placeholder")
+        self.assertEqual(D.tier("DAT_007ce290", 0x7CE290), "placeholder")
+        self.assertEqual(D.tier("jtbl_0096017C", 0x96017C), "placeholder")
+        self.assertEqual(D.tier("iGpffffb668", 0x7CE358), "placeholder")
+
+
+class IdentifierTests(unittest.TestCase):
+    def regions(self, text):
+        return [(name, region) for _s, _e, name, region in D.iter_identifiers(text)]
+
+    def test_strings_and_chars_hide_identifiers(self):
+        got = self.regions('x = f("FUN_00100ec0", \'a\'); y = g;')
+        self.assertEqual([n for n, _r in got], ["x", "f", "y", "g"])
+
+    def test_comments_are_comment_region(self):
+        got = self.regions("/* FUN_00100ec0 here */ a; // and func_00100ec0\nb;")
+        self.assertEqual(got, [("FUN_00100ec0", "comment"), ("here", "comment"), ("a", "code"),
+                               ("and", "comment"), ("func_00100ec0", "comment"), ("b", "code")])
+
+    def test_marker_line_marks_only_the_marker_name(self):
+        got = self.regions("// FUN_00100ec0 NONMATCHING\nint FUN_00100ec0(void);\n")
+        self.assertEqual(got[0], ("FUN_00100ec0", "marker"))
+        self.assertIn(("NONMATCHING", "comment"), got)
+        self.assertIn(("FUN_00100ec0", "code"), got)
+
+    def test_a_trailing_comment_is_not_a_marker(self):
+        got = self.regions("int a; // FUN_00100ec0\n")
+        self.assertIn(("FUN_00100ec0", "comment"), got)
+        self.assertNotIn(("FUN_00100ec0", "marker"), got)
+
+    def test_rename_in_text(self):
+        text = ('// FUN_00100ec0\nint FUN_00100ec0(void);\n#define CALL() FUN_00100ec0()\n'
+                'char *s = "FUN_00100ec0"; /* see FUN_00100ec0 */ int FUN_00100ec0_abs;\n')
+        new, counts = D.rename_in_text(text, {"FUN_00100ec0": "H_Cdvd_Destroy"})
+        self.assertEqual(new, '// FUN_00100ec0\nint H_Cdvd_Destroy(void);\n#define CALL() H_Cdvd_Destroy()\n'
+                              'char *s = "FUN_00100ec0"; /* see H_Cdvd_Destroy */ int FUN_00100ec0_abs;\n')
+        self.assertEqual(counts["FUN_00100ec0"], 3)
+
+    def test_rename_keeps_crlf_and_untouched_text(self):
+        text = "int FUN_00100ec0(void);\r\nint other;\r\n"
+        new, _counts = D.rename_in_text(text, {"FUN_00100ec0": "H_Cdvd_Destroy"})
+        self.assertEqual(new, "int H_Cdvd_Destroy(void);\r\nint other;\r\n")
+        same, counts = D.rename_in_text("int other;\n", {"FUN_00100ec0": "H_Cdvd_Destroy"})
+        self.assertEqual((same, len(counts)), ("int other;\n", 0))
+
+    def test_count_uses_skips_markers(self):
+        root = tempfile.mkdtemp()
+        write(root, "src/a.c", "// FUN_00100ec0\nvoid FUN_00100ec0(void) { func_00100ec0(); } /* func_00100ec0 */\n")
+        write(root, "include/a.h", "extern void func_00100ec0(void);\n")
+        write(root, "src/.permute_x.c", "func_00100ec0();\n")
+        counts = D.count_uses(["FUN_00100ec0", "func_00100ec0"], root)
+        self.assertEqual((counts["FUN_00100ec0"]["code"], counts["FUN_00100ec0"]["comment"]), (1, 0))
+        self.assertEqual((counts["func_00100ec0"]["code"], counts["func_00100ec0"]["comment"]), (2, 1))
+        self.assertEqual(counts["func_00100ec0"]["files"], ["include/a.h", "src/a.c"])
+
+
+def info(tier, uses=0, in_splat=False, defined=False):
+    return {"tier": tier, "uses": uses, "in_splat": in_splat, "defined": defined}
+
+
+class CanonicalTests(unittest.TestCase):
+    ctx = {"sources": {"kwlnTaskCreate": ("00194b20", "retail-symbol", "x"),
+                       "gEffectTint": ("007ce544", "inferred", "y")}}
+
+    def test_real_name_beats_placeholders(self):
+        names = ["FUN_00100ec0", "H_Cdvd_Destroy", "func_00100ec0"]
+        data = {"FUN_00100ec0": info(2, 31), "func_00100ec0": info(2, 9, in_splat=True),
+                "H_Cdvd_Destroy": info(0, 3)}
+        self.assertEqual(D.choose_canonical(0x100EC0, names, data, self.ctx)[0], "H_Cdvd_Destroy")
+
+    def test_module_address_name_beats_placeholder_but_not_a_real_name(self):
+        data = {"btlFade002ff310": info(1), "FUN_002ff310": info(2, 5), "btlFadeAllows": info(0)}
+        self.assertEqual(D.choose_canonical(0x2FF310, ["btlFade002ff310", "FUN_002ff310"], data, self.ctx)[0],
+                         "btlFade002ff310")
+        self.assertEqual(D.choose_canonical(0x2FF310, list(data), data, self.ctx)[0], "btlFadeAllows")
+
+    def test_several_real_names_use_provenance_and_are_flagged_for_review(self):
+        data = {"kwlnTaskCreate": info(0, 130, True, True), "campTaskCreate": info(0, 2)}
+        name, _why, review = D.choose_canonical(0x194B20, ["campTaskCreate", "kwlnTaskCreate"], data, self.ctx)
+        self.assertEqual((name, review), ("kwlnTaskCreate", True))
+
+    def test_placeholders_prefer_the_definition_then_splat_then_use(self):
+        data = {"func_0010a2e0": info(2, 1, in_splat=True), "FUN_0010a2e0": info(2, 9, defined=True)}
+        self.assertEqual(D.choose_canonical(0x10A2E0, list(data), data, self.ctx)[0], "FUN_0010a2e0")
+        data = {"func_0010a2e0": info(2, 1, in_splat=True), "FUN_0010a2e0": info(2, 9)}
+        self.assertEqual(D.choose_canonical(0x10A2E0, list(data), data, self.ctx)[0], "func_0010a2e0")
+        data = {"func_0010a2e0": info(2, 1), "FUN_0010a2e0": info(2, 9)}
+        self.assertEqual(D.choose_canonical(0x10A2E0, list(data), data, self.ctx)[0], "FUN_0010a2e0")
+
+    def test_override(self):
+        data = {"adxstm_stop": info(0, 3), "ADXSTM_Stop": info(0, 3)}
+        self.assertEqual(D.choose_canonical(0x546638, list(data), data, self.ctx)[0], "ADXSTM_Stop")
+
+
+class ApplyTests(unittest.TestCase):
+    def test_apply_renames_deletes_and_keeps_crlf(self):
+        root = tree(
+            "func_00100ec0 = 0x00100EC0; // type:func\r\nkeep = 0x00100F00; // type:func\r\n".replace("\r\n", "\n"),
+            "H_Cdvd_Destroy = 0x00100ec0; // type:func\nFUN_00100ec0 = 0x00100ec0; // type:func\n"
+            "other = 0x100f10; // type:func\n")
+        write(root, "src/a.c", "// FUN_00100ec0\nvoid H_Cdvd_Destroy(void) {}\r\nvoid f(void) { FUN_00100ec0(); }\r\n"
+              .replace("\r\n", "\n"), newline="\r\n")
+        write(root, "include/a.h", "extern void func_00100ec0(void);\n")
+        write(root, "src/b.c", "void g(void) { other(); }\n")
+        report = {"addresses": [{"addr": "00100ec0", "canonical": "H_Cdvd_Destroy", "names": [
+            {"name": "H_Cdvd_Destroy", "canonical": True, "lines": ["config/symbols_recovered.txt:1"]},
+            {"name": "FUN_00100ec0", "canonical": False, "lines": ["config/symbols_recovered.txt:2"]},
+            {"name": "func_00100ec0", "canonical": False, "lines": ["config/symbol_addrs.txt:1"]}]}]}
+        result = D.apply_plan(report, ["00100ec0"], root)
+        self.assertEqual(sorted(result["files"]), ["include/a.h", "src/a.c"])
+        self.assertEqual((root / "src/a.c").read_bytes(),
+                         b"// FUN_00100ec0\r\nvoid H_Cdvd_Destroy(void) {}\r\nvoid f(void) { H_Cdvd_Destroy(); }\r\n")
+        self.assertEqual((root / "include/a.h").read_bytes(), b"extern void H_Cdvd_Destroy(void);\n")
+        self.assertEqual((root / "config/symbol_addrs.txt").read_bytes(), b"keep = 0x00100F00; // type:func\n")
+        self.assertEqual((root / "config/symbols_recovered.txt").read_bytes(),
+                         b"H_Cdvd_Destroy = 0x00100ec0; // type:func\nother = 0x100f10; // type:func\n")
+
+    def test_survivor_drops_allow_duplicated(self):
+        root = tree("real = 0x00100000; // type:func allow_duplicated:true\n"
+                    "func_00100000 = 0x00100000; // type:func allow_duplicated:true\n"
+                    "stay = 0x00100010; // type:func allow_duplicated:true\n", "")
+        D.edit_registry(root, [("config/symbol_addrs.txt", 2, "func_00100000", "real")])
+        self.assertEqual((root / "config/symbol_addrs.txt").read_text(),
+                         "real = 0x00100000; // type:func\nstay = 0x00100010; // type:func allow_duplicated:true\n")
+
+
+class GateTests(unittest.TestCase):
+    def test_gate_passes_and_fails(self):
+        clean = tree("a = 0x100000; // type:func\n", "a = 0x100000; // type:func\n")
+        out = io.StringIO()
+        self.assertEqual(D.gate(clean, out), 0)
+        dirty = tree("a = 0x100000; // type:func\n", "b = 0x100000; // type:func\n")
+        out = io.StringIO()
+        self.assertEqual(D.gate(dirty, out), 1)
+        self.assertIn("00100000", out.getvalue())
+        self.assertIn("a", out.getvalue())
+
+    def test_gate_fails_on_a_name_at_two_addresses(self):
+        root = tree("a = 0x100000; // type:func\n", "a = 0x100010; // type:func\n")
+        out = io.StringIO()
+        self.assertEqual(D.gate(root, out), 1)
+        self.assertIn("more than one address", out.getvalue())
+
+
+class CaseTwinTests(unittest.TestCase):
+    """`FUN_00171B50` and `FUN_00171b50` resolve to one address through their digits: two spellings of one function."""
+
+    def make(self, files):
+        root = tree("a = 0x100000; // type:func\n", "a = 0x100000; // type:func\n")
+        for rel, text in files.items():
+            write(root, rel, text)
+        return root
+
+    def test_a_code_twin_is_found_with_the_most_used_spelling_canonical(self):
+        root = self.make({"src/a.c": "extern void FUN_00171B50(s16);\nvoid f(void) { FUN_00171b50(1); FUN_00171b50(2); }\n"})
+        (row,) = D.case_twins(root)
+        self.assertEqual((row["addr"], row["canonical"]), ("00171b50", "FUN_00171b50"))
+        self.assertEqual(sorted(row["names"]), ["FUN_00171B50", "FUN_00171b50"])
+
+    def test_a_tie_goes_to_lower_case_hex_and_a_registered_spelling_wins(self):
+        root = self.make({"src/a.c": "extern void D_0068F0F0[];\nextern void D_0068f0f0[];\n"})
+        self.assertEqual(D.case_twins(root)[0]["canonical"], "D_0068f0f0")
+        root = tree("a = 0x100000; // type:func\n", "D_0068F0F0 = 0x0068f0f0; // type:data\n")
+        write(root, "src/a.c", "extern void D_0068F0F0[];\nextern void D_0068f0f0[];\nextern void D_0068f0f0[];\n")
+        self.assertEqual(D.case_twins(root)[0]["canonical"], "D_0068F0F0")
+
+    def test_comments_markers_strings_and_one_spelling_are_not_twins(self):
+        root = self.make({"src/a.c": "// FUN_00171B50\nvoid FUN_00171b50(void) {}\n/* FUN_00171B50 */ char* s = \"FUN_00171B50\";\n",
+                          "src/b.c": "void g(void) { FUN_00171b50(); }\n"})
+        self.assertEqual(D.case_twins(root), [])
+
+    def test_other_names_that_differ_in_case_are_not_address_spellings(self):
+        root = self.make({"src/a.c": "int Count; int count; void f(void) { Count = count; }\n"})
+        self.assertEqual(D.case_twins(root), [])
+
+    def test_gate_fails_and_fold_case_fixes_it_and_keeps_crlf(self):
+        root = self.make({})
+        write(root, "src/a.c", "extern void FUN_00171B50(s16);\nvoid f(void) { FUN_00171b50(1); FUN_00171b50(2); }\n", newline="\r\n")
+        out = io.StringIO()
+        self.assertEqual(D.gate(root, out), 1)
+        self.assertIn("spelled two ways", out.getvalue())
+        result = D.fold_case(root)
+        self.assertEqual(result["files"], ["src/a.c"])
+        self.assertEqual((root / "src/a.c").read_bytes(),
+                         b"extern void FUN_00171b50(s16);\r\nvoid f(void) { FUN_00171b50(1); FUN_00171b50(2); }\r\n")
+        self.assertEqual(D.gate(root, io.StringIO()), 0)
+
+
+class PrefixTwinTests(unittest.TestCase):
+    """`FUN_001a7020` and `func_001a7020` (`D_` and `DAT_`) resolve to one address through their digits whatever the prefix."""
+
+    def make(self, files, recovered="a = 0x100000; // type:func\n"):
+        root = tree("a = 0x100000; // type:func\n", recovered)
+        for rel, text in files.items():
+            write(root, rel, text)
+        return root
+
+    def test_the_two_code_prefixes_are_one_name(self):
+        root = self.make({"src/a.c": "extern void FUN_001a7020(void);\nvoid f(void) { func_001a7020(); func_001a7020(); }\n"})
+        (row,) = D.case_twins(root)
+        self.assertEqual((row["addr"], row["canonical"]), ("001a7020", "func_001a7020"))
+        self.assertEqual(sorted(row["names"]), ["FUN_001a7020", "func_001a7020"])
+
+    def test_the_two_data_prefixes_are_one_name_and_the_most_used_wins(self):
+        root = self.make({"src/a.c": "extern char DAT_0068F0F0[];\nextern char D_0068f0f0[];\nextern char D_0068f0f0[];\n"})
+        (row,) = D.case_twins(root)
+        self.assertEqual(row["canonical"], "D_0068f0f0")
+
+    def test_a_tie_goes_to_lower_case_then_func_then_dat(self):
+        root = self.make({"src/a.c": "extern void FUN_001A7020(void);\nextern void func_001a7020(void);\n"})
+        self.assertEqual(D.case_twins(root)[0]["canonical"], "func_001a7020")
+        root = self.make({"src/a.c": "extern void FUN_001a7020(void);\nextern void func_001A7020(void);\n"})
+        self.assertEqual(D.case_twins(root)[0]["canonical"], "FUN_001a7020")
+        root = self.make({"src/a.c": "extern char D_0068f0f0[];\nextern char DAT_0068f0f0[];\n"})
+        self.assertEqual(D.case_twins(root)[0]["canonical"], "DAT_0068f0f0")
+
+    def test_a_registered_spelling_wins_over_use(self):
+        root = self.make({"src/a.c": "extern void FUN_001a7020(void);\nextern void func_001a7020(void);\nextern void func_001a7020(void);\n"},
+                         "FUN_001a7020 = 0x001a7020; // type:func\n")
+        self.assertEqual(D.case_twins(root)[0]["canonical"], "FUN_001a7020")
+
+    def test_code_and_data_prefixes_are_not_twins(self):
+        root = self.make({"src/a.c": "extern void FUN_0068f0f0(void);\nextern char DAT_0068f0f0[];\n"})
+        self.assertEqual(D.case_twins(root), [])
+
+    def test_a_suffix_keeps_names_apart_and_equal_suffixes_fold(self):
+        root = self.make({"src/a.c": "extern void FUN_00530da0(void);\nextern void func_00530da0_evtmsg(void);\n"})
+        self.assertEqual(D.case_twins(root), [])
+        root = self.make({"src/a.c": "extern void FUN_00530da0_evtmsg(void);\nextern void func_00530da0_evtmsg(void);\n"})
+        self.assertEqual(D.case_twins(root)[0]["canonical"], "func_00530da0_evtmsg")
+
+    def test_comments_markers_and_strings_do_not_count(self):
+        root = self.make({"src/a.c": "// FUN_001a7020\nvoid func_001a7020(void) {}\n/* FUN_001a7020 */ char* s = \"FUN_001a7020\";\n"})
+        self.assertEqual(D.case_twins(root), [])
+
+    def test_gate_fails_and_the_fold_renames_the_less_used_prefix_and_keeps_crlf(self):
+        root = self.make({})
+        write(root, "src/a.c", "// FUN_001a7020\nvoid func_001a7020(void)\n{\n}\nvoid f(void) { FUN_001a7020(); func_001a7020(); }\n", newline="\r\n")
+        write(root, "include/a.h", "void FUN_001a7020(void);\n", newline="\n")
+        out = io.StringIO()
+        self.assertEqual(D.gate(root, out), 1)
+        self.assertIn("FUN_ / func_", out.getvalue())
+        result = D.fold_case(root)
+        self.assertEqual(sorted(result["files"]), ["include/a.h", "src/a.c"])
+        self.assertEqual((root / "src/a.c").read_bytes(),
+                         b"// FUN_001a7020\r\nvoid func_001a7020(void)\r\n{\r\n}\r\nvoid f(void) { func_001a7020(); func_001a7020(); }\r\n")
+        self.assertEqual((root / "include/a.h").read_bytes(), b"void func_001a7020(void);\n")
+        self.assertEqual(D.gate(root, io.StringIO()), 0)
+
+
+class TwinAllowlistTests(unittest.TestCase):
+    """config/name_twins_allowlist.txt: `address | spellings`, the twin groups a unit still needs two spellings of."""
+
+    def make(self, allow):
+        root = tree("a = 0x100000; // type:func\n", "a = 0x100000; // type:func\n")
+        write(root, "src/a.c", "extern void FUN_001a7020(int);\nextern void func_001a7020(void);\n")
+        if allow is not None:
+            write(root, D.TWIN_ALLOWLIST, allow)
+        return root
+
+    def test_an_unlisted_twin_fails_and_a_listed_one_is_tolerated(self):
+        self.assertEqual(D.gate(self.make(None), io.StringIO()), 1)
+        out = io.StringIO()
+        self.assertEqual(D.gate(self.make("# c\n001a7020 | FUN_001a7020 (1), func_001a7020* (1)\n"), out), 0)
+        self.assertIn("every registered address has one name", out.getvalue())
+
+    def test_a_line_without_a_reason_or_a_valid_address_is_ignored(self):
+        self.assertEqual(D.read_twin_allowlist(self.make("001a7020 |\nxyz | a\n# 001a7020 | b\n")), {})
+
+    def test_a_stale_line_fails_and_prune_stale_deletes_it_keeping_the_others(self):
+        root = self.make("# header\n001a7020 | a twin\n00100010 | gone\n")
+        out = io.StringIO()
+        self.assertEqual(D.gate(root, out), 1)
+        self.assertIn("stale line(s)", out.getvalue())
+        self.assertIn("00100010", out.getvalue())
+        self.assertEqual(D.prune_twin_allowlist(root), 1)
+        self.assertEqual((root / D.TWIN_ALLOWLIST).read_text(), "# header\n001a7020 | a twin\n")
+        self.assertEqual(D.gate(root, io.StringIO()), 0)
+
+    def test_folding_a_listed_group_makes_its_line_stale(self):
+        root = self.make("001a7020 | a twin\n")
+        D.fold_case(root)
+        out = io.StringIO()
+        self.assertEqual(D.gate(root, out), 1)
+        self.assertIn("001a7020", out.getvalue())
+
+
+class AllowlistTests(unittest.TestCase):
+    def make(self, allow, src=None):
+        root = tree("func_00100ec0 = 0x00100EC0; // type:func\n", "H_Cdvd_Destroy = 0x00100ec0; // type:func\n")
+        write(root, "config/name_dupes_allowlist.txt", allow)
+        for rel, text in (src or {}).items():
+            write(root, rel, text)
+        return root
+
+    LINE = "src/a.c FUN_00100ec0 H_Cdvd_Destroy the unit passes an int handle where the real prototype wants a pointer\n"
+
+    def test_parse(self):
+        root = self.make("# comment\n\n" + self.LINE)
+        (item,) = D.read_allowlist(root)
+        self.assertEqual((item.file, item.legacy, item.canonical, item.line), ("src/a.c", "FUN_00100ec0", "H_Cdvd_Destroy", 3))
+        self.assertIn("int handle", item.reason)
+
+    def test_clean(self):
+        root = self.make(self.LINE, {"src/a.c": "void f(void) { FUN_00100ec0(1); }\n"})
+        self.assertEqual(D.check_allowlist(root), [])
+
+    def test_stale_line(self):
+        root = self.make(self.LINE, {"src/a.c": "void f(void) { H_Cdvd_Destroy(1); }\n"})
+        (problem,) = D.check_allowlist(root)
+        self.assertIn("stale", problem)
+
+    def test_marker_is_not_a_spelling(self):
+        root = self.make(self.LINE, {"src/a.c": "// FUN_00100ec0\nvoid H_Cdvd_Destroy(void) {}\n"})
+        self.assertIn("stale", D.check_allowlist(root)[0])
+
+    def test_unlisted_file_spelling_a_listed_name(self):
+        root = self.make(self.LINE, {"src/a.c": "void f(void) { FUN_00100ec0(1); }\n",
+                                     "src/b.c": "void g(void) { FUN_00100ec0(2); }\n"})
+        (problem,) = D.check_allowlist(root)
+        self.assertTrue(problem.startswith("src/b.c"))
+
+    def test_missing_reason_and_wrong_canonical(self):
+        root = self.make("src/a.c FUN_00100ec0 H_Cdvd_Destroy\nsrc/a.c func_00100ec0 other why not\n",
+                         {"src/a.c": "void f(void) { FUN_00100ec0(1); func_00100ec0(2); }\n"})
+        problems = D.check_allowlist(root)
+        self.assertTrue(any("no reason" in p for p in problems))
+        self.assertTrue(any("not the name registered" in p for p in problems))
+
+    def test_gate_fails_on_a_stale_allowlist_line(self):
+        root = self.make(self.LINE, {"src/a.c": "void f(void) { H_Cdvd_Destroy(1); }\n"})
+        out = io.StringIO()
+        self.assertEqual(D.gate(root, out), 1)
+        self.assertIn("stale", out.getvalue())
+
+
+class SpellingsTests(unittest.TestCase):
+    def test_legacy_spellings_lists_unregistered_address_names(self):
+        root = tree("", "H_Cdvd_Destroy = 0x00100ec0; // type:func\n")
+        write(root, "src/a.c", "// FUN_00100ec0\nvoid f(void) { FUN_00100ec0(1); H_Cdvd_Destroy(2); }\n")
+        found = D.legacy_spellings(root)
+        self.assertEqual(list(found), ["FUN_00100ec0"])
+        self.assertEqual(found["FUN_00100ec0"]["registered"], ["H_Cdvd_Destroy"])
+        self.assertEqual(found["FUN_00100ec0"]["code"], 1)
+
+
+class StaticDupesTests(unittest.TestCase):
+    def test_comment_addresses_read_every_spelling(self):
+        self.assertEqual(D.comment_addresses(" 007ce2f4"), {0x7CE2F4})
+        self.assertEqual(D.comment_addresses(" DAT_007ce2f4 / D_007ce300"), {0x7CE2F4, 0x7CE300})
+        self.assertEqual(D.comment_addresses(" puGpffffb59c"), {0x7CE28C})
+        self.assertEqual(D.comment_addresses(" GP -0x49D4"), {0x7CE31C})
+        self.assertEqual(D.comment_addresses(" a count of 12345678 things"), set())
+
+    def test_a_shared_static_and_a_dead_copy_are_told_apart(self):
+        root = tempfile.mkdtemp()
+        write(root, "src/a.c", "static u32* sWork; // 007ce2f4\nvoid f(void) { sWork = 0; sWork++; }\n")
+        write(root, "src/b.c", "static u32* sWork; // 007ce2f4\nvoid g(void) { sWork = 0; }\n")
+        write(root, "src/c.c", "static u32 sOther; // DAT_007ce300\nvoid h(void) { sOther = 1; }\n")
+        write(root, "src/d.c", "static u32 sOther; // 007ce300\n")
+        write(root, "src/e.c", "static u32 sAlone; // 007ce304\nvoid k(void) { sAlone = 1; }\n")
+        found = D.static_dupes(Path(root))
+        self.assertEqual([(a, kind) for a, kind, _ in found], [(0x7CE2F4, "shared"), (0x7CE300, "dead")])
+        out = io.StringIO()
+        D.print_static_dupes(found, out)
+        self.assertIn("2 address(es) with a static in two or more files (1 shared, 1 dead copies)", out.getvalue())
+
+    def test_the_tree_has_no_object_split_across_files(self):
+        self.assertEqual(D.static_dupes(), [])
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -1,0 +1,2025 @@
+#include "Script/scrScriptProcess.h"
+#include "Main/Social/sfl_res.h"
+#include "include_asm.h"
+#include "Main/Social/sfl_result.h"
+#include "Main/Battle/Result/br_root.h"
+#include "Main/Battle/Result/br_card.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Kosaka/k_assert.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "Main/g_data.h"
+#include "Main/Social/sfl_psel.h"
+#include "Main/Battle/Panel/bp_tex.h"
+#include "Main/Battle/Panel/sfl_rewardTables.h"
+#include "Kosaka/Field/k_fldrc.h"
+#include "nmCmdList.h"
+#include "Main/Battle/Data/datEquipment.h"
+#include "Graphics/Model/mdlEffect.h"
+#include "Main/Battle/Data/datEquipment.h"
+#include "Main/Social/gc_res.h"
+#include "Main/Social/gc_model.h"
+
+extern void func_0021a760(u16);
+static const char *const sSflStatNames[6] = // 00684a10
+{
+    "Strength",
+    "Magic",
+    "Endurance",
+    "Agility",
+    "Luck",
+    0,
+};
+extern void func_0034fe30(float, u32, float, float);
+extern void func_0034fd30(u32);
+extern void FUN_0034fd70(u32, u32);
+void func_001fb1b0(u32 param_1,u32 param_2);
+u8 func_001fc230(DatPersonaWork* persona);
+void func_001fc980(u8* event, u16* result, s32* count);
+void func_001fce20(u8* persona, u16* skills, s32 count);
+extern char gp0xffff9700[];
+extern char gp0xffff9708[];
+extern char gp0xffff9710[];
+extern u8* gEncountTbl;
+#define func_00182c50 func_00182c50
+#define func_001831e0 func_001831e0
+#define FUN_0016da50 datSetEquipmentIdx
+#undef func_00182c50
+#undef func_001831e0
+#undef FUN_0016da50
+#include "Main/Battle/Result/br_panel.h"
+#include "Main/Battle/Result/br_res.h"
+#include "Main/Social/sfl_script.h"
+#include "h_fade.h"
+#include "rw/rwcore.h"
+#include "rw/rprandom.h"
+#include "h_snd.h"
+#include "Camp/h_camp.h"
+#include "Main/Battle/Data/datPersonaGetByPcId.h"
+extern void* sflResGetTutorialFileUnchecked();
+static BrRootWork* sBrRoot;       /* GP-relative -0x4a18 */
+// BrCardWork is owned by gBrCard.       /* GP-relative -0x4a14 */
+static SflResultWork* sBrReward;     /* GP-relative -0x4a10 */
+extern void brPanel002350f0(void);
+extern void func_00278550(void);
+extern void func_00275cb0(void);
+extern void func_00275a80(void);
+extern void func_00276920(void);
+extern void func_00276d30(void);
+extern void func_00275a90(void);
+extern s32 func_0016d280(s32);
+extern void func_0024da00(void *);
+extern void sflCamera0024d110(void *);
+extern void sflScript00259610(void *);
+extern void func_00215fc0(void);
+extern u32 func_00254f70(void);
+extern u32 func_00259740(void);
+extern u32 sflCount0025b640(void);
+extern void sflCount0025b5f0(void);
+extern u8 *func_00256030(void);
+extern u32 func_003c78d0(void);
+extern void func_003c94e0(void *);
+extern void func_003c9790(s32);
+extern void sflCamera0024d1c0(void);
+extern void func_0023b990(void);
+extern void bpTexSortVisibleNodes(void);
+extern void func_002168f0(void);
+extern void sflPersonaShutdown();
+extern void sflCount0025b4b0(void);
+extern void func_00215aa0(void);
+extern void sflPsel00260a10(void);
+extern void sflScriptClearWork(void);
+extern void sflCamera0024d160(void);
+extern void func_0024d8d0(void *);
+extern void sflCamera0024d2e0(s32, void *);
+extern void sflCamera0024d940(void *, void *);
+extern void sflCamera0024d9a0(void *, void *);
+extern void sflCamera0024d280(void *);
+extern void func_0024d4c0(s32);
+extern u32 func_00255130(void);
+extern void func_002551b0(void *);
+extern void sflScript00259690(void *, u32);
+extern void func_0020b250(void *);
+extern f32 pscModelPanelScale(void *, f32);
+extern void func_0020c400(void *, const float *, float, float *);
+extern void sflResSetSpriteScale(void *, const f32 *);
+extern void sflResSetSpriteRotation(void *, const f32 *);
+extern void *sflResGetBaseSpriteData(void);
+extern void func_00217590(u16);
+extern void func_00215b00(void);
+extern void func_0021ab80(u16 id);
+extern ScrHeader gSflResultScript[];
+extern u32 func_00255130(void);
+extern void func_002599c0(u32, u32);
+extern void func_00259a60(u32, s32);
+extern f32 fptodp(f32);
+extern void sflResRequestBaseArchive(void);
+extern void *sflResGetBaseDataFile(s32);
+extern void datSetMoney(u32);
+extern u32 func_001828d0(s16 itemId, DatEquipment* equipment);
+extern void nmMesWindowSetCurrentString(s32 slot, const void* text);
+extern void sflResRequestTutorialArchive(void);
+extern int printf(const char* format, ...);
+extern void* memcpy(void* dest, const void* src, size_t count);
+extern void func_0016cfe0(u32, u32);
+extern void func_0016d090(u32, u32);
+extern void func_0016d160(u32, u32);
+void func_001f13b0(KwlnTask *);
+void func_001f3270(KwlnTask *);
+void func_001f4a00(void);
+extern void *func_001f2300_update(KwlnTask *);
+void *brRootUpdateShuffleRootTask(KwlnTask *);
+
+
+
+
+static SflResultWork* sSflResult; // iGpffffb5f0 / puGpffffb5f0
+
+// FUN_001f58f0
+void func_001f58f0(SflResultWork* work)
+{
+    K_ASSERT(sBrReward == NULL, 0x92);
+    work->flags = 0;
+    work->nonPersonaCount = 0;
+    work->personaCount = 0;
+    work->entryCount = 0;
+    sBrReward = work;
+}
+
+// FUN_001f5950
+void func_001f5950(void)
+{
+    SflResultWork* work;
+
+    K_ASSERT(sBrReward != NULL, 0x8c);
+    work = sBrReward;
+    sflResult001f98d0();
+    scrReleaseScript(work->script);
+    sBrReward = NULL;
+}
+
+// FUN_001f59b0
+void func_001f59b0(void)
+{
+    SflResultWork *work;
+    s32 i;
+    SflResultEntry *entry;
+
+    K_ASSERT(sBrReward != NULL, 0x8c);
+    work = (SflResultWork *)sBrReward;
+    work->flags |= 1;
+    work->flags |= 2;
+    work->unk_0x10 = 0;
+    work->bonusRate = 100;
+    work->rewardEquipmentCount = 0;
+    work->script = scrStartScriptFirstPrcd(gSflResultScript);
+    if (work->personaCount + work->nonPersonaCount < 2) {
+        work->mode = 0;
+    } else {
+        work->mode = 1;
+    }
+    switch (work->mode) {
+    case 1:
+        for (i = 0; i < work->entryCount; i++) {
+            entry = &work->entries[i];
+            switch (entry->header.type) {
+            case 0:
+                func_0021ab80(entry->header.data.card.id);
+                break;
+            case 1:
+                func_0021a920(entry->header.data.blank.majorId,
+                              entry->header.data.blank.minorId);
+                break;
+            }
+        }
+        sflCard00259310();
+        work->flags |= 0x80;
+        work->state = 0;
+        break;
+    case 0:
+        func_001f6630();
+        break;
+    }
+}
+
+// FUN_001f5b20
+void func_001f5b20(void)
+{
+    SflResultWork* work;
+    s32 i;
+    SflResultEntry* entry;
+    s32 release;
+    f32 ratio;
+    u8 color[4];
+    RwV3d position;
+
+    K_ASSERT(sBrReward != NULL, 0x8c);
+    work = sBrReward;
+    if (work->flags & 2) {
+        work->flags &= ~2;
+        return;
+    }
+    if (~work->flags & 1) {
+        return;
+    }
+    if (work->flags & 0x100) {
+        switch (work->fade1Dir) {
+        case 0:
+            work->fade1Timer++;
+            work->fade1Alpha = 256.0f * ((f32)work->fade1Timer / 30.0f);
+            if (work->fade1Timer == 30) {
+                work->flags &= ~0x100;
+            }
+            break;
+        case 1:
+            work->fade1Timer++;
+            ratio = (f32)work->fade1Timer / 30.0f;
+            work->fade1Alpha = 256.0f * (1.0f - ratio);
+            if (work->fade1Timer == 30) {
+                work->flags &= ~0x100;
+            }
+            break;
+        }
+    }
+    if (work->flags & 0x200) {
+        switch (work->fade2Dir) {
+        case 0:
+            work->fade2Timer++;
+            work->fade2Alpha = 256.0f * ((f32)work->fade2Timer / 30.0f);
+            if (work->fade2Timer == 30) {
+                work->flags &= ~0x200;
+            }
+            break;
+        case 1:
+            work->fade2Timer++;
+            ratio = (f32)work->fade2Timer / 30.0f;
+            work->fade2Alpha = 256.0f * (1.0f - ratio);
+            if (work->fade2Timer == 30) {
+                work->flags &= ~0x200;
+            }
+            break;
+        }
+    }
+    switch (work->state) {
+    case 0:
+        if (func_0021a120()) {
+            break;
+        }
+        if (sflCard00259380()) {
+            break;
+        }
+        sflCardResetAllNodes();
+        bpTexEndRender();
+        func_001f6630();
+        break;
+    case 2:
+        if (work->flags & 0x40) {
+            func_003c7990(1);
+            if (nmMesWindowCurrentOpenState()) {
+                break;
+            }
+            nmMesWindowCloseCurrent(1);
+        } else {
+            func_003c7990(0);
+            if (nmMesWindowCurrentOpenState()) {
+                break;
+            }
+            nmMesWindowCloseCurrent(0);
+        }
+        work->personaCursor++;
+        if (work->personaCursor == work->personaCount) {
+            brRewardAdvanceState();
+        } else {
+            brRewardAnimateCurrentEntry();
+        }
+        break;
+    case 3:
+        if (func_001b07d0()) {
+            K_Fldrc_DestroyArchives();
+            func_001f7170();
+        }
+        break;
+    case 4:
+        if (func_002168a0()) {
+            break;
+        }
+        sflResult001f9100();
+        brRewardAdvanceState();
+        break;
+    case 5:
+        func_003c7990(0);
+        if (nmMesWindowCurrentOpenState()) {
+            break;
+        }
+        nmMesWindowCloseCurrent(0);
+        work->unkCursor1++;
+        if (work->unkCursor1 == work->unkCount1) {
+            brRewardAdvanceState();
+        } else {
+            func_001f7030();
+        }
+        break;
+    case 6:
+        func_003c7990(0);
+        if (nmMesWindowCurrentOpenState()) {
+            break;
+        }
+        nmMesWindowCloseCurrent(0);
+        work->unkCursor2++;
+        if (work->unkCursor2 == work->unkCount2) {
+            brRewardAdvanceState();
+        } else {
+            func_001f70d0();
+        }
+        break;
+    case 7:
+        switch (work->subState) {
+        case 0:
+            if ((work->flags & 0x40) && (work->flags & 0x10)) {
+                release = 1;
+            } else {
+                release = 0;
+            }
+            func_003c7990(release);
+            if (nmMesWindowCurrentOpenState()) {
+                if (work->flags & 0x800) {
+                    sflResult001f9c60();
+                }
+                break;
+            }
+            nmMesWindowCloseCurrent(release);
+            if (work->flags & 0x800) {
+                FUN_0034fcf0(work->activeEffect);
+                work->flags &= ~0x800;
+            }
+            work->nonPersonaCursor++;
+            if (work->nonPersonaCursor == work->nonPersonaCount) {
+                brRewardAdvanceState();
+            } else {
+                func_001f7210();
+            }
+            break;
+        case 1:
+            func_003c7990(release);
+            if (nmMesWindowCurrentOpenState()) {
+                break;
+            }
+            nmMesWindowCloseCurrent(release);
+            work->statPairCursor++;
+            if (work->statPairCursor < work->statPairCount) {
+                nmMesWindowSetCurrentString(0, sSflStatNames[work->statPairs[work->statPairCursor].stat]);
+                FUN_003c7c20(1, work->statPairs[work->statPairCursor].amount, 0);
+                FUN_003c7430(0x17);
+            } else {
+                work->nonPersonaCursor++;
+                if (work->nonPersonaCursor == work->nonPersonaCount) {
+                    brRewardAdvanceState();
+                } else {
+                    func_001f7210();
+                }
+            }
+            break;
+        case 2:
+            if ((work->flags & 0x40) && (work->flags & 0x10)) {
+                release = 1;
+            } else {
+                release = 0;
+            }
+            func_003c7990(release);
+            if (nmMesWindowCurrentOpenState()) {
+                break;
+            }
+            nmMesWindowCloseCurrent(release);
+            work->nonPersonaCursor++;
+            if (work->nonPersonaCursor == work->nonPersonaCount) {
+                brRewardAdvanceState();
+            } else {
+                func_001f7210();
+            }
+            break;
+        }
+        break;
+    case 8:
+        switch (scrForceTraceCode(work->script)) {
+        case 0:
+            K_ASSERT(0, 0x1da);
+            break;
+        case 1:
+            break;
+        case 2:
+            brRewardAdvanceState();
+            break;
+        }
+        break;
+    }
+    switch (work->mode) {
+    case 1:
+        if (~work->flags & 0x400) {
+            break;
+        }
+        for (i = 0; i < work->personaCount; i++) {
+            u32* indexPtr = &work->personaIndices[i];
+
+            entry = &work->entries[*indexPtr];
+            color[0] = 0xff;
+            color[1] = 0xff;
+            color[2] = 0xff;
+            color[3] = 255.0f * (f32)work->fade1Alpha / 256.0f;
+            pscPanelSetColor(&entry->panel, color);
+            gcPose0024f960(&entry->pose, &position);
+            sflResSetSpritePosition(&entry->panel, &position.x);
+            func_0020ac90(&entry->panel);
+        }
+        for (i = 0; i < work->nonPersonaCount; i++) {
+            u32* indexPtr = &work->nonPersonaIndices[i];
+
+            entry = &work->entries[*indexPtr];
+            color[0] = 0xff;
+            color[1] = 0xff;
+            color[2] = 0xff;
+            color[3] = 255.0f * (f32)work->fade2Alpha / 256.0f;
+            pscPanelSetColor(&entry->panel, color);
+            gcPose0024f960(&entry->pose, &position);
+            sflResSetSpritePosition(&entry->panel, &position.x);
+            func_0020ac90(&entry->panel);
+        }
+        break;
+    }
+}
+
+static inline SflResultEntry *sflResultEntry(SflResultWork *work, u32 index)
+{
+    return &work->entries[index];
+}
+
+// FUN_001f64c0
+void func_001f64c0(void)
+{
+    SflResultWork *work;
+    s32 flags;
+    s32 i;
+
+    K_ASSERT(sBrReward != NULL, 0x8c);
+    work = (SflResultWork *)sBrReward;
+    flags = ~work->flags;
+    if ((flags & 1) == 0) {
+        switch (work->mode) {
+        case 1:
+            if ((flags & 0x400) == 0) {
+                for (i = 0; i < work->personaCount; i++) {
+                    u32 *slot = &work->personaIndices[i];
+                    func_0020b250(&sflResultEntry(work, *slot)->panel);
+                }
+                for (i = 0; i < work->nonPersonaCount; i++) {
+                    u32 *slot = &work->nonPersonaIndices[i];
+                    func_0020b250(&sflResultEntry(work, *slot)->panel);
+                }
+            }
+            break;
+        }
+    }
+}
+
+// FUN_001f65e0
+u32 func_001f65e0(void)
+{
+    K_ASSERT(sBrReward != NULL, 0x8c);
+    return sBrReward->flags & 1;
+}
+
+#pragma push
+#pragma opt_loop_invariants on
+/* measured: func_001f6630 nd 29 -> 0 with loop invariants on (the first loop keeps 0x670 and its counter in temporaries). */
+// FUN_001f6630
+void func_001f6630(void)
+{
+    SflResultWork* work;
+    s32 i;
+    SflResultEntry* entry;
+    s32 owned;
+    s32 capacity;
+    f32 position[2];
+    f32 output[3];
+    f32 scale[3];
+    RtQuat rotation;
+    RwV3d axis;
+
+    K_ASSERT(sBrReward != NULL, 0x8c);
+    work = sBrReward;
+    work->personaCursor = 0;
+    work->nonPersonaCursor = 0;
+    work->unkCursor1 = 0;
+    work->unkCursor2 = 0;
+    work->unkCount2 = 0;
+    work->unkCount1 = 0;
+    if (work->personaCount != 0) {
+        work->flags |= 8;
+        owned = FUN_001756f0() & 0xffff;
+        capacity = FUN_00175410() & 0xffff;
+        if (capacity < owned + work->personaCount) {
+            work->flags |= 0x10;
+        } else {
+            s32 slot;
+
+            K_ASSERT(work->personaCount <= 8, 0x272);
+            for (slot = 0; slot < work->personaCount; slot++) {
+                work->unkIds2[slot] = work->entries[work->personaIndices[slot]].header.data.card.id;
+            }
+            work->unkCount2 = work->personaCount;
+        }
+    }
+    if (work->nonPersonaCount != 0) {
+        work->flags |= 0x20;
+    }
+    switch (work->mode) {
+    case 1:
+        for (i = 0; i < work->entryCount; i++) {
+            entry = &work->entries[i];
+            switch (entry->header.type) {
+            case 0:
+                sflDataSetupLayoutPanel(&entry->panel);
+                func_0020c590(&entry->panel, entry->header.data.card.id);
+                break;
+            case 1:
+                sflDataSetupFramePanel(&entry->panel);
+                func_0020c5f0(&entry->panel, entry->header.data.blank.majorId, entry->header.data.blank.minorId);
+                break;
+            }
+            scale[0] = 10.0f;
+            scale[1] = 10.0f;
+            scale[2] = 10.0f;
+            sflResSetSpriteScale(&entry->panel, scale);
+            axis.x = 0.0f;
+            axis.y = 1.0f;
+            axis.z = 0.0f;
+            RtQuatRotate(&rotation, &axis, 180.0f, rwCOMBINEREPLACE);
+            sflResSetSpriteRotation(&entry->panel, &rotation.imag.x);
+            func_0024fd80(&entry->pose);
+            func_0024da60(&entry->pose);
+            gcPose0024f090(&entry->pose);
+        }
+        for (i = 0; i < work->personaCount; i++) {
+            entry = &work->entries[work->personaIndices[i]];
+            position[0] = 320.0f + (f32)i * 220.0f;
+            position[1] = 184.0f;
+            func_0020c400(&entry->panel, position, pscModelPanelScale(&entry->panel, 200.0f), output);
+            output[1] += 100.0f;
+            gcPose0024f9f0(&entry->pose, output);
+        }
+        for (i = 0; i < work->nonPersonaCount; i++) {
+            entry = &work->entries[work->nonPersonaIndices[i]];
+            position[0] = 320.0f + (f32)i * 220.0f;
+            position[1] = 184.0f;
+            func_0020c400(&entry->panel, position, pscModelPanelScale(&entry->panel, 200.0f), output);
+            output[1] += 100.0f;
+            gcPose0024f9f0(&entry->pose, output);
+        }
+        work->fade1Alpha = 0;
+        work->fade2Alpha = 0;
+        break;
+    case 0:
+        break;
+    }
+    work->flags |= 0x400;
+    work->state = 1;
+    brRewardAdvanceState();
+}
+#pragma pop
+
+// FUN_001f6a60
+void brRewardAdvanceState(void)
+{
+    SflResultWork* work;
+    s32 i;
+    u32 state;
+
+    K_ASSERT(sBrReward != NULL, 0x8c);
+    work = sBrReward;
+    state = work->state;
+    for (;;) {
+        switch (state) {
+        case 1:
+            if ((work->flags & 8) != 0) {
+                sflResult001f99f0();
+                return;
+            }
+            state = 2;
+            continue;
+        case 2:
+            if ((work->flags & 0x10) != 0) {
+                work->state = 3;
+                return;
+            }
+            state = 4;
+            continue;
+        case 4:
+            if ((work->flags & 0x10) != 0 && work->unkCount1 != 0) {
+                func_001f7030();
+                return;
+            }
+            state = 5;
+            continue;
+        case 5:
+            if ((work->flags & 0x10) != 0 && work->unkCount2 != 0) {
+                func_001f70d0();
+                return;
+            }
+            state = 6;
+            continue;
+        case 6:
+            if ((work->flags & 0x20) != 0) {
+                sflResult001f9a80();
+                return;
+            }
+            state = 7;
+            continue;
+        case 7:
+            FUN_003c77a0();
+            for (i = 0; i < work->rewardEquipmentCount; i++) {
+                func_001831e0(-1, i, &work->rewardEquipment[i]);
+            }
+            switch (scrForceTraceCode(work->script)) {
+            case 0:
+                K_ASSERT(0, 0x32d);
+                break;
+            case 1:
+                work->state = 8;
+                return;
+            case 2:
+                state = 8;
+                continue;
+            }
+            K_ASSERT(0, 0x337);
+            break;
+        case 8:
+            nmMesWindowOpenCurrent(sflResGetBaseSpriteData());
+            K_ASSERT(sBrReward != NULL, 0x8c);
+            work = sBrReward;
+            work->flags &= ~1;
+            work->state = 9;
+            return;
+        default:
+            break;
+        }
+        K_ASSERT(0, 0x341);
+    }
+}
+
+// FUN_001f6d20
+void brRewardRegisterEntry(const SflResultEntryHeader *header)
+{
+    SflResultWork *work;
+    SflResultEntryHeader value;
+
+    K_ASSERT(sBrReward != NULL, 0x8c);
+    work = (SflResultWork *)sBrReward;
+    K_ASSERT(work->entryCount >= 0 &&
+             work->entryCount < 8,
+             0x34d);
+    value = *header;
+    /* Lever E.5: materialize entry address as pointer first for base-first addu. */
+    {
+        SflResultEntry *dst = &work->entries[work->entryCount];
+        dst->header = value;
+    }
+
+    switch (header->type) {
+    case 0:
+        K_ASSERT(work->personaCount < 8, 0x355);
+        work->personaIndices[work->personaCount] = work->entryCount;
+        work->personaCount++;
+        break;
+    case 1:
+        K_ASSERT(work->nonPersonaCount < 8, 0x35a);
+        work->nonPersonaIndices[work->nonPersonaCount] = work->entryCount;
+        work->nonPersonaCount++;
+        break;
+    }
+    work->entryCount++;
+}
+
+// FUN_001f6e80
+void brRewardAnimateCurrentEntry(void)
+{
+    SflResultWork* work;
+    s32 i;
+    u32 idx;
+    f32 position[2];
+    RwV3d output;
+    f32 scale;
+
+    K_ASSERT(sBrReward != NULL, 0x8c);
+    work = sBrReward;
+    if (work->personaCursor != 0) {
+        for (i = 0; i < work->personaCount; i++) {
+            u32* indexPtr = &work->personaIndices[i];
+            SflResultEntry* item = &work->entries[*indexPtr];
+
+            idx = *indexPtr;
+            position[0] = (f32)(i - work->personaCursor) * 220.0f + 320.0f;
+            position[1] = 184.0f;
+            scale = pscModelPanelScale(&item->panel, 200.0f);
+            func_0020c400(&item->panel, position, scale, &output.x);
+            output.y += 100.0f;
+            gcPoseStartEaseOutTranslation(&item->pose, &output, 0x14);
+        }
+    }
+    idx = work->personaIndices[work->personaCursor];
+    nmMesWindowSetCurrentString(0, (const void*)datPersonaGetRow(work->entries[idx].header.data.card.id));
+    FUN_003c7430(9);
+    if (work->personaCursor == work->personaCount - 1) {
+        work->flags |= 0x40;
+    }
+    sdkSndStartStream(1, 0, 6, 10);
+}
+
+// FUN_001f7030
+void func_001f7030(void)
+{
+    SflResultWork* work;
+
+    K_ASSERT(sBrReward != NULL, 0x8c);
+    work = sBrReward;
+    nmMesWindowSetCurrentString(0, func_001775a0(1));
+    nmMesWindowSetCurrentString(1, (const void*)datPersonaGetRow(work->unkIds1[work->unkCursor1]));
+    FUN_003c7430(14);
+    work->state = 5;
+}
+
+
+/* W389 measured sflResult001f9e90 opt_propagation off: nd 318 -> 317; object 572/576 -> 572/576. */
+
+
+/* W389 measured func_001faea0 opt_common_subs off: nd 325 -> 303; object 652/656 -> 656/656. */
+
+
+
+
+
+
+// W389 residual nd2: the sole differing instruction is commutative mul.s operand order (retail f0*f1 vs. ours f1*f0); this is a documented compiler floor.
+/* W389 measured func_001fbfa0 opt_dead_assignments off: nd 260 -> 219; object 580/592 -> 584/592. */
+
+
+
+
+
+
+
+/*
+ * Battle-result tasks deliberately use byte offsets.  The retail work areas
+ * are private to the result system and are shared by several child tasks;
+ * keeping the offsets here avoids inventing public layouts for those areas.
+ */
+
+
+
+/* Result-resource and data helpers not yet described by public headers. */
+ 
+
+
+
+
+
+
+static u32 brRootFlags(void)
+{
+    return sBrRoot != NULL ? sBrRoot->flags : 0;
+}
+
+static u32 brCardFlags(void)
+{
+    return gBrCard != NULL ? gBrCard->flags : 0;
+}
+
+static u32 brRewardFlags(void)
+{
+    return sBrReward != NULL ? sBrReward->flags : 0;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Retail 0x1f13f0-0x1f1a64: level-up propagation, hero/party EXP, and
+ * newly learned-skill collection. */
+
+
+
+
+
+
+
+
+
+
+#pragma opt_propagation reset
+
+
+
+
+
+
+
+
+
+
+
+
+/* Retail 0x1f3270-0x1f4648: reconstructed result-card selection and reward dispatch. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// FUN_001f70d0
+void func_001f70d0(void)
+{
+    SflResultWork* work;
+
+    K_ASSERT(sBrReward != NULL, 0x8c);
+    work = sBrReward;
+    nmMesWindowSetCurrentString(0, func_001775a0(1));
+    nmMesWindowSetCurrentString(1, (const void*)datPersonaGetRow(work->unkIds2[work->unkCursor2]));
+    FUN_003c7430(16);
+    work->state = 6;
+}
+
+// FUN_001f7170
+void func_001f7170(void)
+{
+    SflResultWork* work;
+    s32 i;
+
+    K_ASSERT(sBrReward != NULL, 0x8c);
+    work = sBrReward;
+    for (i = 0; i < work->personaCount; i++) {
+        u32* indexPtr = &work->personaIndices[i];
+        /* Retail forms the entry address base first (E.5). */
+        u16* id = &work->entries[*indexPtr].header.data.card.id;
+
+        func_00217590(*id);
+    }
+    func_00215b00();
+    work->state = 4;
+}
+
+#pragma push
+#pragma opt_lifetimes on
+#pragma opt_loop_invariants on
+/* measured: nd 0 with both options, 13 without lifetimes and 30 without loop invariants. */
+// FUN_001f7210
+void func_001f7210(void)
+{
+    SflResultWork* work;
+    const SflResultBlankData* card;
+    DatEquipment equipment;
+    s32 selectedKind;
+    DatPersonaWork* persona;
+    u16 members[6];
+    s32 memberCount;
+    u16 selectedItem;
+    s32 amount;
+    s32 equipmentRank;
+    s32 equipmentEffect;
+    s32 itemCount;
+    s32 hpMember;
+    s32 money;
+    u32 changedLevel;
+    s32 sickMember;
+    s32 poorMember;
+    s32 weakMember;
+    s32 poisonMember;
+    s32 spMember;
+    s32 i;
+
+    K_ASSERT(sBrReward != NULL, 0x8c);
+    work = sBrReward;
+    changedLevel = 0;
+    card = &work->entries[work->nonPersonaIndices[work->nonPersonaCursor]].header.data.blank;
+    selectedKind = 0;
+    /* Select an award from the table for this card rank. */
+    switch (card->majorId) {
+    case 0: {
+        const SflRewardEquipmentRow* table;
+        const SflRewardEquipmentOption* options;
+        const SflRewardEquipmentOption* selected;
+        s32 optionCount;
+        s32 total;
+        s32 draw;
+        s32 accumulated;
+        s32 option;
+
+        printf("sword\n");
+        sdkSndStartStream(1, 0, 6, 6);
+        table = func_00209c40();
+        printf("rank %d\n", card->minorId);
+        options = table[card->minorId].options;
+        for (optionCount = 0; optionCount < 32; optionCount++) {
+            if (options[optionCount].id == -1)
+                break;
+        }
+        total = 0;
+        for (option = 0; option < optionCount; option++)
+            total += options[option].weight;
+        draw = RpRandom() % (u32)total;
+        accumulated = 0;
+        for (option = 0; option < optionCount; option++) {
+            accumulated += options[option].weight;
+            if (draw < accumulated)
+                break;
+        }
+        selected = &options[option];
+        printf("rnd %d/%d\n", option, optionCount);
+        selectedItem = (u16)selected->id;
+        equipmentRank = selected->rank;
+        equipmentEffect = selected->effect;
+        printf("item id %d\n", selectedItem);
+        selectedKind = 1;
+        break;
+    }
+    case 1: {
+        const SflRewardPaymentRow* table;
+        const SflRewardPaymentOption* options;
+        const SflRewardPaymentOption* selected;
+        s32 optionCount;
+        u32 draw;
+
+        printf("coin\n");
+        sdkSndStartStream(1, 0, 6, 7);
+        table = func_00209c80();
+        printf("rank %d\n", card->minorId);
+        options = table[card->minorId].options;
+        for (optionCount = 0; optionCount < 16; optionCount++) {
+            if (func_00209d40(&options[optionCount].kind) == 2)
+                break;
+        }
+        draw = RpRandom() % (u32)optionCount;
+        printf("rnd %d/%d\n", draw, optionCount);
+        selected = &options[draw];
+        switch (func_00209d40(&selected->kind)) {
+        case 0:
+            printf("type : get money\n");
+            money = selected->data.money;
+            if (datGetFlag(0xbd1) == 1)
+                money = (s32)(2.0f * (f32)money);
+            printf("money : %d\n", money);
+            selectedKind = 3;
+            break;
+        case 1:
+            printf("type : get item\n");
+            selectedItem = selected->data.item.id;
+            printf("item id : 0x%03x\n", selectedItem);
+            itemCount = selected->data.item.count;
+            printf("item num : %d\n", itemCount);
+            selectedKind = 2;
+            break;
+        default:
+            K_ASSERT(0, 0x450);
+            break;
+        }
+        break;
+    }
+    case 2: {
+        const SflRewardStatRow* table;
+        const SflRewardStatOption* options;
+        s32 accumulated;
+        s32 option;
+        s32 draw;
+
+        printf("wand\n");
+        sdkSndStartStream(1, 0, 6, 8);
+        table = func_00209cc0();
+        printf("rank %d\n", card->minorId);
+        options = table[card->minorId].options;
+        draw = (s32)RpRandom() % 100;
+        accumulated = 0;
+        for (option = 0; option < 6; option++) {
+            accumulated += options[option].weight;
+            if (draw < accumulated)
+                break;
+        }
+        K_ASSERT(option < 6, 0x469);
+        switch (option) {
+        case 0: {
+            s32 stat = (s32)RpRandom() % 5;
+            amount = options[option].amount;
+            switch (stat) {
+            case 0:
+                selectedKind = 4;
+                break;
+            case 2:
+                selectedKind = 6;
+                break;
+            case 1:
+                selectedKind = 7;
+                break;
+            case 3:
+                selectedKind = 5;
+                break;
+            case 4:
+                selectedKind = 8;
+                break;
+            }
+            break;
+        }
+        case 1:
+            amount = options[option].amount;
+            selectedKind = 9;
+            break;
+        case 2:
+            amount = options[option].amount;
+            selectedKind = 11;
+            break;
+        case 3:
+            amount = options[option].amount;
+            selectedKind = 12;
+            break;
+        case 4:
+            amount = options[option].amount;
+            selectedKind = 10;
+            break;
+        case 5:
+            amount = options[option].amount;
+            selectedKind = 13;
+            break;
+        }
+        break;
+    }
+    case 3: {
+        const SflRewardConditionRow* table;
+        const SflRewardConditionOption* options;
+        s32 weights[13];
+        s32 total;
+        s32 option;
+
+        printf("cup\n");
+        table = func_00209d00();
+        printf("rank %d\n", card->minorId);
+        options = table[card->minorId].options;
+        sdkSndStartStream(1, 0, 6, 9);
+        work->activeEffect = FUN_0034fcd0(sflResGetBaseDataFile(1));
+        work->flags |= 0x800;
+        total = 0;
+        for (option = 0; option < 13; option++) {
+            s32* weight = &weights[option];
+            *weight = 0;
+            switch (option) {
+            case 0: {
+                if (datGetHp(1) < datGetMaxHp(1)) {
+                    *weight = options[option].weight;
+                    total += *weight;
+                }
+                break;
+            }
+            case 1: {
+                brRoot001f1df0(members, &memberCount);
+                for (hpMember = 0; hpMember < memberCount; hpMember++) {
+                    if (datGetHp(members[hpMember]) < datGetMaxHp(members[hpMember]))
+                        break;
+                }
+                if (hpMember < memberCount) {
+                    *weight = options[option].weight;
+                    total += *weight;
+                }
+                break;
+            }
+            case 2: {
+                if (datGetSp(1) < func_0016c670(1)) {
+                    *weight = options[option].weight;
+                    total += *weight;
+                }
+                break;
+            }
+            case 3: {
+                brRoot001f1df0(members, &memberCount);
+                for (spMember = 0; spMember < memberCount; spMember++) {
+                    if (datGetSp(members[spMember]) < func_0016c670(members[spMember]))
+                        break;
+                }
+                if (spMember < memberCount) {
+                    *weight = options[option].weight;
+                    total += *weight;
+                }
+                break;
+            }
+            case 4: {
+                if ((datGetBadStatusNoDown(1) & 0x80) != 0) {
+                    *weight = options[option].weight;
+                    total += *weight;
+                }
+                break;
+            }
+            case 5: {
+                brRoot001f1df0(members, &memberCount);
+                for (poisonMember = 0; poisonMember < memberCount; poisonMember++) {
+                    if ((datGetBadStatusNoDown(members[poisonMember]) & 0x80) != 0)
+                        break;
+                }
+                if (poisonMember < memberCount) {
+                    *weight = options[option].weight;
+                    total += *weight;
+                }
+                break;
+            }
+            case 7: {
+                if ((u32)(datGetPhysicalCondition(1) - 3) < 3u) {
+                    *weight = options[option].weight;
+                    total += *weight;
+                }
+                break;
+            }
+            case 8: {
+                brRoot001f1df0(members, &memberCount);
+                for (weakMember = 0; weakMember < memberCount; weakMember++) {
+                    u16 condition = datGetPhysicalCondition(members[weakMember]);
+                    if (condition == 3 || condition == 4 || condition == 5)
+                        break;
+                }
+                if (weakMember < memberCount) {
+                    *weight = options[option].weight;
+                    total += *weight;
+                }
+                break;
+            }
+            case 9: {
+                u16 condition = datGetPhysicalCondition(1);
+                if (condition != 1 && condition != 2) {
+                    *weight = options[option].weight;
+                    total += *weight;
+                }
+                break;
+            }
+            case 10: {
+                brRoot001f1df0(members, &memberCount);
+                for (poorMember = 0; poorMember < memberCount; poorMember++) {
+                    u16 condition = datGetPhysicalCondition(members[poorMember]);
+                    if (condition != 1 && condition != 2)
+                        break;
+                }
+                if (poorMember < memberCount) {
+                    *weight = options[option].weight;
+                    total += *weight;
+                }
+                break;
+            }
+            case 11: {
+                if (datGetPhysicalCondition(1) != 2) {
+                    *weight = options[option].weight;
+                    total += *weight;
+                }
+                break;
+            }
+            case 12: {
+                brRoot001f1df0(members, &memberCount);
+                for (sickMember = 0; sickMember < memberCount; sickMember++) {
+                    if (datGetPhysicalCondition(members[sickMember]) != 2)
+                        break;
+                }
+                if (sickMember < memberCount) {
+                    *weight = options[option].weight;
+                    total += *weight;
+                }
+                break;
+            }
+            }
+        }
+        if (total == 0) {
+            selectedKind = 27;
+        } else {
+            s32 winningOption;
+            s32 cumulativeWeight;
+            s32 draw;
+            draw = (s32)RpRandom() % total;
+            cumulativeWeight = 0;
+            winningOption = 0;
+            for (; winningOption < 13; winningOption++) {
+                const s32* weight = weights + winningOption;
+                if (draw < cumulativeWeight + *weight)
+                    break;
+                cumulativeWeight += *weight;
+            }
+            switch (winningOption) {
+            case 0:
+                amount = options[winningOption].amount;
+                selectedKind = 14;
+                break;
+            case 1:
+                amount = options[winningOption].amount;
+                selectedKind = 15;
+                break;
+            case 2:
+                amount = options[winningOption].amount;
+                selectedKind = 16;
+                break;
+            case 3:
+                amount = options[winningOption].amount;
+                selectedKind = 17;
+                break;
+            case 4:
+                selectedKind = 18;
+                break;
+            case 5:
+                selectedKind = 19;
+                break;
+            case 6:
+                selectedKind = 20;
+                break;
+            case 7:
+                selectedKind = 21;
+                break;
+            case 8:
+                selectedKind = 22;
+                break;
+            case 9:
+                selectedKind = 23;
+                break;
+            case 10:
+                selectedKind = 24;
+                break;
+            case 11:
+                selectedKind = 25;
+                break;
+            case 12:
+                selectedKind = 26;
+                break;
+            default:
+                K_ASSERT(0, 0x59d);
+                break;
+            }
+        }
+        break;
+    }
+    }
+    /* Apply the chosen award. */
+    switch (selectedKind) {
+    case 1:
+        printf("[work : get item 0]\n");
+        printf("item id : 0x%03x\n", selectedItem);
+        if (equipmentRank == -1) {
+            func_001828d0((s16)selectedItem, &equipment);
+            equipmentRank = equipment.unk_08;
+        } else {
+            func_00182d90((s16)selectedItem, equipmentRank, equipmentEffect, &equipment);
+        }
+        K_ASSERT(work->rewardEquipmentCount < 8, 0x5b9);
+        memcpy(&work->rewardEquipment[work->rewardEquipmentCount], &equipment, sizeof(equipment));
+        work->rewardEquipmentCount++;
+        break;
+    case 2: {
+        s32 quantity;
+        printf("[work : get item 1]\n");
+        printf("item id : 0x%03x\n", selectedItem);
+        printf("add num : %d\n", itemCount);
+        quantity = func_00170760(1, (s16)selectedItem);
+        printf("item num : %d -> ", quantity);
+        quantity += itemCount;
+        if (quantity > 99)
+            quantity = 99;
+        printf("%d\n", quantity);
+        func_00170860(1, (s16)selectedItem, quantity);
+        break;
+    }
+    case 3: {
+        s32 balance;
+        printf("[work : get money]\n");
+        printf("add : %d\n", money);
+        balance = datGetMoney();
+        printf("money : %d -> ", balance);
+        balance += money;
+        if (balance > 9999999)
+            balance = 9999999;
+        printf("%d\n", balance);
+        datSetMoney(balance);
+        break;
+    }
+    case 4:
+        persona = datPersonaGetByPcId(1);
+        datPersonaAddToNaturalStat(persona, 0, amount);
+        break;
+    case 5:
+        persona = datPersonaGetByPcId(1);
+        datPersonaAddToNaturalStat(persona, 3, amount);
+        break;
+    case 6:
+        persona = datPersonaGetByPcId(1);
+        datPersonaAddToNaturalStat(persona, 2, amount);
+        break;
+    case 7:
+        persona = datPersonaGetByPcId(1);
+        datPersonaAddToNaturalStat(persona, 1, amount);
+        break;
+    case 8:
+        persona = datPersonaGetByPcId(1);
+        datPersonaAddToNaturalStat(persona, 4, amount);
+        break;
+    case 9: {
+        s32 stats[5];
+        s32 stat;
+        s32 pairCount;
+        s32 slot;
+        for (slot = 0; slot < 5; slot++)
+            stats[slot] = 0;
+        for (i = 0; i < amount; i++) {
+            s32 statIndex = (s32)RpRandom() % 5;
+            persona = datPersonaGetByPcId(1);
+            datPersonaAddToNaturalStat(persona, statIndex, 1);
+            stats[statIndex]++;
+        }
+        pairCount = 0;
+        stat = 0;
+        for (; stat < 5; stat++) {
+            const s32* statCount = &stats[stat];
+            if (*statCount != 0) {
+                work->statPairs[pairCount].stat = stat;
+                work->statPairs[pairCount].amount = *statCount;
+                pairCount++;
+            }
+        }
+        work->statPairCount = pairCount;
+        work->statPairCursor = 0;
+        break;
+    }
+    case 10: {
+        s32 points = datGetAcademicPoint(1);
+        s32 initialLevel = datGetAcademicLevel(points);
+        s32 updated = points + amount;
+        if (updated > 999)
+            updated = 999;
+        datSetAcademicPoint(1, updated);
+        if (initialLevel != datGetAcademicLevel(updated))
+            changedLevel |= 1;
+        break;
+    }
+    case 11: {
+        s32 points = datGetCharmPoint(1);
+        s32 initialLevel = datGetCharmLevel(points);
+        s32 updated = points + amount;
+        if (updated > 999)
+            updated = 999;
+        datSetCharmPoint(1, updated);
+        if (initialLevel != datGetCharmLevel(updated))
+            changedLevel |= 1;
+        break;
+    }
+    case 12: {
+        s32 points = datGetCouragePoint(1);
+        s32 initialLevel = datGetCourageLevel(points);
+        s32 updated = points + amount;
+        if (updated > 999)
+            updated = 999;
+        datSetCouragePoint(1, updated);
+        if (initialLevel != datGetCourageLevel(updated))
+            changedLevel |= 1;
+        break;
+    }
+    case 13:
+        work->bonusRate = (s32)(work->bonusRate * amount) / 100;
+        break;
+    case 14: {
+        s32 current = datGetHp(1);
+        s32 maximum = datGetMaxHp(1);
+        s32 restored = current + maximum * amount / 100;
+        if (restored > maximum)
+            restored = maximum;
+        datSetHp(1, restored);
+        break;
+    }
+    case 15: {
+        s32 member;
+        for (member = 0; member < memberCount; member++) {
+            s32 current = datGetHp(members[member]);
+            s32 maximum = datGetMaxHp(members[member]);
+            s32 restored = current + maximum * amount / 100;
+            if (restored > maximum)
+                restored = maximum;
+            datSetHp(members[member], restored);
+        }
+        break;
+    }
+    case 16: {
+        s32 current = datGetSp(1);
+        s32 maximum = func_0016c670(1);
+        s32 restored = current + maximum * amount / 100;
+        if (restored > maximum)
+            restored = maximum;
+        datSetSp(1, restored);
+        break;
+    }
+    case 17: {
+        s32 member;
+        for (member = 0; member < memberCount; member++) {
+            s32 current = datGetSp(members[member]);
+            s32 maximum = func_0016c670(members[member]);
+            s32 restored = current + maximum * amount / 100;
+            if (restored > maximum)
+                restored = maximum;
+            datSetSp(members[member], restored);
+        }
+        break;
+    }
+    case 18:
+        datSetBadStatus(1, datGetBadStatusNoDown(1) & ~0x80u);
+        break;
+    case 19:
+        for (i = 0; i < memberCount; i++) {
+            u32 flags = datGetBadStatusNoDown(members[i]);
+            s16 pc = members[i];
+            datSetBadStatus(pc, flags & ~0x80u);
+        }
+        break;
+    case 21: {
+        datGetPhysicalCondition(1);
+        datSetPhysicalCondition(1, 0);
+        break;
+    }
+    case 22: {
+        s32 member;
+        for (member = 0; member < memberCount; member++) {
+            datGetPhysicalCondition(members[member]);
+            datSetPhysicalCondition(members[member], 0);
+        }
+        break;
+    }
+    case 23: {
+        datGetPhysicalCondition(1);
+        datSetPhysicalCondition(1, 1);
+        break;
+    }
+    case 24: {
+        s32 member;
+        for (member = 0; member < memberCount; member++) {
+            datGetPhysicalCondition(members[member]);
+            datSetPhysicalCondition(members[member], 1);
+        }
+        break;
+    }
+    case 25: {
+        datGetPhysicalCondition(1);
+        datSetPhysicalCondition(1, 2);
+        break;
+    }
+    case 26: {
+        s32 member;
+        for (member = 0; member < memberCount; member++) {
+            datGetPhysicalCondition(members[member]);
+            datSetPhysicalCondition(members[member], 2);
+        }
+        break;
+    }
+    case 0:
+    case 20:
+    case 27:
+        break;
+    default:
+        K_ASSERT(0, 0x6b1);
+        break;
+    }
+    /* Open the reward message before advancing the card display. */
+    printf("work:%d\n", selectedKind);
+    switch (selectedKind) {
+    case 1:
+        nmMesWindowSetCurrentString(0, func_00171110((s16)selectedItem, (s16)equipmentRank));
+        FUN_003c7430(0xa);
+        break;
+    case 2:
+        nmMesWindowSetCurrentString(0, func_00171110((s16)selectedItem, 0));
+        FUN_003c7c20(1, itemCount, 0);
+        FUN_003c7430(0xb);
+        break;
+    case 3:
+        FUN_003c7c20(0, money, 0);
+        FUN_003c7430(0xc);
+        break;
+    case 4:
+        nmMesWindowSetCurrentString(0, datPersonaGetRow(persona->id));
+        FUN_003c7c20(1, amount, 0);
+        FUN_003c7430(0x11);
+        break;
+    case 5:
+        nmMesWindowSetCurrentString(0, datPersonaGetRow(persona->id));
+        FUN_003c7c20(1, amount, 0);
+        FUN_003c7430(0x14);
+        break;
+    case 6:
+        nmMesWindowSetCurrentString(0, datPersonaGetRow(persona->id));
+        FUN_003c7c20(1, amount, 0);
+        FUN_003c7430(0x12);
+        break;
+    case 7:
+        nmMesWindowSetCurrentString(0, datPersonaGetRow(persona->id));
+        FUN_003c7c20(1, amount, 0);
+        FUN_003c7430(0x13);
+        break;
+    case 8:
+        nmMesWindowSetCurrentString(0, datPersonaGetRow(persona->id));
+        FUN_003c7c20(1, amount, 0);
+        FUN_003c7430(0x15);
+        break;
+    case 9:
+        nmMesWindowSetCurrentString(0, datPersonaGetRow(persona->id));
+        FUN_003c7430(0x16);
+        break;
+    case 10:
+        if (~changedLevel & 1) {
+            nmMesWindowSetCurrentString(0, func_001775a0(1));
+            FUN_003c7430(0x1a);
+        } else {
+            nmMesWindowSetCurrentString(0, func_001775a0(1));
+            nmMesWindowSetCurrentString(1, h_camp_getAcademicLevelString(datGetAcademicLevel(datGetAcademicPoint(1))));
+            FUN_003c7430(0x1d);
+        }
+        break;
+    case 11:
+        if (~changedLevel & 1) {
+            nmMesWindowSetCurrentString(0, func_001775a0(1));
+            FUN_003c7430(0x19);
+        } else {
+            nmMesWindowSetCurrentString(0, func_001775a0(1));
+            nmMesWindowSetCurrentString(1, h_camp_getCharmLevelString(datGetCharmLevel(datGetCharmPoint(1))));
+            FUN_003c7430(0x1c);
+        }
+        break;
+    case 12:
+        if (~changedLevel & 1) {
+            nmMesWindowSetCurrentString(0, func_001775a0(1));
+            FUN_003c7430(0x18);
+        } else {
+            nmMesWindowSetCurrentString(0, func_001775a0(1));
+            nmMesWindowSetCurrentString(1, h_camp_getCourageLevelString(datGetCourageLevel(datGetCouragePoint(1))));
+            FUN_003c7430(0x1b);
+        }
+        break;
+    case 13:
+        FUN_003c7430(0x1e);
+        break;
+    case 14:
+        nmMesWindowSetCurrentString(0, func_001775a0(1));
+        FUN_003c7430(0x1f);
+        break;
+    case 15:
+        FUN_003c7430(0x20);
+        break;
+    case 16:
+        nmMesWindowSetCurrentString(0, func_001775a0(1));
+        FUN_003c7430(0x21);
+        break;
+    case 17:
+        FUN_003c7430(0x22);
+        break;
+    case 18:
+        nmMesWindowSetCurrentString(0, func_001775a0(1));
+        FUN_003c7430(0x23);
+        break;
+    case 19:
+        FUN_003c7430(0x24);
+        break;
+    case 20:
+        nmMesWindowSetCurrentString(0, datPersonaGetRow(persona->id));
+        FUN_003c7430(0x25);
+        break;
+    case 21:
+        nmMesWindowSetCurrentString(0, func_001775a0(1));
+        FUN_003c7430(0x26);
+        break;
+    case 22:
+        FUN_003c7430(0x27);
+        break;
+    case 23:
+        nmMesWindowSetCurrentString(0, func_001775a0(1));
+        FUN_003c7430(0x28);
+        break;
+    case 24:
+        FUN_003c7430(0x29);
+        break;
+    case 25:
+        nmMesWindowSetCurrentString(0, func_001775a0(1));
+        FUN_003c7430(0x2a);
+        break;
+    case 26:
+        FUN_003c7430(0x2b);
+        break;
+    case 27:
+        FUN_003c7430(0x2c);
+        break;
+    }
+    if (work->nonPersonaCursor != 0) {
+        for (i = 0; i < work->nonPersonaCount; i++) {
+            SflResultEntry* entry = &work->entries[work->nonPersonaIndices[i]];
+            f32 position[2];
+            RwV3d output;
+            f32 scale;
+            position[0] = 320.0f + (f32)(i - work->nonPersonaCursor) * 220.0f;
+            position[1] = 184.0f;
+            scale = pscModelPanelScale(&entry->panel, 200.0f);
+            func_0020c400(&entry->panel, position, scale, &output.x);
+            output.y += 100.0f;
+            gcPoseStartEaseOutTranslation(&entry->pose, &output, 0x14);
+        }
+    }
+    if (work->nonPersonaCursor == work->nonPersonaCount - 1)
+        work->flags |= 0x40;
+    if (work->flags & 0x800)
+        sflResult001f9c60();
+    switch (selectedKind) {
+    case 9:
+        K_ASSERT((~work->flags & 0x800) != 0, 0x770);
+        work->subState = 1;
+        break;
+    default:
+        work->subState = 0;
+        break;
+    }
+}
+#pragma pop
+
+// FUN_001f9100
+void sflResult001f9100(void)
+{
+    u8* p;
+
+    K_ASSERT(sSflResult != NULL, 0x8c);
+    p = (u8*)sSflResult;
+    func_00217410((u16*)(p + 0x33f0), (s32*)(p + 0x3404));
+    func_002174d0((u16*)(p + 0x33e0), (s32*)(p + 0x3400));
+    func_00216800();
+}
+
+/* W418 rate choice: direct-return rewrites for cases 8+12 improved 465/1212B (0.3837) to 400/1188B (0.3367); case 10 was reverted because its 444/1200B (0.3700) combination was worse. Cases 1/3 direct-return probes regressed to nd632/1168B and nd495/1168B. */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_001f9170
+u32 sflResult001f9170(u32 player)
+{
+    s32 j;
+    const SflRewardConditionOption* options;
+    s32 i;
+    s16 members[6];
+    s32 memberCount;
+    options = func_00209d00()[player].options;
+    i = 0;
+    for (; i < 0xd; i++) {
+        if (options[i].weight == 0) {
+            continue;
+        }
+        switch (i) {
+        case 0:
+            if (datGetHp(1) < datGetMaxHp(1)) {
+                return 1;
+            }
+            break;
+        case 1:
+            brRoot001f1df0((u16*)members, &memberCount);
+            for (j = 0; j < memberCount; j++) {
+                if (datGetHp(members[j]) < datGetMaxHp(members[j])) {
+                    break;
+                }
+            }
+            if (j < memberCount) {
+                return 1;
+            }
+            break;
+        case 2:
+            if (datGetSp(1) < func_0016c670(1)) {
+                return 1;
+            }
+            break;
+        case 3:
+            brRoot001f1df0((u16*)members, &memberCount);
+            for (j = 0; j < memberCount; j++) {
+                if (datGetSp(members[j]) < func_0016c670(members[j])) {
+                    break;
+                }
+            }
+            if (j < memberCount) {
+                return 1;
+            }
+            break;
+        case 4:
+            if ((datGetBadStatusNoDown(1) & 0x80) != 0) {
+                return 1;
+            }
+            break;
+        case 5:
+            brRoot001f1df0((u16*)members, &memberCount);
+            for (j = 0; j < memberCount; j++) {
+                if ((datGetBadStatusNoDown(members[j]) & 0x80) != 0) {
+                    break;
+                }
+            }
+            if (j < memberCount) {
+                return 1;
+            }
+            break;
+        case 6:
+            break;
+        case 7: {
+            u16 condition = datGetPhysicalCondition(1);
+            if ((u32)(condition - 3) < 3) {
+                return 1;
+            }
+            break;
+        }
+        case 8:
+            brRoot001f1df0((u16*)members, &memberCount);
+            for (j = 0; j < memberCount; j++) {
+                u16 condition = datGetPhysicalCondition(members[j]);
+                if (condition == 3 || condition == 4 || condition == 5) {
+                    break;
+                }
+            }
+            if (j < memberCount) {
+                return 1;
+            }
+            break;
+        case 9: {
+            u16 condition = datGetPhysicalCondition(1);
+            if (condition != 1 && condition != 2) {
+                return 1;
+            }
+            break;
+        }
+        case 10:
+            brRoot001f1df0((u16*)members, &memberCount);
+            for (j = 0; j < memberCount; j++) {
+                u16 condition = datGetPhysicalCondition(members[j]);
+                if (condition != 1 && condition != 2) {
+                    break;
+                }
+            }
+            if (j < memberCount) {
+                return 1;
+            }
+            break;
+        case 11:
+            if (datGetPhysicalCondition(1) != 2) {
+                return 1;
+            }
+            break;
+        case 12:
+            brRoot001f1df0((u16*)members, &memberCount);
+            for (j = 0; j < memberCount; j++) {
+                if (datGetPhysicalCondition(members[j]) != 2) {
+                    break;
+                }
+            }
+            if (j < memberCount) {
+                return 1;
+            }
+            break;
+        }
+    }
+    return 0;
+}
+#pragma opt_lifetimes reset
+#pragma pop
+// FUN_001f9630
+void sflResult001f9630(void)
+{
+    SflResultWork* result;
+
+    K_ASSERT(sSflResult != NULL, 0x8c);
+    result = sSflResult;
+    result->personaCount = 0;
+    result->nonPersonaCount = 0;
+}
+
+/* Retail reconstruction spans 0x001f6630-0x001f6a5c: reward reset, card setup, and two indexed animation passes. */
+// FUN_001f9680
+#pragma opt_loop_invariants on
+u32 sflResult001f9680(const SflResultEntryHeader* request)
+{
+    SflResultWork* work;
+    SflResultEntry* entry;
+    const SflResultEntryHeader* req;
+    s32 i;
+    s32 count;
+    u32 result;
+
+    K_ASSERT(sSflResult != NULL, 0x8c);
+    work = (SflResultWork*)sSflResult;
+    req = request;
+    i = 0;
+    count = work->entryCount;
+    result = 1;
+    while (i < count)
+    {
+        entry = &work->entries[i];
+        if (entry->header.type == req->type)
+        {
+            switch (req->type)
+            {
+            case 0:
+                if (entry->header.data.card.id == req->data.card.id)
+                    return result;
+                break;
+            case 1:
+                if (entry->header.data.blank.majorId == req->data.blank.majorId ||
+                    entry->header.data.blank.minorId == req->data.blank.minorId)
+                    return result;
+                break;
+            }
+        }
+        i++;
+    }
+    return 0;
+}
+#pragma opt_loop_invariants reset
+
+// FUN_001f9770
+void sflResult001f9770(u16* ids, s32* count)
+{
+    s32 i;
+    SflResultWork* work;
+
+    K_ASSERT(sSflResult != NULL, 0x8c);
+    work = (SflResultWork*)sSflResult;
+    for (i = 0; i < work->unkCount1; i++) {
+        /* Lever E.5: materialize element pointer first for base-first addu. */
+        u16* src = &work->unkIds1[i];
+        ids[i] = *src;
+    }
+    *count = work->unkCount1;
+}
+
+// FUN_001f9800
+void sflResult001f9800(u16* ids, s32* count)
+{
+    s32 i;
+    SflResultWork* work;
+
+    K_ASSERT(sSflResult != NULL, 0x8c);
+    work = (SflResultWork*)sSflResult;
+    for (i = 0; i < work->unkCount2; i++) {
+        /* Lever E.5: materialize element pointer first for base-first addu. */
+        u16* src = &work->unkIds2[i];
+        ids[i] = *src;
+    }
+    *count = work->unkCount2;
+}
+
+// FUN_001f9890
+u32 sflResult001f9890(void)
+{
+    K_ASSERT(sSflResult != NULL, 0x8c);
+    return ((SflResultWork*)sSflResult)->bonusRate;
+}
+
+// FUN_001f98d0
+void sflResult001f98d0(void)
+{
+    SflResultWork* work;
+    s32 i;
+    K_ASSERT(sSflResult != NULL, 0x8c);
+    work = (SflResultWork*)sSflResult;
+    if ((work->flags & 0x80) != 0) {
+        switch (work->mode) {
+        case 1:
+            for (i = 0; i < work->entryCount; i++) {
+                SflResultEntry* entry = &work->entries[i];
+                switch (entry->header.type) {
+                case 0:
+                    func_0021a760(entry->header.data.card.id);
+                    break;
+                case 1:
+                    func_0021a670(entry->header.data.blank.majorId,
+                                  entry->header.data.blank.minorId);
+                    break;
+                }
+            }
+            work->flags |= 0x80;
+            work->state = 0;
+            break;
+        case 0:
+            func_001f6630();
+            break;
+        }
+        work->flags &= ~0x80;
+    }
+}
+
+// FUN_001f99f0
+void sflResult001f99f0(void)
+{
+    SflResultWork* work;
+
+    K_ASSERT(sSflResult != NULL, 0x8c);
+    work = (SflResultWork*)sSflResult;
+    work->personaCursor = 0;
+    switch (work->mode) {
+    case 1:
+        work->fade1Alpha = 0;
+        work->fade1Timer = 0;
+        work->fade1Dir = 0;
+        work->flags |= 0x100;
+        break;
+    }
+    brRewardAnimateCurrentEntry();
+    work->state = 2;
+}
+
+// FUN_001f9a80
+void sflResult001f9a80(void)
+{
+    SflResultWork* work;
+    s32 i;
+    SflResultEntry* entry;
+    f32 position[2];
+    f32 output[3];
+    f32 scale[3];
+    RtQuat rotation;
+    RwV3d axis;
+
+    K_ASSERT(sSflResult != NULL, 0x8c);
+    work = (SflResultWork*)sSflResult;
+    work->nonPersonaCursor = 0;
+    switch (work->mode) {
+    case 1:
+        for (i = 0; i < work->nonPersonaCount; i++) {
+            u32* indexPtr = &work->nonPersonaIndices[i];
+
+            entry = &work->entries[*indexPtr];
+            scale[0] = 10.0f;
+            scale[1] = 10.0f;
+            scale[2] = 10.0f;
+            sflResSetSpriteScale(&entry->panel, scale);
+            position[0] = 320.0f + (f32)i * 220.0f;
+            position[1] = 184.0f;
+            func_0020c400(&entry->panel, position, pscModelPanelScale(&entry->panel, 200.0f), output);
+            output[1] += 100.0f;
+            sflResSetSpritePosition(&entry->panel, output);
+            axis.x = 0.0f;
+            axis.y = 1.0f;
+            axis.z = 0.0f;
+            RtQuatRotate(&rotation, &axis, 180.0f, rwCOMBINEREPLACE);
+            sflResSetSpriteRotation(&entry->panel, &rotation.imag.x);
+        }
+        work->fade2Alpha = 0;
+        work->fade2Timer = 0;
+        work->fade2Dir = 0;
+        work->flags |= 0x200;
+        if (work->personaCount != 0) {
+            work->fade1Timer = 0;
+            work->fade1Dir = 1;
+            work->flags |= 0x100;
+        }
+        break;
+    }
+    func_001f7210();
+    work->state = 7;
+}
+
+// FUN_001f9c60
+void sflResult001f9c60(void)
+{
+    SflResultWork* work;
+    u8 color[4];
+    RwV3d position;
+    u32 index;
+    SflResultEntry* entry;
+    K_ASSERT(sSflResult != NULL, 0x8c);
+    work = (SflResultWork*)sSflResult;
+    index = work->nonPersonaIndices[work->nonPersonaCursor];
+    entry = &work->entries[index];
+    position = entry->panel.position;
+    position.x = 0.0f;
+    position.y = 120.0f;
+    position.z = 200.0f;
+    color[0] = 0xff;
+    color[1] = 0xff;
+    color[2] = 0xff;
+    color[3] = 0xff;
+    mdlEffectSetPackedColor(work->activeEffect, (s32*)color);
+    FUN_0034ff70(work->activeEffect, 1.2f);
+    mdlEffectSetChildPositionVec(work->activeEffect, &position.x);
+    func_0034fe30(0.0f, (u32)work->activeEffect, 0.0f, 0.0f);
+    func_0034fd30((u32)work->activeEffect);
+    FUN_0034fd70((u32)work->activeEffect, 7);
+}

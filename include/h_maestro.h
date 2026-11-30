@@ -1,0 +1,197 @@
+#ifndef H_MAESTRO_H
+#define H_MAESTRO_H
+
+#include "Utils.h"
+#include "rw/rwplcore.h"
+
+typedef struct HCdvd HCdvd;
+typedef struct KwlnTask KwlnTask;
+
+// Four halfwords passed by value (movie width and height plus two offsets).
+typedef struct MaestroStreamDimensions
+{
+    s16 values[4];
+} MaestroStreamDimensions;
+
+typedef struct RwRaster RwRaster;
+typedef struct RwStream RwStream;
+typedef struct Rt2dMaestro Rt2dMaestro;
+typedef struct Rt2dObject Rt2dObject;   // TODO: create 'rt2d.h' file
+
+// 0x80 bytes. Frame/sprite output record inside a Maestro blob.
+typedef struct MaestroOutputRecord
+{
+    u8 reserved0[0x14];    // 0x00
+    s32 resourceIndex;     // 0x14
+    u32 flags;             // 0x18 bit 0: flip U, bit 1: flip V
+    u8 reserved1[0x10];    // 0x1c
+    u32 renderStateFlags;  // 0x2c
+    u8 reserved30[4];      // 0x30
+    s32 topExtension;      // 0x34
+    s32 bottomExtension;   // 0x38
+    s32 leftExtension;     // 0x3c
+    s32 rightExtension;    // 0x40
+    s32 x;                 // 0x44
+    s32 y;                 // 0x48
+    u8 reserved2[8];       // 0x4c
+    s32 left;              // 0x54
+    s32 top;               // 0x58
+    s32 right;             // 0x5c
+    s32 bottom;            // 0x60
+    u32 colors[4];         // 0x64
+    s16 overrideX;         // 0x74
+    s16 overrideY;         // 0x76
+    u8 reserved78[8];      // 0x78
+} MaestroOutputRecord;
+
+// 0x20 bytes. Header copied from the start of a Maestro blob.
+typedef struct MaestroBlobHeader
+{
+    u8 unk_00[0x14];      // 0x00
+    u16 resourceCount;    // 0x14 number of raster resources
+    u16 outputCount;      // 0x16 number of output records
+    u8 unk_18[8];         // 0x18
+} MaestroBlobHeader;
+
+// 0x8 bytes. Entry of the offset table that follows the header.
+typedef struct MaestroBlobEntry
+{
+    u32 unk_00;           // 0x00
+    u32 offset;           // 0x04 offset of the data in the blob
+} MaestroBlobEntry;
+
+// Runtime resource of a Maestro effect (partial): the mode byte sits in bits 8..15 of flags
+typedef struct MaestroRuntimeResource
+{
+    u8 unk_00[0x50];
+    u32 flags; // 0x50
+} MaestroRuntimeResource;
+
+// 0x1c0 bytes. Loaded sprite/blob container (H_Maestro_001120a0 / func_00119a60).
+typedef struct MaestroBlobNode
+{
+    s16 state;                    // 0x000
+    char path[0x102];             // 0x002
+    RwRaster* resources[32];      // 0x104
+    MaestroOutputRecord* output;  // 0x184
+    HCdvd* cdvd;                  // 0x188
+    u8* source;                   // 0x18c
+    u32 sourceOffset;             // 0x190
+    s16 resourceIndex;            // 0x194
+    s16 outputCount;              // 0x196
+    MaestroBlobHeader header;     // 0x198
+    struct MaestroBlobNode* next; // 0x1b8
+    struct MaestroBlobNode* prev; // 0x1bc
+} MaestroBlobNode;
+
+// 0x34 bytes. One queued 2D sprite: the blob it draws from, the output record index and the placement/colour state the
+// callers write before campD8SubmitSprite().
+typedef struct MaestroRenderNode
+{
+    struct MaestroRenderNode* next; // 0x00
+    void* unused4;                  // 0x04
+    MaestroBlobNode* blob;          // 0x08
+    s32 outputIndex;                // 0x0c
+    f32 x;                          // 0x10
+    f32 y;                          // 0x14
+    u8 alphaCutoff;                 // 0x18
+    u8 alphaLoss;                   // 0x19
+    u8 reserved1A[2];               // 0x1a
+    s16 extraWidth;                 // 0x1c
+    s16 extraHeight;                // 0x1e
+    f32 angle;                      // 0x20
+    s16 pivotX;                     // 0x24
+    s16 pivotY;                     // 0x26
+    u16 xScale;                     // 0x28
+    u16 yScale;                     // 0x2a
+    f32 depth;                      // 0x2c
+    u8 red;                         // 0x30
+    u8 green;                       // 0x31
+    u8 blue;                        // 0x32
+} MaestroRenderNode;
+
+extern MaestroBlobNode* gCampResources[14];
+
+typedef enum
+{
+    HMAESTRO_STATE_INITCDVD,
+    HMAESTRO_STATE_INITSTREAM,
+    HMAESTRO_STATE_INITSCENE,
+    HMAESTRO_STATE_IDLE,
+    HMAESTRO_STATE_DRAW,
+    HMAESTRO_STATE_IDLE2
+} HMaestroState;
+
+// 308 bytes
+typedef struct HMaestro
+{
+    s32 state;            // 0x00. See enum 'HMaestroState'
+    HCdvd* cdvd;          // 0x04
+    RwStream* rws;        // 0x08
+    Rt2dMaestro* maestro; // 0x0c
+    Rt2dObject* scene;    // 0x10
+    f32 deltaTime;        // 0x14
+    char path[256];       // 0x18
+    u32 shouldLoop;       // 0x118
+    u32 noDeltaTime;      // 0x11c
+    u32 unk_120;          // 0x120
+    u32 unk_124;          // 0x124
+    f32 alphaMult;        // 0x128
+    u32 useCdvd;          // 0x12c. Request cdvd or not
+    s32 unk_130;          // 0x130
+} HMaestro;
+
+void uttmxDestroyCutInDrawTask(KwlnTask* task);
+struct MaestroFrameRecord;
+KwlnTask* uttmxCreateCutInDrawTask(KwlnTask* parent, u32 priority, struct MaestroFrameRecord* records, u32 resourceCount);
+u32 func_001104b0(KwlnTask* task);
+u32 func_001104d0(KwlnTask* task);
+u32 func_00110510(KwlnTask* task);
+void func_001105d0(KwlnTask* task, s32 index, void* resource);
+void func_00110620(KwlnTask* task, s16 index, s16 param_3, s16 param_4, s16 param_5);
+void func_00110650(void* work, s32 sourceIndex, s32 destinationIndex);
+void* func_001107d0(KwlnTask* task);
+void func_00110e70(KwlnTask* task);
+KwlnTask* func_00110f80(KwlnTask* parent, MaestroStreamDimensions dimensions);
+KwlnTask* func_00111150(KwlnTask* parent, MaestroStreamDimensions dimensions);
+KwlnTask* func_00111260(KwlnTask* parent, MaestroStreamDimensions dimensions, void* archive);
+KwlnTask* func_00111380(KwlnTask* parent, u32 priority, MaestroStreamDimensions dimensions, void* archive);
+u32 func_001114b0(KwlnTask* task);
+s32 func_00111500(KwlnTask* task);
+void func_00111520(KwlnTask* task, s16 count);
+u32 func_00111530(KwlnTask* task);
+void func_00111570(KwlnTask* task, u32 value);
+void func_00111580(KwlnTask* task, RwV2d position);
+void func_001115b0(KwlnTask* task);
+void func_001115e0(KwlnTask* task);
+void H_Maestro_00111c50(KwlnTask* task);
+void func_00111ca0(KwlnTask* task, u32 value);
+void func_00111f10(KwlnTask* task, u32 noDeltaTime);
+void func_00111f50(void);
+void* H_Maestro_001120a0(s32 font);
+struct RwTexture;
+void func_001140d0(f32 depth, u32 color, f32 x, f32 y, s32 width, s32 height,
+                   const struct RwTexture* texture);
+void func_00114e70(s32 orientation, f32 depth, u32 color, f32 x, f32 y,
+                   f32 textureX, f32 textureY, s32 width, s32 height,
+                   const struct RwTexture* texture);
+MaestroRenderNode* campD8MakeSprite(MaestroRenderNode* prev, MaestroBlobNode* blob, s32 outputIndex);
+void campD8SubmitSprite(MaestroRenderNode* node);
+void func_001159f0(void* unused, MaestroBlobNode* blob, s32 outputIndex, f32 x, f32 y, u8 alphaCutoff, f32 depth);
+void func_00115ad0(void* unused, MaestroBlobNode* blob, s32 outputIndex, f32 x, f32 y,
+                   u8 alphaCutoff, u8 alphaLoss, f32 depth);
+void func_00115bc0(void* unused, MaestroBlobNode* blob, s32 outputIndex, f32 x, f32 y,
+                   u8 alphaCutoff, u8 red, u8 green, u8 blue, f32 depth);
+void func_00112110(void* node);
+void* func_00112370(const char* path);
+
+void* H_Maestro_UpdateTask(KwlnTask* task);
+void H_Maestro_DestroyTask(KwlnTask* task);
+
+KwlnTask* H_Maestro_CreateTask(KwlnTask* parent, u32 priority, const char* path);
+void H_Maestro_SetAlphaMult(KwlnTask* hmaestroTask, f32 alphaMult);
+void H_Maestro_RequestDraw(KwlnTask* hmaestroTask);
+void H_Maestro_SetShouldLoop(KwlnTask* hmaestroTask, u32 shouldLoop);
+void H_Maestro_00111f20(KwlnTask* hmaestroTask, u32 param_2);
+
+#endif

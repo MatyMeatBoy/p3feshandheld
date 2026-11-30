@@ -1,0 +1,3695 @@
+#include "Battle/btlFormation.h"
+#include "rw/std/stdlib.h"
+#include "Battle/btlTargetGeometry.h"
+#include "Battle/btlPacketCreators.h"
+#include "include_asm.h"
+#include "Battle/btlAction.h"
+#include "Battle/btlFade.h"
+#include "Battle/btlUnit.h"
+#include "Battle/battle.h"
+#include "Battle/btlVoice.h"
+#include "Battle/btlTarget.h"
+#include "Battle/btlBossElizabeth.h"
+#include "Main/g_data.h"
+#include "Battle/btlBoss.h"
+#include "Graphics/Model/mdlManager.h"
+#include "Battle/btlFormationTwinTypes.h"
+#include "Main/Battle/Data/datCalc.h"
+#include "Battle/btlFormationState.h"
+#include "Graphics/Model/mdlEffect.h"
+#include "effect_vu0_internal.h"
+#include "Graphics/Effect/effMisc.h"
+#include "Yajima/y_timeLimit.h"
+#include "Battle/btlEfficacy.h"
+#include "Script/scrScriptProcess.h"
+#include "Main/Battle/Panel/bp_root.h"
+
+/* The genus gatherer and the VU placement transform share this work area. */
+
+
+
+extern u32 btlFormation002b8c00(void* work);
+extern u32 btlFormation002b8dc0(void* work);
+
+
+typedef u8 bool;
+typedef u16 undefined2;
+typedef u64 undefined8;
+typedef void undefined;
+typedef int (*code)(...);
+typedef struct FormationLoadWork {
+  BtlFormationState* state;
+  HCdvd* request;
+  char* source;
+  u16 flags;
+  u16 padding;
+} FormationLoadWork;
+/* 40 bytes. Work of packet 0x302: keeps a unit's formation effect alive for a duration */
+typedef struct BtlFormationHoldWork {
+  BtlFormationState* formation;   // 0x00
+  BtlUnit* unit;   // 0x04
+  s32 duration;    // 0x08
+  u8 pad_0c[4];
+  u64 waitUID;     // 0x10
+  BtlEffectNode* effect;     // 0x18
+  u32 elapsed;     // 0x1c
+  u16 flags;       // 0x20
+} BtlFormationHoldWork;
+typedef struct BtlFormationWork {
+  BtlFormationState* state;
+  BtlFormationList* list;
+  u32 argument5;
+  u32 counter;             // 0x0c. Frames the packet has stepped
+  s32 sentinel;            // 0x10. Packed colour (-1 opaque white); a zero alpha byte hides the effect
+  u8 random;
+  u8 padding15[3];
+  BtlUnit* source;
+  BtlUnit* target;
+  RwV3d offset;            // 0x20. Anchor sphere centre
+  f32 offsetRadius;        // 0x2c
+  f32 offsetExtent;        // 0x30
+  RwV3d position;          // 0x34
+  RtQuat rotation;         // 0x40
+  f32 scale;               // 0x50
+  u16 count;
+  u16 padding56;
+  u32* items;
+} BtlFormationWork;
+#define CONCAT44(hi, lo) ((((u64)(hi)) << 32) | (u32)(lo))
+extern const char* func_00171110(s16 id, s16 field);
+typedef struct FormationUpdateResult {
+  u32 flags;
+  s32 state;
+  u16 value0;
+  u16 value1;
+  u16 value2;
+  u16 value3;
+  u32 value4;
+} FormationUpdateResult;
+extern u32 func_0027ec10();
+extern void func_002f5030(int param_1);
+extern u16 func_002ffd70(u32 unit);
+extern u16 func_002ffdf0(u32 unit);
+extern u32 func_00300580(u32 unit,u32 flags);
+extern void FUN_00317a20(Model* param_1);
+extern u32 func_00318b90(Model* mdl);
+u32 func_00324bd0(u32 resource);
+/* Old-style on purpose: the callers below hold the effect root as a u32 item handle, which the MdlEffectRoot* prototype rejects. */
+extern void func_00325500();
+void func_003257e0(u32 effect);
+u32 func_00325920(u32 effect);
+extern char* strcpy(char* destination, const char* source);
+extern u32 strlen(const char* string);
+extern RwMatrix gBtlFormationDrawMatrix;
+extern code pcRam006971bc;
+extern code pcRam006971c8;
+extern code pcRam006971d4;
+extern code pcRam006971e0;
+extern code pcRam006971ec;
+extern code pcRam006971f8;
+extern code pcRam00697204;
+extern code pcRam00697210;
+extern code pcRam00697228;
+extern code pcRam00697234;
+extern code pcRam00697240;
+extern code pcRam0069724c;
+extern code pcRam00697258;
+extern code pcRam00697264;
+extern code pcRam00697270;
+extern code pcRam0069727c;
+extern code pcRam00697288;
+extern code pcRam006972b8;
+extern code pcRam006972c4;
+extern code pcRam006972d0;
+extern code pcRam006972dc;
+extern code pcRam006972e8;
+extern code pcRam006972f4;
+extern code pcRam00697300;
+extern code pcRam0069730c;
+extern code pcRam00697318;
+extern code pcRam00697324;
+extern code pcRam00697330;
+extern code pcRam0069733c;
+extern code pcRam00697348;
+extern code pcRam00697354;
+extern code pcRam00697360;
+extern code pcRam0069736c;
+extern code pcRam00697378;
+extern code pcRam00697384;
+extern code pcRam006973b4;
+extern code pcRam006973c0;
+extern code pcRam006973e4;
+extern code pcRam006973f0;
+extern code pcRam006973fc;
+extern code pcRam00697408;
+extern code pcRam00697414;
+extern code pcRam00697420;
+extern code pcRam0069742c;
+extern code pcRam00697438;
+extern code pcRam00697450;
+extern code pcRam0069745c;
+extern code pcRam00697468;
+extern code pcRam00697474;
+extern code pcRam00697480;
+extern code pcRam0069748c;
+extern code pcRam00697498;
+extern code pcRam006974a4;
+extern code pcRam006974b0;
+extern code pcRam006974bc;
+extern code pcRam006974c8;
+extern code pcRam006974f8;
+extern code pcRam00697504;
+extern u8 gp0xffff99f8;
+u32 func_002b8dc0(BtlFormationPacket002b8f40* work);
+extern void btlFormationSetState(BtlFormationState* state);
+extern u32 btlFormationGetCount(BtlFormationState* state);
+extern u32 btlFormationGetIndex(BtlFormationState* state, u16 side);
+u32 btlFormationGetEntry(BtlFormationState* formation, u32 index);
+extern u32 func_002b93e0_4arg(u32 param_1,u16 param_2,u32 param_3,u32 param_4);
+extern void btlFormationResetState(BtlFormationWork *param_1);
+extern void func_002ba3a0_void(void);
+void func_002ba900(BtlFormationWork* work);
+void func_002baa20(FormationLoadWork* work);
+extern bool btlFormationHasEntry(BtlFormationEffectWork* work);
+void func_002bb050(BtlFormationHoldWork* work);
+extern u32 func_002bb0b0(struct BtlFormationHoldWork* work);
+void func_002bb290(BtlFormationHoldWork* work);
+extern void func_002bb770(void);
+extern BtlEffectNode* btlEffectAllocEntry(int resource);
+extern u32 btlEffectFreeEntry(int resource, BtlEffectNode* node);
+extern void btlUnitResourceClearFlag(int param_1);
+extern u32 func_002bbfa0(int param_1);
+extern void func_002bc2f0(void);
+extern void func_002bc420(void);
+extern u32 func_002bc480(void);
+extern void func_002bc6d0(void);
+extern u32 btlFormationDispatchArgs(u32 *param_1);
+extern u32 func_002bdcd0(u16 *param_1);
+extern void func_002bddd0(void);
+static u32 func_002bdfb0(int param_1);
+extern u16 func_002becc0(void);
+extern void func_002bed10(void);
+extern void func_002bf9b0(void);
+extern BtlPacket* func_002bfae0(void);
+extern u32 func_002bfb90(int *param_1);
+extern void func_002bfc50(void);
+extern void func_002bfc90(void);
+extern void func_002bfcb0(int param_1,void *param_2,u32 param_3,u32 param_4,int param_5);
+extern void func_002bfcb0_u64call(u64 param_1,u64 param_2,u32 param_3,u32 param_4,long param_5);
+extern u8 func_002bff60(u64 param_1,long param_2,u32 param_3,long param_4);
+extern void func_002c0a50(u32 param_1,u16 param_2);
+typedef u32 (*FormationPredicate)(int unit,u32 selector);
+extern bool btlCond_MYHP(int param_1,int param_2);
+extern bool btlCond_MYUSESKIL(int param_1,int param_2);
+extern bool btlCond_MYID(int param_1,int param_2);
+extern bool btlCond_FRLV_O(int param_1,u32 param_2);
+extern bool btlCond_ENLV_O(int param_1,u32 param_2);
+extern bool btlCond_ENCNT(int param_1,u32 param_2);
+extern bool func_002c1e10(int param_1,short param_2);
+extern bool func_002c1e50(int param_1,short param_2);
+extern bool func_002c1e90(int param_1,short param_2);
+extern bool func_002c1ed0(int param_1,short param_2);
+extern bool btlCond_MYUSEATTR(int param_1,int param_2);
+extern bool btlCond_ENALLHP(int param_1,int param_2);
+extern bool func_002c2ed0(int param_1,u16 param_2,int param_3);
+extern bool func_002c3400(int param_1);
+extern s32 func_002c5fc0(u32 param_1,u32 param_2,short param_3,int param_4);
+extern u32 func_002c6f50(u32 param_1,int param_2,u32 param_3,u32 param_4);
+extern u32 btlAICommandTryReleaseProc(int param_1);
+extern u32 func_002c7540(void);
+extern u32 func_002c75d0(void);
+extern u32 func_002c9ce0(void);
+extern u32 func_002cc330(void);
+extern u32 func_002cd4e0(void);
+extern u32 func_002cd7f0(void);
+extern u32 func_002cd8c0(void);
+extern u32 func_002cd940(void);
+extern u32 func_002cda10(void);
+extern u32 func_002cded0(void);
+extern u32 func_002ce010(void);
+extern u32 func_002ce090(void);
+extern u32 func_002ce440(void);
+extern u32 func_002ce4e0(void);
+extern u32 func_002ce5c0(void);
+extern u32 func_002ceb20(void);
+extern u32 func_002cec30(void);
+extern u32 func_002ced60(void);
+extern u32 func_002cef10(void);
+extern u32 func_002cf070(void);
+extern u32 func_002cf1d0(void);
+extern u32 func_002cf340(void);
+extern u32 func_002cf450(void);
+extern u32 func_002cf580(void);
+extern u32 func_002cf6b0(void);
+extern u32 func_002cf9f0(void);
+extern u32 func_002cfa40(void);
+extern u32 func_002cfb20(void);
+extern u32 func_002cfc50(void);
+extern u32 func_002cfd80(void);
+extern u32 func_002cfeb0(void);
+extern u32 func_002cffc0(void);
+extern u32 func_002d0150(void);
+extern u32 func_002d0270(void);
+extern u32 func_002d05c0(void);
+extern u32 func_002d06e0(void);
+extern u32 func_002d0720(void);
+extern u32 func_002d0760(void);
+extern u32 func_002d0860(void);
+extern u32 func_002d0970(void);
+extern u32 func_002d09d0(void);
+#include "Battle/btlCamera.h"
+#include "Kosaka/k_view.h"
+#include "Kernel/Kwln/kwln.h"
+#include "Main/Battle/Data/datUnit.h"
+#include "Graphics/primitive.h"
+#include "libm.h"
+#include "h_cdvd.h"
+#include "h_pad.h"
+#include "temporary.h"
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+typedef int (*code)(...);
+typedef struct Local128 { u32 w[4]; } Local128;
+typedef struct LocalCameraPacket {
+  Local128 flag80;
+  Local128 flag20;
+  Local128 flag8;
+  Local128 flag2;
+  Local128 flag1;
+  f32 f100;
+  f32 f104;
+  f32 f108;
+  f32 f10c;
+  f32 f110;
+  f32 f114;
+  f32 f118;
+  f32 f11c;
+  RwV3d center;
+} LocalCameraPacket;
+u32 FUN_002a32f0(int param_1);
+u32 FUN_002a3380(u8* camera);
+u32 FUN_002a3420(int param_1);
+u8 FUN_002a3520(int param_1);
+u32 FUN_002a3550(u8* camera);
+u32 btlCameraClampOffsetToLimit(float *param_1, float *param_2);
+s32 btlCameraUnitAnimFinished(BtlCamera* camera,u32 unit);
+extern s16 btlUnit00282c30(BtlUnit* unit);
+extern s16 btlUnitGetAnimFrame(BtlUnit* unit);
+u8 FUN_002a3820(int param_1);
+u32 FUN_002a3850(BtlCamera* camera);
+u32 FUN_002a3520_result(int param_1);
+void FUN_002a42a0(void);
+void btlCameraBuildLookAtFrame(float *param_1,float *param_2,float *param_3,float *param_4);
+extern u16 (*gp0xffffb710)[14];
+void FUN_002a42a0(void);
+void btlCameraBuildLookAtFrame(float *param_1,float *param_2,float *param_3,float *param_4);
+extern u32 FUN_00300580_b6070(void* unitData, u32 flags);
+extern void FUN_00280130_b6070(BtlUnit* unit, RwV3d* out);
+extern void FUN_002a2290_b6070(BtlCamera* camera, const RwV3d* start, const RwV3d* end, s32 mode);
+extern void FUN_002a3110_b6070(BtlCamera* camera, f32 step);
+extern u16 (*gp0xffffb710)[14];
+extern u16 (*gp0xffffb710)[14];
+extern void btlCameraAdvanceKeyframes(BtlCamera* camera, f32 step);
+typedef struct F32Vec4 {
+    f32 x;
+    f32 y;
+    f32 z;
+    f32 w;
+} F32Vec4;
+extern f32 FUN_002d1f30_b21f0v2(RtQuat *first, RtQuat *second);
+extern void FUN_00280130_b21f0v2(BtlUnit *unit, RwV3d *out);
+extern void FUN_001a4580(int handle, f32 value);
+extern u32 FUN_0048dab0(int, int, u32);
+extern u32 btlMainCurveAppendKeyframe(u16* camera, f32* pos, f32* rot);
+extern void FUN_002a1e00(f32* out, f32* start, f32* end, f32 t);
+extern f32 tanf(f32 angle);
+extern u32 FUN_002a3850_ae740(BtlCamera* camera);
+extern void FUN_004be310_ae740(const RtQuat* first, const RtQuat* second, RwV3d* out);
+extern void FUN_002a2170_ae740(BtlCamera* camera, void* out);
+extern u8 DAT_006978A0_arr[];
+extern u8 DAT_00697880_arr[];
+extern void btlCameraInitStateOwn(BtlCamera* camera);
+extern void btlCameraUpdateStateOwn(BtlCamera* camera);
+extern void btlCameraFrameActionDefault(BtlCamera* camera);
+extern void btlCameraFrameActionClose(BtlCamera* camera);
+extern void btlCameraFrameActionPair(BtlCamera* camera);
+extern void btlCameraFrameActionQuarter(BtlCamera* camera);
+extern void btlCameraFrameActionDuel(BtlCamera* camera);
+extern void btlCameraUpdateStateMoveTarget(void);
+extern void btlCameraFrameActionSide(BtlCamera* camera);
+extern void btlCameraUpdateStateMoveTargetA(void);
+extern void btlCameraFrameActionTarget(BtlCamera* camera);
+extern void btlCameraUpdateStateMoveHome(void);
+extern void btlCameraInitStateSkillExecPc(BtlCamera* camera);
+extern void btlCameraUpdateStateSkillExecPc(BtlCamera* camera);
+extern void btlCameraDispatchFrameMode(BtlCamera* camera);
+extern void btlCameraUpdateStateSkillExecEc(BtlCamera* camera);
+extern void btlCameraFrameOrbitTight(BtlCamera* camera);
+extern void btlCameraNoop002adc70(void);
+extern void btlCameraInitStateSkillExecRec(BtlCamera* camera);
+extern void btlCameraNoop002adcc0(void);
+extern void btlCameraInitStateSkillExecPs(BtlCamera* camera);
+extern void btlCameraUpdateStateSkillExecPs(void);
+extern void btlCameraInitStateCommand(BtlCamera* camera);
+extern void btlCameraUpdateStateCommand(void);
+extern void btlCameraFrameActionUnitPose(BtlCamera* camera);
+extern void btlCameraUpdateStatePersona(void);
+extern void btlCameraFrameActionUnitPoseMirror(BtlCamera* camera);
+extern void btlCameraUpdateStateOverlimit(void);
+extern void btlCameraInitStateTarget(BtlCamera* camera);
+extern void btlCameraUpdateStateTarget(BtlCamera* camera);
+extern void btlCameraSetDefaultLimit(u64 param_1);
+extern void btlCameraNoOp(void);
+extern void btlCameraInitStateAttackComb(int param_1);
+extern void btlCameraUpdateStateAttackComb(int param_1);
+extern void btlCameraUpdateStateAttackDownP(int param_1);
+extern void btlCameraInitStateAttackSlip(void *arg0);
+extern void btlCameraUpdateStateAttackSlip(void);
+extern void btlCameraInitStateFree(u16* camera);
+extern void btlCameraUpdateStateFree(void);
+extern void btlCameraInitStateReset(BtlCamera* camera);
+extern void btlCameraUpdateStateReset(void);
+extern void btlCameraInitStateEncount(BtlCamera* camera);
+extern void btlCameraInitStateWin(BtlCamera* camera);
+extern void btlCameraInitStateCondition(BtlCamera* camera);
+extern void btlCameraInitStateOrder(BtlCamera* camera);
+extern void btlCameraFrameActionFocus(BtlCamera* camera);
+extern void btlCameraUpdateStateReinforce(int param_1);
+extern void btlCameraInitStateAnalyze(BtlCamera* camera);
+extern void btlCameraSetVisibility(int param_1);
+extern void btlCameraUpdateStateAssist(int param_1);
+extern void btlCameraUpdateStateRoundup(void);
+extern void btlCameraInitStateEscape(int param_1);
+extern void btlCameraInitStateEscapeMes(BtlCamera* camera);
+extern void btlCameraInitStateChangeForm(void);
+extern void btlCameraUpdateStateChangeForm(void* param_1);
+extern void btlCameraInitStateNyxFeather(int param_1);
+extern void btlCameraUpdateStateNyxFeather(u8* param_1);
+extern void btlCameraInitStateEnemyAll(BtlCamera* camera);
+static const BtlCameraStateEntry sCameraStateEntries[] =
+{
+    {NULL, NULL, 0, 0, NULL}, // BTLCAMERA_STATE_NULL
+    {NULL, NULL, 1, 0, "NOP"}, // NOP
+    {btlCameraInitStateEncount, NULL, 1, 1, "ENCOUNT"}, // ENCOUNT
+    {btlCameraInitStateAnalyze, NULL, 1, 1, "ANALYZE"}, // ANALYZE
+    {(void(*)(BtlCamera*))btlCameraSetVisibility, (void(*)(BtlCamera*))btlCameraUpdateStateAssist, 1, 1, "ASSIST"}, // ASSIST
+    {btlCameraFrameActionFocus, (void(*)(BtlCamera*))btlCameraUpdateStateReinforce, 1, 1, "REINFORCE"}, // REINFORCE
+    {(void(*)(BtlCamera*))btlCameraInitStateRoundup, (void(*)(BtlCamera*))btlCameraUpdateStateRoundup, 1, 1, "ROUNDUP"}, // ROUNDUP
+    {(void(*)(BtlCamera*))btlCameraInitStateEscape, NULL, 1, 1, "ESCAPE"}, // ESCAPE
+    {btlCameraInitStateEscapeMes, NULL, 1, 1, "ESCAPE_MES"}, // ESCAPE_MES
+    {btlCameraInitStateOwn, btlCameraUpdateStateOwn, 1, 1, "OWN"}, // OWN
+    {btlCameraInitStateAttackShort, (void(*)(BtlCamera*))btlCameraUpdateStateAttackShort, 1, 1, "ATTACK_SHORT"}, // ATTACK_SHORT
+    {(void(*)(BtlCamera*))btlCameraSetDefaultLimit, (void(*)(BtlCamera*))btlCameraNoOp, 1, 1, "ATTACK_LONG"}, // ATTACK_LONG
+    {(void(*)(BtlCamera*))btlCameraInitStateAttackDownP, (void(*)(BtlCamera*))btlCameraUpdateStateAttackDownP, 1, 1, "ATTACK_DOWN_P"}, // ATTACK_DOWN_P
+    {btlCameraInitStateAttackDownE, (void(*)(BtlCamera*))btlCameraSelectPreset, 1, 1, "ATTACK_DOWN_E"}, // ATTACK_DOWN_E
+    {(void(*)(BtlCamera*))btlCameraInitStateAttackSlip, (void(*)(BtlCamera*))btlCameraUpdateStateAttackSlip, 1, 1, "ATTACK_SLIP"}, // ATTACK_SLIP
+    {(void(*)(BtlCamera*))btlCameraInitStateAttackComb, (void(*)(BtlCamera*))btlCameraUpdateStateAttackComb, 1, 1, "ATTACK_COMB"}, // ATTACK_COMB
+    {btlCameraFrameActionDefault, btlCameraFrameActionClose, 1, 1, "SKILL_RECITE_P"}, // SKILL_RECITE_P
+    {btlCameraFrameActionPair, btlCameraFrameActionQuarter, 1, 1, "SKILL_RECITE_E"}, // SKILL_RECITE_E
+    {btlCameraFrameActionDuel, (void(*)(BtlCamera*))btlCameraUpdateStateMoveTarget, 1, 1, "MOVE_TARGET"}, // MOVE_TARGET
+    {btlCameraFrameActionSide, (void(*)(BtlCamera*))btlCameraUpdateStateMoveTargetA, 1, 1, "MOVE_TARGET_A"}, // MOVE_TARGET_A
+    {btlCameraFrameActionTarget, (void(*)(BtlCamera*))btlCameraUpdateStateMoveHome, 1, 1, "MOVE_HOME"}, // MOVE_HOME
+    {btlCameraInitStateSkillExecPc, btlCameraUpdateStateSkillExecPc, 1, 1, "SKILL_EXEC_PC"}, // SKILL_EXEC_PC
+    {btlCameraDispatchFrameMode, btlCameraUpdateStateSkillExecEc, 1, 1, "SKILL_EXEC_EC"}, // SKILL_EXEC_EC
+    {btlCameraFrameOrbitTight, (void(*)(BtlCamera*))btlCameraNoop002adc70, 1, 0, "SKILL_EXEC_ONE"}, // SKILL_EXEC_ONE
+    {btlCameraInitStateSkillExecRec, (void(*)(BtlCamera*))btlCameraNoop002adcc0, 1, 0, "SKILL_EXEC_REC"}, // SKILL_EXEC_REC
+    {btlCameraInitStateSkillExecPs, (void(*)(BtlCamera*))btlCameraUpdateStateSkillExecPs, 1, 1, "SKILL_EXEC_PS"}, // SKILL_EXEC_PS
+    {btlCameraFrameActionUnitPose, (void(*)(BtlCamera*))btlCameraUpdateStatePersona, 1, 1, "PERSONA"}, // PERSONA
+    {btlCameraFrameActionUnitPoseMirror, (void(*)(BtlCamera*))btlCameraUpdateStateOverlimit, 1, 1, "OVERLIMIT"}, // OVERLIMIT
+    {btlCameraInitStateCommand, (void(*)(BtlCamera*))btlCameraUpdateStateCommand, 0, 1, "COMMAND"}, // COMMAND
+    {btlCameraInitStateTarget, btlCameraUpdateStateTarget, 0, 1, "TARGET"}, // TARGET
+    {(void(*)(BtlCamera*))btlCameraInitStateFree, (void(*)(BtlCamera*))btlCameraUpdateStateFree, 0, 1, "FREE"}, // FREE
+    {btlCameraInitStateReset, (void(*)(BtlCamera*))btlCameraUpdateStateReset, 0, 1, "RESET"}, // RESET
+    {btlCameraInitStateWin, NULL, 1, 0, "WIN"}, // WIN
+    {btlCameraInitStateCondition, NULL, 1, 0, "CONDITION"}, // CONDITION
+    {btlCameraInitStateOrder, NULL, 1, 1, "ORDER"}, // ORDER
+    {(void(*)(BtlCamera*))btlCameraInitStateChangeForm, (void(*)(BtlCamera*))btlCameraUpdateStateChangeForm, 0, 1, "CHANGE FORM"}, // CHANGE FORM
+    {(void(*)(BtlCamera*))btlCameraInitStateNyxFeather, (void(*)(BtlCamera*))btlCameraUpdateStateNyxFeather, 0, 1, "NYX FEATHER"}, // NYX FEATHER
+    {btlCameraFrameAllUnits, NULL, 1, 0, "ALL"}, // ALL
+    {btlCameraInitStateEnemyAll, NULL, 1, 0, "ENEMY_ALL"}, // ENEMY_ALL
+    {btlCameraInitStateTargetOnly, NULL, 1, 0, "TARGET_ONLY"}, // TARGET_ONLY
+};
+extern void btlMainCurveSetPoses(u16* camera, RwV3d* first, RwV3d* second, int mode);
+extern void FUN_002a3110(u16* camera, f32 param_1);
+extern f32 btlTargetQuatAngle(f32* left, f32* right);
+extern void FUN_004be310(float *param_1, float *param_2, float *param_3);
+extern f32 FUN_0052e930(f32 x);
+typedef struct BtlCameraQuatBlend
+{
+    RtQuat first;
+    RtQuat second;
+    f32 scalar;
+    s32 flag;
+} BtlCameraQuatBlend;
+typedef struct BtlCameraTargetingWork
+{
+    BtlCameraKeyFrame first;
+    RwV3d secondPos;
+    RtQuat secondRot;
+    u8 pad_38[8];
+    RwMatrix matrix;
+    u8 pad_7c[4];
+    u8 pad_80[4];
+    struct
+    {
+        u64 xy;
+        f32 y;
+        f32 z;
+    } targetPos;
+    f32 horiz[2];
+    RwV3d candidate;
+    u8 pad_9c[4];
+    RwV3d sidePoint;
+    u8 pad_ac[4];
+    RwV3d diff;
+    u8 pad_bc[4];
+    RwV3d direction;
+    u8 pad_cc[4];
+    RwV3d desired;
+    u8 pad_dc[4];
+    RwV3d generated;
+    u8 pad_ec[4];
+    RwV3d sphereCenter;
+    f32 radius;
+} BtlCameraTargetingWork;
+typedef u16 undefined2;
+typedef u64 undefined8;
+typedef void undefined;
+#define CONCAT44(hi, lo) ((((u64)(hi)) << 32) | (u32)(lo))
+extern void btlMainCurveSetFourPoses(BtlCamera* camera, BtlCameraKeyFrame* first,
+                         BtlCameraKeyFrame* second, BtlCameraKeyFrame* third,
+                         BtlCameraKeyFrame* fourth, int mode);
+extern f32 btlTargetQuatAngle(f32* left, f32* right);
+extern u32 FUN_002d5bf0(BtlUnit* unit);
+extern float FUN_004c6af0(float *param_1);
+void LAB_002b8970(u8 *context);
+void LAB_002b8b50(u8 *packetWork);
+extern BtlFormationEntry D_00694F10[];
+
+/* The formation row of an entry index; the index is unsigned wherever it comes from (the s16 selection is converted at the call). */
+static inline const BtlFormationEntry* btlFormationEntryAt(u32 index)
+{
+    return &D_00694F10[index];
+}
+
+extern const char D_00696410[];
+extern u32 FUN_002b64d0(BtlCamera* camera, struct B64CameraWork* work);
+extern u32 btlCameraIsEnabled(int param_1);
+typedef struct BtlCameraPoseLocal {
+  RwV3d pos;
+  RtQuat rot;
+} BtlCameraPoseLocal;
+extern f32 FUN_002d1f30_b280(RtQuat* first, RtQuat* second);
+extern void FUN_002a2170_b280(BtlCamera* camera, RwV3d* out);
+extern void FUN_002a2290_b280(BtlCamera* camera, RwV3d* start,
+                              RwV3d* end, s32 mode);
+extern void FUN_002a3110_b280(BtlCamera* camera, f32 step);
+extern s32 FUN_002d5bf0_b280(BtlUnit* unit);
+extern f32 FUN_0052e930_b280(f32 angle);
+extern void FUN_002b4db0_float(float);
+#undef sp40
+#undef sp44
+#undef sp48
+#undef sp4C
+#undef sp50
+#undef sp54
+#undef sp58
+#undef sp5C
+#undef sp60
+#undef sp64
+#undef sp68
+#undef sp80
+#undef spC8
+#undef spCC
+#undef spD0
+#undef spD4
+#undef spD8
+#undef spE0
+#undef spE4
+#undef spE8
+#undef spF0
+#undef spF4
+#undef spF8
+#undef sp100
+#undef sp104
+#undef sp108
+#undef sp110
+#undef sp114
+#undef sp118
+typedef struct B64CameraScratch {
+  RwV3d firstOut;
+  RwV3d secondOut;
+  u8 pad_18[8];
+  RwV3d rotatedFirst;
+  RwV3d rotatedSecond;
+  u8 pad_38[8];
+  RtQuat rotation;
+  RwMatrix matrix;
+  RwV3d firstPos;
+  u8 firstResult[16];
+  RwV3d secondPos;
+  u8 secondResult[24];
+  RwV3d relativeSecond;
+  u8 pad_dc[4];
+  RwV3d relativeFirst;
+  u8 pad_ec[4];
+  u64 matrixLow;
+  f32 matrixHigh;
+  u8 pad_fc[4];
+  RwV3d firstVector;
+  u8 pad_10c[4];
+  RwV3d secondVector;
+  u8 pad_11c[4];
+  RwV3d sphereBase;
+  u8 pad_12c[4];
+  RwV3d sphereVector;
+  u8 pad_13c[4];
+} B64CameraScratch;
+extern void FUN_00280130_b64d0(BtlUnit *unit, RwV3d *out);
+extern u32 FUN_002b6bd0_b64d0(struct B64CameraWork* work);
+extern void FUN_002a2290_b64d0(BtlCamera* camera, RwV3d* first,
+                                RwV3d* second, s32 mode);
+extern void FUN_002a3110_b64d0(BtlCamera* camera, f32 step);
+#define BTLCAMERA_GHIDRA_PAIR
+typedef u8 u8;
+typedef u8 byte;
+typedef unsigned short ushort;
+typedef struct BtlCameraC920Pose
+{
+    RwV3d pos;
+    RtQuat rot;
+} BtlCameraC920Pose;
+typedef struct BtlCameraC920Pair
+{
+    f32 first;
+    f32 second;
+} BtlCameraC920Pair;
+typedef struct BtlCameraC920Work
+{
+    BtlCameraC920Pose cameraPose;
+    BtlCameraC920Pose desiredPose;
+    RwV3d sourceCenter;
+    RwV3d targetCenter;
+    RwV3d direction;
+    RwV3d firstPoint;
+    RwV3d secondPoint;
+    RwV3d basePoint;
+    BtlCameraC920Pair cameraHorizontal;
+    BtlCameraC920Pair projectionFrom;
+    BtlCameraC920Pair projectionTo;
+    BtlCameraC920Pair projectionOutput;
+    f32 f2;
+    f32 f7;
+    f32 f8;
+    f32 f9;
+    f32 f11;
+    f32 f12;
+    f32 f13;
+    f32 projectionDistance;
+    f32 step;
+} BtlCameraC920Work;
+typedef struct BtlCameraFramingPoseLocal {
+  RwV3d pos;
+  RtQuat rot;
+} BtlCameraFramingPoseLocal;
+typedef struct BtlCameraFramingWork {
+  f32 fStack_140;
+  f32 fStack_13c;
+  f32 fStack_138;
+  f32 fStack_134;
+  f32 fStack_130;
+  f32 fStack_12c;
+  f32 fStack_128;
+  f32 fStack_124;
+  f32 fStack_120;
+  int iStack_11c;
+  f32 fStack_110;
+  f32 fStack_10c;
+  f32 fStack_108;
+  Local128 auStack_104;
+  f32 fStack_f4;
+  f32 fStack_f0;
+  f32 fStack_ec;
+  struct {
+    Local128 quat;
+    f32 aux0;
+    f32 aux1;
+  } auStack_e8;
+  BtlCameraFramingPoseLocal auStack_d0;
+  f32 fStack_b4;
+  f32 fStack_b0;
+  f32 fStack_ac;
+  f32 fStack_a8;
+  f32 fStack_a4;
+  f32 fStack_a0;
+  f32 fStack_9c;
+  f32 fStack_90;
+  f32 fStack_8c;
+  f32 fStack_88;
+  f32 fStack_80;
+  f32 fStack_7c;
+  f32 fStack_78;
+  f32 fStack_70;
+  f32 fStack_6c;
+  f32 fStack_68;
+  f32 fStack_64;
+  f32 fStack_60;
+  f32 fStack_58;
+  f32 fStack_54;
+  f32 fStack_50;
+  f32 fStack_48;
+  f32 fStack_44;
+  f32 fStack_40;
+  f32 fStack_38;
+  f32 fStack_34;
+  f32 fStack_30;
+  f32 fStack_28;
+  f32 fStack_24;
+  f32 fStack_20;
+  f32 fStack_18;
+  f32 fStack_14;
+  f32 fStack_10;
+  f32 auStack_8;
+  f32 fStack_4;
+} BtlCameraFramingWork;
+
+static inline u16 btlFormationGetOpposingGenus(BtlAction* action)
+{
+    u32 side;
+
+    if (action->unit->genus == 0) {
+        side = 1;
+    } else {
+        side = 0;
+    }
+    return side;
+}
+static BtlUnit* btlCameraRangeUnit(BtlCamera* camera)
+{
+    if (camera == NULL || camera->action == NULL)
+    {
+        return NULL;
+    }
+    return camera->action->unit;
+}
+static BtlUnit* btlCameraRangeTarget(BtlCamera* camera)
+{
+    BtlAction* target;
+    if (camera == NULL || camera->action == NULL)
+    {
+        return NULL;
+    }
+    target = camera->action->target.targetedActions[0];
+    return target != NULL ? target->unit : NULL;
+}
+static void btlCameraRangeCross(RwV3d* out, const RwV3d* a, const RwV3d* b)
+{
+    out->x = a->y * b->z - a->z * b->y;
+    out->y = a->z * b->x - a->x * b->z;
+    out->z = a->x * b->y - a->y * b->x;
+}
+static void btlCameraRangeLookAt(BtlCamera* camera, const RwV3d* eye,
+                                 const RwV3d* target)
+{
+    RwV3d at;
+    RwV3d upAxis;
+    RwV3d right;
+    RwV3d up;
+    RwMatrix matrix;
+
+    at.x = target->x - eye->x;
+    at.y = target->y - eye->y;
+    at.z = target->z - eye->z;
+    if (RwV3dNormalize(&at, &at) <= 0.0001f)
+    {
+        at.x = 0.0f;
+        at.y = 0.0f;
+        at.z = 1.0f;
+    }
+    upAxis.x = 0.0f;
+    upAxis.y = 1.0f;
+    upAxis.z = 0.0f;
+    btlCameraRangeCross(&right, &upAxis, &at);
+    if (RwV3dNormalize(&right, &right) <= 0.0001f)
+    {
+        upAxis.x = 0.0f;
+        upAxis.y = 0.0f;
+        upAxis.z = 1.0f;
+        btlCameraRangeCross(&right, &upAxis, &at);
+        RwV3dNormalize(&right, &right);
+    }
+    btlCameraRangeCross(&up, &at, &right);
+    RwV3dNormalize(&up, &up);
+    matrix.right = right;
+    matrix.up = up;
+    matrix.at = at;
+    matrix.pos = *eye;
+    matrix.pad1 = matrix.pad2 = matrix.pad3 = 0;
+    rwMatrixSetFlags(&matrix, rwMATRIXTYPEORTHONORMAL);
+    camera->pos = *eye;
+    RtQuatConvertFromMatrix(&camera->rot, &matrix);
+}
+static void btlCameraRangeFrame(BtlCamera* camera, const RwV3d* first,
+                                const RwV3d* second, f32 margin, f32 minimum)
+{
+    RwV3d center;
+    RwV3d delta;
+    RwV3d direction;
+    RwV3d eye;
+    f32 radius;
+    f32 distance;
+
+    if (camera == NULL || first == NULL)
+    {
+        return;
+    }
+    if (second != NULL)
+    {
+        center.x = (first->x + second->x) * 0.5f;
+        center.y = (first->y + second->y) * 0.5f;
+        center.z = (first->z + second->z) * 0.5f;
+        delta.x = second->x - first->x;
+        delta.y = second->y - first->y;
+        delta.z = second->z - first->z;
+        radius = RwV3dLength(&delta) * 0.5f;
+    }
+    else
+    {
+        center = *first;
+        radius = 0.0f;
+    }
+    radius += 100.0f;
+    distance = radius * (margin < 1.0f ? 1.0f : margin);
+    if (distance < minimum)
+    {
+        distance = minimum;
+    }
+    direction.x = camera->pos.x - center.x;
+    direction.y = camera->pos.y - center.y;
+    direction.z = camera->pos.z - center.z;
+    if (RwV3dNormalize(&direction, &direction) <= 0.0001f)
+    {
+        direction.x = 0.0f;
+        direction.y = 0.25f;
+        direction.z = 1.0f;
+        RwV3dNormalize(&direction, &direction);
+    }
+    eye.x = center.x + direction.x * distance;
+    eye.y = center.y + direction.y * distance;
+    eye.z = center.z + direction.z * distance;
+    btlCameraRangeLookAt(camera, &eye, &center);
+    camera->curve.head = 0;
+    camera->curve.key[0].pos = eye;
+    camera->curve.key[0].rot = camera->rot;
+    camera->framesUntilUpdate = 0;
+    if (camera->fovRad <= 0.01f)
+    {
+        camera->fovRad = 0.7853982f;
+    }
+}
+static void btlCameraRangeActionFrame(BtlCamera* camera, f32 margin,
+                                      f32 minimum, u32 includeTarget)
+{
+    BtlUnit* unit;
+    BtlUnit* target;
+    RwV3d first;
+    RwV3d second;
+
+    unit = btlCameraRangeUnit(camera);
+    if (unit == NULL)
+    {
+        return;
+    }
+    btlUnitGetSphereWorldCenter(unit, (RwV3d*)&first);
+    target = includeTarget != 0 ? btlCameraRangeTarget(camera) : NULL;
+    if (target != NULL && target != unit)
+    {
+        btlUnitGetSphereWorldCenter(target, (RwV3d*)&second);
+        btlCameraRangeFrame(camera, &first, &second, margin, minimum);
+    }
+    else
+    {
+        btlCameraRangeFrame(camera, &first, NULL, margin, minimum);
+    }
+}
+
+/* FUN_002b6de0, FUN_002b6f70 and FUN_002b7000 (0x2b6de0..0x2b7060) are standalone functions of this unit: MWCC inlines only definitions of its
+   own translation unit, and retail expands FUN_002b7000 into FUN_002b71e0 (twice) and func_002b77c0, FUN_002b6f70 into func_002b7060, while
+   btlUnit.c still calls FUN_002b7000 and FUN_002b71e0 calls FUN_002b6f70 (tu_pools shows no boundary between 0x2b6de0 and 0x2b7060). */
+// FUN_002B6DE0
+void FUN_002b6de0(u16* counts)
+{
+    BtlUnit* unit;
+    f32 radius;
+    f32 height;
+
+    memset(counts, 0, 8);
+    for (unit = gBtl->unitLists[UNIT_GENUS_EC].tail; unit != NULL; unit = unit->prev)
+    {
+        if (datCalcIsDead(unit->datUnit, 0) != 0)
+        {
+            continue;
+        }
+        radius = unit->sphereRadius * unit->scale;
+        height = unit->unk_8c * unit->scale;
+        if (height <= 200.0f)
+        {
+            if (radius <= 75.0f)
+            {
+                counts[0] = counts[0] + 1;
+            }
+            else if (radius <= 125.0f)
+            {
+                counts[1] = counts[1] + 1;
+            }
+            else if (radius <= 200.0f)
+            {
+                counts[2] = counts[2] + 1;
+            }
+        }
+        else if (height <= 300.0f)
+        {
+            if (radius <= 125.0f)
+            {
+                counts[1] = counts[1] + 1;
+            }
+            else if (radius <= 200.0f)
+            {
+                counts[2] = counts[2] + 1;
+            }
+        }
+        else
+        {
+            counts[2] = counts[2] + 1;
+        }
+        counts[3] = counts[3] + 1;
+    }
+}
+
+/* measured: the standalone row search needs opt_loop_invariants on (the table base is hoisted: 27 -> 0 differing words). Not auto-inlined: with
+   auto_inline on it is expanded in FUN_002b71e0 too (57 edit instructions there; retail calls it), and no pragma separates the two callers
+   (inline_max_total_size, inline_depth, a statement-scoped dont_inline and inline_max_auto_size all measured flat or all-or-nothing). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_002B6F70
+u16 FUN_002b6f70(u16* counts)
+{
+    u16 index;
+
+    for (index = 0; index < 0x18U; index++)
+    {
+        const BtlFormationEntry* entry = btlFormationEntryAt(index);
+
+        if (counts[0] > entry->minimums[0]) continue;
+        if (counts[1] > entry->minimums[1]) continue;
+        if (counts[2] > entry->minimums[2]) continue;
+        return index;
+    }
+    return 0x17;
+}
+#pragma opt_loop_invariants reset
+#pragma pop
+
+/* measured: auto_inline on makes retail's expansion of the occupancy store in FUN_002b71e0 (twice) and func_002b77c0 (hand-expanded switches
+   before); the standalone body stays for btlUnit.c. */
+#pragma push
+#pragma auto_inline on
+// FUN_002B7000
+void FUN_002b7000(BtlUnit* unit, u16 slot, s32 value)
+{
+    switch (unit->genus)
+    {
+    case UNIT_GENUS_PC:
+        gBtl->formationOccupancy[slot] = value;
+        break;
+    case UNIT_GENUS_EC:
+    {
+        s32* sideB = &gBtl->formationOccupancy[4];
+        sideB[slot] = value;
+        break;
+    }
+    }
+}
+#pragma pop
+
+/* Finds the first formation row whose minimums the party's three counters do not exceed. The early return and the fall-back index merge in one register, as the expanded helper does in retail. */
+static inline u16 btlFormationFindEntryIndex(const u16* vals)
+{
+    u16 index;
+
+    for (index = 0; index < 0x18U; index++)
+    {
+        const BtlFormationEntry* entry = btlFormationEntryAt(index);
+
+        if (vals[0] > entry->minimums[0]) continue;
+        if (vals[1] > entry->minimums[1]) continue;
+        if (vals[2] > entry->minimums[2]) continue;
+        return index;
+    }
+    return 0x17;
+}
+
+/* measured: func_002b7060 nd 81 -> 0 with opt_loop_invariants on (the helper's table base and counters are hoisted out of the search loop) */
+// FUN_002B7060
+#pragma opt_loop_invariants on
+s16 func_002b7060(void)
+{
+    u16 vals[3];
+    char buf[264];
+
+    if (func_002fa240() == 1) {
+        return -1;
+    }
+    FUN_002b6de0(vals);
+    if (((3 < vals[2]) || ((vals[2] == 3 && ((0 < vals[1] || (0 < vals[0])))))) ||
+        ((vals[2] == 2 && ((1 < vals[1] || (2 < vals[0])))))) {
+        sprintf(buf,D_00696410,gBtl->startInfo.enmUnits->encountId,vals[2]
+                     ,vals[1],vals[0]);
+        K_Abort(buf,"btlFormation.c",0x16e);
+    }
+    return btlFormationFindEntryIndex(vals);
+}
+
+#pragma opt_loop_invariants reset
+
+
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_002B71E0
+void FUN_002b71e0(void)
+{
+    u16 chosen;
+    const BtlFormationSlot* target;
+    RwV3d position;
+    RwV3d partyCenter;
+    RwV3d cameraCenter;
+    BtlUnit* unit;
+    BtlUnit* enemy;
+    BtlUnit* looker;
+    f32 scale;
+    u16 nextSlot;
+    u16 vals[3];
+    f32 radiusX;
+    const BtlFormationEntry* entry;
+    s16 entryIndex;
+    f32 radiusZ;
+    s32 taken[5];
+    f32 slotX;
+    u16 slotId;
+    f32 bestX;
+    f32 slotZ;
+    f32 bestZ;
+    u16 slot;
+    RtQuat rotation;
+    char buf[256];
+
+    position.y = 0.0f;
+    gBtl->formSelected = -1;
+    if (func_002fa240() == 1) {
+        entryIndex = -1;
+    } else {
+        FUN_002b6de0(vals);
+        if (((3 < vals[2]) || ((vals[2] == 3 && ((0 < vals[1] || (0 < vals[0])))))) ||
+            ((vals[2] == 2 && ((1 < vals[1] || (2 < vals[0])))))) {
+            sprintf(buf, D_00696410, gBtl->startInfo.enmUnits->encountId, vals[2], vals[1], vals[0]);
+            K_Abort(buf, "btlFormation.c", 0x16e);
+        }
+        entryIndex = FUN_002b6f70(vals);
+    }
+    if (entryIndex == -1) {
+        return;
+    }
+    memset(gBtl->formationOccupancy, 0, sizeof(gBtl->formationOccupancy));
+    nextSlot = 1;
+    unit = gBtl->unitLists[UNIT_GENUS_PC].head;
+    entry = btlFormationEntryAt(entryIndex);
+    for (; unit != NULL; unit = unit->next) {
+        if (gBtl->actionList.head->unit == unit) {
+            slotId = 0;
+        } else {
+            while (entry->slots[nextSlot].present == 0 && nextSlot < 4) {
+                nextSlot++;
+            }
+            slotId = nextSlot;
+            nextSlot++;
+        }
+        chosen = slotId;
+        target = &entry->slots[chosen];
+        position.x = target->x;
+        position.z = target->z;
+        btlTargetPositionToCell(&unit->unk_94, &unit->unk_96, &position.x);
+        position.x = unit->unk_94 * 25 - 0x6d6;
+        position.z = unit->unk_96 * 25 - 0x6d6;
+        btlUnitSetPos(unit, &position);
+        FUN_002b7000(unit, chosen, 1);
+        unit->unk_9f0 = slotId;
+    }
+    enemy = gBtl->unitLists[UNIT_GENUS_EC].head;
+    memset(taken, 0, sizeof(taken));
+    for (; enemy != NULL; enemy = enemy->next) {
+        if (datCalcIsDead(enemy->datUnit, 0) == 0) {
+            chosen = 5;
+            bestX = 100000000;
+            bestZ = bestX;
+            scale = enemy->scale;
+            radiusX = enemy->sphereRadius * scale;
+            radiusZ = enemy->unk_8c * scale;
+            for (slot = 0; slot < 5; slot++) {
+                if (taken[slot] != 1) {
+                    if ((entry->slots + 4)[slot].present != 0) {
+                        slotX = (entry->slots + 4)[slot].spaceX - radiusX;
+                        slotZ = (entry->slots + 4)[slot].spaceZ - radiusZ;
+                        if (slotX < bestX || slotZ < bestZ) {
+                            bestX = slotX;
+                            bestZ = slotZ;
+                            chosen = slot;
+                        }
+                    }
+                }
+            }
+            taken[chosen] = 1;
+            position.x = (entry->slots + 4)[chosen].x;
+            position.z = (entry->slots + 4)[chosen].z;
+            btlTargetPositionToCell(&enemy->unk_94, &enemy->unk_96, &position.x);
+            position.x = enemy->unk_94 * 25 - 0x6d6;
+            position.z = enemy->unk_96 * 25 - 0x6d6;
+            btlUnitSetPos(enemy, &position);
+            FUN_002b7000(enemy, chosen, 1);
+            enemy->unk_9f0 = chosen;
+        }
+    }
+    func_00280870(UNIT_GENUS_PS, 1, &cameraCenter, NULL, NULL, 1);
+    btlUnitGetSphereWorldCenter(gBtl->actionList.head->unit, &partyCenter);
+    for (looker = gBtl->unitLists[UNIT_GENUS_PC].tail; looker != NULL; looker = looker->prev) {
+        btlUnitGetSphereWorldCenter(looker, &position);
+        btlTargetBlendVectors(&rotation, &position, &cameraCenter);
+        btlUnitSetRot(looker, &rotation);
+    }
+    for (looker = gBtl->unitLists[UNIT_GENUS_EC].tail; looker != NULL; looker = looker->prev) {
+        btlUnitGetSphereWorldCenter(looker, &position);
+        btlTargetBlendVectors(&rotation, &position, &partyCenter);
+        btlUnitSetRot(looker, &rotation);
+    }
+    gBtl->formSelected = entryIndex;
+    gBtl->formResult = FUN_002d4e10(2, 0x80000);
+}
+#pragma pop
+
+
+
+
+
+
+
+/* Retail formation reference recovery, retained NONMATCHING until codegen cleanup. */
+
+
+#ifndef CONCAT44
+#endif
+
+
+/* Target forward declarations. */
+// Typed alias for callers that consume the helper's full 16-bit result.
+// The caller passes two 32-bit resource identifiers.
+
+/* Measured nd 119 -> 0 in the 540-byte retail window: inlined occupancy test
+ * and loop invariants keep the selected entry base across the slot scan. */
+#pragma push
+#pragma opt_loop_invariants on
+static inline s32 btlFormationGetOccupancy(const Battle* battle, u8 genus, u16 slot)
+{
+    s32 occupied;
+
+    // The caller enters with a supported genus. Both sides share the middle slot.
+    switch (genus) {
+    case UNIT_GENUS_PC:
+        occupied = battle->formationOccupancy[slot];
+        break;
+    case UNIT_GENUS_EC: {
+        const s32* sideB = &battle->formationOccupancy[4];
+        occupied = sideB[slot];
+        break;
+    }
+    }
+    return occupied;
+}
+
+// FUN_002B77C0
+void func_002b77c0(BtlUnit* unit)
+{
+    if (unit->unk_9f0 < 0) {
+        Battle* battle = gBtl;
+        u16 entryIndex = battle->formSelected;
+        u8 genus = unit->genus;
+        switch (genus) {
+        case UNIT_GENUS_PC: {
+            RwV3d position;
+            RwV3d target;
+            RtQuat facing;
+            u16 slot = 0;
+            const BtlFormationEntry* entry = btlFormationEntryAt(entryIndex);
+            while ((entry->slots[slot].present == 0 ||
+                    btlFormationGetOccupancy(battle, genus, slot) == 1) && slot < 4) {
+                slot++;
+            }
+            // Retail stores only X and Z (002b78e0/002b78f8); Y is still
+            // uninitialized when btlUnitSetPos reads the vector at 002b7918.
+            position.x = D_00694F10[entryIndex].slots[slot].x;
+            position.z = D_00694F10[entryIndex].slots[slot].z;
+            btlTargetPositionToCell(&unit->unk_94, &unit->unk_96, &position.x);
+            btlUnitSetPos(unit, &position);
+            FUN_002b7000(unit, slot, 1);
+            unit->unk_9f0 = slot;
+            func_00280870(UNIT_GENUS_PS, 1, &target, NULL, NULL, 1);
+            btlUnitGetSphereWorldCenter(unit, &position);
+            btlTargetBlendVectors(&facing, &position, &target);
+            btlUnitSetRot(unit, &facing);
+            break;
+        }
+        case UNIT_GENUS_EC:
+            break;
+        }
+    }
+}
+#pragma pop
+
+
+
+
+// FUN_002b79e0
+u32 FUN_002b79e0(BtlFormationMoveWork* work)
+{
+  BtlUnit* source;
+  BtlUnit* target;
+  const BtlActorGeometry* bounds;
+  f32 reach;
+  RwV3d diff;
+  RwV3d pos;
+  RwV3d out;
+  source = work->source;
+  target = work->target;
+  func_00280390(target,source,&out);
+  diff.x = source->pos.x - out.x;
+  diff.y = 0.0f;
+  diff.z = source->pos.z - out.z;
+  RwV3dNormalize(&diff,&diff);
+  if ((diff.x == 0.0f) && (diff.z == 0.0f)) {
+    return 1;
+  }
+  {
+    bounds = FUN_00288da0(target,9);
+    reach = work->distance - (f32)bounds->center[2] * target->scale;
+    diff.x = diff.x * reach;
+    diff.y = diff.y * reach;
+    diff.z = diff.z * reach;
+    if ((work->flags & 1) != 0) {
+      pos.x = source->pos.x + diff.x;
+      pos.y = source->pos.y + diff.y;
+      pos.z = source->pos.z + diff.z;
+      btlUnitSetPos(source,&pos);
+      source = source->personaUnit;
+      if (source != NULL) {
+        pos.x = source->pos.x + diff.x;
+        pos.y = source->pos.y + diff.y;
+        pos.z = source->pos.z + diff.z;
+        btlUnitSetPos(source,&pos);
+      }
+    }
+    if ((work->flags & 2) != 0) {
+      pos.x = target->pos.x + diff.x;
+      pos.y = target->pos.y + diff.y;
+      pos.z = target->pos.z + diff.z;
+      btlUnitSetPos(target,&pos);
+    }
+  }
+  return 1;
+}
+
+// FUN_002b7bd0
+BtlPacket* btlFormationCreateMovePacket(BtlUnit* source, BtlUnit* target, f32 distance, u16 flags)
+{
+    BtlFormationMoveWork* work;
+    BtlPacket* packet;
+
+    packet = btlPacketCreate(0xb00, 0x10);
+    packet->updateFunc = (BtlPacketUpdateFunc)FUN_002b79e0;
+    work = packet->workData;
+    work->source = source;
+    work->target = target;
+    work->distance = distance;
+    work->flags = flags;
+    return packet;
+}
+
+/* Work of packet 0xb01 (0xc bytes): places the actor and rotates the targets of an action. */
+typedef struct BtlFormationStepWork
+{
+    BtlAction* action;   // 0x00
+    u32 moveActor;       // 0x04
+    u32 rotateTargets;   // 0x08
+} BtlFormationStepWork;
+
+extern u16 btlTargetGetUnitIndex(BtlTarget* target);
+
+/* measured: btlFormationUpdateStepPacket edit instructions 19 -> 11 with opt_propagation off (the 300.0f minimum distance of the
+ * group-side placement stays in a float register across the normalise call, as in retail). */
+#pragma push
+#pragma opt_propagation off
+// FUN_002b7c50 NONMATCHING
+u32 btlFormationUpdateStepPacket(BtlFormationStepWork* work)
+{
+    // Residual: 11 edits (808 of 809 instructions). The persona distance test is an if/else whose then-arm retail emptied:
+    // c.lt.s; bc1f over its own `b` stub (0x002B80DC / 0x002B80E4, target 0x002B81D0), no executed copy; ours is one bc1t.
+    // b210 keeps such an arm only when it assigns a variable the else arm also assigns and the copy is coalesced away: a
+    // self-assignment of distance, actorRadius or extraDistance measures 0 edits, but that is a self-cancelling placeholder
+    // (the original was more likely a copy from a second variable the allocator coalesced, which retail cannot name) and is
+    // not used (project ruling). Folding forms, 11 edits each: an empty arm, a null statement, (void)distance, a dead block
+    // local, an empty inline, self-assignments of margin, shouldMove or category. extraDistance = 0.0f leaves the stub but
+    // ends the $f22 zero that retail keeps live through the arm (291 edits).
+    RwV3d unitCenter;
+    RwV3d facingCenter;
+    RwV3d farthestCenter;
+    RwV3d direction;
+    RwV3d position;
+    RwV3d delta;
+    RwV3d targetCenter;
+    RwV3d nearestPoint;
+    RwV2d segmentStart;
+    RwV2d offset;
+    RwV2d segmentEnd;
+    RwV2d projected;
+    RtQuat rotation;
+    BtlAction* action;
+    BtlAction* targetAction;
+    BtlAction** slot;
+    BtlUnit* unit;
+    BtlUnit* targetUnit;
+    BtlUnit* persona;
+    BtlUnit* enemyUnit;
+    BtlUnit* partyUnit;
+    BtlUnit* sideUnit;
+    u16 specificId;
+    u32 shouldMove;
+    f32 distance;
+    f32 actorRadius;
+    f32 extraDistance;
+    f32 length;
+    f32 bestLength;
+    f32 radius;
+    f32 farthestLength;
+    f32 targetRadius;
+    f32 minDistance;
+    f32 margin;
+    f32 personaRadius;
+    f32 scale;
+    s32 category;
+    s32 first;
+    s32 moved;
+    u32 unitIndex;
+    u16 i;
+
+    action = work->action;
+    specificId = action->target.specificId;
+    switch (action->unit->genus)
+    {
+        case 0:
+            FUN_002d6370(specificId);
+            if (btlActionHasNoTargetClass(action) == 1)
+            {
+                if (action == action->target.targetedActions[0])
+                {
+                    return 1;
+                }
+                unit = action->unit;
+                targetUnit = action->target.targetedActions[0]->unit;
+                persona = unit->personaUnit;
+                if (btlBossUnitsSameGenus(unit, targetUnit) != 0)
+                {
+                    gBtl->flags |= 0x400000;
+                    gBtl->unk_18 |= 0xe;
+                }
+                btlUnitGetSphereWorldCenter(unit, &unitCenter);
+                btlUnitGetSphereCenterTowardTarget(targetUnit, unit, &facingCenter);
+                facingCenter.y = unit->pos.y;
+                unitCenter.y = unit->pos.y;
+                if (work->rotateTargets == 1 && targetUnit != unit && btlBossFlagPairOk(unit, targetUnit) != 0)
+                {
+                    if ((gBtl->flags & 0x200000) == 0)
+                    {
+                        btlUnitGetSphereWorldCenter(targetUnit, &targetCenter);
+                        btlTargetBlendVectors(&rotation, &targetCenter, &unitCenter);
+                        position.x = targetUnit->sphereCenter.x * targetUnit->scale;
+                        position.y = targetUnit->sphereCenter.y * targetUnit->scale;
+                        position.z = targetUnit->sphereCenter.z * targetUnit->scale;
+                        RtQuatTransformVectors(&direction, &position, 1, &rotation);
+                        position.x = targetCenter.x - direction.x;
+                        position.y = targetCenter.y - direction.y;
+                        position.z = targetCenter.z - direction.z;
+                        targetCenter.y = targetUnit->pos.y;
+                        position.y = targetUnit->pos.y;
+                        btlUnitSetPos(targetUnit, &position);
+                        btlTargetBlendVectors(&rotation, &position, &unit->pos);
+                        btlUnitSetRot(targetUnit, &rotation);
+                        facingCenter = targetCenter;
+                    }
+                    else
+                    {
+                        btlTargetBlendVectors(&rotation, &facingCenter, &unitCenter);
+                        btlUnitSetRot(targetUnit, &rotation);
+                    }
+                    btlUnitStopRotating(targetUnit);
+                    FUN_00288110(targetUnit);
+                }
+                if (work->moveActor == 1)
+                {
+                    direction.x = unitCenter.x - facingCenter.x;
+                    direction.z = unitCenter.z - facingCenter.z;
+                    direction.y = 0.0f;
+                    distance = RwV3dNormalize(&direction, &direction);
+                    actorRadius = unit->sphereRadius * unit->scale;
+                    extraDistance = 0.0f;
+                    if (persona != NULL)
+                    {
+                        // Retail reads shouldMove unassigned (002b8200) when the actor has no persona.
+                        shouldMove = btlCommandIsMovement(persona, specificId, 1);
+                        category = (s16)btlCommandGetPlacementCategory(persona, unit, specificId, 1);
+                        distance = distance - unit->sphereRadius * unit->scale;
+                        if (shouldMove == 0)
+                        {
+                            switch ((s16)btlCommandGetPlacementCategory(persona, unit, specificId, 1))
+                            {
+                                case 0:
+                                case 2:
+                                    btlUnitComputePlacement(persona, unit, targetUnit, category, &position, NULL, 0);
+                                    break;
+                                case 1:
+                                case 3:
+                                    btlUnitComputePlacement(persona, unit, targetUnit, category, &position, NULL, 1);
+                                    break;
+                            }
+                        }
+                        else
+                        {
+                            btlUnitComputePlacement(persona, unit, targetUnit, category, &position, NULL, 2);
+                        }
+                        direction.x = position.x - facingCenter.x;
+                        direction.z = position.z - facingCenter.z;
+                        direction.y = 0.0f;
+                        length = RwV3dNormalize(&direction, &direction);
+                        scale = persona->scale;
+                        personaRadius = persona->sphereRadius * scale;
+                        margin = length - personaRadius;
+                        if (shouldMove == 0)
+                        {
+                            if (distance + unit->sphereRadius * unit->scale >= margin + personaRadius)
+                            {
+                                distance = margin;
+                                actorRadius = personaRadius;
+                                delta.x = unitCenter.x - position.x;
+                                delta.y = unitCenter.y - position.y;
+                                delta.z = unitCenter.z - position.z;
+                                delta.y = 0.0f;
+                                extraDistance = RwV3dNormalize(&delta, &delta);
+                            }
+                        }
+                        else
+                        {
+                            actorRadius = personaRadius;
+                            btlUnitComputePlacement(persona, unit, NULL, -1, &position, NULL, 0);
+                            position.x = unitCenter.x;
+                            position.y = unitCenter.y;
+                            delta.x = unitCenter.x - position.x;
+                            delta.y = unitCenter.y - position.y;
+                            delta.z = position.z - unitCenter.z;
+                            extraDistance = RwV3dLength(&delta);
+                            if (extraDistance + (margin + personaRadius) <= distance)
+                            {
+                                extraDistance = 0.0f;
+                            }
+                            else
+                            {
+                                distance = margin;
+                            }
+                        }
+                    }
+                    scale = targetUnit->scale;
+                    targetRadius = targetUnit->sphereRadius * scale;
+                    distance = distance - targetRadius;
+                    if (distance < 300.0f)
+                    {
+                        distance = 300.0f;
+                        shouldMove = 1;
+                    }
+                    if (shouldMove != 0)
+                    {
+                        scale = distance + actorRadius;
+                        scale = scale + targetRadius;
+                        scale = scale + extraDistance;
+                        direction.x = direction.x * scale;
+                        direction.y = direction.y * scale;
+                        direction.z = direction.z * scale;
+                        position.x = facingCenter.x + direction.x;
+                        position.y = facingCenter.y + direction.y;
+                        position.z = facingCenter.z + direction.z;
+                        btlUnitSetPos(unit, &position);
+                    }
+                }
+            }
+            else if ((gBtl->flags & 0x200000) == 0)
+            {
+                unit = action->unit;
+                if (work->rotateTargets == 1)
+                {
+                    for (i = 0; i < action->target.targetedCount; i++)
+                    {
+                        slot = &action->target.targetedActions[i];
+                        targetAction = *slot;
+                        if ((targetAction->unk_1a & 1) != 0 && targetAction != action)
+                        {
+                            btlTargetBlendVectors(&rotation, &targetAction->unit->pos, &unit->pos);
+                            btlUnitSetRot(targetAction->unit, &rotation);
+                            btlUnitStopRotating(targetAction->unit);
+                            FUN_00288110(targetAction->unit);
+                        }
+                    }
+                }
+                btlUnitGetSphereWorldCenter(unit, &unitCenter);
+                func_00280870(2, 0, &facingCenter, NULL, NULL, 1);
+                facingCenter.y = unit->pos.y;
+                unitCenter.y = unit->pos.y;
+                nearestPoint = facingCenter;
+                bestLength = 0.0f;
+                first = 1;
+                segmentStart.x = unitCenter.x;
+                segmentStart.y = unitCenter.z;
+                segmentEnd.x = facingCenter.x;
+                segmentEnd.y = facingCenter.z;
+                for (enemyUnit = gBtl->unitLists[1].tail; enemyUnit != NULL; enemyUnit = enemyUnit->prev)
+                {
+                    if ((enemyUnit->flags3 & 8) != 0)
+                    {
+                        btlUnitGetSphereCenterTowardTarget(enemyUnit, unit, &targetCenter);
+                        offset.x = targetCenter.x;
+                        offset.y = targetCenter.z;
+                        btlTargetAngleBetween(&segmentStart.x, &segmentEnd.x, &offset.x, &projected.x);
+                        offset.x = segmentStart.x - projected.x;
+                        offset.y = segmentStart.y - projected.y;
+                        length = RwV2dLength(&offset);
+                        if (length < bestLength || first == 1)
+                        {
+                            nearestPoint.x = projected.x;
+                            nearestPoint.y = unitCenter.y;
+                            nearestPoint.z = projected.y;
+                            bestLength = length;
+                            first = 0;
+                        }
+                    }
+                }
+                distance = bestLength - unit->sphereRadius * unit->scale;
+                minDistance = 300.0f;
+                if (distance < minDistance)
+                {
+                    direction.x = unitCenter.x - nearestPoint.x;
+                    direction.y = unitCenter.y - nearestPoint.y;
+                    direction.z = unitCenter.z - nearestPoint.z;
+                    direction.y = 0.0f;
+                    RwV3dNormalize(&direction, &direction);
+                    scale = minDistance + unit->sphereRadius * unit->scale;
+                    direction.x = direction.x * scale;
+                    direction.y = direction.y * scale;
+                    direction.z = direction.z * scale;
+                    position.x = nearestPoint.x + direction.x;
+                    position.y = nearestPoint.y + direction.y;
+                    position.z = nearestPoint.z + direction.z;
+                    btlUnitSetPos(unit, &position);
+                }
+            }
+            else if ((gBtl->scriptFlags & 0x80) != 0)
+            {
+                for (partyUnit = gBtl->unitLists[0].tail; partyUnit != NULL; partyUnit = partyUnit->prev)
+                {
+                    if ((partyUnit->flags3 & 8) != 0)
+                    {
+                        btlUnit0027f7c0(partyUnit, &position, NULL, NULL);
+                        position.z = position.z + 200.0f;
+                        btlUnitSetPos(partyUnit, &position);
+                    }
+                }
+                gBtl->flags |= 0x400000;
+                gBtl->unk_18 |= 6;
+            }
+            break;
+
+        case 1:
+            if (action->target.targetedCount != 1 && (gBtl->flags & 0x200000) == 0)
+            {
+                unitIndex = btlTargetGetUnitIndex(&action->target);
+                if (unitIndex == 1)
+                {
+                    moved = 0;
+                    /* The acting unit of genus 1 lives in the enemy-unit local: retail keeps it in $s1, the register of
+                     * case 0's enemy-list cursor (0x002B83A4), not in $s2 with the party actor (11 edits with `unit`). */
+                    enemyUnit = action->unit;
+                    btlUnitGetSphereWorldCenter(enemyUnit, &unitCenter);
+                    radius = enemyUnit->sphereRadius * enemyUnit->scale;
+                    if (work->rotateTargets == 1)
+                    {
+                        func_00280870(unitIndex, 1, &facingCenter, NULL, NULL, 1);
+                        farthestLength = 0.0f;
+                        for (i = 0; i < action->target.targetedCount; i++)
+                        {
+                            slot = &action->target.targetedActions[i];
+                        targetAction = *slot;
+                            if ((targetAction->unk_1a & 1) != 0)
+                            {
+                                btlUnitGetGridSphereCenter(targetAction->unit, &targetCenter);
+                                direction.x = facingCenter.x - targetCenter.x;
+                                direction.y = facingCenter.y - targetCenter.y;
+                                direction.z = facingCenter.z - targetCenter.z;
+                                length = RwV3dLength(&direction);
+                                if (!(length <= farthestLength))
+                                {
+                                    farthestCenter = targetCenter;
+                                    farthestLength = length;
+                                }
+                            }
+                        }
+                        btlTargetBlendVectors(&rotation, &unitCenter, &farthestCenter);
+                        btlUnitSetRot(enemyUnit, &rotation);
+                        btlUnitStopRotating(enemyUnit);
+                        FUN_00288110(enemyUnit);
+                    }
+                    for (sideUnit = gBtl->unitLists[0].tail; sideUnit != NULL; sideUnit = sideUnit->prev)
+                    {
+                        if ((sideUnit->flags3 & 8) != 0)
+                        {
+                            btlUnitGetSphereCenterTowardTarget(sideUnit, enemyUnit, &facingCenter);
+                            direction.x = facingCenter.x - unitCenter.x;
+                            direction.z = facingCenter.z - unitCenter.z;
+                            direction.y = 0.0f;
+                            length = RwV3dNormalize(&direction, &direction);
+                            scale = radius + 0.7f * (length - radius);
+                            if (scale < length && scale > 300.0f)
+                            {
+                                direction.x = direction.x * scale;
+                                direction.y = direction.y * scale;
+                                direction.z = direction.z * scale;
+                                position.x = unitCenter.x + direction.x;
+                                position.y = unitCenter.y + direction.y;
+                                position.z = unitCenter.z + direction.z;
+                                position.y = 0.0f;
+                                btlUnitSetPos(sideUnit, &position);
+                                moved = 1;
+                            }
+                        }
+                    }
+                    if (moved != 0)
+                    {
+                        gBtl->flags |= 0x400000;
+                        gBtl->unk_18 |= 0x1e;
+                    }
+                }
+            }
+            break;
+    }
+    return 1;
+}
+#pragma pop
+
+// FUN_002b8900
+BtlPacket* btlFormationCreateStepPacket(BtlAction* action, u32 moveActor, u32 rotateTargets)
+{
+    BtlFormationStepWork* work;
+    BtlPacket* packet;
+
+    packet = btlPacketCreate(0xb01, 0xc);
+    packet->updateFunc = (BtlPacketUpdateFunc)btlFormationUpdateStepPacket;
+    work = packet->workData;
+    work->action = action;
+    work->moveActor = moveActor;
+    work->rotateTargets = rotateTargets;
+    return packet;
+}
+
+// FUN_002B8970
+void LAB_002b8970(u8 *context)
+{
+    ((BtlUnit *)*(u8 **)context)->packetCount = ((BtlUnit *)*(u8 **)context)->packetCount + 1;
+}
+
+typedef struct BtlFormationPlacementWork
+{
+    BtlUnit* actor;           // 0x00
+    BtlAction* targetAction;  // 0x04
+    BtlAction* partnerAction; // 0x08
+    u16 action;               // 0x0c
+} BtlFormationPlacementWork;
+
+/* measured: btlFormationPlaceStep MATCH (nd 0) only with opt_propagation off; with it on it is MISMATCH nd 268. */
+#pragma opt_propagation off
+// Per-step placement callback: places the actor and returns 1 once placed.
+// FUN_002b8990
+u32 btlFormationPlaceStep(BtlFormationPlacementWork* placement)
+{
+    BtlFormationPlacementWork* work;
+    BtlUnit* actor;
+    BtlUnit* unit;
+    s32 category;
+    s32 kind;
+    u16 actionBits;
+    s32 paired;
+    s16 mode;
+    struct
+    {
+        RtQuat rotation;
+        RwV3d position;
+    } frame;
+
+    work = placement;
+    actor = work->actor;
+    unit = work->targetAction->unit;
+    actionBits = work->action;
+    paired = work->partnerAction != NULL;
+    mode = (s16)actionBits;
+    category = (s16)btlCommandGetPlacementCategory(actor, unit, mode, paired);
+    if (btlCommandIsMovement(actor, mode, paired) == 0)
+    {
+        kind = (s16)btlCommandGetPlacementCategory(actor, unit, mode, paired);
+        switch (kind)
+        {
+        case 0:
+        case 2:
+            btlUnitComputePlacement(actor, unit, NULL, category, &frame.position, &frame.rotation, 0);
+            break;
+        case 1:
+        case 3:
+            btlUnitComputePlacement(actor, unit, NULL, category, &frame.position, &frame.rotation, 1);
+            break;
+        }
+        btlUnitSetRot(actor, &frame.rotation);
+        btlUnitSetPos(actor, &frame.position);
+    }
+    else
+    {
+        btlUnitComputePlacement(actor, unit, work->partnerAction->unit, category, &frame.position, &frame.rotation, 2);
+        btlUnitSetRot(actor, &frame.rotation);
+        btlUnitSetPos(actor, &frame.position);
+    }
+    return 1;
+}
+#pragma opt_propagation reset
+
+
+// FUN_002B8B50
+void LAB_002b8b50(u8 *packetWork)
+{
+    ((BtlUnit *)((BtlUnitPacketReference *)packetWork)->unit)->packetCount = ((BtlUnit *)((BtlUnitPacketReference *)packetWork)->unit)->packetCount + -1;
+}
+
+// FUN_002b8b70
+BtlPacket* btlFormationCreateTurnPacket(BtlUnit* actor, BtlAction* targetAction, BtlAction* partnerAction, u16 action)
+{
+    BtlFormationPlacementWork* work;
+    BtlPacket* packet;
+
+    packet = btlPacketCreate(0xb02, 0x10);
+    packet->initFunc = (BtlPacketInitFunc)LAB_002b8970;
+    packet->updateFunc = (BtlPacketUpdateFunc)btlFormationPlaceStep;
+    packet->destroyFunc = (BtlPacketDestroyFunc)LAB_002b8b50;
+    work = packet->workData;
+    work->actor = actor;
+    work->targetAction = targetAction;
+    work->partnerAction = partnerAction;
+    work->action = action;
+    return packet;
+}
+
+
+// FUN_002B8C00
+u32 FUN_002b8c00(BtlFormationPacket002b8d60* work)
+{
+  u32 genusMask;
+  u32 flags;
+  u32 skipFlag;
+  u32 movePos;
+  u32 moveRot;
+  BtlUnit* unit;
+  u32 genus;
+  RwV3d position;
+  RtQuat rotation;
+
+  genusMask = work->genusMask;
+  flags = work->flags;
+  genus = 0;
+  skipFlag = flags & 0x8000;
+  movePos = flags & 1;
+  moveRot = flags & 2;
+
+  for (; genus < 4; genus = genus + 1) {
+    if ((genusMask & (1 << genus)) != 0) {
+      BtlUnitList* list = &gBtl->unitLists[genus]; /* element address as a value, matching-levers E.5 */
+      for (unit = list->head; unit != NULL; unit = unit->next) {
+        if (((unit->flags3 & 4) != 0) &&
+           ((skipFlag == 0) || (btlUnitIsMoving(unit) == 0))) {
+          btlUnit0027f7c0(unit,&position,&rotation,0);
+          if (movePos != 0) {
+            btlUnitSetPos(unit,&position);
+            btlUnitStopMoving(unit);
+            FUN_002d4040(unit);
+          }
+          if (moveRot != 0) {
+            btlUnitSetRot(unit,&rotation);
+            btlUnitStopRotating(unit);
+            FUN_00288110(unit);
+          }
+        }
+      }
+    }
+  }
+  return 1;
+}
+
+// FUN_002b8d60
+BtlPacket* btlFormation002b8d60(s32 genusMask, u32 flags)
+{
+    BtlPacket* packet;
+    BtlFormationPacket002b8d60* work;
+
+    packet = btlPacketCreate(BTLFORMATION_PACKET_UNK03, sizeof(BtlFormationPacket002b8d60));
+
+    packet->updateFunc = btlFormation002b8c00;
+
+    work = (BtlFormationPacket002b8d60*)packet->workData;
+
+    work->genusMask = genusMask;
+    work->flags = flags;
+
+    return packet;
+}
+
+// FUN_002b8dc0
+u32 func_002b8dc0(BtlFormationPacket002b8f40* work)
+{
+  BtlAction* currentAction;
+  BtlUnit* unit;
+  float distance;
+  RwV3d position;
+  RwV3d reference;
+  RwV3d direction;
+
+  currentAction = (BtlAction*)btlOrderGetActionPlaying();
+  FUN_002b71e0();
+  if ((work->flags & 1) != 0) {
+    for (unit = gBtl->unitLists[0].head; unit != NULL; unit = unit->next) {
+      if (func_00300580((u32)unit->datUnit, 0x180271) == 0 &&
+          datCalcIsDead(unit->datUnit, 0) == 0) {
+        if (currentAction->unit == unit) {
+          distance = 250.0f;
+        } else {
+          distance = 350.0f;
+        }
+        btlUnit0027f7c0(unit, &position, NULL, &reference);
+        reference.y = position.y;
+        direction.x = position.x - reference.x;
+        direction.y = position.y - reference.y;
+        direction.z = position.z - reference.z;
+        RwV3dNormalize(&direction, &direction);
+        direction.x *= distance;
+        direction.y *= distance;
+        direction.z *= distance;
+        position.x += direction.x;
+        position.y += direction.y;
+        position.z += direction.z;
+        btlUnitSetPos(unit, &position);
+      }
+    }
+  }
+  return 1;
+}
+
+// FUN_002b8f40
+BtlPacket* btlFormation002b8f40(s32 flags)
+{
+    BtlPacket* packet;
+    BtlFormationPacket002b8f40* work;
+
+    packet = btlPacketCreate(BTLFORMATION_PACKET_UNK04, sizeof(BtlFormationPacket002b8f40));
+
+    packet->updateFunc = btlFormation002b8dc0;
+
+    work = (BtlFormationPacket002b8f40*)packet->workData;
+
+    work->flags = flags;
+
+    return packet;
+}
+
+// FUN_002b8f90
+BtlFormationState* func_002b8f90(u16 kind)
+{
+  BtlFormationState *state;
+
+  state = (BtlFormationState *)RwMalloc(0x638,0x40000);
+  switch (kind) {
+  case 0:
+    state->flags = 0;
+    break;
+  case 1:
+    state->flags = 0;
+    break;
+  case 2:
+    state->flags = 8;
+    break;
+  }
+  state->counter = 1;
+  state->value = 0;
+  return state;
+}
+
+// FUN_002b9030
+void btlFormationSetPlacement(BtlFormationState* state)
+{
+  state->counter--;
+  if (((state->flags & 8) != 0) && (state->counter == 1)) {
+    btlFormationSetState(state);
+  }
+  if (state->counter == 0) {
+    if ((state->flags & 2) != 0) {
+      btlFormationSetState(state);
+    }
+    RwFree(state);
+  }
+}
+
+// FUN_002b90d0
+void btlFormationCopyRecord(BtlFormationState* destination, const void* source)
+{
+  u16 outer;
+  u16 index;
+  s32 count;
+  BtlFormationResourceBlock* block;
+  BtlFormationResourceEntry* entry;
+  BtlFormationResourceEntry* referencedEntry;
+  u32 packed;
+  u32 resource;
+
+  memcpy(destination, source, 0x630);
+  for (outer = 0; outer < 2; outer++) {
+    block = &destination->blocks[outer];
+    count = block->entryCount;
+    entry = block->entries;
+    for (index = 0; index < count; index++) {
+      if (entry->kind != 0xfe) {
+        if (entry->kind == 0xff) {
+          packed = entry->resource;
+          referencedEntry = &destination->blocks[packed >> 5].entries[packed & 0x1f];
+          resource = func_00325920(referencedEntry->resource);
+          entry->kind = referencedEntry->kind;
+        } else {
+          resource = func_00324bd0((u32)((const u8*)source + entry->resource));
+        }
+        entry->resource = resource;
+      }
+      entry++;
+    }
+  }
+  destination->flags |= 2;
+}
+
+// FUN_002b9220
+void btlFormationSetState(BtlFormationState* state)
+{
+  u16 outer;
+  u16 index;
+  s32 count;
+  BtlFormationResourceBlock* block;
+  BtlFormationResourceEntry* entry;
+
+  for (outer = 0; outer < 2; outer++) {
+    block = &state->blocks[outer];
+    count = block->entryCount;
+    entry = block->entries;
+    index = 0;
+    while (index < count) {
+      if (entry->kind != 0xfe && entry->kind != 0xfd) {
+        func_003257e0(entry->resource);
+      }
+      entry++;
+      index++;
+    }
+  }
+  state->flags &= 0xfffd;
+}
+
+// FUN_002B9300
+void btlFormationCopyDefault(BtlFormationState* state)
+{
+    state->counter++;
+    if (((state->flags & 8) != 0) && (state->counter == 2)) {
+        btlFormationCopyRecord(state, state->value);
+    }
+}
+
+// FUN_002b9350
+u32 btlFormationGetCount(BtlFormationState* state)
+{
+  return (state->flags & 2) != 0;
+}
+
+// FUN_002b9370
+u32 btlFormationGetIndex(BtlFormationState* state, u16 side)
+{
+  u32 result;
+
+  switch (side) {
+  case 0:
+    result = state->blocks[0].unk08;
+    break;
+  case 1:
+    result = state->blocks[1].unk14;
+    break;
+  default:
+    result = 0;
+    break;
+  }
+  return result;
+}
+
+// FUN_002B93C0
+u32 btlFormationGetEntry(BtlFormationState* formation, u32 index)
+{
+    return formation->blocks[index & 0xFFFF].duration;
+}
+// FUN_002b93e0
+u32 func_002b93e0(BtlFormationState* state,u16 listIndex,BtlUnit* source,BtlUnit* target,u32 flags)
+{
+  BtlFormationWork *work;
+  u32 size;
+  u8 random;
+
+  size = state->lists[listIndex].count * 4 + 0x5c;
+  work = (BtlFormationWork *)RwMalloc(size,0x40000);
+  memset(work,0,size);
+  work->state = state;
+  work->list = &state->lists[listIndex];
+  work->count = work->list->count;
+  work->items = (u32*)(work + 1);
+  work->sentinel = -1;
+  work->source = source;
+  work->target = target;
+  work->argument5 = flags;
+  if (listIndex == 1) {
+    random = datCalcRand(100);
+    work->random = random;
+  }
+  return (u32)work;
+}
+
+
+/* W322 probe: func_002ba0f0 with opt_common_subs off improved normalized_diff 389 -> 372 (object 680/688). */
+// FUN_002b94f0
+
+void btlFormationResetState(BtlFormationWork *work)
+{
+  s32 count;
+  u16 index;
+  u32 *items;
+
+  count = work->count;
+  items = work->items;
+  index = 0;
+  while (index < count) {
+    if (*items != 0) {
+      func_003257e0(*items);
+    }
+    items++;
+    index++;
+  }
+  RwFree(work);
+}
+
+// FUN_002B9590
+f32 btlFormationGetScale(BtlUnit* unit)
+{
+    f32 scale = 0;
+
+    scale = 0.0125f * ((unit->sphereRadius * unit->scale +
+            unit->unk_8c * unit->scale * 0.5f) * 0.5f);
+    if (scale > 2.5f) {
+        scale = 2.5f;
+    }
+    else if (scale < 0.8f) {
+        scale = 0.8f;
+    }
+    return scale;
+}
+
+// FUN_002b9600
+void func_002b9600(RwMatrix* matrix)
+{
+  gBtlFormationDrawMatrix = *matrix;
+}
+
+// FUN_002B9640
+u32 btlFormationGetFlags(BtlFormationDescriptor* record)
+{
+    u16 flags = 0;
+    u32 result = 0;
+
+    if (record->unk08 != 0)
+    {
+        result |= 0x80;
+    }
+    if (record->unk0C != 0)
+    {
+        result |= 1;
+    }
+    flags = record->flags;
+    if ((flags & 0x400) != 0)
+    {
+        result |= 2;
+    }
+    if ((flags & 0x100) != 0)
+    {
+        result |= 4;
+    }
+    if ((flags & 4) != 0)
+    {
+        result |= 0x10;
+    }
+    if ((flags & 2) != 0)
+    {
+        result |= 8;
+    }
+    if ((record->options & 2) != 0)
+    {
+        result |= 0x20;
+    }
+    if ((record->options & 4) != 0)
+    {
+        result |= 0x40;
+    }
+    return result;
+}
+
+
+// FUN_002B96E0
+void btlFormationSetSlot(BtlFormationState* formation, void* resource)
+{
+    formation->value = resource;
+}
+
+/* Retail tables at 00696440 and 00696460. The final four yaw entries
+ * are zero; modes 8..10 use the non-rotating/camera-relative paths. */
+static const f32 sBtlAttachmentHeightScales[4] = {-1.0f, 0.0f, 1.0f, 1.5f};
+static const f32 sBtlAttachmentYawAngles[12] = {
+    0.0f, 45.0f, 90.0f, 135.0f, 180.0f, -135.0f, -90.0f, -45.0f,
+    0.0f, 0.0f, 0.0f, 0.0f,
+};
+
+// FUN_002b96f0
+void btlFormationVuTransform(f32 distance, f32 height, const RwV3d* center,
+                            const RtQuat* rotation, const BtlFormationAnchor* anchor,
+                            RwV4d* position)
+{
+    RwV3d offset;
+    RtQuat orientation;
+    EffectVuVector work;
+    EffectVuVector origin;
+    f32 y;
+    f32 towardCamera;
+    s32 mode;
+    u8 heightMode;
+    u8 positionMode;
+
+    heightMode = anchor->heightMode;
+    positionMode = anchor->positionMode;
+    if (heightMode == 4) {
+        mode = positionMode;
+        if (mode == 8) {
+            y = anchor->value == 0 ? 2.0f : distance;
+        } else {
+            y = 2.0f;
+        }
+    } else {
+        y = center->y + height * sBtlAttachmentHeightScales[heightMode];
+        mode = positionMode;
+        if (mode == 8 && anchor->value != 0) {
+            y += distance;
+        }
+    }
+    switch (mode) {
+    case 8:
+        position->x = center->x;
+        position->y = y;
+        position->z = center->z;
+        break;
+    case 9:
+    case 10:
+        mdlEffectCopyCameraAim(&origin);
+        effectVuLoadAddress10(&origin);
+        height = distance < height ? height : distance;
+        towardCamera = -height;
+        if (mode == 9) {
+            origin.lane[0] = center->x;
+            origin.lane[1] = center->y;
+            origin.lane[2] = center->z;
+        } else {
+            origin.lane[0] = center->x;
+            origin.lane[1] = y;
+            origin.lane[2] = center->z;
+        }
+        __asm__ volatile(
+            "lqc2 $vf11, 0(%0)\n"
+            "vsub.xyzw $vf11, $vf11, $vf10\n"
+            : : "r"(&origin), "m"(origin) : "$vf11");
+        if (mode == 10) {
+            effectVuStore11(&work);
+            work.lane[1] = 0.0f;
+            __asm__ volatile("lqc2 $vf11, 0(%0)" : : "r"(&work), "m"(work) : "$vf11");
+        }
+        __asm__ volatile(
+            "vmul.xyz $vf2, $vf11, $vf11\n"
+            "vmulax.w $ACC, $vf0, $vf2x\n"
+            "vmadday.w $ACC, $vf0, $vf2y\n"
+            "vmaddz.w $vf2, $vf0, $vf2z\n"
+            "vrsqrt $Q, $vf0w, $vf2w\n"
+            "vwaitq\n"
+            "vmulq.xyz $vf11, $vf11, $Q\n"
+            : : : "$vf2", "$vf11", "ACC", "Q");
+        effectVuScaleFloat11(towardCamera);
+        __asm__ volatile(
+            "lqc2 $vf10, 0(%1)\n"
+            "vadd.xyzw $vf10, $vf10, $vf11\n"
+            "sqc2 $vf10, 0(%2)\n"
+            : "=m"(*position) : "r"(&origin), "r"(position), "m"(origin) : "$vf10", "memory");
+        break;
+    default:
+        orientation = *rotation;
+        RtQuatRotate(&orientation, &gBtlAxisY, sBtlAttachmentYawAngles[positionMode], rwCOMBINEPOSTCONCAT);
+        RtQuatTransformVectors(&offset, &gBtlAxisZ, 1, &orientation);
+        offset.x *= distance;
+        offset.y *= distance;
+        offset.z *= distance;
+        position->x = center->x + offset.x;
+        position->y = y + offset.y;
+        position->z = center->z + offset.z;
+        break;
+    }
+    position->w = 0.0f;
+}
+
+// FUN_002b99d0
+void func_002b99d0(BtlFormationPlacement* placement,BtlUnit* unit,BtlFormationAnchor* anchor,RwV4d* out)
+{
+  s32 value;
+  f32 radius;
+  f32 halfExtent;
+  RwV3d output;
+  RwV3d scaled;
+  RwV3d transformed;
+
+  value = anchor->value;
+  if (value == 0) {
+    radius = placement->unk_30 * unit->scale;
+  }
+  else {
+    radius = (f32)value;
+  }
+  halfExtent = placement->unk_2c * unit->scale * 0.5f;
+  scaled.x = placement->offset.x * placement->scale;
+  scaled.y = placement->offset.y * placement->scale;
+  scaled.z = placement->offset.z * placement->scale;
+  RtQuatTransformVectors(&transformed,&scaled,1,&placement->rotation);
+  output.x = transformed.x + placement->position.x;
+  output.y = transformed.y + placement->position.y;
+  output.z = transformed.z + placement->position.z;
+  btlFormationVuTransform(radius,halfExtent,&output, &placement->rotation, anchor, out);
+  return;
+}
+
+// FUN_002b9b00
+void func_002b9b00(BtlFormationPlacement* placement, BtlUnit* unit, BtlFormationAnchor* anchor, RwV4d* out)
+{
+  s32 result;
+  u16 index;
+  RwV3d position;
+  RwV3d scaled;
+  RwV3d transformed;
+
+  if ((unit->flags2 & 2) == 0) {
+    btlUnitGetSphereWorldCenter(unit, &position);
+  }
+  else {
+    index = anchor->value;
+    result = func_00318ed0(unit->mdl, index, &position);
+    if (result == 0) {
+      scaled.x = placement->offset.x * placement->scale;
+      scaled.y = placement->offset.y * placement->scale;
+      scaled.z = placement->offset.z * placement->scale;
+      RtQuatTransformVectors(&transformed, &scaled, 1, &placement->rotation);
+      position.x = transformed.x + placement->position.x;
+      position.y = transformed.y + placement->position.y;
+      position.z = transformed.z + placement->position.z;
+    }
+  }
+  out->x = position.x;
+  out->y = position.y;
+  out->z = position.z;
+}
+
+// FUN_002b9c00
+void func_002b9c00(BtlFormationPlacement* placement,BtlUnit* unit,BtlFormationAnchor* anchor,RwV4d* out)
+{
+  s32 result;
+  u16 index;
+  Model* model;
+  Model* variant;
+  RwV3d position;
+  RwV3d scaled;
+  RwV3d transformed;
+  if ((unit->flags2 & 2) == 0) {
+    btlUnitGetSphereWorldCenter(unit, &position);
+  }
+  else {
+    model = unit->mdl;
+    variant = model->attachedWpns[1].wpnMdl;
+    if (variant == NULL) {
+      variant = model;
+    }
+    mdlUpdateModelMatrix(variant);
+    func_00318b90(variant);
+    index = anchor->value;
+    result = func_00318ed0(variant, index, &position);
+    if (result == 0) {
+      scaled.x = placement->offset.x * placement->scale;
+      scaled.y = placement->offset.y * placement->scale;
+      scaled.z = placement->offset.z * placement->scale;
+      RtQuatTransformVectors(&transformed, &scaled, 1, &placement->rotation);
+      position.x = transformed.x + placement->position.x;
+      position.y = transformed.y + placement->position.y;
+      position.z = transformed.z + placement->position.z;
+    }
+  }
+  out->x = position.x;
+  out->y = position.y;
+  out->z = position.z;
+}
+
+// FUN_002b9d40
+void func_002b9d40(BtlFormationPlacement* placement,BtlUnit* unit,BtlFormationAnchor* anchor,RwV4d* out)
+{
+  s32 result;
+  u16 index;
+  Model* model;
+  Model* variant;
+  RwV3d position;
+  RwV3d scaled;
+  RwV3d transformed;
+  if ((unit->flags2 & 2) == 0) {
+    btlUnitGetSphereWorldCenter(unit, &position);
+  }
+  else {
+    model = unit->mdl;
+    variant = model->attachedWpns[0].wpnMdl;
+    if (variant == NULL) {
+      variant = model;
+    }
+    mdlUpdateModelMatrix(variant);
+    func_00318b90(variant);
+    index = anchor->value;
+    result = func_00318ed0(variant, index, &position);
+    if (result == 0) {
+      scaled.x = placement->offset.x * placement->scale;
+      scaled.y = placement->offset.y * placement->scale;
+      scaled.z = placement->offset.z * placement->scale;
+      RtQuatTransformVectors(&transformed, &scaled, 1, &placement->rotation);
+      position.x = transformed.x + placement->position.x;
+      position.y = transformed.y + placement->position.y;
+      position.z = transformed.z + placement->position.z;
+    }
+  }
+  out->x = position.x;
+  out->y = position.y;
+  out->z = position.z;
+}
+
+// FUN_002b9e80
+
+void func_002b9e80(BtlFormationPlacement* placement, BtlUnit* unit, BtlFormationAnchor* anchor, RwV4d* out)
+
+{
+  s32 extent;
+  BtlFormationVuWork work;
+  f32 scale;
+
+  scale = func_00280870(3,0,&work.center,&work.radius,0,0);
+  extent = anchor->value;
+  scale = extent == 0 ? scale : (f32)extent;
+  work.rotation.real = 1.0f;
+  work.rotation.imag.x = 0.0f;
+  work.rotation.imag.y = 0.0f;
+  work.rotation.imag.z = 0.0f;
+  btlFormationVuTransform(scale,work.radius * 0.5f,&work.center,
+                          &work.rotation, anchor, out);
+  return;
+}
+
+
+
+// FUN_002b9f30
+
+void func_002b9f30(BtlFormationPlacement* placement, BtlUnit* unit, BtlFormationAnchor* anchor, RwV4d* out)
+
+{
+  s32 extent;
+  BtlFormationVuWork work;
+  u16 genus;
+  f32 scale;
+
+  if (unit->genus == 0) {
+    genus = 1;
+  }
+  else {
+    genus = 2;
+  }
+  scale = func_00280870(genus,0,&work.center,&work.radius,0,0);
+  extent = anchor->value;
+  scale = extent == 0 ? scale : (f32)extent;
+  work.rotation.real = 1.0f;
+  work.rotation.imag.x = 0.0f;
+  work.rotation.imag.y = 0.0f;
+  work.rotation.imag.z = 0.0f;
+  btlFormationVuTransform(scale,work.radius * 0.5f,&work.center,
+                          &work.rotation, anchor, out);
+  return;
+}
+
+
+// FUN_002ba000
+
+void func_002ba000(BtlFormationPlacement* placement, BtlUnit* unit, BtlFormationAnchor* anchor, RwV4d* out)
+
+{
+  s32 extent;
+  BtlFormationVuWork work;
+  u16 genus;
+  f32 scale;
+
+  if (unit->genus == 0) {
+    genus = 2;
+  }
+  else {
+    genus = 1;
+  }
+  scale = func_00280870(genus,0,&work.center,&work.radius,0,0);
+  extent = anchor->value;
+  scale = extent == 0 ? scale : (f32)extent;
+  work.rotation.real = 1.0f;
+  work.rotation.imag.x = 0.0f;
+  work.rotation.imag.y = 0.0f;
+  work.rotation.imag.z = 0.0f;
+  btlFormationVuTransform(scale,work.radius * 0.5f,&work.center,
+                          &work.rotation, anchor, out);
+  return;
+}
+
+
+// FUN_002ba0d0
+void btlFormationClearAttachVector(BtlFormationPlacement* placement, BtlUnit* unit,
+                                   BtlFormationAnchor* anchor, RwV4d* vector)
+{
+  vector->x = 0.0f;
+  vector->y = 0.0f;
+  vector->z = 0.0f;
+  vector->w = 0.0f;
+}
+
+// FUN_002BA0F0 NONMATCHING
+void func_002ba0f0(BtlFormationWork* work, BtlUnit* unit, const BtlFormationEffectParams* params, EffectVuVector* out)
+{
+    RwV3d forward;
+    EffectVuVector rows[4];
+    RwMatrix matrix;
+    Model* model;
+    MdlAttachedWpn* wpn;
+
+    // Residual: 11 edit instructions, one real: retail has `addiu $v1,$v1,0x3B8` (model + 0x3B8) before it adds the scaled index and loads at 0 (168 vs 169 instructions, the other ten are the branch offsets after it).
+    // Typed forms measured (edits): `unit->mdl->attachedWpns[type == 8].wpnMdl` 15; an index local 19; element pointer `&attachedWpns[type == 8]` 11 (kept); `&...wpnMdl` pointer then `*slot` 11;
+    // the stride form `(&attachedWpns[0].wpnMdl)[(type == 8) * 3]` 5-13. Only an integer address sum with the member offset spelt out, `*(Model**)((s32)unit->mdl + 0x3B8 + (type == 8) * 12)`, reaches 0, and that is the banned raw-offset form.
+    switch (params->type) {
+    case 0:
+        RtQuatTransformVectors(&forward, &gBtlAxisZ, 1, &work->rotation);
+        if (forward.x != 0.0f || forward.z != 0.0f) {
+            effMiscEulerToQuatVU(0.0f, atan2f(forward.x, forward.z), 0.0f);
+            effectVuStore10(out);
+        } else {
+            effectVuStore0(out);
+        }
+        break;
+    case 2:
+    case 3:
+    case 4:
+    case 12:
+        effectVuStore0(out);
+        break;
+    case 1:
+        if (unit->flags2 & 2) {
+            if (func_00318d10(unit->mdl, params->jointIndex, &matrix) != 0) {
+                rows[0].lane[0] = matrix.right.x;
+                rows[0].lane[1] = matrix.right.y;
+                rows[0].lane[2] = matrix.right.z;
+                rows[0].lane[3] = 0.0f;
+                rows[1].lane[0] = matrix.up.x;
+                rows[1].lane[1] = matrix.up.y;
+                rows[1].lane[2] = matrix.up.z;
+                rows[1].lane[3] = 0.0f;
+                rows[2].lane[0] = matrix.at.x;
+                rows[2].lane[1] = matrix.at.y;
+                rows[2].lane[2] = matrix.at.z;
+                rows[2].lane[3] = 0.0f;
+                rows[3].lane[0] = matrix.pos.x;
+                rows[3].lane[1] = matrix.pos.y;
+                rows[3].lane[2] = matrix.pos.z;
+                rows[3].lane[3] = 0.0f;
+                effMiscMatrixToQuatVU(rows);
+                effectVuStore10(out);
+            } else {
+                effectVuStore0(out);
+            }
+        } else {
+            effectVuStore0(out);
+        }
+        break;
+    case 8:
+    case 9:
+        if (unit->flags2 & 2) {
+            wpn = &unit->mdl->attachedWpns[params->type == 8];
+            model = wpn->wpnMdl;
+            if (model != NULL) {
+                if (func_00318d10(model, params->jointIndex, &matrix) != 0) {
+                    rows[0].lane[0] = matrix.right.x;
+                    rows[0].lane[1] = matrix.right.y;
+                    rows[0].lane[2] = matrix.right.z;
+                    rows[0].lane[3] = 0.0f;
+                    rows[1].lane[0] = matrix.up.x;
+                    rows[1].lane[1] = matrix.up.y;
+                    rows[1].lane[2] = matrix.up.z;
+                    rows[1].lane[3] = 0.0f;
+                    rows[2].lane[0] = matrix.at.x;
+                    rows[2].lane[1] = matrix.at.y;
+                    rows[2].lane[2] = matrix.at.z;
+                    rows[2].lane[3] = 0.0f;
+                    rows[3].lane[0] = matrix.pos.x;
+                    rows[3].lane[1] = matrix.pos.y;
+                    rows[3].lane[2] = matrix.pos.z;
+                    rows[3].lane[3] = 0.0f;
+                    effMiscMatrixToQuatVU(rows);
+                    effectVuStore10(out);
+                } else {
+                    effectVuStore0(out);
+                }
+            }
+        } else {
+            effectVuStore0(out);
+        }
+        break;
+    case 7:
+    case 10:
+    case 11:
+        effectVuStore0(out);
+        break;
+    }
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Removing this loses FUN_002bde10 (MATCH nd0 -> MISMATCH nd119) - measured W161. */
+
+/* W322 probe: func_002bdfb0 with opt_loop_invariants on improved normalized_diff 431 -> 373 (object 796/816). */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* W322 probe: func_002bfcb0 with opt_loop_invariants on improved normalized_diff 479 -> 446 (object 688/688). */
+
+/* W322 probe: func_002c0070 with opt_loop_invariants on improved normalized_diff 1574 -> 1570 (object 1988/2064). */
+
+
+
+
+
+/* Removing this loses func_002c0970 (MATCH nd0 -> MISMATCH nd12) - measured W161. */
+/* Removing this loses FUN_002c09f0 (MATCH nd0 -> MISMATCH nd50) - measured W161. */
+
+
+
+
+
+
+
+
+
+
+/* Removing this loses FUN_002c1490 (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+/* Removing this loses btlCond_ENHP_O (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+
+/* Removing this loses FUN_002c15e0 (MATCH nd0 -> MISMATCH nd49) - measured W161. */
+
+
+/* Removing this loses FUN_002c16a0 (MATCH nd0 -> MISMATCH nd49) - measured W161. */
+
+
+
+/* Removing this loses FUN_002c17b0 (MATCH nd0 -> MISMATCH nd86) - measured W161. */
+/* Removing this loses btlCond_ENBAD_ALL (MATCH nd0 -> MISMATCH nd153) - measured W161. */
+
+/* Removing this loses btlCond_ENID (MATCH nd0 -> MISMATCH nd124) - measured W161. */
+
+/* Removing this loses btlCond_ENHOJO (MATCH nd0 -> MISMATCH nd135) - measured W161. */
+
+
+
+
+
+
+
+
+/* Removing this loses btlCond_ENHANSYA (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+/* Removing this loses btlCond_ENKYUSYU (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+/* Removing this loses btlCond_ENMUKOU (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+/* Removing this loses btlCond_ENWEAK (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+
+/* Removing this loses btlCond_ENUSEATTR (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+
+/* Removing this loses btlCond_ENUSESKIL (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+
+/* Removing this loses btlCond_ENGROUP (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+
+
+
+
+/* Removing this loses btlCond_ENHANSYA_ST (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+/* Removing this loses btlCond_ENKYUSYU_ST (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+/* Removing this loses btlCond_ENMUKOU_ST (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+/* Removing this loses btlCond_ENWEAK_ST (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+
+/* Removing this loses btlCond_ENALLHP (MATCH nd0 -> MISMATCH nd175) - measured W161. */
+
+/* Removing this loses FUN_002c2be0 (MATCH nd0 -> MISMATCH nd43) - measured W161. */
+/* Removing this loses btlCond_ENWEAK_ST_PAI (MATCH nd0 -> MISMATCH nd43) - measured W161. */
+/* Removing this loses FUN_002c2ca0 (MATCH nd0 -> MISMATCH nd43) - measured W161. */
+
+
+/* W322 probe: func_002c2ed0 with opt_loop_invariants on improved normalized_diff 178 -> 158 (object 540/544). */
+
+
+/* Removing this loses FUN_002c3150 (MATCH nd0 -> MISMATCH nd43) - measured W161. */
+/* Removing this loses btlCond_ENNOMAL_ST (MATCH nd0 -> MISMATCH nd43) - measured W161. */
+/* Removing this loses FUN_002c3210 (MATCH nd0 -> MISMATCH nd43) - measured W161. */
+
+
+
+/* Removing this loses btlCond_ENOVERLV (MATCH nd0 -> MISMATCH nd148) - measured W161. */
+
+
+
+/* W322 probe: func_002c3770 with opt_loop_invariants on improved normalized_diff 817 -> 808 (object 1056/1136). */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* W322 probe: func_002c48a0 with opt_loop_invariants on improved normalized_diff 206 -> 48 (object 484/496). */
+
+/* W322 probe: func_002c4a90 with opt_loop_invariants on improved normalized_diff 206 -> 56 (object 492/496). */
+
+/* W322 probe: func_002c4c80 with opt_loop_invariants on improved normalized_diff 239 -> 19 (object 460/464). */
+
+/* W322 probe: func_002c4e50 with opt_common_subs off improved normalized_diff 288 -> 210 (object 472/480). */
+
+/* W322 probe: func_002c5030 with opt_loop_invariants on improved normalized_diff 534 -> 533 (object 840/848). */
+
+
+
+
+/* W322 probe: func_002c6300 with opt_common_subs off improved normalized_diff 457 -> 456 (object 664/720). */
+
+/* W322 rerun probe: func_002c65d0 with opt_loop_invariants on improved normalized_diff 191 -> 125 (object 1068/1072). */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Removing this loses FUN_002ca480 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002ca590 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002ca6a0 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002ca7b0 (MATCH nd0 -> MISMATCH nd202) - measured W161. */
+/* Removing this loses FUN_002ca900 (MATCH nd0 -> MISMATCH nd113) - measured W161. */
+/* Removing this loses FUN_002ca9d0 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002caae0 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002cabf0 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002cad00 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002cae10 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002caf20 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002cb030 (MATCH nd0 -> MISMATCH nd89) - measured W161. */
+/* Removing this loses FUN_002cb0e0 (MATCH nd0 -> MISMATCH nd89) - measured W161. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Removing this loses FUN_002cdad0 (MATCH nd0 -> MISMATCH nd74) - measured W161. */
+
+
+
+
+
+
+
+/* Removing this loses FUN_002cde60 (MATCH nd0 -> MISMATCH nd42) - measured W161. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Removing this loses FUN_002ced60 (MATCH nd0 -> MISMATCH nd263) - measured W161. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* W322 probe: func_002d03e0 with opt_loop_invariants on improved normalized_diff 190 -> 188 (object 472/480). */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Recovered battle-misc support prelude */
+/* Target-local ABI aliases for btlCameraInitStateWin. */
+/* b6070 exact call signatures */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* This no-argument declaration is caller-specific; the state-table callback uses a camera pointer. */
+
+
+
+
+
+
+/* Retail camera callbacks for the 0x2A4C70-0x2A95D0 window.  The original
+ * routines share the same unit framing and look-at path; the callbacks keep
+ * that state typed while remaining NONMATCHING until instruction scheduling
+ * is tuned against the retail object. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+// The near-window candidate still differs in saved-register layout and long-lived
+// temporary coloring; declaration and access-order probes were codegen-neutral.
+// Keep this marker NONMATCHING until those register lifetimes are reconstructed.
+/* W367 measured: opt_dead_assignments off + opt_lifetimes on nd2376 -> 2221, object 3276/3296; baseline object 3288/3296. */
+
+
+
+/* Retail camera recovery for the 0x2b02xx-0x2b8cxx slice.  The bodies below
+ * retain the complete branch/data flow recovered from the executable; all
+ * entries remain NONMATCHING until instruction scheduling is cleaned up. */
+
+#ifndef CONCAT44
+#endif
+/* Broad K&R declarations preserve this function's retail call ABI; typed callers below narrow them locally. */
+
+
+/* W367 measured: opt_propagation off nd2626 -> 2579, object 3264/3488; baseline object 3364/3488. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* W383 floor, measured.  The whole nd12 residual is three adjacent lwc1 pairs at
+ * +284/+300/+316: retail loads the SUBTRAHEND (scratch.targetCenter, sp+0xF0) before
+ * the minuend (scratch.sourceCenter, sp+0xE0) in each component; we emit them the
+ * other way round.  Registers and every other word are identical, so this is the
+ * classic reordered-adjacent-loads case.  The volatile-cast technique needs a staging
+ * temporary to express the order, and that temporary costs 12 bytes: both variants
+ * (subtrahend-only volatile, and both-operands volatile) measured 1384/1376 nd653 --
+ * OVER the 1376-byte window.  Plain non-volatile temporaries are byte-neutral (the
+ * load sinks back to its use), a whole-vector temp gives 1408/1376 nd782, and all of
+ * scheduling on/off, optimize_for_size and the six opt_* knobs are neutral or worse
+ * (common_subs off 1616/nd1145, propagation off and dead_assignments off both nd796).
+ * Window-blocked: there is no room to buy the ordering.  Keep 1372/1376 nd12. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Removing this loses func_002b7060 (MATCH nd0 -> MISMATCH nd81) - measured W161. */
+typedef void (*BtlFormationPlaceFunc)(BtlFormationWork* work, BtlUnit* unit, const BtlFormationEffectParams* params, EffectVuVector* out);
+extern BtlFormationPlaceFunc D_00696490[];
+void func_00352c30(BtlUnit* source, BtlUnit* target);
+void func_00325c10(u32 effect, const EffectVuVector* placement);
+void func_00325d60(u32 effect, const EffectVuVector* direction);
+void func_00325e40(u32 effect, u8 mode, f32 scale);
+void func_00326030(u32 effect, u32 color);
+void func_003252a0(u32 effect);
+void func_002ba0f0(BtlFormationWork* work, BtlUnit* unit, const BtlFormationEffectParams* params, EffectVuVector* out);
+void func_002d1de0(RtQuat* rotation, const RwV3d* from, const RwV3d* to);
+
+/* Fade scale of an effect that follows a unit: the unit's reach, clamped to 0.8 .. 2.5. */
+static inline f32 btlFormationEffectScale(const BtlUnit* unit)
+{
+  f32 scale;
+
+  scale = 0.0125f * (0.5f * (unit->sphereRadius * unit->scale + 0.5f * (unit->unk_8c * unit->scale)));
+  if (scale > 2.5f) {
+    scale = 2.5f;
+  } else if (scale < 0.8f) {
+    scale = 0.8f;
+  }
+  return scale;
+}
+
+// FUN_002BA3A0 NONMATCHING
+void func_002ba3a0(BtlFormationWork* work)
+{
+    u32 counter;
+    u16 i;
+    u32* effect;
+    u32 color;
+    RwV3d sourceCenter;
+    u32 flags;
+    BtlFormationResourceEntry* entry;
+    RwV3d targetCenter;
+    s32 count;
+    BtlActorGeometry* geometry;
+    BtlUnit* source;
+    u8 fadeMode;
+    EffectVuVector placement;
+    u32 created;
+    f32 fadeScale;
+    EffectVuVector direction;
+
+    // Residual: retail colours the packet counter $s3 and the entry index $s5, ours the reverse (8 edit instructions of 344, nothing else differs).
+    source = work->source;
+    color = work->sentinel;
+    flags = work->argument5;
+    if (!(flags & 0x800) && (color & 0xff000000)) {
+        counter = work->counter;
+        if (counter == 0 || ((flags & 0x1000) && counter == work->state->blocks[1].duration) || (flags & 0x100)) {
+            geometry = func_002fc520(source);
+            if (geometry != NULL) {
+                work->offset.x = geometry->center[0];
+                work->offset.y = geometry->center[1];
+                work->offset.z = geometry->center[2];
+                work->offsetRadius = geometry->radius;
+                work->offsetExtent = geometry->radius2;
+            } else {
+                work->offset = source->sphereCenter;
+                work->offsetRadius = source->unk_8c;
+                work->offsetExtent = source->sphereRadius;
+            }
+            work->position = source->pos;
+            if (source == work->target) {
+                work->rotation = source->rot;
+            } else if (source->genus == work->target->genus && source->genus == 1) {
+                work->rotation = source->rot;
+            } else {
+                btlUnitGetSphereWorldCenter(source, &sourceCenter);
+                btlUnitGetSphereWorldCenter(work->target, &targetCenter);
+                func_002d1de0(&work->rotation, &sourceCenter, &targetCenter);
+            }
+            work->scale = source->scale;
+        }
+        func_00352c30(work->source, work->target);
+        effect = work->items;
+        count = work->count;
+        entry = work->list->entries;
+        for (i = 0; i < count; i++, entry++, effect++) {
+            if (entry->params.startFrame >= counter) {
+                continue;
+            }
+            if (entry->kind == 0xfe) {
+                continue;
+            }
+            if (*effect == 0) {
+                if ((work->state->flags & 4) && entry->kind != 0xfd) {
+                    *effect = entry->resource;
+                    created = 0;
+                    entry->kind = 0xfd;
+                } else {
+                    *effect = func_00325920(entry->resource);
+                    created = 1;
+                }
+                fadeMode = work->list->fadeMode;
+                if (fadeMode != 0 && source != NULL) {
+                    switch (entry->params.type) {
+                    case 0:
+                    case 1:
+                    case 6:
+                    case 7:
+                        switch (fadeMode) {
+                        case 1:
+                            fadeScale = btlFormationEffectScale(source);
+                            break;
+                        default:
+                            fadeScale = btlFormationEffectScale(work->target);
+                            break;
+                        }
+                        func_00325e40(*effect, fadeMode, fadeScale);
+                        break;
+                    }
+                }
+                if (created != 0) {
+                    continue;
+                }
+            }
+            if (entry->params.unk_06 == 0 || (!(work->argument5 & 0x1e) && work->random >= 0x32)) {
+                D_00696490[entry->params.type](work, source, &entry->params, &placement);
+                func_00325c10(*effect, &placement);
+                func_002ba0f0(work, source, &entry->params, &direction);
+                func_00325d60(*effect, &direction);
+                func_00326030(*effect, color);
+                func_003252a0(*effect);
+            }
+        }
+        work->counter++;
+    }
+}
+// FUN_002ba900
+void func_002ba900(BtlFormationWork* work)
+{
+  u16 count;
+  u16 savedState;
+  u32 *entries;
+  s32 limit;
+  if ((work->argument5 & 0x400) == 0) {
+    entries = work->items;
+    count = work->count;
+    if ((work->argument5 & 0x8000) == 0) {
+      u16 index;
+      index = 0;
+      limit = count;
+      while (index < limit) {
+        if (*entries != 0) func_00325500(*entries);
+        index++;
+        entries++;
+      }
+    } else {
+      u16 index;
+      savedState = kwlnGetDrawLayer();
+      FUN_00321320(&gBtlFormationDrawMatrix);
+      kwlnSetDrawLayer(4);
+      index = 0;
+      limit = count;
+      while (index < limit) {
+        if (*entries != 0) func_00325500(*entries);
+        index++;
+        entries++;
+      }
+      kwlnSetDrawLayer(savedState);
+    }
+  }
+}
+
+// FUN_002baa20
+void func_002baa20(FormationLoadWork* work)
+{
+  BtlFormationState *state;
+  state = work->state;
+  state->counter++;
+  if (((state->flags & 8) != 0) && (state->counter == 2)) {
+    btlFormationCopyRecord(state,state->value);
+  }
+  if ((work->flags & 1) == 0) {
+    work->request = H_Cdvd_Request(work->source, 0);
+  } else {
+    work->request = 0;
+  }
+  state->flags |= 1;
+  return;
+}
+
+// FUN_002baad0 MATCHING
+
+u32 func_002baad0(int* data)
+{
+  FormationLoadWork* work;
+  BtlFormationState* state;
+  u32 result;
+  void* cachedFile;
+  u32 output[1];
+
+  work = (FormationLoadWork*)data;
+  state = work->state;
+  if (work->request == 0) {
+    work->request = H_Cdvd_Request(work->source, 0);
+  }
+  if (H_Cdvd_IsFileLoaded(work->request) != 0) {
+    cachedFile = H_Cdvd_CacheFindFile(work->source, output);
+    btlFormationCopyRecord(state, cachedFile);
+    H_Cdvd_Destroy(work->request);
+    state->flags &= 0xfffe;
+    state->flags |= 2;
+    state->counter--;
+    if ((state->flags & 8) != 0 && state->counter == 1) {
+      btlFormationSetState(state);
+    }
+    if (state->counter == 0) {
+      if ((state->flags & 2) != 0) {
+        btlFormationSetState(state);
+      }
+      RwFree(state);
+    }
+    result = 1;
+  } else {
+    result = 0;
+  }
+  return result;
+}
+
+// FUN_002bac00
+BtlPacket* btlFormationCreateNamedPacket(BtlFormationState* formation, const char* path, u16 mode)
+{
+  BtlPacket *packet;
+  FormationLoadWork *work;
+
+  packet = btlPacketCreate(0x400, strlen(path) + sizeof(FormationLoadWork));
+  packet->unk_47 &= 0xfe;
+  packet->initFunc = (BtlPacketInitFunc)func_002baa20;
+  packet->updateFunc = (BtlPacketUpdateFunc)func_002baad0;
+  work = packet->workData;
+  work->state = formation;
+  work->source = (char*)(work + 1);
+  work->flags = mode;
+  strcpy(work->source, path);
+  return packet;
+}
+
+// FUN_002bacb0
+void func_002bacb0(BtlFormationEffectWork* work)
+{
+  work->elapsed = 0;
+  btlFormationCopyDefault(work->formation);
+  work->source->packetCount = work->source->packetCount + 1;
+  work->target->packetCount = work->target->packetCount + 1;
+  switch ((s16)work->side) {
+  case 0:
+    work->resource = (u32)work->source->unk_9fc;
+    break;
+  case 1:
+    work->resource = (u32)work->target->unk_9fc;
+    break;
+  }
+  work->effect = btlEffectAllocEntry(work->resource);
+  return;
+}
+
+/* measured: propagation off keeps retail's order of loading the index argument before the
+ * value argument. */
+#pragma opt_propagation off
+// FUN_002bad60
+u32 btlFormationIsReady(BtlFormationEffectWork *work)
+{
+  BtlEffectNode *effect;
+  short side;
+  int duration;
+  u16 functionIndex;
+  BtlUnit* sourceUnit;
+  BtlUnit* targetUnit;
+
+  if (btlFormationGetCount(work->formation) == 0)
+    return 0;
+  effect = work->effect;
+  if ((effect->color & 0xff000000) == 0) {
+    return 1;
+  }
+  functionIndex = work->side;
+  duration = btlFormationGetIndex(work->formation, functionIndex);
+  if ((effect->flags & 0x40) == 0) {
+    if ((int)work->elapsed >= duration * 2 - 0xd) {
+      effect->flags = effect->flags | 0x100;
+      return 0;
+    }
+    if (work->elapsed == 0) {
+      u32 flags = work->flags;
+      if ((flags & 0xc00) != 0xc00) {
+        side = work->side;
+        switch (side) {
+        case 0:
+          sourceUnit = work->source;
+          targetUnit = work->target;
+          break;
+        case 1:
+          sourceUnit = work->target;
+          targetUnit = work->source;
+          break;
+        }
+        effect->formation = (u8*)func_002b93e0(work->formation, side, sourceUnit, targetUnit, flags);
+        effect->flags = effect->flags | 0x30;
+      }
+    }
+    work->elapsed = work->elapsed + 2;
+  }
+  return 0;
+}
+#pragma opt_propagation reset
+
+#pragma opt_lifetimes reset
+/* W367 measured: opt_propagation off nd2117 -> 2094, object 3236/3248; baseline object 3248/3248. */
+// FUN_002baec0
+bool btlFormationHasEntry(BtlFormationEffectWork* work)
+{
+  s32 duration;
+
+  if (!btlFormationGetCount(work->formation)) {
+    return false;
+  }
+  duration = btlFormationGetEntry(work->formation, work->side);
+  duration <<= 1;
+  if (duration < 1) {
+    duration = 2;
+  }
+  return duration <= (int)work->elapsed;
+}
+
+// FUN_002baf30
+void btlFormationRelease(BtlFormationEffectWork* work)
+{
+  btlEffectFreeEntry(work->resource, work->effect);
+  btlFormationSetPlacement(work->formation);
+  work->source->packetCount = work->source->packetCount + -1;
+  work->target->packetCount = work->target->packetCount + -1;
+}
+
+// FUN_002baf90
+BtlPacket* btlFormationCreatePacket(BtlFormationState* formation, BtlUnit* sourceUnit, BtlUnit* targetUnit, u16 side, u32 flags)
+{
+  BtlFormationEffectWork* work;
+  BtlPacket* packet;
+
+  packet = btlPacketCreate(0x301, 0x20);
+  packet->unk_47 = packet->unk_47 & 0xef;
+  packet->initFunc = (BtlPacketInitFunc)func_002bacb0;
+  packet->updateFunc = (BtlPacketUpdateFunc)btlFormationIsReady;
+  packet->unk_74 = (BtlPacketConditionFunc)btlFormationHasEntry;
+  packet->destroyFunc = (BtlPacketDestroyFunc)btlFormationRelease;
+  work = packet->workData;
+  work->formation = formation;
+  work->source = sourceUnit;
+  work->target = targetUnit;
+  work->side = side;
+  work->flags = flags;
+  return packet;
+}
+
+#pragma opt_propagation reset
+// FUN_002bb050
+void func_002bb050(BtlFormationHoldWork* work)
+{
+  work->elapsed = 0;
+  btlFormationCopyDefault(work->formation);
+  work->unit->packetCount = work->unit->packetCount + 1;
+  work->effect = btlEffectAllocEntry((u32)work->unit->unk_9fc);
+  return;
+}
+
+// FUN_002bb0b0
+u32 func_002bb0b0(BtlFormationHoldWork* work)
+{
+  BtlEffectNode* node;
+  s32 timeout;
+  BtlPacket* waitResult;
+
+  if (btlFormationGetCount(work->formation) == 0) {
+    return 0;
+  }
+  node = work->effect;
+  if ((node->color & 0xff000000) == 0) {
+    return 1;
+  }
+  if ((node->flags & 0x40) == 0) {
+    if ((work->flags & 0x4000) == 0) {
+      timeout = btlFormationGetIndex(work->formation, 0);
+      timeout = timeout << 1;
+    }
+    else {
+      timeout = work->elapsed + 1;
+    }
+    if (((work->duration != 0 && (s32)work->elapsed >= work->duration * 2 - 13) ||
+         (work->waitUID != 0 &&
+          ((waitResult = func_0027e310(work->waitUID, 0x3fffffffffffffff)) == 0))) ||
+        (timeout != 0 && (s32)work->elapsed >= timeout)) {
+      if ((work->flags & 0x2000) != 0) {
+        work->effect->fadeStep = 4;
+      }
+      work->effect->flags = work->effect->flags | 0x100;
+      return 0;
+    }
+    if (work->elapsed == 0) {
+      node->formation = (u8*)func_002b93e0(work->formation, 0, work->unit, work->unit, work->flags);
+    }
+    else if (work->elapsed == 2) {
+      node->flags = node->flags | 0xb0;
+      node->color = node->color & 0xffffff;
+    }
+    work->elapsed = work->elapsed + 2;
+  }
+  return 0;
+}
+
+// FUN_002bb290
+void func_002bb290(BtlFormationHoldWork* work)
+{
+  btlEffectFreeEntry((u32)work->unit->unk_9fc,work->effect);
+  btlFormationSetPlacement(work->formation);
+  work->unit->packetCount = work->unit->packetCount + -1;
+  return;
+}
+
+// FUN_002bb2f0
+BtlPacket* func_002bb2f0(BtlFormationState* formation, BtlUnit* unit, u32 duration, u64 waitUID, u16 flags)
+{
+  BtlFormationHoldWork *work;
+  BtlPacket* packet;
+  packet = btlPacketCreate(0x302,0x28);
+  packet->unk_47 = packet->unk_47 & 0xef;
+  packet->initFunc = (BtlPacketInitFunc)func_002bb050;
+  packet->updateFunc = (BtlPacketUpdateFunc)func_002bb0b0;
+  packet->destroyFunc = (BtlPacketDestroyFunc)func_002bb290;
+  work = (BtlFormationHoldWork*)packet->workData;
+  work->formation = formation;
+  work->unit = unit;
+  work->duration = duration;
+  work->waitUID = waitUID;
+  work->flags = flags;
+  return packet;
+}
+
+/* Camera-state work records use the retail 64-bit pair layout. */
+#ifndef BTLCAMERA_GHIDRA_PAIR
+#endif
+
+
+// Restored five retail camera-frame quaternion calls omitted by the raw decompilation.
+// These calls update the frame orientation in each camera-state path before final setup.
+// The surrounding scalar temporaries remain structurally incomplete and are retained.
+// The resulting object is intentionally still NONMATCHING while this reconstruction continues.
+//
+
+
+/* W367 measured: opt_lifetimes on + opt_propagation off nd3478 -> 3394, object 4308/4624; baseline object 4464/4624. */
+
+
+
+/* Retail 0x2AC920 recovery: frame slots 0x20-0x158 hold the camera/target
+ * poses, six world vectors, four 2-D helper pairs, and scalar intermediates.
+ * Restored retail calls are at 0x4d8, 0x514, 0x52c, 0x604, 0x61c, and 0x62c. */
+
+
+
+
+#pragma opt_propagation reset
+#pragma opt_lifetimes reset
+/* W367 measured: opt_propagation off nd1247 -> 1240, object 1632/1648; baseline object 1648/1648. */
+
+/* W331: removing the immediately overwritten local store and disabling dead-assignment folding measured 1780B/nd889 baseline; 1772B/nd965 without the pragma; 1768B/nd551 with it (window 1776B). */
+#pragma opt_dead_assignments off
+#pragma opt_dead_assignments reset
+#pragma opt_propagation reset
+
+
+
+
+
+
+
+
+
+
+
+/* W367 measured: opt_propagation off nd797 -> 635, object 1044/1088; baseline object 1068/1088. */
+
+
+
+
+
+
+
+/* W367 measured: opt_lifetimes on nd849 -> 848, object 2108/2112; baseline object 2108/2112. */
+
+/* Retail 0x2AEF80-0x2AF7E0: retain the measured framing frame slots as real aggregates. */
+
+#pragma opt_lifetimes reset
+/* W367 measured: opt_lifetimes on + opt_propagation off nd1499 -> 1485, object 2060/2160; baseline object 2100/2160. */
+
+
+
+
+
+#pragma opt_propagation reset
+
+/* Recovered battle-misc harvest: 0x002A3A80-0x002A4C20 */
+
+
+
+
+
+
+/* Recovered battle-misc harvest: 0x002A32F0-0x002A4690 */
+
+
+
+
+
+
+
+
+
+
+
+
+/* W367 measured: opt_loop_invariants on nd279 -> 211, object 1052/1056; baseline object 1052/1056. */

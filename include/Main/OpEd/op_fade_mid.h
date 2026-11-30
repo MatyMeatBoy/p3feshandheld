@@ -1,0 +1,145 @@
+#ifndef OP_FADE_MID_H
+#define OP_FADE_MID_H
+
+#include "Utils.h"
+#include "Main/Battle/Panel/bp_panelWork.h"
+#include "Main/Battle/Data/datEquipment.h"
+#include "Main/OpEd/brpSeqParam.h"
+#include "Main/Battle/Data/datPersonaTypes.h"
+
+typedef struct DatPersonaWork DatPersonaWork;
+struct KwlnTask;
+
+/* One row of the skill power-up table: a skill and the stronger skill it becomes; both zero ends the table. */
+typedef struct BrpSkillUpgrade
+{
+    u16 from;
+    u16 to;
+} BrpSkillUpgrade;
+
+extern BrpSkillUpgrade* gBrpSkillUpgrades;
+
+typedef struct BrpUnlockedSkill
+{
+    u16 skillId;                // 0x00
+    u16 pad_0x02;               // 0x02
+    u32 requiredLevel;          // 0x04
+} BrpUnlockedSkill;
+
+typedef char BrpUnlockedSkill_size_must_be_0x08[
+    sizeof(BrpUnlockedSkill) == 0x08 ? 1 : -1];
+
+typedef struct BrpSeqWork
+{
+    u32 flags;                  // 0x000
+    u16 personaId;              // 0x004
+    u16 pad_0x06;               // 0x006
+    u32 unitId;                 // 0x008
+    u32 pad_0x0c;               // 0x00c
+    s32 state;                  // 0x010
+    u32 subState;               // 0x014
+    u32 skillTimer;             // 0x018
+    u32 exitTimer;              // 0x01c
+    u32 evolveTimer;            // 0x020
+    u32 statTimer;              // 0x024
+    s32 firstStatIndex;         // 0x028
+    s32 lastStatIndex;          // 0x02c
+    DatPersonaWork *persona;    // 0x030
+    DatPersonaNormalLearnTable *growthTable;// 0x034
+    u8 initialLevelDiff;        // 0x038
+    u8 pad_0x39[0x21];          // 0x039
+    u8 statGains[5];            // 0x05a
+    u8 pad_0x5f;                // 0x05f
+    u16 initialSkills[8];       // 0x060
+    u32 pad_0x70;               // 0x070
+    s32 initialSkillCount;      // 0x074
+    s32 nextGrowthIndex;        // 0x078
+    s32 growthCount;            // 0x07c
+    u16 evolvePersonaId;        // 0x080
+    u16 pad_0x82;               // 0x082
+    s32 giftItemId;             // 0x084
+    DatEquipment giftWork;      // 0x088. Gift item record (0x14 bytes)
+    s32 swapMode;               // 0x09c. Which message the skill swap shows
+    u16 oldSkillId;             // 0x0a0. Skill the swap forgets
+    u16 newSkillId;             // 0x0a2. Skill the swap learns
+    s32 rewardKind;             // 0x0a4. 0: evolved persona, 1: gift item
+    u8 pad_0xa8[0x108];         // 0x0a8
+    s32 unlockedSkillCursor;    // 0x1b0
+    s32 pendingSkillCount;      // 0x1b4
+    s32 cursorRow;              // 0x1b8. Skill list row (2 is the last skill)
+    s32 cursorColumn;           // 0x1bc
+    s32 unlockedSkillTotal;     // 0x1c0
+    BrpUnlockedSkill unlockedSkills[16]; // 0x1c4
+} BrpSeqWork;
+
+typedef char BrpSeqWork_size_must_be_0x244[
+    sizeof(BrpSeqWork) == 0x244 ? 1 : -1];
+
+typedef struct OpTailPosition {
+    f32 x;
+    f32 y;
+} OpTailPosition;
+
+/* Work area of the ending scroll selection list (gBpSelectWork). */
+typedef struct OpTailWork
+{
+    u32 flags;              // 0x000
+    u32 unk_004;            // 0x004
+    u32 unk_008;            // 0x008
+    u32 unk_00c;            // 0x00c
+    BcmPanelSlot quad;      // 0x010
+    s32 timer;              // 0x110
+    OpTailPosition position;// 0x114
+} OpTailWork;
+
+/* The work pointers of the opening/ending/result flow, one per module (the owner's functions work on it; the modules around
+ * it read it): brp_seq 3c0, brp_root 3c4, br_lvpnl 3c8, brp_persona 3cc, brp_param 3d0, ed_scroll 3d4, ed_res 3d8, ed_sr 3dc and
+ * its task 3e0, bp_select 3e4. */
+extern u32 *gBrpSeqWork;                    // 007ce3c0
+extern u32 *gBrpRootWork;                   // 007ce3c4
+extern u32 *gBrLvpnlWork;                   // 007ce3c8
+extern u32 *gBrpPersonaWork;                // 007ce3cc
+extern struct BrpParamWork *gBrpParamWork; // 007ce3d0
+extern u32 *gEdScrollWork;                  // 007ce3d4
+extern u32 *gEdResWork;                     // 007ce3d8
+extern u32 *gEdSrWork;                      // 007ce3dc
+extern u32 *gEdSrTask;                      // 007ce3e0
+extern OpTailWork *gBpSelectWork;          // 007ce3e4
+
+struct BrpParamWork;
+DatPersonaLearnEntry* func_00275050(s32 index);
+u32 func_00275370(void);
+void func_002753c0(void);
+void func_00275440(void);
+void func_00275520(void);
+u32 func_00275670(void);
+u32 brpRootUpdatePersonaGrowTask(void);
+u32 brpRootUpdatePersonaGrowDrawTask(void);
+void func_002757e0(void *resource);
+void func_002758e0(struct KwlnTask *arg0, u16 arg1);
+void func_00275a70(u32 *work);
+void func_00275a80(void);
+void func_00275a90(void);
+void func_00275bc0(void);
+void func_00275cb0(void);
+void func_002760f0(void);
+void brLvpnlDisableDrawing(void);
+void brLvpnlEnableDrawing(void);
+void func_00276910(u32 *work);
+void func_00276920(void);
+void func_00276930(void);
+void func_002769c0(struct KwlnTask *arg0, u16 arg1);
+void func_00276a80(void);
+void func_00276b10(void);
+void func_00276ba0(void);
+void func_00276c30(void);
+u32 func_00276cc0(void);
+void func_00276d10(struct BrpParamWork *work);
+void func_00276d30(void);
+void func_00276d90(void);
+void func_00277070(void);
+void func_002770f0(void);
+void func_002771f0(void);
+void func_00278550(void);
+
+#endif

@@ -1,0 +1,2928 @@
+#include "Event/mt_evtNode.h"
+#include "Event/mt_evtDraw.h"
+#include "temporary.h"
+#include "include_asm.h"
+#include "h_cdvd.h"
+#include "h_sfd_async.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Event/mt_evtCustomEvent.h"
+#include "Graphics/Model/mdlManager.h"
+#include "Scene/mt_scene.h"
+#include "comuSasoiData.h"
+#include "Scene/mt_sceneFunc.h"
+#include "Scene/resrcManager.h"
+#include "nmCmdList.h"
+#include "h_pad.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "Main/g_data.h"
+#include "Main/datSocialLink.h"
+#include "Camp/h_camp.h"
+#include "comuData.h"
+#include "comuSasoi.h"
+#include "itfMesManager.h"
+#include "h_snd.h"
+#include "g_flags.h"
+#include "Kosaka/k_assert.h"
+#include "Main/Battle/Data/datCalc.h"
+#include "Event/mt_evtMisc.h"
+typedef int (*code)(...);
+typedef u32 undefined3;
+typedef u32 int3;
+#define CONCAT13(a,b) ((((u32)(a) & 0xffu) << 24) | ((u32)(b) & 0x00ffffffu))
+
+extern const char* DAT_006a1320[];
+static RwRGBA sMovieBaseColor = {255, 255, 255, 255};
+extern u32 DAT_007ce618;
+extern u8 * PTR_s_;
+ 
+extern void FUN_00521408_b8b0(void *,int,int);
+/* W419 typed-return probe: FUN_0039e1b0 nd 736 -> 317, object 1332 -> 1336. */
+extern void FUN_0039b830_b8b0(int);
+extern void FUN_0039ea20_e820(u64,u32);
+extern void FUN_005225a8_eaa0(const char *,...);
+extern u32 FUN_003b91c0(u16 resId, u32 slotIdx, u32 animId, u32 blendFrames, u32 loop, s32 startFrame, f32 speed);
+
+/* Retail callers keep the int result, so the u16 parameters of the callee below mask it (the definition returns u16). */
+extern int comuDataGetLinkResourceId(int socialLink);
+extern u16 MT_Scene_CreateResModelNpc(u16 resId, s32 shadowParam, Model* mdl);
+/* Path helpers of the noon invitation walk-in; they take the scene curve that evtBezierPathToCurve fills. */
+extern f32 FUN_003bc730(MtSceneCurve* curve, s32 limit);
+extern s32 FUN_003bc8f0(MtSceneCurve* curve);
+/* Old-style on purpose (the one unit that cannot take MT_Scene_GetRes(u16)): evtCustomEventReleaseRes matches only when the
+ * `(u16)resourceId` cast is evaluated once and shared by the lookup and by FUN_003b7090; a u16 parameter narrows at each call (nd 4). */
+extern u32 FUN_003b5d10();
+extern void FUN_003b7090_eb90(u32);
+// Helpers of the custom-event task updates. Declared unprototyped where the value is
+// only compared with 0/1, so the call keeps the shape retail has.
+int func_0017d920();
+int func_0017da40();
+int FUN_00386e10();
+int FUN_00386e30();
+u32 FUN_003bda60(u32 fieldNo, u32 areaNo, u32 resourceNo, u32 unitNo);
+int FUN_00100d80();
+int FUN_001016b0();
+int FUN_001021c0();
+int FUN_0016e920();
+int FUN_00172660();
+s16 FUN_0016dd40(void);
+u32 func_0016dce0(s16);
+int FUN_0016dbc0();
+int FUN_0016df30();
+int FUN_0030bbb0();
+u32 FUN_0017ae50(s32 id);
+void FUN_0017af20(u16 id);
+u32 FUN_0017afd0(u16 id);
+void FUN_00172ae0(void);
+void FUN_00361050(EvtEventWork* work, u32 value);
+s32 FUN_00395200(s32 max);
+u8* FUN_003c3fe0(s32 socialLink);
+const u8* Comu_GetGiftThresholds(void);
+s32 FUN_00172a50(s16 comuId);
+void FUN_0017b070(u16 itemId);
+int func_003bb010(int resTypeId, int value);
+int func_0039ec70();
+
+#ifndef CONCAT44
+#define CONCAT44(hi,lo) ((((u64)(hi)) << 32) | (u32)(lo))
+#endif
+
+void* FUN_00386ae0(s32 size, s32 pool);
+u32 evtCustomEventUpdateHiruSasoiTask(KwlnTask* task);
+u32 evtCustomEventUpdateParamUdTask(KwlnTask* task);
+u32 evtCustomEventUpdateUwakiHakkakuTask(KwlnTask* task);
+u32 evtCustomEventUpdateAgeruPresentTask(KwlnTask* task);
+u32 evtCustomEventUpdatePerukoeTask(KwlnTask* task);
+
+/* Initial context shared by the custom-event allocations below. */
+typedef struct EvtCustomTaskContext
+{
+    s32 phase;
+    EvtEventWork* event;
+    EvtChildNode* command;
+} EvtCustomTaskContext;
+
+u32 func_003c94e0(struct BmdHeader* bmd);
+u8 func_003c9790(u32 resource);
+u8* FUN_003c43f0(void);
+void func_00176fb0(u16 personaId, u16* skills, s32* skillCount);
+u16* FUN_003bee80(s32 socialLink, s32* count);
+s32 FUN_003beca0(s32* links);
+void FUN_003beb70(s32 socialLink);
+void FUN_0039ef70(EvtMessageWindow* window, u32 channel, s32 id);
+void FUN_0039efd0(EvtMessageWindow* window, s32 channel, s32 id);
+void FUN_0039f050(EvtMessageWindow* window, u32 channel, s32 socialLink);
+void FUN_0039f0c0(EvtMessageWindow* window, u32 channel, u8 id);
+u8* FUN_003c3f80(s32 socialLink);
+u8* FUN_003c3f40(u8 index);
+s16 FUN_003bdbb0(void);
+
+/* Message strings selected through two retail pointer slots at 007cd6f0 and 007cd6f4. */
+static const char* const sPersonaVoiceFinished = "> No further power is available.";
+static const char* const sPersonaVoiceMore = "> It seems further power lies hidden...";
+
+/* Region 0x390000-0x3CFFFF recovered prototypes */
+int FUN_003983e0(int kind,int index);
+extern int FUN_003983e0(int param_1,int param_2);
+void evtCustomEventDestroyHiruSasoiTask(KwlnTask* task);
+u32 evtCustomEventUpdateBasho2SasoiTask(KwlnTask* task);
+void evtCustomEventDestroyBasho2SasoiTask(KwlnTask* task);
+void evtCustomEventDestroyParamUdTask(KwlnTask* task);
+u32 evtCustomEventUpdateHolyHogoTask(KwlnTask* task);
+void evtCustomEventDestroyHolyHogoTask(KwlnTask* task);
+u32 FUN_0039a8a0(KwlnTask* task);
+void FUN_0039b830(KwlnTask* task);
+void evtCustomEventCreateHanDenwaTask(KwlnTask* parent, u16 resourceId);
+void evtCustomEventDestroyUwakiHakkakuTask(KwlnTask* task);
+void evtCustomEventDestroyMorauPresentTask(KwlnTask* task);
+void evtCustomEventDestroyAgeruPresentTask(KwlnTask* task);
+u32 evtCustomEventUpdateHidukeMessageTask(KwlnTask* task);
+void evtCustomEventDestroyHidukeMessageTask(KwlnTask* task);
+u32 evtCustomEventUpdateCardEffectTask(KwlnTask* task);
+void evtCustomEventDestroyCardEffectTask(KwlnTask* task);
+void FUN_0039d1c0(EvtCustomMovieTaskWork* work);
+u32 evtCustomEventUpdateGameOverTask(KwlnTask* task);
+void evtCustomEventDestroyGameOverTask(KwlnTask* task);
+u32 evtCustomEventUpdateHavePeruTask(KwlnTask* task);
+void evtCustomEventDestroyHavePeruTask(KwlnTask* task);
+u32 evtCustomEventUpdateLvupMesHavePeruTask(KwlnTask* task);
+void evtCustomEventDestroyLvupMesHavePeruTask(KwlnTask* task);
+void evtCustomEventDestroyPerukoeTask(KwlnTask* task);
+void FUN_0039e700(MtEvtCustomWork *work);
+void FUN_0039e7c0(void);
+void FUN_0039e820(Model* mdl);
+u32 FUN_0039e880(MtEvtCustomWork* work, Model* mdl, s32 slot, s32 index, u32 text);
+void FUN_0039ea20(Model* mdl, int wpnIdx);
+void FUN_0039eaa0(MtEvtCustomWork *work);
+u32 FUN_0039ec10(MtEvtCustomWork* work, int index, u32* value, u32* id);
+
+
+/* Region call-cast macros */
+
+// FUN_003983E0
+int FUN_003983e0(int kind,int index)
+{
+    int variant;
+    int slot;
+    variant = 0;
+    slot = 0;
+    if (FUN_00172160(index) == 1) {
+        variant = 2;
+    }
+    else {
+        if (FUN_001717c0(index) == 1) {
+            variant = 1;
+        }
+    }
+    switch (kind) {
+    case 0:
+        slot = variant + index * 0xc;
+        break;
+    case 1:
+        slot = variant + ((index * 0xc) + 3);
+        break;
+    case 2:
+        slot = variant + ((index * 0xc) + 6);
+        break;
+    case 3:
+        slot = variant + ((index * 0xc) + 9);
+        break;
+    }
+    if ((slot + 5 >= 0x16d) || (slot + 5 < 0)) {
+        K_Assert("mt_evtCustomEvent.c",0x110);
+    }
+    return slot + 5;
+}
+/* Counts the frame timer up to its limit; nonzero once the limit is reached. */
+static inline u32 evtCustomTimerDone(EvtPMCounter* timer)
+{
+    if (timer->count >= timer->limit) {
+        return 1;
+    }
+    timer->count = timer->count + 1;
+    return 0;
+}
+/* Chance (percent) that a declined invitation still gets the link's extra line, by link. */
+typedef struct EvtCustomLinkChance
+{
+    u32 comuId;
+    u32 percent;
+} EvtCustomLinkChance;
+static const EvtCustomLinkChance sLinkChances[5] = { { 6, 30 }, { 7, 30 }, { 8, 30 }, { 10, 30 }, { 9, 0 } };
+/* Percent chance that a declined invitation still gets the link's extra line: none once the link is at its last rank or its event is
+ * done, a fixed rate for the links of the table, 10 otherwise. */
+static inline s32 evtCustomExtraLineChance(u32 comuId)
+{
+    s32 i;
+
+    if (FUN_00172160(comuId) == 1) {
+        return 0;
+    }
+    if (FUN_001717c0(comuId) == 1) {
+        return 0;
+    }
+    for (i = 0; i < 5; i++) {
+        if (comuId == sLinkChances[i].comuId) {
+            return sLinkChances[i].percent;
+        }
+    }
+    return 10;
+}
+/* Noon invitation task ("HiruSasoi"): shows each candidate link walking in along the event path with its invitation lines, takes the hero's answer
+ * and registers the accepted link event (FUN_001728d0). measured: opt_loop_invariants on hoists the link-chance table base (124 -> 85 edit
+ * instructions); the chance chain is a static inline used by both timings (a `u8 id` chain per case measured 171); `value` is retail's one s1 temp
+ * (the link rank in case 0, the message id in cases 11/15/31/35). The answer switches of cases 15 and 35 have no default, so an answer above 2
+ * hands `value` on unset: retail passes the incoming $s1 as the message id at 0x39902c and 0x3996d4 (`daddu $a1,$s1,$zero` straight after the
+ * switch, no assignment on that path). A separate `level` local measured 9 edits; FUN_0039f7c0(window, 4) is the real two-parameter call
+ * (retail forwards $a1 as the hidden-part mask to itfMesMng003a3ba0; both retail callers, 0x398cb0 and 0x399448, load the 4 into $a1 for the
+ * `!= 5 && != 4` compare and leave it there for the jal). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00398530
+u32 evtCustomEventUpdateHiruSasoiTask(KwlnTask* task)
+{
+    EvtCustomWork9830* work;
+    EvtMessageWindow* window;
+    DatLinkPicks* picks;
+    MtSceneCurve curve;
+    f32 speed;
+    s32 i;
+    s32 j;
+    s32 count;
+    u16 condition;
+    s32 value;
+    u32 size;
+
+    work = task->workData;
+    window = &work->window;
+    switch (work->phase) {
+    case 0:
+        if (!(work->event->flags & 8)) {
+            FUN_00172890();
+            func_0016dfb0(0xb);
+            func_0016dfb0(8);
+            value = datGetSocialLinkLevel(0xb);
+            FUN_001723a0(0xb, value + 1, 1);
+            FUN_001723a0(8, value + 1, 1);
+            picks = FUN_00172e40();
+            count = FUN_00172e40()->count;
+            FUN_003c2630(1, picks->links, count);
+        }
+        for (i = 0; i < 0x1e; i++) {
+            datClearFlag(i + 0x9b0);
+        }
+        work->candidates = FUN_003c2770();
+        work->heroResourceId = work->command->payload.h00398530.resourceId;
+        work->accepted = 0;
+        work->index = 0;
+        work->phase = 1;
+        break;
+    case 1:
+        work->cdvd = H_Cdvd_Request("event/sys/hirusas.pak", 1);
+        work->phase = 2;
+        break;
+    case 2:
+        if (H_Cdvd_IsFileLoaded(work->cdvd) == 1) {
+            work->phase = 3;
+            work->messageData = H_Cdvd_CacheFindFile("event/sys/hiruSasoi.bmd", &size);
+            func_0039ec70(window, work->messageData);
+        }
+        break;
+    case 3: {
+        ComuSasoiCandidates* candidates;
+        s32 index;
+        s32 eventNo;
+
+        candidates = work->candidates;
+        index = work->index;
+        if (index >= candidates->count || work->accepted == 1) {
+            work->phase = 0x28;
+            break;
+        }
+        work->record.comuId = candidates->entries[index].comuId;
+        if (func_0016dce0(work->record.comuId) == 0) {
+            K_Assert("mt_evtCustomEvent.c", 0x18f);
+        }
+        datSetFlagOn(work->record.comuId + 0x9b0);
+        if (work->event->flags & 8) {
+            datSetFlagOn(work->record.comuId + 0x990);
+        }
+        work->rule = FUN_003c2780(work->record.comuId);
+        work->record.promptCount = work->candidates->entries[index].promptCount;
+        work->record.kind = work->candidates->entries[index].kind;
+        for (j = 0; j < work->record.promptCount; j++) {
+            work->record.prompts[j] = work->candidates->entries[index].prompts[j];
+        }
+        eventNo = (u8)work->candidates->entries[index].prompts[0].messageId;
+        if (eventNo < 0x2a) {
+            FUN_0039ef30(window, 0, FUN_003c3f40(eventNo));
+        }
+        work->followUp = 0;
+        work->phase = 4;
+        break;
+    }
+    case 4:
+        switch (comuDataGetLinkType(work->record.comuId)) {
+        case 0:
+            K_Assert("mt_evtCustomEvent.c", 0x1b4);
+            break;
+        case 1:
+            work->phase = 0x16;
+            break;
+        case 2:
+            work->model = mdlCreateAndResolvePath(5, comuDataGetLinkResourceId(work->record.comuId), 0);
+            work->phase = 5;
+            break;
+        }
+        break;
+    case 5:
+        if (mdlStreamRead(work->model) == 1) {
+            work->resourceId = MT_Scene_CreateResModelNpc(0x389, 3, work->model);
+            evtBezierPathToCurve(work->command->ownedBlock40, &curve, 0);
+            speed = evtCommandParamF32(5);
+            count = FUN_003bc8f0(&curve);
+            work->pathLength = FUN_003bc730(&curve, count / 2 + 1);
+            printf("fusime kyori = %f\n", work->pathLength);
+            if (curve.segmentCount > 0) {
+                FUN_003bb1d0(work->resourceId, 1, 1, 13, 6);
+                MT_Scene_BeginResPathAnimById(work->resourceId, &curve, speed, 0);
+                FUN_003b91c0(work->resourceId, 0, 1, 0, 1, 0, 1.0f);
+            } else {
+                K_Assert("mt_evtCustomEvent.c", 0x1df);
+            }
+            FUN_003b9550(work->resourceId, 1);
+            work->phase = 6;
+        }
+        break;
+    case 6:
+        if (!(MT_Scene_GetRes(work->resourceId)->moveElapsed.distance < work->pathLength)) {
+            printf("fusime over\n");
+            MT_Scene_SetResEnabledById(work->resourceId, 1);
+            work->phase = 7;
+            FUN_003b91c0(work->resourceId, 0, 0, 5, 1, 0, 1.0f);
+        }
+        break;
+    case 7:
+        FUN_0039f210(window, work->rule->introLine, work->rule->introSecond, -1);
+        work->phase = 8;
+        break;
+    case 8:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->answer = FUN_0039f800(window);
+            work->phase = 9;
+        }
+        break;
+    case 9:
+        if (work->answer == 0) {
+            FUN_0039f210(window, work->rule->acceptLine, -1, -1);
+        } else {
+            FUN_0039f210(window, work->rule->declineLine, -1, -1);
+        }
+        work->phase = 10;
+        break;
+    case 10:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->phase = 0x13;
+        }
+        break;
+    case 11:
+        value = FUN_003983e0(0, work->record.comuId);
+        FUN_0039f210(window, value, -1, -1);
+        FUN_003b91c0(work->resourceId, 0, 3, 0, 0, 0, 1.0f);
+        FUN_003b9320(work->resourceId, 0, 0, 0, 1, 0, 1.0f);
+        work->phase = 12;
+        break;
+    case 12:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->phase = 13;
+        }
+        break;
+    case 13:
+        FUN_0039f210(window, 0, 1, -1);
+        condition = datGetPhysicalCondition(1);
+        if (condition != 5 && condition != 4) {
+            FUN_0039f7c0(window, 4);
+        }
+        work->phase = 14;
+        break;
+    case 14:
+        if (evtMessageWindowIsDone(window) == 1) {
+            s32 chance;
+
+            chance = evtCustomExtraLineChance(work->record.comuId);
+            work->answer = FUN_0039f800(window);
+            switch (work->answer) {
+            case 1:
+                if (FUN_00395230(chance) == 1) {
+                    work->followUp = 1;
+                }
+                break;
+            }
+            work->phase = 15;
+        }
+        break;
+    case 15:
+        switch (work->answer) {
+        case 0:
+            work->accepted = 1;
+            value = FUN_003983e0(1, work->record.comuId);
+            FUN_003b91c0(work->heroResourceId, 0, 7, 0, 0, 0, 1.0f);
+            FUN_003b9320(work->heroResourceId, 0, 0, 0, 1, 0, 1.0f);
+            FUN_003b91c0(work->resourceId, 0, 7, 0, 0, 0, 1.0f);
+            FUN_003b9320(work->resourceId, 0, 0, 0, 1, 0, 1.0f);
+            break;
+        case 1:
+            value = FUN_003983e0(2, work->record.comuId);
+            FUN_003b91c0(work->heroResourceId, 0, 5, 0, 0, 0, 1.0f);
+            FUN_003b9320(work->heroResourceId, 0, 0, 0, 1, 0, 1.0f);
+            FUN_003b91c0(work->resourceId, 0, 6, 0, 0, 0, 1.0f);
+            FUN_003b9320(work->resourceId, 0, 0, 0, 1, 0, 1.0f);
+            break;
+        case 2:
+            value = FUN_003983e0(3, work->record.comuId);
+            FUN_003b91c0(work->heroResourceId, 0, 5, 0, 0, 0, 1.0f);
+            FUN_003b9320(work->heroResourceId, 0, 0, 0, 1, 0, 1.0f);
+            FUN_003b91c0(work->resourceId, 0, 6, 0, 0, 0, 1.0f);
+            FUN_003b9320(work->resourceId, 0, 0, 0, 1, 0, 1.0f);
+            break;
+        }
+        FUN_0039f210(window, value, -1, -1);
+        work->phase = 16;
+        break;
+    case 16:
+        if (evtMessageWindowIsDone(window) == 1) {
+            if (work->followUp == 1) {
+                work->phase = 17;
+            } else {
+                work->phase = 19;
+            }
+        }
+        break;
+    case 17:
+        FUN_0039f210(window, 3, -1, -1);
+        work->phase = 18;
+        break;
+    case 18:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->phase = 19;
+        }
+        break;
+    case 19:
+        MT_Scene_SetResEnabledById(work->resourceId, 0);
+        FUN_003b91c0(work->resourceId, 0, 1, 0, 1, 0, 1.0f);
+        work->phase = 20;
+        break;
+    case 20:
+        if (MT_Scene_IsResMoving(work->resourceId) == 0) {
+            work->phase = 21;
+        }
+        break;
+    case 21:
+        work->phase = 3;
+        FUN_003b7090(work->resourceId);
+        work->resourceId = 0;
+        work->index = work->index + 1;
+        break;
+    case 22:
+        func_003bb010(work->heroResourceId, 0x11);
+        FUN_003952d0(0, 0x65, 3);
+        work->phase = 23;
+        work->timer.count = 0;
+        work->timer.limit = 60;
+        break;
+    case 23:
+        if (evtCustomTimerDone(&work->timer) != 0) {
+            work->phase = 24;
+        }
+        break;
+    case 24:
+        FUN_0039f210(window, work->rule->introLine, work->rule->introSecond, -1);
+        work->phase = 25;
+        break;
+    case 25:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->answer = FUN_0039f800(window);
+            work->phase = 26;
+        }
+        break;
+    case 26:
+        if (work->answer == 0) {
+            FUN_0039f210(window, work->rule->acceptLine, -1, -1);
+        } else {
+            FUN_0039f210(window, work->rule->declineLine, -1, -1);
+        }
+        work->phase = 10;
+        break;
+    case 27:
+        work->phase = 28;
+        break;
+    case 28:
+        work->phase = 29;
+        FUN_003b91c0(work->heroResourceId, 0, 14, 0, 0, 0, 1.0f);
+        FUN_003b9320(work->heroResourceId, 0, 13, 0, 1, 0, 1.0f);
+        func_003bb010(work->heroResourceId, 0x11);
+        FUN_003952d0(0, 0x65, 3);
+        break;
+    case 29:
+        FUN_0039f210(window, 2, -1, -1);
+        work->phase = 30;
+        break;
+    case 30:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->phase = 31;
+        }
+        break;
+    case 31:
+        FUN_0039f210(window, FUN_003983e0(0, work->record.comuId), -1, -1);
+        work->phase = 32;
+        break;
+    case 32:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->phase = 33;
+        }
+        break;
+    case 33:
+        FUN_0039f210(window, 0, 1, -1);
+        condition = datGetPhysicalCondition(1);
+        if (condition != 5 && condition != 4) {
+            FUN_0039f7c0(window, 4);
+        }
+        work->phase = 34;
+        break;
+    case 34:
+        if (evtMessageWindowIsDone(window) == 1) {
+            s32 chance;
+
+            chance = evtCustomExtraLineChance(work->record.comuId);
+            work->answer = FUN_0039f800(window);
+            switch (work->answer) {
+            case 1:
+                if (FUN_00395230(chance) == 1) {
+                    work->followUp = 1;
+                }
+                break;
+            }
+            work->phase = 35;
+        }
+        break;
+    case 35:
+        switch (work->answer) {
+        case 0:
+            work->accepted = 1;
+            value = FUN_003983e0(1, work->record.comuId);
+            FUN_003b91c0(work->heroResourceId, 0, 7, 0, 0, 0, 1.0f);
+            FUN_003b9320(work->heroResourceId, 0, 13, 0, 1, 0, 1.0f);
+            break;
+        case 1:
+            value = FUN_003983e0(2, work->record.comuId);
+            FUN_003b91c0(work->heroResourceId, 0, 5, 0, 0, 0, 1.0f);
+            FUN_003b9320(work->heroResourceId, 0, 13, 0, 1, 0, 1.0f);
+            break;
+        case 2:
+            value = FUN_003983e0(3, work->record.comuId);
+            FUN_003b91c0(work->heroResourceId, 0, 5, 0, 0, 0, 1.0f);
+            FUN_003b9320(work->heroResourceId, 0, 13, 0, 1, 0, 1.0f);
+            break;
+        }
+        FUN_0039f210(window, value, -1, -1);
+        work->phase = 36;
+        break;
+    case 36:
+        if (evtMessageWindowIsDone(window) == 1) {
+            if (work->followUp != 0) {
+                work->phase = 37;
+            } else {
+                work->phase = 39;
+            }
+        }
+        break;
+    case 37:
+        FUN_0039f210(window, 3, -1, -1);
+        work->phase = 38;
+        break;
+    case 38:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->phase = 39;
+        }
+        break;
+    case 39:
+        work->phase = 3;
+        work->index = work->index + 1;
+        break;
+    case 40:
+        if (work->accepted == 1) {
+            FUN_001728d0(&work->record);
+            printf("hiru Sasoi Touroku\n");
+        }
+        work->phase = 41;
+        break;
+    case 41:
+        return 0xffffffff;
+    }
+    FUN_0039f410(window);
+    return 0;
+}
+#pragma pop
+// FUN_00399830
+void evtCustomEventDestroyHiruSasoiTask(KwlnTask* task)
+{
+    EvtCustomWork9830* work;
+
+    work = task->workData;
+    if (work->cdvd != NULL) {
+        H_Cdvd_Destroy(work->cdvd);
+        work->cdvd = NULL;
+    }
+    FUN_0039ee80(&work->window);
+    if (work->resourceId != 0) {
+        FUN_003b7090(work->resourceId);
+        work->resourceId = 0;
+    }
+    FUN_00386b70(work, 2, 0x9c);
+}
+// FUN_003998B0
+u32 evtCustomEventUpdateBasho2SasoiTask(KwlnTask* task)
+{
+  EvtCustomBasho2SasoiWork* work;
+  EvtMessageWindow* window;
+  u8* name;
+  u32 streamId;
+  s32 result;
+  s32 index;
+  u8 loadBuffer[4];
+
+  work = (EvtCustomBasho2SasoiWork *)task->workData;
+  window = &work->window;
+  switch (work->phase) {
+  case 0:
+    if ((work->config[1] & 8) != 0) {
+      if (FUN_001729a0() == 0) {
+        return 0xffffffff;
+      }
+      if ((u8)FUN_00172a10() != 0) {
+        return 0xffffffff;
+      }
+      if (FUN_001729d0(&work->itemIndex) == 0) {
+        return 0xffffffff;
+      }
+    }
+    work->archive = FUN_00100d80("event/sys/basho2sa.pak", 1);
+    work->phase = 1;
+    break;
+  case 1:
+    if (FUN_001016b0(work->archive) == 1) {
+      streamId = FUN_001021c0("event/sys/basho2sa.bmd", loadBuffer);
+      work->stream = (s32)streamId;
+      func_0039ec70(window, streamId);
+      if (work->itemIndex < 0x2a) {
+        name = FUN_003c3f40(work->itemIndex & 0xff);
+        FUN_0039ef30(window, 0, name);
+      }
+      work->phase = 2;
+    }
+    break;
+  case 2:
+    if ((work->config[1] & 8) != 0) {
+      FUN_0039f210(window, 1, -1, -1);
+    }
+    else {
+      FUN_0039f210(window, 0, -1, -1);
+    }
+    work->phase = 3;
+    break;
+  case 3:
+    if (evtMessageWindowIsDone(window) == 1) {
+      work->phase = 4;
+    }
+    break;
+  case 4:
+    FUN_0039f210(window, 2, 3, -1);
+    work->phase = 5;
+    break;
+  case 5:
+    if (evtMessageWindowIsDone(window) == 1) {
+      work->choice = (s32)FUN_0039f800(window);
+      work->phase = 6;
+    }
+    break;
+  case 6:
+    index = FUN_0016dd40();
+    if (work->choice == 0) {
+      FUN_00172a20(1);
+      FUN_0039f210(window, index * 2 + 5, -1, -1);
+    }
+    else {
+      FUN_00172a20(0);
+      FUN_0039f210(window, index * 2 + 6, -1, -1);
+    }
+    work->phase = 7;
+    break;
+  case 7:
+    if (evtMessageWindowIsDone(window) == 1) {
+      work->phase = 8;
+    }
+    break;
+  case 8:
+    return 0xffffffff;
+  }
+  FUN_0039f410(window);
+  return 0;
+}
+// FUN_00399BE0
+void evtCustomEventDestroyBasho2SasoiTask(KwlnTask* task)
+{
+    EvtCustomWork9BE0* work;
+
+    work = task->workData;
+    if (work->cdvd != NULL) {
+        H_Cdvd_Destroy(work->cdvd);
+        work->cdvd = NULL;
+    }
+    FUN_0039ee80(&work->window);
+    FUN_00386b70(work, 2, 0x3c);
+}
+/* The parameter-up event: rolls 40/30/20/10 % for one of four payload amounts, raises academics, charm, courage or one of the hero Persona's stats and shows the old and new level.
+ * measured: the roll bucket and the flag index are two locals (one shared local sits in a saved register, retail keeps the bucket in `$v1`); the `mode == 1` stat test is a switch with a default arm (an `||` chain ends on `bne` and falls into the return); the 999 clamp is `> 999` (`>= 1000` puts the compare in `$v0` instead of `$at`); the empty first arm of the flag chain assigns `index = 0` (retail branches over the chain there). */
+// FUN_00399C40
+u32 evtCustomEventUpdateParamUdTask(KwlnTask* task)
+{
+    EvtCustomWorkA560* work;
+    EvtMessageWindow* window;
+    s32 roll;
+    s32 bucket;
+    s32 index;
+    s32 point;
+    s16 newPoint;
+    s32 stat;
+    s16 heroPersona;
+    u32 size;
+
+    work = task->workData;
+    window = &work->window;
+    switch (work->phase) {
+    case 0:
+        roll = FUN_00395200(100);
+        if (roll < 40) {
+            bucket = 0;
+        } else if (roll < 70) {
+            bucket = 1;
+        } else if (roll < 90) {
+            bucket = 2;
+        } else {
+            bucket = 3;
+        }
+        work->roll = work->command->payload.h00399c40.amounts[bucket];
+        if (work->roll == 0) {
+            return -1;
+        }
+        work->mode = work->command->payload.h00399c40.mode;
+        work->stat = work->command->payload.h00399c40.stat;
+        work->statName = DAT_006a1320[work->stat];
+        work->resourceId = work->command->payload.h00399c40.resourceId;
+        if (work->mode == 1) {
+            switch (work->stat) {
+            case 3:
+            case 4:
+            case 5:
+            case 6:
+            case 7:
+                return -1;
+            default:
+                break;
+            }
+        }
+        switch (work->stat) {
+        case 0:
+        case 1:
+        case 2:
+            work->amount = work->roll;
+            break;
+        case 3:
+        case 4:
+        case 5:
+        case 6:
+        case 7:
+            work->amount = work->roll;
+            break;
+        }
+        if (work->mode == 0) {
+            datGetPhysicalCondition(1);
+            work->amount = (f32)work->amount;
+            if (work->amount <= 0) {
+                return -1;
+            }
+            datSetFlagOn(0x98b);
+        }
+        switch (work->stat) {
+        case 0:
+            point = datGetAcademicPoint(1);
+            work->levelBefore = datGetAcademicLevel(point);
+            work->levelAfter = datGetAcademicLevel(point + work->amount);
+            work->levelBeforeName = h_camp_getAcademicLevelString(work->levelBefore);
+            work->levelAfterName = h_camp_getAcademicLevelString(work->levelAfter);
+            break;
+        case 1:
+            point = datGetCharmPoint(1);
+            work->levelBefore = datGetCharmLevel(point);
+            work->levelAfter = datGetCharmLevel(point + work->amount);
+            work->levelBeforeName = h_camp_getCharmLevelString(work->levelBefore);
+            work->levelAfterName = h_camp_getCharmLevelString(work->levelAfter);
+            break;
+        case 2:
+            point = datGetCouragePoint(1);
+            work->levelBefore = datGetCourageLevel(point);
+            work->levelAfter = datGetCourageLevel(point + work->amount);
+            work->levelBeforeName = h_camp_getCourageLevelString(work->levelBefore);
+            work->levelAfterName = h_camp_getCourageLevelString(work->levelAfter);
+            break;
+        default:
+            work->levelBefore = 0;
+            work->levelAfter = 0;
+            break;
+        }
+        if ((work->config[1] & 8) != 0) {
+            stat = work->stat;
+            switch (stat) {
+            case 0:
+                newPoint = work->amount + datGetAcademicPoint(1);
+                if (newPoint > 999) {
+                    newPoint = 999;
+                }
+                datSetAcademicPoint(1, newPoint);
+                break;
+            case 1:
+                newPoint = work->amount + datGetCharmPoint(1);
+                if (newPoint > 999) {
+                    newPoint = 999;
+                }
+                datSetCharmPoint(1, newPoint);
+                break;
+            case 2:
+                newPoint = work->amount + datGetCouragePoint(1);
+                if (newPoint > 999) {
+                    newPoint = 999;
+                }
+                datSetCouragePoint(1, newPoint);
+                break;
+            case 3:
+            case 4:
+            case 5:
+            case 6:
+            case 7:
+                roll = work->amount;
+                heroPersona = FUN_00175360();
+                switch (stat) {
+                case 3:
+                    datPersonaAddToNaturalStatHeroPersona(heroPersona, 0, roll);
+                    break;
+                case 4:
+                    datPersonaAddToNaturalStatHeroPersona(heroPersona, 1, roll);
+                    break;
+                case 5:
+                    datPersonaAddToNaturalStatHeroPersona(heroPersona, 2, roll);
+                    break;
+                case 6:
+                    datPersonaAddToNaturalStatHeroPersona(heroPersona, 3, roll);
+                    break;
+                case 7:
+                    datPersonaAddToNaturalStatHeroPersona(heroPersona, 4, roll);
+                    break;
+                }
+                break;
+            }
+        }
+        work->cdvd = H_Cdvd_Request("event/sys/paramud.pak", 1);
+        work->phase = 1;
+        break;
+    case 1:
+        if (H_Cdvd_IsFileLoaded(work->cdvd) == 1) {
+            work->messageData = H_Cdvd_CacheFindFile("event/sys/paramud.bmd", &size);
+            func_0039ec70(window, work->messageData);
+            FUN_0039ef30(window, 0, work->statName);
+            FUN_0039eef0(window, 1, work->amount);
+            work->phase = 2;
+        }
+        break;
+    case 2:
+        if (work->mode == 0) {
+            FUN_0039f210(window, 0, -1, -1);
+        } else {
+            FUN_0039f210(window, 1, -1, -1);
+        }
+        sdkSndStartStream(0, 0, 4, 3);
+        func_003bb010(work->resourceId, 7);
+        work->phase = 3;
+        break;
+    case 3:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->phase = 4;
+        }
+        break;
+    case 4:
+        if (work->levelBefore == work->levelAfter) {
+            work->phase = 8;
+        } else {
+            FUN_0039ef30(window, 1, work->levelBeforeName);
+            FUN_0039ef30(window, 2, work->levelAfterName);
+            FUN_0039f210(window, 2, -1, -1);
+            work->phase = 5;
+        }
+        break;
+    case 5:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->phase = 8;
+        }
+        break;
+    case 6:
+        switch (work->stat) {
+        case 0:
+            FUN_0039f210(window, 3, -1, -1);
+            break;
+        case 2:
+            FUN_0039f210(window, 4, -1, -1);
+            break;
+        case 1:
+            index = 0;
+            if (datIsFlagSet(0x121a) == 1) {
+                index = 0;
+            } else if (datIsFlagSet(0x121b) == 1) {
+                index = 1;
+            } else if (datIsFlagSet(0x121c) == 1) {
+                index = 2;
+            } else if (datIsFlagSet(0x121d) == 1) {
+                index = 3;
+            } else if (datIsFlagSet(0x121e) == 1) {
+                index = 4;
+            }
+            FUN_0039f210(window, index + 5, -1, -1);
+            break;
+        }
+        work->phase = 7;
+        break;
+    case 7:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->phase = 8;
+        }
+        break;
+    case 8:
+        return -1;
+    }
+    FUN_0039f410(window);
+    return 0;
+}
+// FUN_0039A560
+void evtCustomEventDestroyParamUdTask(KwlnTask* task)
+{
+    EvtCustomWorkA560* work;
+
+    work = task->workData;
+    if (work->cdvd != NULL) {
+        H_Cdvd_Destroy(work->cdvd);
+        work->cdvd = NULL;
+    }
+    FUN_0039ee80(&work->window);
+    FUN_00386b70(work, 2, 0x5c);
+}
+// FUN_0039A5C0
+u32 evtCustomEventUpdateHolyHogoTask(KwlnTask* task)
+{
+    EvtCustomHolyHogoWork* work;
+    EvtMessageWindow* window;
+    u32* config;
+    u32 item;
+    u32 streamId;
+    u8 loadBuffer[4];
+
+    work = (EvtCustomHolyHogoWork*)task->workData;
+    window = &work->window;
+    config = work->config;
+    switch (work->phase)
+    {
+    case 0:
+        if ((config[1] & 8) != 0)
+        {
+            if (FUN_00172c50(&work->itemId) == 0)
+            {
+                work->phase = 6;
+                break;
+            }
+            if ((FUN_001717c0(work->itemId) == 0) && (FUN_00172160(work->itemId) == 0))
+            {
+                work->phase = 6;
+                break;
+            }
+        }
+        else
+        {
+            work->itemId = 0;
+        }
+        item = work->record->itemId;
+        FUN_003b91c0(item, 0, 3, 0, 0, 0, 1.0f);
+        func_003bb010(item, 0x11);
+        FUN_003952d0(0, 0x65, 3);
+        work->archive = FUN_00100d80("event/sys/yakuhog.pak", 1);
+        work->phase = 1;
+        break;
+    case 1:
+        if (FUN_001016b0(work->archive) == 1)
+        {
+            streamId = FUN_001021c0("event/sys/yakuhog.bmd", loadBuffer);
+            work->stream = streamId;
+            func_0039ec70(window, streamId);
+            work->phase = 2;
+        }
+        break;
+    case 2:
+        FUN_0039f210(window, 0, -1, -1);
+        work->phase = 3;
+        break;
+    case 3:
+        if (evtMessageWindowIsDone(window) == 1)
+        {
+            work->phase = 4;
+        }
+        break;
+    case 4:
+        FUN_0039f210(window, work->itemId + 3, -1, -1);
+        work->phase = 5;
+        break;
+    case 5:
+        if (evtMessageWindowIsDone(window) == 1)
+        {
+            if ((config[1] & 8) != 0)
+            {
+                FUN_00172b20();
+            }
+            work->phase = 6;
+        }
+        break;
+    case 6:
+        return 0xffffffff;
+    }
+    FUN_0039f410(window);
+    return 0;
+}
+// FUN_0039A840
+void evtCustomEventDestroyHolyHogoTask(KwlnTask* task)
+{
+    EvtCustomWorkA840* work;
+
+    work = task->workData;
+    if (work->cdvd != NULL) {
+        H_Cdvd_Destroy(work->cdvd);
+        work->cdvd = NULL;
+    }
+    FUN_0039ee80(&work->window);
+    FUN_00386b70(work, 2, 0x38);
+}
+/* HanDenwa task: walks the social links the hero can be caught with (links[]), shows each link's invitation lines, the persona skills and the
+ * follow-up choices, then ends. measured: FUN_0039a8a0 opt_lifetimes on (the per-case `i` loops and `skillCount`s) 36 -> 0 edit instructions. */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_0039A8A0
+u32 FUN_0039a8a0(KwlnTask* task)
+{
+  EvtCustomWorkB830* work;
+  EvtMessageWindow* window;
+
+  work = task->workData;
+  window = &work->window;
+  switch (work->phase) {
+  case 0:
+    work->linkCount = FUN_003beca0(work->links);
+    if (work->linkCount == 0) {
+      work->phase = 0x21;
+    } else {
+      work->cdvd = H_Cdvd_Request("event/sys/handen.pak", 1);
+      work->phase = 1;
+      work->unk_088 = 0;
+    }
+    break;
+  case 1: {
+    u32 size;
+
+    if (H_Cdvd_IsFileLoaded(work->cdvd) == 1) {
+      work->messageData = H_Cdvd_CacheFindFile("event/sys/handen.bmd", &size);
+      func_0039ec70(window, work->messageData);
+      func_003c94e0(H_Cdvd_CacheFindFile("event/sys/tuto.bmd", &size));
+      work->pending = 1;
+      work->phase = 2;
+    }
+    break;
+  }
+  case 2:
+    work->phase = 3;
+    break;
+  case 3: {
+    ComuSasoiRequest* request;
+    u32 personaId;
+
+    if (work->linkIndex >= work->linkCount) {
+      work->phase = 0x21;
+    } else if (evtCustomTimerDone(&work->timer) != 0) {
+      work->socialLink = work->links[work->linkIndex];
+      datSetActiveSocialLink(work->socialLink);
+      FUN_003beb70(work->socialLink);
+      request = FUN_003c2ee0(work->socialLink);
+      if (request == NULL) {
+        K_Assert("mt_evtCustomEvent.c", 0x6b7);
+      }
+      FUN_0039ef70(window, 0, work->socialLink);
+      FUN_0039efd0(window, 1, work->socialLink);
+      FUN_0039f050(window, 2, work->socialLink);
+      FUN_0039ef30(window, 3, comuDataGetNextMeetingDayString(request->month, request->day));
+      FUN_0039f0c0(window, 4, (u8)request->entry.prompts[0].messageId);
+      if (FUN_0016dbc0((s16)work->socialLink, &personaId) == 1) {
+        FUN_0039ef30(window, 5, datPersonaGetRow((u16)personaId));
+      }
+      func_003bb010(work->resourceId, 0x11);
+      FUN_003952d0(0, 0x65, 3);
+      work->timer.count = 0;
+      work->timer.limit = 0x32;
+      work->phase = 4;
+    }
+    break;
+  }
+  case 4:
+    if (evtCustomTimerDone(&work->timer) != 0) {
+      FUN_003b91c0(work->resourceId, 0, 0x16, 0, 0, 0, 1.0f);
+      FUN_003b9320(work->resourceId, 0, 0x17, 0, 1, 0, 1.0f);
+      FUN_0039f210(window, work->socialLink * 9 + 0xc, work->socialLink * 9 + 0xd, -1);
+      work->phase = 5;
+    }
+    break;
+  case 5: {
+    u32 personaId;
+
+    if (evtMessageWindowIsDone(window) == 1) {
+      work->choice = FUN_0039f800(window);
+      if (work->choice == 1) {
+        work->phase = 6;
+      } else if (FUN_0016dbc0((s16)work->socialLink, &personaId) == 1) {
+        work->phase = 10;
+      } else {
+        work->phase = 8;
+      }
+    }
+    break;
+  }
+  case 6:
+    FUN_0039f210(window, work->socialLink * 9 + 0xe, -1, -1);
+    work->phase = 7;
+    break;
+  case 7:
+    if (evtMessageWindowIsDone(window) == 1) {
+      work->linkIndex = work->linkIndex + 1;
+      work->timer.count = 0;
+      work->timer.limit = 0x3c;
+      work->phase = 3;
+      FUN_003b91c0(work->resourceId, 0, 0x18, 0, 0, 0, 1.0f);
+      FUN_003b9320(work->resourceId, 0, 0, 0, 1, 0, 1.0f);
+    }
+    break;
+  case 8:
+    FUN_0039f210(window, work->socialLink * 9 + 0xf, work->socialLink * 9 + 0x10, -1);
+    work->phase = 9;
+    break;
+  case 9:
+    if (evtMessageWindowIsDone(window) == 1) {
+      work->choice = FUN_0039f800(window);
+      switch (work->choice) {
+      case 0:
+        work->phase = 0xc;
+        break;
+      case 2:
+        work->phase = 0xd;
+        break;
+      case 1:
+        work->phase = 0xf;
+        break;
+      }
+    }
+    break;
+  case 10:
+    FUN_0039f210(window, work->socialLink * 9 + 0xf, -1, -1);
+    work->phase = 0xb;
+    break;
+  case 11:
+    if (evtMessageWindowIsDone(window) == 1) {
+      FUN_0039f210(window, 5, work->socialLink * 9 + 0x10, -1);
+      work->phase = 9;
+    }
+    break;
+  case 12:
+    if (FUN_00172c50(&work->activeLink) != 0) {
+      work->phase = 0x17;
+    } else {
+      work->phase = 0x1f;
+    }
+    break;
+  case 13:
+    FUN_0039f210(window, work->socialLink * 9 + 0x11, -1, -1);
+    work->phase = 0xe;
+    break;
+  case 14:
+    if (evtMessageWindowIsDone(window) == 1) {
+      work->linkIndex = work->linkIndex + 1;
+      work->timer.count = 0;
+      work->timer.limit = 0x3c;
+      work->phase = 3;
+      FUN_003b91c0(work->resourceId, 0, 0x18, 0, 0, 0, 1.0f);
+      FUN_003b9320(work->resourceId, 0, 0, 0, 1, 0, 1.0f);
+    }
+    break;
+  case 15: {
+    s8 arcana;
+    s8 level;
+
+    FUN_0039ef30(window, 0, FUN_003c3f80(work->socialLink));
+    arcana = FUN_0016df30((s16)work->socialLink);
+    FUN_0039ef30(window, 1, (const void*)FUN_0030bbb0((u8)arcana));
+    level = datGetSocialLinkLevel((s16)work->socialLink);
+    FUN_0039eef0(window, 2, level);
+    FUN_0039f210(window, work->socialLink + 0x11a, -1, -1);
+    work->phase = 0x10;
+    break;
+  }
+  case 16:
+    if (evtMessageWindowIsDone(window) == 1) {
+      work->skillIndex = 0;
+      work->skills = FUN_003bee80(work->socialLink, &work->skillCount);
+      work->phase = 0x13;
+    }
+    break;
+  case 17: {
+    s8 arcana;
+
+    arcana = FUN_0016df30((s16)work->socialLink);
+    FUN_0039ef30(window, 0, (const void*)FUN_0030bbb0((u8)arcana));
+    FUN_0039f210(window, 6, 7, -1);
+    work->phase = 0x12;
+    break;
+  }
+  case 18:
+    if (evtMessageWindowIsDone(window) == 1) {
+      if (FUN_0039f800(window) == 0) {
+        work->skillIndex = 0;
+        work->skills = FUN_003bee80(work->socialLink, &work->skillCount);
+        work->phase = 0x13;
+      } else {
+        work->phase = 8;
+      }
+    }
+    break;
+  case 19:
+    if (work->skillIndex >= work->skillCount) {
+      work->phase = 0x15;
+    } else {
+      u16 skills[8];
+      s32 skillCount;
+      s32 i;
+      u32 persona;
+
+      persona = work->skills[work->skillIndex];
+      FUN_003c7c20(0, gPersonaTable[persona].baseLevel, 0);
+      nmMesWindowSetCurrentString(1, datPersonaGetRow((u16)persona));
+      for (i = 0; i < 3; i++) {
+        nmMesWindowSetCurrentString(i + 2, FUN_003c43f0());
+      }
+      func_00176fb0((u16)persona, skills, &skillCount);
+      for (i = 0; i < skillCount; i++) {
+        nmMesWindowSetCurrentString(i + 2, (const void*)FUN_0030bb40(skills[i]));
+      }
+      printf("personaid = %d\n", persona);
+      func_003c9790(0);
+      work->phase = 0x14;
+    }
+    break;
+  case 20:
+    if (!nmMesWindowCurrentOpenState()) {
+      nmMesWindowReleaseCurrent();
+      work->skillIndex = work->skillIndex + 1;
+      work->phase = 0x13;
+    }
+    FUN_003c7b90();
+    break;
+  case 21: {
+    const char* text;
+
+    if (datGetSocialLinkLevel((s16)work->socialLink) == 10) {
+      text = sPersonaVoiceFinished;
+    } else {
+      text = sPersonaVoiceMore;
+    }
+    FUN_0039ef30(window, 5, text);
+    FUN_0039f210(window, 8, -1, -1);
+    work->phase = 0x16;
+    break;
+  }
+  case 22:
+    if (evtMessageWindowIsDone(window) == 1) {
+      work->phase = 8;
+    }
+    break;
+  case 23:
+    FUN_0039f210(window, 1, 2, -1);
+    work->phase = 0x18;
+    break;
+  case 24:
+    if (evtMessageWindowIsDone(window) == 1) {
+      work->choice = FUN_0039f800(window);
+      switch (work->choice) {
+      case 0:
+        FUN_00172cc0(work->activeLink);
+        FUN_00172b20();
+        FUN_00171960(work->activeLink, FUN_003bdbb0());
+        work->phase = 0x1f;
+        break;
+      case 2:
+        work->phase = 0xd;
+        break;
+      case 1:
+        work->phase = 0x19;
+        break;
+      }
+    }
+    break;
+  case 25: {
+    s32 link;
+    s8 arcana;
+    s8 level;
+
+    link = work->activeLink;
+    FUN_0039ef30(window, 0, FUN_003c3f80(link));
+    arcana = FUN_0016df30((s16)link);
+    FUN_0039ef30(window, 1, (const void*)FUN_0030bbb0((u8)arcana));
+    level = datGetSocialLinkLevel(link);
+    FUN_0039eef0(window, 2, level);
+    FUN_0039f210(window, link + 0x11a, -1, -1);
+    work->phase = 0x1c;
+    break;
+  }
+  case 28:
+    if (evtMessageWindowIsDone(window) == 1) {
+      work->skillIndex = 0;
+      work->skills = FUN_003bee80(work->activeLink, &work->skillCount);
+      work->phase = 0x1a;
+    }
+    break;
+  case 26:
+    if (work->skillIndex >= work->skillCount) {
+      work->phase = 0x1d;
+    } else {
+      u16 skills[8];
+      s32 skillCount;
+      s32 i;
+      u32 persona;
+
+      persona = work->skills[work->skillIndex];
+      FUN_003c7c20(0, gPersonaTable[persona].baseLevel, 0);
+      nmMesWindowSetCurrentString(1, datPersonaGetRow((u16)persona));
+      for (i = 0; i < 3; i++) {
+        nmMesWindowSetCurrentString(i + 2, FUN_003c43f0());
+      }
+      func_00176fb0((u16)persona, skills, &skillCount);
+      for (i = 0; i < skillCount; i++) {
+        nmMesWindowSetCurrentString(i + 2, (const void*)FUN_0030bb40(skills[i]));
+      }
+      printf("personaid = %d\n", persona);
+      func_003c9790(0);
+      work->phase = 0x1b;
+    }
+    break;
+  case 27:
+    if (!nmMesWindowCurrentOpenState()) {
+      nmMesWindowReleaseCurrent();
+      work->skillIndex = work->skillIndex + 1;
+      work->phase = 0x1a;
+    }
+    FUN_003c7b90();
+    break;
+  case 29: {
+    const char* text;
+
+    if (datGetSocialLinkLevel(work->activeLink) == 10) {
+      text = sPersonaVoiceFinished;
+    } else {
+      text = sPersonaVoiceMore;
+    }
+    FUN_0039ef30(window, 5, text);
+    FUN_0039f210(window, 8, -1, -1);
+    work->phase = 0x1e;
+    break;
+  }
+  case 30:
+    if (evtMessageWindowIsDone(window) == 1) {
+      work->phase = 0x17;
+    }
+    break;
+  case 31:
+    if (FUN_003c30b0() == 0) {
+      K_Assert("mt_evtCustomEvent.c", 0x896);
+    }
+    FUN_0039f210(window, work->socialLink * 9 + 0x12, -1, -1);
+    work->phase = 0x20;
+    break;
+  case 32:
+    if (evtMessageWindowIsDone(window) == 1) {
+      work->linkIndex = work->linkIndex + 1;
+      work->timer.count = 0;
+      work->timer.limit = 0x3c;
+      work->phase = 3;
+      FUN_003b91c0(work->resourceId, 0, 0x18, 0, 0, 0, 1.0f);
+      FUN_003b9320(work->resourceId, 0, 0, 0, 1, 0, 1.0f);
+    }
+    break;
+  case 33:
+    return 0xffffffff;
+  }
+  FUN_0039f410(window);
+  return 0;
+}
+#pragma pop
+// FUN_0039B830
+void FUN_0039b830(KwlnTask* task)
+{
+    EvtCustomWorkB830* work;
+
+    work = task->workData;
+    if (work->pending != 0) {
+        FUN_003c77a0();
+        work->pending = 0;
+    }
+    if (work->cdvd != NULL) {
+        H_Cdvd_Destroy(work->cdvd);
+        work->cdvd = NULL;
+    }
+    FUN_0039ee80(&work->window);
+    RwFree(work);
+}
+// FUN_0039B8B0
+void evtCustomEventCreateHanDenwaTask(KwlnTask* parent, u16 resourceId)
+{
+    EvtCustomWorkB830* work;
+
+    work = RwMalloc(sizeof(EvtCustomWorkB830), 0x40000);
+    memset(work, 0, sizeof(EvtCustomWorkB830));
+    work->resourceId = resourceId;
+    kwlnTaskCreate(parent, "HanDenwa", 0x10, (KwlnTaskUpdateFunc)FUN_0039a8a0, FUN_0039b830, work);
+}
+/* The two-timing event: walks the social links the hero can be caught with (from the global pick table or three fixed ones), shows each link's character walking in along the event path, plays the reaction lines and the follow-up message task, then walks them out again.
+ * measured: opt_loop_invariants on puts the work pointer first in the `links[i]` address adds (2 edits without); the first copy loop and the later call loop use two index locals (one shared local sits in a saved register, retail copies in `$a3`); the message line is a named `line` (`level + roll + prod` as one expression swaps the `addu` operands); `command->payload` is read as an s16 view (`lh`), the work's `resourceId` is a u16 (`lhu` at the calls). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0039B950
+u32 evtCustomEventUpdateUwakiHakkakuTask(KwlnTask* task)
+{
+    EvtCustomWorkC090* work;
+    u32* config;
+    EvtMessageWindow* window;
+    DatLinkPicks* picks;
+    MtSceneCurve curve;
+    MtSceneCurve returnCurve;
+    f32 speed;
+    s32 i;
+    s32 j;
+    s32 count;
+    s32 level;
+    s32 line;
+    u32 size;
+
+    work = task->workData;
+    window = &work->window;
+    config = work->config;
+    switch (work->phase) {
+    case 0:
+        memset(work->links, 0, sizeof(work->links));
+        if ((config[1] & 8) != 0) {
+            picks = FUN_00172e40();
+            count = picks->count;
+            work->count = count;
+            for (j = 0; j < count; j++) {
+                work->links[j] = picks->links[j];
+            }
+            work->secondLink = picks->secondLink;
+            work->daysSinceApr5 = picks->daysSinceApr5;
+        } else {
+            work->count = 3;
+            work->links[0] = 6;
+            work->links[1] = 7;
+            work->links[2] = 11;
+            for (i = 0; i < work->count; i++) {
+                func_0016dfb0((s16)work->links[i]);
+            }
+            work->secondLink = 8;
+            work->daysSinceApr5 = 40;
+        }
+        if (work->count == 0) {
+            work->phase = 15;
+        } else {
+            work->index = 0;
+            work->resourceId = work->command->payload.h0039b950.resourceId;
+            work->cdvd = H_Cdvd_Request("event/sys/uwakiha.pak", 1);
+            work->phase = 1;
+        }
+        break;
+    case 1:
+        if (H_Cdvd_IsFileLoaded(work->cdvd) == 1) {
+            work->messageData = H_Cdvd_CacheFindFile("event/sys/uwakiha.bmd", &size);
+            func_0039ec70(window, work->messageData);
+            FUN_0039eef0(window, 0, clndGetDayOfMonthFromDaysSinceApr5(work->daysSinceApr5));
+            work->phase = 2;
+        }
+        break;
+    case 2:
+        if (work->index < work->count) {
+            datClearFlag(0xa18);
+            work->link = work->links[work->index];
+            work->model = mdlCreateAndResolvePath(5, comuDataGetLinkResourceId(work->link), 0);
+            work->index++;
+            FUN_0039ef30(window, 1, comuDataGetLinkPairEntry(work->secondLink, work->link));
+            work->phase = 3;
+        } else {
+            work->phase = 15;
+        }
+        break;
+    case 3:
+        if (mdlStreamRead(work->model) == 1) {
+            work->npc = MT_Scene_CreateResModelNpc(0x38a, 3, work->model);
+            evtBezierPathToCurve(work->command->ownedBlock40, &curve, 0);
+            speed = evtCommandParamF32(5);
+            if (curve.segmentCount > 0) {
+                FUN_003bb1d0(work->npc, 1, 1, 13, 6);
+                MT_Scene_BeginResPathAnimById(work->npc, &curve, speed, 0);
+                FUN_003b91c0(work->npc, 0, 1, 0, 1, 0, 1.0f);
+            } else {
+                K_Assert("mt_evtCustomEvent.c", 0x991);
+            }
+            FUN_003b9550(work->npc, 1);
+            work->phase = 4;
+        }
+        break;
+    case 4:
+        if (MT_Scene_IsResMoving(work->npc) == 0) {
+            work->phase = 11;
+            FUN_003b91c0(work->npc, 0, 0, 5, 1, 0, 1.0f);
+            work->phase = 5;
+        }
+        break;
+    case 5:
+        FUN_0039f210(window, (work->link - 6) * 20 + FUN_00395200(3) + 3, -1, -1);
+        work->phase = 6;
+        break;
+    case 6:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->phase = 7;
+        }
+        break;
+    case 7:
+        FUN_0039f210(window, 0, (work->link - 6) * 20 + 6, -1);
+        work->phase = 8;
+        break;
+    case 8:
+        if (evtMessageWindowIsDone(window) == 1) {
+            FUN_003b91c0(work->resourceId, 0, 3, 0, 0, 0, 1.0f);
+            FUN_003b9320(work->resourceId, 0, 0, 0, 1, 0, 1.0f);
+            work->phase = 9;
+        }
+        break;
+    case 9:
+        level = FUN_0039f800(window) * 4 + 4;
+        line = level + FUN_00395200(4);
+        FUN_0039f210(window, line + (work->link - 6) * 20 + 3, -1, -1);
+        work->phase = 10;
+        break;
+    case 10:
+        if (evtMessageWindowIsDone(window) == 1) {
+            if (datIsFlagSet(0xa18) == 1) {
+                work->phase = 11;
+            } else {
+                work->phase = 13;
+            }
+        }
+        break;
+    case 11:
+        work->messageTask = FUN_003a2090(task, work->link, 2, work->resourceId);
+        work->phase = 12;
+        break;
+    case 12:
+        if (kwlnTaskExists(work->messageTask) == 0) {
+            work->phase = 13;
+        }
+        break;
+    case 13:
+        evtBezierPathToCurve(work->command->ownedBlock40, &returnCurve, 1);
+        speed = evtCommandParamF32(10);
+        FUN_003bb1d0(work->npc, 1, 1, 12, 6);
+        MT_Scene_BeginResPathAnimById(work->npc, &returnCurve, speed, 0);
+        FUN_003b91c0(work->npc, 0, 1, 0, 1, 0, 1.0f);
+        work->phase = 14;
+        break;
+    case 14:
+        if (MT_Scene_IsResMoving(work->npc) == 0) {
+            if (datIsFlagSet(0xa18) == 1) {
+                FUN_00171f50(work->link, 1);
+            }
+            FUN_003b7090(work->npc);
+            work->npc = 0;
+            work->phase = 2;
+        }
+        break;
+    case 15:
+        return -1;
+    }
+    FUN_0039f410(window);
+    return 0;
+}
+#pragma pop
+
+// FUN_0039C090
+void evtCustomEventDestroyUwakiHakkakuTask(KwlnTask* task)
+{
+    EvtCustomWorkC090* work;
+
+    work = task->workData;
+    if (work->cdvd != NULL) {
+        H_Cdvd_Destroy(work->cdvd);
+        work->cdvd = NULL;
+    }
+    FUN_0039ee80(&work->window);
+    FUN_00386b70(work, 2, 0x6c);
+}
+// FUN_0039C0F0
+u32 evtCustomEventUpdateMorauPresentTask(KwlnTask* task)
+{
+    EvtMessageWindow* window;
+    EvtCustomWorkC3E0* work;
+    u32 size;
+    u16 candidateIds[5];
+    s32 candidateSlots[5];
+    u16 id;
+    s32 slot;
+    s32 candidateCount;
+    s32 preferredSlot;
+    u16 preferredId;
+    EvtEventWork* event;
+
+    work = task->workData;
+    window = &work->window;
+    event = work->event;
+    switch (work->phase) {
+    case 0:
+        work->phase = 5;
+        break;
+    case 1:
+        candidateCount = 0;
+        preferredSlot = -1;
+        preferredId = 0;
+        for (slot = 0; slot < 5; slot++) {
+            const u16* candidate = &work->choices->ids[slot];
+            id = *candidate;
+            if (id != 0 && FUN_0017afd0(id) != 0) {
+                if (FUN_0017ae50(id) == 1) {
+                    candidateIds[candidateCount] = id;
+                    candidateSlots[candidateCount] = slot;
+                    candidateCount++;
+                } else {
+                    preferredSlot = slot;
+                    preferredId = id;
+                    break;
+                }
+            }
+        }
+        if (preferredSlot == -1) {
+            s32 choice;
+
+            if (candidateCount == 0) {
+                work->phase = 5;
+                FUN_00361050(event, (s16)work->command->payload.custom.resourceId);
+                break;
+            }
+            choice = FUN_00395200(candidateCount);
+            work->slot = candidateSlots[choice];
+            work->itemId = candidateIds[choice];
+        } else {
+            work->slot = preferredSlot;
+            work->itemId = preferredId;
+        }
+        work->cdvd = H_Cdvd_Request("event/sys/moraupre.pak", 1);
+        work->phase = 2;
+        break;
+    case 2:
+        if (H_Cdvd_IsFileLoaded(work->cdvd) == 1) {
+            void* data = H_Cdvd_CacheFindFile("event/sys/moraupre.bmd", &size);
+            work->messageData = data;
+            func_0039ec70(window, (u32)data);
+            work->phase = 3;
+        }
+        break;
+    case 3: {
+        s32 row;
+        const char* name = FUN_0017b100(work->itemId);
+
+        FUN_0039ef30(window, 0, name);
+        row = work->page * 5 + 3;
+        FUN_0039f210(window, work->slot + row, -1, -1);
+        work->phase = 4;
+        break;
+    }
+    case 4:
+        if (evtMessageWindowIsDone(window) == 1) {
+            FUN_0017af20(work->itemId);
+            work->phase = 5;
+        }
+        break;
+    case 5:
+        if (!(event->flags & 8)) {
+            FUN_00172ae0();
+        }
+        return 0xffffffff;
+    }
+    FUN_0039f410(window);
+    return 0;
+}
+// FUN_0039C3E0
+void evtCustomEventDestroyMorauPresentTask(KwlnTask* task)
+{
+    EvtCustomWorkC3E0* work;
+
+    work = task->workData;
+    if (work->cdvd != NULL) {
+        H_Cdvd_Destroy(work->cdvd);
+        work->cdvd = NULL;
+    }
+    FUN_0039ee80(&work->window);
+    FUN_00386b70(work, 2, 0x44);
+}
+#pragma push
+#pragma opt_loop_invariants on
+static inline s32 evtCustomCollectGifts(EvtCustomWorkCD60* work, s32 row)
+{
+    u16 (*gifts)[4];
+    s32 column;
+    s32 count;
+
+    count = 0;
+    gifts = FUN_003bd870()->gifts;
+    if (row >= 4) {
+        K_Assert("mt_evtCustomEvent.c", 0xb1f);
+    }
+    for (column = 0; column < 4; column++) {
+        if (FUN_0017ae50(gifts[row][column]) == 1) {
+            work->items[count] = gifts[row][column];
+            work->slots[count] = column + row * 4;
+            count++;
+        }
+    }
+    return count;
+}
+
+/* The gift event: offers the hero's gifts to the active social link, the reaction lines depend on the gift points (outcome 1..3), then jumps to the scene frame of that outcome.
+ * measured: opt_loop_invariants on hoists `row * 4` out of the gift scan; the scan is a static inline helper (retail inlines it into phases 0 and 6, assert and all); its locals are declared `gifts`, `column`, `count`; `work->points <= thresholds[n]` (the `>=` spelling compares into `$v1`, retail uses `$at`); the gift points are read as `(giftPoints + link * 16)[slot]`; the mask loop has its own index. */
+// FUN_0039C440
+u32 evtCustomEventUpdateAgeruPresentTask(KwlnTask* task)
+{
+    EvtCustomWorkCD60* work;
+    EvtMessageWindow* window;
+    EvtEventWork* event;
+    EvtChildNode* command;
+    s32 row;
+    s32 total;
+    s32 mask;
+    s32 bit;
+    s32 i;
+    s32 slot;
+    u16 gift;
+    s32 link;
+    const u8* thresholds;
+    s32 frame;
+    u32 size;
+
+    work = task->workData;
+    window = &work->window;
+    event = work->event;
+    command = work->command;
+    switch (work->phase) {
+    case 0:
+        work->link = datGetActiveSocialLink();
+        work->resourceId = command->payload.h0039c440.resourceId;
+        if (func_0016dce0(work->link) == 0) {
+            K_Assert("mt_evtCustomEvent.c", 0xb69);
+        }
+        total = 0;
+        for (row = 0; row < 4; row++) {
+            total += evtCustomCollectGifts(work, row);
+        }
+        if (total == 0 || FUN_00172a50(work->link) == 0) {
+            work->outcome = 0;
+            work->phase = 12;
+        } else {
+            work->cdvd = H_Cdvd_Request("event/sys/agerupre.pak", 1);
+            work->phase = 1;
+        }
+        break;
+    case 1:
+        if (H_Cdvd_IsFileLoaded(work->cdvd) == 1) {
+            work->messageData = H_Cdvd_CacheFindFile("event/sys/agerupre.bmd", &size);
+            func_0039ec70(window, work->messageData);
+            FUN_0039ef30(window, 0, FUN_003c3fe0(work->link));
+            work->phase = 2;
+        }
+        break;
+    case 2:
+        FUN_0039f210(window, 0, 1, -1);
+        work->phase = 3;
+        break;
+    case 3:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->choice = FUN_0039f800(window);
+            if (work->choice == 0) {
+                work->phase = 4;
+            } else {
+                work->outcome = 0;
+                work->phase = 12;
+            }
+        }
+        break;
+    case 4:
+        FUN_0039f210(window, 2, 3, -1);
+        work->phase = 5;
+        break;
+    case 5:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->choice = FUN_0039f800(window);
+            work->phase = 6;
+        }
+        break;
+    case 6:
+        row = work->choice;
+        work->count = evtCustomCollectGifts(work, row);
+        if (work->count == 0) {
+            work->phase = 8;
+        } else {
+            FUN_0039f210(window, 5, 6, -1);
+            work->phase = 7;
+            mask = 0;
+            for (bit = work->count; bit < 4; bit++) {
+                mask |= 1 << bit;
+            }
+            itfMesMng003a3ba0(window->handle, mask | 0x10);
+            for (i = 0; i < work->count; i++) {
+                FUN_0039ef30(window, i, FUN_0017b100(work->items[i]));
+            }
+            FUN_003a4a70(window->handle, 5, 4);
+        }
+        break;
+    case 7:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->choice = FUN_0039f800(window);
+            if (work->choice == 4) {
+                work->phase = 4;
+            } else {
+                slot = work->slots[work->choice];
+                gift = FUN_003bd870()->gifts[slot / 4][slot % 4];
+                link = work->link;
+                work->points = (FUN_003bd870()->giftPoints + link * 16)[slot];
+                FUN_0017b070(gift);
+                thresholds = Comu_GetGiftThresholds();
+                if (work->points <= thresholds[0]) {
+                    work->outcome = 1;
+                } else if (work->points <= thresholds[1]) {
+                    work->outcome = 2;
+                } else {
+                    work->outcome = 3;
+                }
+                work->phase = 10;
+            }
+        }
+        break;
+    case 8:
+        FUN_0039f210(window, 4, -1, -1);
+        work->phase = 9;
+        break;
+    case 9:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->phase = 4;
+        }
+        break;
+    case 10:
+        if (command->payload.h0039c440.lowLines == 0) {
+            switch (work->outcome) {
+            case 1:
+                FUN_0039f210(window, work->link * 3 + 7, -1, -1);
+                break;
+            case 2:
+                FUN_0039f210(window, work->link * 3 + 8, -1, -1);
+                break;
+            case 3:
+                FUN_0039f210(window, work->link * 3 + 9, -1, -1);
+                break;
+            default:
+                K_Assert("mt_evtCustomEvent.c", 0xbfe);
+                break;
+            }
+        } else {
+            switch (work->outcome) {
+            case 1:
+                FUN_0039f210(window, work->link * 3 + 0x61, -1, -1);
+                break;
+            case 2:
+                FUN_0039f210(window, work->link * 3 + 0x62, -1, -1);
+                break;
+            case 3:
+                FUN_0039f210(window, work->link * 3 + 0x63, -1, -1);
+                break;
+            default:
+                K_Assert("mt_evtCustomEvent.c", 0xc0e);
+                break;
+            }
+        }
+        FUN_003b91c0(work->resourceId, 0, command->payload.h0039c440.speakFrame, 0, 0, 0, 1.0f);
+        FUN_003b9320(work->resourceId, 0, command->payload.h0039c440.reactFrame, 0, 1, 0, 1.0f);
+        work->phase = 11;
+        break;
+    case 11:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->phase = 12;
+        }
+        break;
+    case 12:
+        frame = 0;
+        switch (work->outcome) {
+        case 0:
+            frame = command->payload.h0039c440.giftTargetFrames[0];
+            break;
+        case 1:
+            frame = command->payload.h0039c440.giftTargetFrames[1];
+            break;
+        case 2:
+            frame = command->payload.h0039c440.giftTargetFrames[2];
+            break;
+        case 3:
+            frame = command->payload.h0039c440.giftTargetFrames[3];
+            break;
+        default:
+            K_Assert("mt_evtCustomEvent.c", 0xc2f);
+            break;
+        }
+        FUN_00361050(event, frame);
+        return -1;
+    }
+    FUN_0039f410(window);
+    return 0;
+}
+#pragma pop
+// FUN_0039CD60
+void evtCustomEventDestroyAgeruPresentTask(KwlnTask* task)
+{
+    EvtCustomWorkCD60* work;
+
+    work = task->workData;
+    if (work->cdvd != NULL) {
+        H_Cdvd_Destroy(work->cdvd);
+        work->cdvd = NULL;
+    }
+    FUN_0039ee80(&work->window);
+    FUN_00386b70(work, 2, 0x6c);
+}
+// FUN_0039CDC0
+u32 evtCustomEventUpdateHidukeMessageTask(KwlnTask* task)
+{
+  EvtCustomDialogTaskWork* state;
+  EvtMessageWindow* work;
+  s32 eventNo;
+  s32 fieldNo;
+  s32 areaNo;
+  s32 resourceNo;
+  s32 unitNo;
+  s32 dialogId;
+  u8 pathScratch[4];
+
+  state = task->workData;
+  work = &state->window;
+  eventNo = state->eventNo;
+  switch (state->phase) {
+  case 0:
+    fieldNo = func_0017d920();
+    areaNo = func_0017da40();
+    resourceNo = FUN_00386e10(eventNo);
+    unitNo = FUN_00386e30(eventNo);
+    dialogId = FUN_003bda60(fieldNo,areaNo,resourceNo,unitNo);
+    state->dialogId = dialogId;
+    if (dialogId == -1) {
+      state->phase = 4;
+    }
+    else {
+      state->textHandle = FUN_00100d80("event/sys/hidumes.pak",1);
+      state->phase = 1;
+    }
+    break;
+  case 1:
+    if (FUN_001016b0(state->textHandle) == 1) {
+      state->data = (s32 *)FUN_001021c0("event/sys/hidumes.bmd",pathScratch);
+      func_0039ec70(work,state->data);
+      state->phase = 2;
+    }
+    break;
+  case 2:
+    FUN_0039f210(work,state->dialogId,-1,-1);
+    state->phase = 3;
+    break;
+  case 3:
+    if (evtMessageWindowIsDone(work) == 1) {
+      state->phase = 4;
+    }
+    break;
+  case 4:
+    return 0xffffffff;
+  }
+  FUN_0039f410(work);
+  return 0;
+}
+// FUN_0039CFB0
+void evtCustomEventDestroyHidukeMessageTask(KwlnTask* task)
+{
+    EvtCustomWorkCFB0* work;
+
+    work = task->workData;
+    if (work->cdvd != NULL) {
+        H_Cdvd_Destroy(work->cdvd);
+        work->cdvd = NULL;
+    }
+    FUN_0039ee80(&work->window);
+    FUN_00386b70(work, 2, 0x38);
+}
+// FUN_0039D010
+u32 evtCustomEventUpdateCardEffectTask(KwlnTask* task)
+{
+  EvtCustomSetupTaskWork* work;
+  u32* config;
+  MtEvtCustomEntry* entry;
+  s32 kind;
+  s32 type;
+  u16 value;
+
+  work = task->workData;
+  config = work->config;
+  entry = work->entry;
+  switch (work->phase) {
+  case 0:
+    kind = entry->kind;
+    type = (s8)entry->type;
+    value = entry->value;
+    switch (kind) {
+    case 0:
+      break;
+    case 1:
+    case 2:
+    case 3:
+      type = FUN_0016dd40();
+      break;
+    }
+    if (func_0016dce0((s16)type) == 0) {
+      if ((config[1] & 8) != 0) {
+        K_Assert("mt_evtCustomEvent.c",0xd88);
+        return 0xffffffff;
+      }
+      type = 0;
+    }
+    work->messageTask = FUN_003a2090(task, type, kind, value);
+    work->phase = 1;
+    break;
+  case 1:
+    if (kwlnTaskExists(work->messageTask) == 0) {
+      work->phase = 2;
+    }
+    break;
+  case 2:
+    return 0xffffffff;
+  }
+  return 0;
+}
+// FUN_0039D190
+void evtCustomEventDestroyCardEffectTask(KwlnTask* task)
+{
+    FUN_00386b70(task->workData, 2, 0x10);
+}
+// FUN_0039D1C0
+void FUN_0039d1c0(EvtCustomMovieTaskWork* work)
+{
+    f32 position[2];
+    f32 size[2];
+    f32 uv0[2];
+    f32 uv1[2];
+    RwRGBA color;
+
+    color = sMovieBaseColor;
+    if (0 < work->fade)
+    {
+        color.a = (u8)work->fade;
+
+        position[0] = 127.0f;
+        position[1] = 183.0f;
+        if (work->toggle == 1)
+        {
+            position[1] = position[1] + 30.0f;
+        }
+        size[0] = 10.0f;
+        size[1] = 29.0f;
+        uv0[0] = 0.4765625f;
+        uv0[1] = 0.4296875f;
+        uv1[0] = 0.515625f;
+        uv1[1] = 0.65625f;
+        FUN_00388000(position, size, uv0, uv1,
+                     (u32*)work->texture, &color, 5.0f, 0.0f, 0);
+
+        position[0] = 137.0f;
+        size[0] = 367.0f;
+        size[1] = 29.0f;
+        uv0[0] = 0.51171875f;
+        uv0[1] = 0.4296875f;
+        uv1[0] = 0.515625f;
+        uv1[1] = 0.65625f;
+        FUN_00388000(position, size, uv0, uv1,
+                     (u32*)work->texture, &color, 5.0f, 0.0f, 0);
+
+        position[0] = 504.0f;
+        size[0] = 10.0f;
+        size[1] = 29.0f;
+        uv0[0] = 0.5390625f;
+        uv0[1] = 0.4296875f;
+        uv1[0] = 0.578125f;
+        uv1[1] = 0.65625f;
+        FUN_00388000(position, size, uv0, uv1,
+                     (u32*)work->texture, &color, 5.0f, 0.0f, 0);
+
+        if (work->toggle == 0)
+        {
+            /* retail repeats the placement in this arm before joining the common store below */
+            color.g = 0;
+            color.b = 0;
+            color.r = 0;
+            position[0] = 215.0f;
+            position[1] = 184.0f;
+        }
+        else
+        {
+            color.r = 0xb6;
+            color.g = 0xde;
+            color.b = 0xff;
+        }
+        position[0] = 215.0f;
+        position[1] = 184.0f;
+        size[0] = 216.0f;
+        size[1] = 26.0f;
+        uv0[0] = 0.00390625f;
+        uv0[1] = 0.0078125f;
+        uv1[0] = 0.83203125f;
+        uv1[1] = 0.2109375f;
+        FUN_00388000(position, size, uv0, uv1,
+                     (u32*)work->texture, &color, 4.0f, 0.0f, 0);
+
+        if (work->toggle == 1)
+        {
+            color.g = 0;
+            color.b = 0;
+            color.r = 0;
+        }
+        else
+        {
+            color.r = 0xb6;
+            color.g = 0xde;
+            color.b = 0xff;
+        }
+        position[0] = 184.0f;
+        position[1] = 214.0f;
+        size[0] = 159.0f;
+        size[1] = 26.0f;
+        uv0[0] = 0.00390625f;
+        uv0[1] = 0.21875f;
+        uv1[0] = 0.625f;
+        uv1[1] = 0.421875f;
+        FUN_00388000(position, size, uv0, uv1,
+                     (u32*)work->texture, &color, 4.0f, 0.0f, 0);
+
+        position[0] = 341.0f;
+        position[1] = 214.0f;
+        size[0] = 118.0f;
+        size[1] = 26.0f;
+        uv0[0] = 0.00390625f;
+        uv0[1] = 0.4296875f;
+        uv1[0] = 0.46484375f;
+        uv1[1] = 0.6328125f;
+        FUN_00388000(position, size, uv0, uv1,
+                     (u32*)work->texture, &color, 4.0f, 0.0f, 0);
+    }
+}
+// FUN_0039D550
+u32 evtCustomEventUpdateGameOverTask(KwlnTask* task)
+{
+  EvtCustomMovieTaskWork* work;
+  u32* config;
+  EvtMessageWindow* window;
+  u32 streamId;
+  void* texture;
+  u8 loadBuffer[4];
+  u32 loadState;
+  s32 fade;
+
+  work = (EvtCustomMovieTaskWork *)task->workData;
+  config = work->config;
+  window = &work->window;
+  switch (work->phase) {
+  case 0:
+    if (((config[1] & 8) != 0) && (func_00188660() == 0)) {
+      datClearFlag(0x1413);
+      return 0xffffffff;
+    }
+    work->archive = FUN_00100d80("event/sys/gameover.pak", 1);
+    work->phase = 1;
+    break;
+  case 1:
+    if (FUN_001016b0(work->archive) == 1) {
+      streamId = FUN_001021c0("event/sys/gameover.bmd", loadBuffer);
+      func_0039ec70(window, streamId);
+      work->stream = func_0010c1a0(0, "event/sys/gameover.tmx", 0, 0, 0, 0, 0, 0, 0, 0, "mt_evtCustomEvent.c", 0xe90);
+      work->phase = 2;
+    }
+    break;
+  case 2:
+    texture = func_0010c3a0(work->stream, &loadState, 0);
+    if (loadState == 1) {
+      work->texture = texture;
+      work->stream = NULL;
+      work->fade = 0;
+      work->phase = 3;
+    }
+    break;
+  case 3:
+    fade = work->fade;
+    work->fade = fade + 8;
+    if (0xff < fade + 8) {
+      work->fade = 0xff;
+      work->phase = 4;
+    }
+    break;
+  case 4:
+    if (((gPads[HPAD_PORT_1].btn[0].justReleased & 0x1000) != 0) || ((gPads[HPAD_PORT_1].btn[0].justReleased & 0x4000) != 0)) {
+      work->toggle = (u32)(work->toggle == 0);
+    }
+    else if ((gPads[HPAD_PORT_1].btn[0].justReleased & 0x40) != 0) {
+      work->phase = 5;
+    }
+    break;
+  case 5:
+    if (work->fade < 9) {
+      work->fade = 0;
+      if (work->toggle == 0) {
+        datClearFlag(0x1413);
+      }
+      else {
+        datSetFlagOn(0x1413);
+      }
+      work->phase = 8;
+    }
+    else {
+      work->fade = work->fade + -8;
+    }
+    break;
+  case 6:
+    FUN_0039f210(window, 0, 1, -1);
+    work->phase = 7;
+    break;
+  case 7:
+    if (evtMessageWindowIsDone(window) == 1) {
+      if (FUN_0039f800(window) == 0) {
+        datClearFlag(0x1413);
+      }
+      else {
+        datSetFlagOn(0x1413);
+      }
+      work->phase = 8;
+    }
+    break;
+  case 8:
+    return 0xffffffff;
+  }
+  FUN_0039d1c0(work);
+  FUN_0039f410(window);
+  return 0;
+}
+// FUN_0039D880
+void evtCustomEventDestroyGameOverTask(KwlnTask* task)
+{
+    EvtCustomWorkD880* work;
+
+    work = task->workData;
+    if (work->cdvd != NULL) {
+        H_Cdvd_Destroy(work->cdvd);
+        work->cdvd = NULL;
+    }
+    FUN_0039ee80(&work->window);
+    FUN_00386b70(work, 2, 0x40);
+}
+// FUN_0039D8E0
+u32 evtCustomEventUpdateHavePeruTask(KwlnTask* task)
+{
+  EvtCustomMessageTaskWork* work;
+  u32* config;
+  EvtMessageWindow* window;
+  s8 arcana;
+  s16 characterId;
+  s32 textHandle;
+  u32 data;
+  const char* personaName;
+  u8 path[4];
+
+  work = task->workData;
+  config = work->config;
+  window = &work->window;
+  switch (work->phase) {
+  case 0:
+    if ((config[1] & 8) != 0) {
+      characterId = FUN_0016dd40();
+      work->characterId = characterId;
+      if (func_0016dce0(characterId) == 0) {
+        K_Assert("mt_evtCustomEvent.c",0xf23);
+      }
+      if (FUN_0016dbc0((s16)work->characterId,&work->row) == 0) {
+        return 0xffffffff;
+      }
+    }
+    else {
+      work->characterId = 0;
+      work->row = 1;
+    }
+    textHandle = FUN_00100d80("event/sys/haveperu.pak",1);
+    work->textHandle = textHandle;
+    work->phase = 1;
+    break;
+  case 1:
+    if (FUN_001016b0(work->textHandle) == 1) {
+      data = FUN_001021c0("event/sys/haveperu.bmd",path);
+      func_0039ec70(window,data);
+      work->phase = 2;
+    }
+    break;
+  case 2:
+    arcana = FUN_0016df30((s16)work->characterId);
+    data = FUN_0030bbb0((u8)arcana);
+    FUN_0039ef30(window, 0, (const void*)data);
+    personaName = datPersonaGetRow((u16)work->row);
+    FUN_0039ef30(window, 1, personaName);
+    FUN_0039f210(window,0,-1,-1);
+    work->phase = 3;
+    break;
+  case 3:
+    if (evtMessageWindowIsDone(window) == 1) {
+      work->phase = 4;
+    }
+    break;
+  case 4:
+    return 0xffffffff;
+  }
+  FUN_0039f410(window);
+  return 0;
+}
+// FUN_0039DB00
+void evtCustomEventDestroyHavePeruTask(KwlnTask* task)
+{
+    EvtCustomWorkDB00* work;
+
+    work = task->workData;
+    if (work->cdvd != NULL) {
+        H_Cdvd_Destroy(work->cdvd);
+        work->cdvd = NULL;
+    }
+    FUN_0039ee80(&work->window);
+    FUN_00386b70(work, 2, 0x38);
+}
+// An explicit s16 result local confirms the contract but leaves the same four-word
+// W295: the a0-sext was FUN_00172660's hidden short argument, not an
+// allocation floor; passing it explicitly matched.
+// FUN_0039DB60
+u32 evtCustomEventUpdateLvupMesHavePeruTask(KwlnTask* task)
+{
+  EvtCustomMessageTaskWork* work;
+  u32* config;
+  EvtMessageWindow* window;
+  s16 characterId;
+  s32 textHandle;
+  u32 data;
+  u8 path[4];
+
+  work = task->workData;
+  config = work->config;
+  window = &work->window;
+  switch (work->phase) {
+  case 0:
+    if ((config[1] & 8) == 0) {
+      FUN_0016e920(6);
+      func_0016dfb0(6);
+      FUN_001723a0(6,2,1);
+    }
+    characterId = FUN_0016dd40();
+    work->characterId = characterId;
+    if (FUN_00172660(characterId) == 0) {
+      return 0xffffffff;
+    }
+    textHandle = FUN_00100d80("event/sys/lvup.pak",1);
+    work->textHandle = textHandle;
+    work->phase = 1;
+    break;
+  case 1:
+    if (FUN_001016b0(work->textHandle) == 1) {
+      data = FUN_001021c0("event/sys/lvup.bmd",path);
+      func_0039ec70(window,data);
+      work->phase = 2;
+    }
+    break;
+  case 2:
+    FUN_0039f210(window,0,-1,-1);
+    work->phase = 3;
+    break;
+  case 3:
+    if (evtMessageWindowIsDone(window) == 1) {
+      work->phase = 4;
+    }
+    break;
+  case 4:
+    return 0xffffffff;
+  }
+  FUN_0039f410(window);
+  return 0;
+}
+// FUN_0039DD30
+void evtCustomEventDestroyLvupMesHavePeruTask(KwlnTask* task)
+{
+    EvtCustomWorkDD30* work;
+
+    work = task->workData;
+    if (work->cdvd != NULL) {
+        H_Cdvd_Destroy(work->cdvd);
+        work->cdvd = NULL;
+    }
+    FUN_0039ee80(&work->window);
+    FUN_00386b70(work, 2, 0x34);
+}
+#pragma push
+/* measured: evtCustomEventUpdatePerukoeTask nd 15 -> 0; keep the persona ID above the loop counter in the saved registers. */
+#pragma opt_lifetimes on
+// FUN_0039DD90
+u32 evtCustomEventUpdatePerukoeTask(KwlnTask* task)
+{
+    EvtCustomWorkE130* work;
+    EvtEventWork* event;
+    EvtMessageWindow* window;
+    u32 size;
+    s32 skillCount;
+    u16 skills[12];
+    s32 i;
+    u32 persona;
+
+    work = task->workData;
+    event = work->event;
+    window = &work->window;
+    switch (work->phase) {
+    case 0:
+        if (!(event->flags & 8)) {
+            datSetActiveSocialLink(6);
+            func_0016dfb0(6);
+        }
+        work->socialLink = (s16)datGetActiveSocialLink();
+        work->index = 0;
+        work->personas = FUN_003bee80(work->socialLink, &work->count);
+        if (work->count <= 0) {
+            return 0xffffffff;
+        }
+        work->cdvd = H_Cdvd_Request("event/sys/perukoe.pak", 1);
+        work->phase = 1;
+        break;
+    case 1:
+        if (H_Cdvd_IsFileLoaded(work->cdvd) == 1) {
+            func_0039ec70(window, (u32)H_Cdvd_CacheFindFile("event/sys/perukoe.bmd", &size));
+            func_003c94e0(H_Cdvd_CacheFindFile("event/sys/tuto.bmd", &size));
+            work->pending = TRUE;
+            work->phase = 2;
+        }
+        break;
+    case 2: {
+        s32 index = work->index;
+        if (index >= work->count) {
+            work->phase = 4;
+            break;
+        }
+        {
+            const u16* entry = &work->personas[index];
+            persona = *entry;
+        }
+        {
+            u8 level = gPersonaTable[persona].baseLevel;
+            FUN_003c7c20(0, level, 0);
+        }
+        nmMesWindowSetCurrentString(1, datPersonaGetRow((u16)persona));
+        for (i = 0; i < 3; i++) {
+            nmMesWindowSetCurrentString(i + 2, FUN_003c43f0());
+        }
+        func_00176fb0((u16)persona, skills, &skillCount);
+        for (i = 0; i < skillCount; i++) {
+            nmMesWindowSetCurrentString(i + 2, (const void*)FUN_0030bb40(skills[i]));
+        }
+        printf("personaid = %d\n", persona);
+        func_003c9790(0);
+        work->phase = 3;
+        break;
+    }
+    case 3:
+        if (!nmMesWindowCurrentOpenState()) {
+            nmMesWindowReleaseCurrent();
+            work->index++;
+            work->phase = 2;
+        }
+        FUN_003c7b90();
+        break;
+    case 4: {
+        const char* text;
+        if (datGetSocialLinkLevel(work->socialLink) == 10) {
+            text = sPersonaVoiceFinished;
+        } else {
+            text = sPersonaVoiceMore;
+        }
+        FUN_0039ef30(window, 5, text);
+        FUN_0039f210(window, 0, -1, -1);
+        work->phase = 5;
+        break;
+    }
+    case 5:
+        if (evtMessageWindowIsDone(window) == 1) {
+            work->phase = 6;
+        }
+        break;
+    case 6:
+        return 0xffffffff;
+    }
+    FUN_0039f410(window);
+    return 0;
+}
+#pragma pop
+// FUN_0039E130
+void evtCustomEventDestroyPerukoeTask(KwlnTask* task)
+{
+    EvtCustomWorkE130* work;
+
+    work = task->workData;
+    if (work->pending != 0) {
+        FUN_003c77a0();
+        work->pending = 0;
+    }
+    if (work->cdvd != NULL) {
+        H_Cdvd_Destroy(work->cdvd);
+        work->cdvd = NULL;
+    }
+    FUN_0039ee80(&work->window);
+    FUN_00386b70(work, 2, 0x44);
+}
+// FUN_0039E1B0
+u32 FUN_0039e1b0(EvtEventWork* event, EvtChildNode* command)
+{
+    if (event->slots.resumeTask != NULL) {
+        kwlnTaskDestroyWithHierarchy(event->slots.resumeTask);
+        event->slots.resumeTask = NULL;
+    }
+    switch (command->payload.custom.kind) {
+    case 0: {
+        EvtCustomWork9830* work = FUN_00386ae0(sizeof(EvtCustomWork9830), 2);
+        work->event = event;
+        work->command = command;
+        work->resourceId = 0;
+        event->slots.resumeTask = kwlnTaskCreate(event->slots.parentWindow,
+            "CustomEvent HiruSasoi", 0x10, (KwlnTaskUpdateFunc)evtCustomEventUpdateHiruSasoiTask, evtCustomEventDestroyHiruSasoiTask, work);
+        break;
+    }
+    case 1: {
+        EvtCustomTaskContext* work = FUN_00386ae0(sizeof(EvtCustomWork9BE0), 2);
+        work->event = event;
+        work->command = command;
+        event->slots.resumeTask = kwlnTaskCreate(event->slots.parentWindow,
+            "CustomEvent Basho2Sasoi", 0x10, (KwlnTaskUpdateFunc)evtCustomEventUpdateBasho2SasoiTask, evtCustomEventDestroyBasho2SasoiTask, work);
+        break;
+    }
+    case 2: {
+        EvtCustomTaskContext* work = FUN_00386ae0(sizeof(EvtCustomWorkA560), 2);
+        work->event = event;
+        work->command = command;
+        event->slots.resumeTask = kwlnTaskCreate(event->slots.parentWindow,
+            "CustomEvent ParamUD", 0x10, (KwlnTaskUpdateFunc)evtCustomEventUpdateParamUdTask, evtCustomEventDestroyParamUdTask, work);
+        break;
+    }
+    case 3: {
+        EvtCustomTaskContext* work = FUN_00386ae0(sizeof(EvtCustomWorkA840), 2);
+        work->event = event;
+        work->command = command;
+        event->slots.resumeTask = kwlnTaskCreate(event->slots.parentWindow,
+            "CustomEvent HolyHogo", 0x10, (KwlnTaskUpdateFunc)evtCustomEventUpdateHolyHogoTask, evtCustomEventDestroyHolyHogoTask, work);
+        break;
+    }
+    case 4: {
+        KwlnTask* parent;
+        u16 id;
+        EvtCustomWorkB830* work;
+
+        id = command->payload.custom.resourceId;
+        parent = event->slots.parentWindow;
+        work = RwMalloc(sizeof(EvtCustomWorkB830), rwMEMHINTDUR_GLOBAL);
+        memset(work, 0, sizeof(EvtCustomWorkB830));
+        work->resourceId = id;
+        event->slots.resumeTask = kwlnTaskCreate(parent, "HanDenwa", 0x10,
+            (KwlnTaskUpdateFunc)FUN_0039a8a0, FUN_0039b830, work);
+        break;
+    }
+    case 5: {
+        EvtCustomTaskContext* work = FUN_00386ae0(sizeof(EvtCustomWorkC090), 2);
+        work->event = event;
+        work->command = command;
+        event->slots.resumeTask = kwlnTaskCreate(event->slots.parentWindow,
+            "CustomEvent UwakiHakkaku", 0x10, (KwlnTaskUpdateFunc)evtCustomEventUpdateUwakiHakkakuTask, evtCustomEventDestroyUwakiHakkakuTask, work);
+        break;
+    }
+    case 6: {
+        EvtCustomTaskContext* work = FUN_00386ae0(sizeof(EvtCustomWorkC3E0), 2);
+        work->event = event;
+        work->command = command;
+        event->slots.resumeTask = kwlnTaskCreate(event->slots.parentWindow,
+            "CustomEvent Morau Present", 0x10, (KwlnTaskUpdateFunc)evtCustomEventUpdateMorauPresentTask, evtCustomEventDestroyMorauPresentTask, work);
+        break;
+    }
+    case 7: {
+        EvtCustomTaskContext* work = FUN_00386ae0(sizeof(EvtCustomWorkCD60), 2);
+        work->event = event;
+        work->command = command;
+        event->slots.resumeTask = kwlnTaskCreate(event->slots.parentWindow,
+            "CustomEvent Ageru Present", 0x10, (KwlnTaskUpdateFunc)evtCustomEventUpdateAgeruPresentTask, evtCustomEventDestroyAgeruPresentTask, work);
+        break;
+    }
+    case 8: {
+        EvtCustomTaskContext* work = FUN_00386ae0(sizeof(EvtCustomWorkCFB0), 2);
+        work->event = event;
+        work->command = command;
+        event->slots.resumeTask = kwlnTaskCreate(event->slots.parentWindow,
+            "CustomEvent Hiduke Message", 0x10, (KwlnTaskUpdateFunc)evtCustomEventUpdateHidukeMessageTask, evtCustomEventDestroyHidukeMessageTask, work);
+        break;
+    }
+    case 9: {
+        EvtCustomTaskContext* work = FUN_00386ae0(sizeof(EvtCustomSetupTaskWork), 2);
+        work->event = event;
+        work->command = command;
+        event->slots.resumeTask = kwlnTaskCreate(event->slots.parentWindow,
+            "CustomEvent Card Effect", 0x10, (KwlnTaskUpdateFunc)evtCustomEventUpdateCardEffectTask, evtCustomEventDestroyCardEffectTask, work);
+        break;
+    }
+    case 10: {
+        EvtCustomTaskContext* work = FUN_00386ae0(sizeof(EvtCustomMovieTaskWork), 2);
+        work->event = event;
+        work->command = command;
+        event->slots.resumeTask = kwlnTaskCreate(event->slots.parentWindow,
+            "CustomEvent GameOver", 0x18c0, (KwlnTaskUpdateFunc)evtCustomEventUpdateGameOverTask, evtCustomEventDestroyGameOverTask, work);
+        break;
+    }
+    case 11: {
+        EvtCustomTaskContext* work = FUN_00386ae0(sizeof(EvtCustomWorkDB00), 2);
+        work->event = event;
+        work->command = command;
+        event->slots.resumeTask = kwlnTaskCreate(event->slots.parentWindow,
+            "CustomEvent HavePeru", 0x10, (KwlnTaskUpdateFunc)evtCustomEventUpdateHavePeruTask, evtCustomEventDestroyHavePeruTask, work);
+        break;
+    }
+    case 12: {
+        EvtCustomTaskContext* work = FUN_00386ae0(sizeof(EvtCustomWorkDD30), 2);
+        work->event = event;
+        work->command = command;
+        event->slots.resumeTask = kwlnTaskCreate(event->slots.parentWindow,
+            "LvupMes HavePeru", 0x10, (KwlnTaskUpdateFunc)evtCustomEventUpdateLvupMesHavePeruTask, evtCustomEventDestroyLvupMesHavePeruTask, work);
+        break;
+    }
+    case 13: {
+        EvtCustomTaskContext* work = FUN_00386ae0(sizeof(EvtCustomWorkE130), 2);
+        work->event = event;
+        work->command = command;
+        event->slots.resumeTask = kwlnTaskCreate(event->slots.parentWindow,
+            "CustomEvent Perukoe", 0x10, (KwlnTaskUpdateFunc)evtCustomEventUpdatePerukoeTask, evtCustomEventDestroyPerukoeTask, work);
+        break;
+    }
+    }
+    if (event->slots.resumeTask == NULL) {
+        K_Assert("mt_evtCustomEvent.c", 0x11b8);
+    }
+    event->flags |= 0x20000;
+    return 1;
+}
+// FUN_0039e6f0
+
+
+u32 FUN_0039e6f0(void)
+
+
+
+{
+
+  return DAT_007ce618;
+
+}
+// W414 direct element-index loop probes raised FUN_0039e700 nd17 -> nd37; retained cached entries form.
+/* measured: with constant propagation off, the local constant stays in a variable as it does in
+ * retail. */
+#pragma push
+#pragma opt_propagation off
+// FUN_0039E700
+void FUN_0039e700(MtEvtCustomWork *work)
+{
+  MtEvtCustomData *customData;
+  int entryCount;
+  int recordIndex;
+  int resourceData;
+  int value;
+  s32 type;
+  MtEvtCustomEntry *record;
+  u16 *idSlot;
+  s16 listId;
+  void **resourceSlot;
+  u32 *valueSlot;
+
+  work->list1.count = 0;
+  customData = work->customData;
+  recordIndex = 0;
+  type = 1;
+  for (; recordIndex < customData->entryCount; recordIndex++) {
+    record = customData->entries;
+    record = record + recordIndex;
+    if (record->type != type) {
+      continue;
+    }
+    entryCount = work->list1.count;
+    if (entryCount >= 10) {
+      break;
+    }
+    resourceData = customData->unk_10 + record->unk_10;
+    value = record->unk_14;
+    listId = entryCount + 30000;
+    idSlot = &work->list1.ids[entryCount];
+    *idSlot = listId;
+    resourceSlot = &work->list1.resources[entryCount];
+    *resourceSlot = (void *)resourceData;
+    valueSlot = &work->list1.values[entryCount];
+    *valueSlot = value;
+    value = work->list1.count;
+    work->list1.count = value + 1;
+  }
+  printf("regist ATTACH MODEL no =%d\n",work->list1.count);
+  return;
+}
+#pragma pop
+// FUN_0039E7C0
+void FUN_0039e7c0(void)
+{
+    Resrc* res;
+
+    for (res = MT_Scene_GetResListHead(3); res != NULL; res = res->next) {
+        FUN_0039e820(((ResrcModelNpc*)res)->mdl);
+    }
+}
+// FUN_0039E820
+void FUN_0039e820(Model* mdl)
+{
+    int i;
+
+    for (i = 0; i < 3; i++) {
+        FUN_0039ea20(mdl, i);
+    }
+}
+static inline int mtEvtAddOffsetFirst(int offset, int base) { return offset + base; }
+// FUN_0039E880
+u32 FUN_0039e880(MtEvtCustomWork* work, Model* mdl, s32 slot, s32 index, u32 text)
+{
+  s32 started;
+  RwMatrix matrix;
+
+  if (work->list1.count <= index) {
+    return 0;
+  }
+  if (slot >= 3) {
+    return 0;
+  }
+  started = 0;
+  if ((mdl->attachedWpns[slot].flags & 1) && mdl->attachedWpns[slot].wpnMdl) {
+    started = 1;
+  }
+  if (started == 1) {
+    func_003196f0(mdl, slot);
+  }
+  if (func_00318d10(mdl, text, &matrix) == 0) {
+    return 0;
+  }
+  if (mdlSearch(5, work->list1.ids[index], 0) == NULL) {
+    func_00319390(mdl, slot, 5, work->list1.ids[index], work->list1.resources[index],
+                  work->list1.values[index], 1);
+  }
+  else {
+    func_00319490(mdl, slot, 5, work->list1.ids[index], 0);
+  }
+  mdl003196d0(mdl, slot, text);
+  return 1;
+}
+// FUN_0039EA20
+void FUN_0039ea20(Model* mdl, int wpnIdx)
+{
+    int attached;
+
+    if (wpnIdx < 3 && wpnIdx >= 0 && mdl != NULL) {
+        attached = 0;
+        if ((mdl->attachedWpns[wpnIdx].flags & 1) != 0 && mdl->attachedWpns[wpnIdx].wpnMdl != NULL) {
+            attached = 1;
+        }
+        if (attached == 1) {
+            func_003196f0(mdl, wpnIdx);
+        }
+    }
+}
+/* measured: with constant propagation off, the local constant stays in a variable as it does in
+ * retail. */
+#pragma push
+#pragma opt_propagation off
+// FUN_0039EAA0
+void FUN_0039eaa0(MtEvtCustomWork *work)
+{
+  MtEvtCustomList5 *output;
+  MtEvtCustomData *customData;
+  int entryCount;
+  int recordIndex;
+  int resourceData;
+  int value;
+  s32 type;
+  MtEvtCustomEntry *record;
+  s16 *idSlot;
+  s32 *resourceSlot;
+  s32 *valueSlot;
+  s16 listId;
+
+  output = &work->list2;
+  memset(output,0,0x38);
+  customData = work->customData;
+  recordIndex = 0;
+  type = 2;
+  for (; recordIndex < customData->entryCount; recordIndex++) {
+    record = customData->entries;
+    record = record + recordIndex;
+    if (record->type != type) {
+      continue;
+    }
+    entryCount = output->count;
+    if (entryCount >= 5) {
+      break;
+    }
+    resourceData = customData->unk_10 + record->unk_10;
+    value = record->unk_14;
+    listId = entryCount + 31000;
+    idSlot = &output->ids[entryCount];
+    *idSlot = listId;
+    resourceSlot = &output->resources[entryCount];
+    *resourceSlot = resourceData;
+    valueSlot = &output->values[entryCount];
+    *valueSlot = value;
+    value = output->count;
+    output->count = value + 1;
+  }
+  printf("PACK MODEL No =%d\n",output->count);
+  return;
+}
+#pragma pop
+// FUN_0039EB90
+void evtCustomEventReleaseRes(void)
+{
+    int resourceIndex;
+    u32 resourceId;
+    u32 resource;
+
+    for (resourceIndex = 0; resourceIndex < 8; resourceIndex = resourceIndex + 1) {
+        resourceId = resourceIndex + 0x38eU & 0x3ff | 0xc00;
+        resource = FUN_003b5d10((u16)resourceId);
+        if (resource != 0) {
+            FUN_003b7090((u16)resourceId);
+        }
+    }
+    return;
+}
+// FUN_0039EC10
+u32 FUN_0039ec10(MtEvtCustomWork* work, int index, u32* value, u32* id)
+{
+    if (index >= 5 || index < 0) {
+        return 0;
+    }
+    *value = work->list2.values[index];
+    *id = (u16)work->list2.ids[index];
+    return work->list2.resources[index];
+}
+
+// FUN_0039EC60
+s32 evtCustomEventResId(s32 object)
+{
+    return object + 0x38e;
+}

@@ -1,0 +1,464 @@
+#include "Kernel/Kwln/kwlnRoot.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Kernel/Kwln/kwln.h"
+#include "rw/rwcore.h"
+#include "temporary.h"
+#include "h_snd.h"
+#include "h_fade.h"
+#include "h_dbprt.h"
+#include "Kosaka/Field/k_sceneDraw.h"
+#include "Main/Game/gm_root.h"
+#include "h_chrdsp.h"
+#include "Yajima/y_misc.h"
+#include "Kosaka/k_spipe.h"
+#include "rw/rprandom.h"
+#include "sce/eeregs.h"
+#include "uttmx.h"
+#include "Scene/mt_scene.h"
+#include "h_pad.h"
+#include "h_cutin.h"
+
+
+KwlnTask* kwlnRootCreate2DDrawBeginTask();
+KwlnTask* kwlnRootCreate2DDrawBeginPreEndTask();
+KwlnTask* kwlnRootCreate2DDrawEndTask();
+KwlnTask* kwlnRootCreate3DOn2DZClearTask();
+KwlnTask* kwlnRootCreate3DOn2DDrawBeginTask();
+KwlnTask* kwlnRootCreate3DOn2DDrawEndTask();
+KwlnTask* kwlnRootCreateEtcDrawTask();
+KwlnTask* kwlnRootCreate3DDrawTask(KwlnTask* rootTask);
+KwlnTask* kwlnRootCreateDrawBustupTask();
+KwlnTask* kwlnRootCreateEtcDrawBeginTask();
+KwlnTask* kwlnRootCreateEtcDrawEndTask();
+KwlnTask* kwlnRootCreateShowRasterTask();
+KwlnTask* hmallocCreateTaskE();
+extern u32 DAT_007ce12c;
+extern u32 DAT_007ce114;
+extern RwGlobals rwGlobals;
+
+#define KWLN_ALLOC2(size, flags) RwMalloc((size), (flags))
+#define KWLN_FREE(memory) RwFree(memory)
+#define KWLN_ALLOC3(count, size, flags) RwCalloc((count), (size), (flags))
+void* func_004c9ed0(RwCamera* camera, u32 param_2, u32 param_3);
+int func_004c4d20(void);
+void* func_004ce200(RwRaster* raster, u32 param2, s32 param3);
+void* func_004cbf20(void* image);
+void* func_004cdc70(void* image, RwRaster* raster);
+void* func_004cde00(RwRaster* raster);
+void func_004c7cf0(s32 value);
+void func_0010bff0(void);
+void func_0010c5f0(void);
+void func_005810f0(void);
+
+extern f32 D_007CE150;
+extern f32 D_007CE14C;
+extern f32 D_007CE148;
+extern KwlnTask* D_007CE134;
+extern u32 D_007CE130;
+extern u32 D_007CE11C;
+extern u32 D_007CE118;
+extern u32 D_007CE110;
+extern void* D_007CE104;
+extern u32 D_007CE100;
+extern u32 D_007CE0F8;
+#define sShowRasterPercent D_007CE150
+#define sShowRasterDelta D_007CE14C
+#define sShowRasterCurrent D_007CE148
+#define sDraw3DTask D_007CE134
+#define sShowRasterEnabled D_007CE130
+#define sShowRasterRasterB D_007CE11C
+#define sShowRasterRasterA D_007CE118
+#define sShowRasterResult D_007CE110
+#define sShowRasterImage D_007CE104
+#define sShowRasterCurrentCount D_007CE100
+#define sShowRasterUpdatePending D_007CE0F8
+
+// FUN_00198650
+void* kwlnRootUpdateTask(KwlnTask* rootTask)
+{
+    KwlnRootWork* work;
+    KwlnTask* task;
+
+    work = rootTask->workData;
+    switch (work->state)
+    {
+        case 0:
+            H_Pad_Update();
+            if (H_Snd_FUN_00109df0(0) != 0)
+            {
+                K_SceneDraw_CreateTasks(rootTask);
+                kwlnRootCreate3DDrawTask(rootTask);
+                task = kwlnRootCreate2DDrawBeginTask();
+                kwlnTaskAddChild(rootTask, task);
+                task = kwlnRootCreate2DDrawBeginPreEndTask();
+                kwlnTaskAddChild(rootTask, task);
+                task = kwlnRootCreate2DDrawEndTask();
+                kwlnTaskAddChild(rootTask, task);
+                task = kwlnRootCreate3DOn2DZClearTask();
+                kwlnTaskAddChild(rootTask, task);
+                task = kwlnRootCreate3DOn2DDrawBeginTask();
+                kwlnTaskAddChild(rootTask, task);
+                task = kwlnRootCreate3DOn2DDrawEndTask();
+                kwlnTaskAddChild(rootTask, task);
+                task = kwlnRootCreateDrawBustupTask();
+                kwlnTaskAddChild(rootTask, task);
+                task = kwlnRootCreateEtcDrawBeginTask();
+                kwlnTaskAddChild(rootTask, task);
+                task = kwlnRootCreateEtcDrawTask();
+                kwlnTaskAddChild(rootTask, task);
+                task = kwlnRootCreateEtcDrawEndTask();
+                kwlnTaskAddChild(rootTask, task);
+                task = kwlnRootCreateShowRasterTask();
+                kwlnTaskAddChild(rootTask, task);
+                work->state++;
+            }
+            break;
+        case 1:
+            H_Pad_Update();
+            DAT_007ce12c = 0;
+            work->state++;
+            break;
+        case 2:
+            if (work->unk_04 == 0)
+            {
+                kwlnSetFlags(0x80000000, 0);
+                DAT_007ce114 = 1;
+                gmRootCreateTask(rootTask);
+            }
+            work->state = 3;
+            break;
+        case 3:
+            if (work->unk_04 != 0 && kwlnTaskExists((KwlnTask*)work->unk_04) == 0)
+            {
+                work->unk_04 = 0;
+                work->state = 2;
+            }
+            break;
+        case 4:
+            return KWLNTASK_STOP;
+        case 5:
+            kwlnSetFlags(0x80000000, 0);
+            work->unk_04 = (u32)hmallocCreateTaskE();
+            work->state = 6;
+            break;
+        case 6:
+            if (kwlnTaskExists((KwlnTask*)work->unk_04) == 0)
+            {
+                kwlnInitGameData();
+                work->unk_04 = 0;
+                work->state = 2;
+            }
+            break;
+    }
+
+    return KWLNTASK_CONTINUE;
+}
+
+void H_Snd_StopBgm();
+
+// FUN_001988f0
+void kwlnRootDestroyTask(KwlnTask* rootTask)
+{
+    H_Snd_StopBgm();
+    MT_Scene_Destroy();
+
+    (rwGlobals.memFuncs.RwFree)(rootTask->workData);
+}
+
+// FUN_00198940
+KwlnTask* kwlnRootCreateTask()
+{
+    KwlnTask* rootTask;
+    KwlnRootWork* work;
+
+    work = (rwGlobals.memFuncs.RwCalloc)(1, sizeof(KwlnRootWork), rwMEMHINTDUR_GLOBAL);
+    if (work == NULL)
+    {
+        return NULL;
+    }
+
+    rootTask = kwlnTaskInit("rootProc", 0, kwlnRootUpdateTask, kwlnRootDestroyTask, work);
+    H_Snd_FUN_00109ca0(0, 1);
+    H_Snd_FUN_00109ca0(1, 2);
+
+    return rootTask;
+}
+
+// FUN_001989e0
+void* kwlnRootUpdate2DDrawBeginTask(KwlnTask* drawBegin2dTask)
+{
+    RwCameraClear(kwlnGetMainCamera(), kwlnGetClearColor(), rwCAMERACLEARZ);
+    if (kwlnCameraBeginUpdate() != NULL)
+    {
+        kwlnSetFlags(KWLN_FLAG_ERR | KWLN_FLAG_3DDRAW, false);
+        kwlnSetFlags(KWLN_FLAG_2DDRAW, true);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, true);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, true);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RwRenderStateSet(rwRENDERSTATEFOGENABLE, false);
+        func_001120c0();
+        func_001125d0();
+    }
+    else
+    {
+        K_Assert("kwlnRoot.c", 393);
+        kwlnSetFlags(KWLN_FLAG_ERR, true);
+    }
+
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_00198b10
+void* kwlnRootUpdate2DDrawPreEndTask(KwlnTask* drawBegin2dPETask)
+{
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_00198b20
+void* kwlnRootUpdate2DDrawEndTask(KwlnTask* drawEnd2dTask)
+{
+    kwlnCameraEndUpdate();
+
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_00198b50
+KwlnTask* kwlnRootCreate2DDrawBeginTask()
+{
+    return kwlnTaskInit("2D Draw Begin", 4196, kwlnRootUpdate2DDrawBeginTask, NULL, NULL);
+}
+
+// FUN_00198b90
+KwlnTask* kwlnRootCreate2DDrawBeginPreEndTask()
+{
+    return kwlnTaskInit("2D Draw Pre End", 5231, kwlnRootUpdate2DDrawPreEndTask, NULL, NULL);
+}
+
+// FUN_00198bd0
+KwlnTask* kwlnRootCreate2DDrawEndTask()
+{
+    return kwlnTaskInit("2D Draw End", 5241, kwlnRootUpdate2DDrawEndTask, NULL, NULL);
+}
+
+// FUN_00198c10
+void* kwlnRootUpdate3DOn2DZClearTask(KwlnTask* zclear2D3DTask)
+{
+    RwCameraClear(kwlnGetMainCamera(), kwlnGetClearColor(), rwCAMERACLEARZ);
+
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_00198c60
+void* kwlnRootUpdate3DOn2DDrawBeginTask()
+{
+    if (kwlnCameraBeginUpdate() != NULL)
+    {
+        kwlnSetFlags(KWLN_FLAG_ERR | KWLN_FLAG_3DDRAW, false);
+        kwlnSetFlags(KWLN_FLAG_3DDRAW, true);
+
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, true);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, true);
+    }
+    else
+    {
+        K_Assert("kwlnRoot.c", 719);
+        kwlnSetFlags(KWLN_FLAG_ERR, true);
+    }
+
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_00198d20
+void* kwlnRootUpdate3DOn2DDrawEndTask(KwlnTask* drawEnd3d2dTask)
+{
+    if (gFogEnabled == true)
+    {
+        RwRenderStateSet(rwRENDERSTATEFOGENABLE, true);
+        RwRenderStateSet(rwRENDERSTATEFOGCOLOR, PACK_RWRGBA(gFogRed, gFogGreen, gFogBlue, gFogAlpha));
+        RwRenderStateSet(rwRENDERSTATEFOGTYPE, rwFOGTYPELINEAR);
+    }
+
+    kwlnCameraEndUpdate();
+
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_00198dd0
+KwlnTask* kwlnRootCreate3DOn2DZClearTask()
+{
+    return kwlnTaskInit("3D on 2D Zclear", 5243, kwlnRootUpdate3DOn2DZClearTask, NULL, NULL);
+}
+
+// FUN_00198e10
+KwlnTask* kwlnRootCreate3DOn2DDrawBeginTask()
+{
+    return kwlnTaskInit("3D on 2D Draw Begin", 5245, kwlnRootUpdate3DOn2DDrawBeginTask, NULL, NULL);
+}
+
+// FUN_00198e50
+KwlnTask* kwlnRootCreate3DOn2DDrawEndTask()
+{
+    return kwlnTaskInit("3D on 2D Draw End", 6320, kwlnRootUpdate3DOn2DDrawEndTask, NULL, NULL);
+}
+
+// FUN_00198e90
+void* kwlnRootUpdateEtcDrawBeginTask(KwlnTask* etcDrawBeginTask)
+{
+    RwCamera* camera;
+
+    camera = kwlnGetMainCamera();
+    RwCameraClear(camera, kwlnGetClearColor(), rwCAMERACLEARZ);
+
+    if (RwCameraBeginUpdate(kwlnGetMainCamera()) != NULL)
+    {
+        kwlnSetFlags(KWLN_FLAG_ERR | KWLN_FLAG_3DDRAW, false);
+        kwlnSetFlags(KWLN_FLAG_2DDRAW, true);
+
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, true);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, true);
+        RwRenderStateSet(rwRENDERSTATEFOGENABLE, false);
+    }
+    else
+    {
+        K_Assert("kwlnRoot.c", 0x347);
+        kwlnSetFlags(KWLN_FLAG_ERR, true);
+    }
+
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_00198f90
+void* kwlnRootUpdateEtcDrawTask(KwlnTask* etcDrawTask)
+{
+    H_Fade_Main();
+
+    H_Dbprt_Main();
+    H_Dbprt_Flush();
+
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_00198fd0
+void* kwlnRootUpdateEtcDrawEndTask(KwlnTask* etcDrawEndTask)
+{
+    if (gFogEnabled == true)
+    {
+        RwRenderStateSet(rwRENDERSTATEFOGENABLE, true);
+        RwRenderStateSet(rwRENDERSTATEFOGCOLOR, PACK_RWRGBA(gFogRed, gFogGreen, gFogBlue, gFogAlpha));
+        RwRenderStateSet(rwRENDERSTATEFOGTYPE, rwFOGTYPELINEAR);
+    }
+
+    kwlnCameraEndUpdate();
+
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_00199080
+KwlnTask* kwlnRootCreateEtcDrawBeginTask()
+{
+    return kwlnTaskInit("etc Draw Begin", 6323, kwlnRootUpdateEtcDrawBeginTask, NULL, NULL);
+}
+
+// FUN_001990c0
+KwlnTask* kwlnRootCreateEtcDrawTask()
+{
+    return kwlnTaskInit("etc Draw", 6335, kwlnRootUpdateEtcDrawTask, NULL, NULL);
+}
+
+// FUN_00199100
+KwlnTask* kwlnRootCreateEtcDrawEndTask()
+{
+    return kwlnTaskInit("etc Draw End", 7379, kwlnRootUpdateEtcDrawEndTask, NULL, NULL);
+}
+
+// FUN_00199140
+void* kwlnRootUpdateShowRasterTask(KwlnTask* showRasterTask)
+{
+    RwCamera* camera;
+    RwRaster* raster;
+    RwUInt8* oldPixels;
+    RwUInt8* newPixels;
+    u32 allocationSize;
+    u32 currentCount;
+    sShowRasterResult = (u32)func_004c4d20();
+
+    if (sShowRasterUpdatePending == 1)
+    {
+        camera = kwlnGetMainCamera();
+        raster = camera->frameBuffer;
+        oldPixels = raster->cpPixels;
+        allocationSize = raster->width * raster->height * (raster->depth >> 3);
+        newPixels = (RwUInt8*)KWLN_ALLOC2(allocationSize, 0x40000);
+        if (newPixels != NULL)
+        {
+            raster->cpPixels = newPixels;
+            if (func_004ce200(raster, 0, 2) == NULL)
+            {
+                raster->cpPixels = oldPixels;
+                KWLN_FREE(newPixels);
+            }
+
+            func_004cbf20(sShowRasterImage);
+            func_004cdc70(sShowRasterImage, raster);
+            func_004cde00(raster);
+            raster->cpPixels = oldPixels;
+            KWLN_FREE(newPixels);
+        }
+        sShowRasterUpdatePending = 0;
+    }
+
+    camera = kwlnGetMainCamera();
+    func_004c9ed0(camera, 0, 0);
+
+    currentCount = Y_Misc_GetT0Count();
+    sShowRasterCurrentCount = currentCount;
+    sShowRasterDelta = (f32)(currentCount - gT0CountVal);
+
+    sShowRasterCurrent = (f32)currentCount;
+
+    sShowRasterPercent = (sShowRasterDelta / 520.0f) * 100.0f;
+    DPUT_T0_COUNT(0);
+    sShowRasterEnabled = 1;
+    func_004c7cf0(0);
+    func_0010bff0();
+    func_0010c5f0();
+    func_005810f0();
+    RpRandom();
+
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_00199360
+KwlnTask* kwlnRootCreateShowRasterTask()
+{
+    return kwlnTaskInit("<<< show raster >>>", 7396, kwlnRootUpdateShowRasterTask, NULL, NULL);
+}
+
+// FUN_001993a0
+void* kwlnRootUpdateDrawBustupTask(KwlnTask* drawBustupTask)
+{
+    H_Chrdsp_Main();
+
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_001993d0
+KwlnTask* kwlnRootCreateDrawBustupTask()
+{
+    return kwlnTaskInit("drawBustupProc", 5276, kwlnRootUpdateDrawBustupTask, NULL, NULL);
+}
+
+// FUN_00199410
+void kwlnRootDestroy3DDrawTask(KwlnTask* draw3DTask)
+{
+    KWLN_FREE(draw3DTask->workData);
+    sDraw3DTask = NULL;
+}
+
+typedef struct KwlnDraw3DWork
+{
+    u32 rasterA;
+    u32 rasterB;
+} KwlnDraw3DWork;
+

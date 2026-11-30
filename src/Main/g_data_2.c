@@ -1,0 +1,2288 @@
+#include "Event/Fcl/fclShopTypes.h"
+#include "Kernel/h_memcard.h"
+/* Retail has one source file for this unit: every K_ASSERT here names "g_data.c" (0x5e3098). */
+#line 1 "g_data.c"
+#include "rw/rwplcore.h"
+#include "include_asm.h"
+
+#include "Main/g_data.h"
+#include "Main/datSkill.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "Battle/btlSkillData.h"
+#include "Kosaka/k_assert.h"
+#include "temporary.h"
+
+#include "Main/Battle/Data/datCalc.h"
+#include "Battle/btlCalls.h"
+#include "Battle/btlUnit.h"
+#include "Script/scrTraceCode.h"
+#include "datCalendar.h"
+#include "Scene/mt_scene.h"
+#include "Kosaka/Field/k_dungeon.h"
+#define SOCIAL_LINK_COUNT 30
+#define SOCIAL_DATA_POINTS_OFFSET 0xD2
+#define SOCIAL_DATA_COUNTER_OFFSET 0xD6
+extern u8 D_007CBFA0;
+u8 func_0016d280(s32 exp);
+s16 func_0016e190(s32 socialLink);
+void func_0016e2b0(s16 socialLink, s32 amount);
+u32 func_00170c00(s16 pcId, s16 index, s16 delta);
+u16 func_001712d0(s16 id);
+u8 func_00171550(s16 unused1, s16 unused2, u16 index);
+s32 fclCombineMisc003d74b0(u32 personaId);
+#include "Camp/h_camp.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "h_cdvd.h"
+#include "h_maestro.h"
+#include "h_snd.h"
+#include "Utils.h"
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+typedef u8 undefined1;
+typedef u16 undefined2;
+typedef u32 undefined4;
+typedef u64 undefined8;
+typedef int bool;
+typedef unsigned long ulong;
+#define CAMP_PTR64(value) ((undefined8)(uintptr_t)(value))
+extern u8 DAT_007e094e_abs[];
+extern u8 DAT_007e0958_abs[];
+
+
+
+
+typedef unsigned long long u64;
+typedef int bool;
+#define true 1
+#define false 0
+
+extern void* memcpy(void* dst, const void* src, u32 size);
+extern void* memset(void* dst, u8 value, u32 size);
+extern int memcmp(const void* left, const void* right, u32 size);
+extern void qsort(void* base, u32 count, u32 width, int (*compare)(const void*, const void*));
+extern int printf(const char* fmt, ...);
+extern int sprintf(char* dst, const char* fmt, ...);
+extern char gp0xffff9388[1];
+extern s16 FUN_00403740(s16 id);
+extern u32 FUN_00403920(s16 id, s16 value);
+extern void FUN_003eff00(s32 index, void* out);
+void FUN_00179360(u32 saveType, u32 id, u32 size, const void* data);
+void FUN_0017a430(u32 saveType, u32 id, u32 size, const void* data);
+u32 func_0017d7b0(void);
+int FUN_0017c2f0(const u32* left, const u32* right);
+u32 FUN_0017d450(s32 index, const FclShopStockResult* fresh);
+
+
+static const s32 sDatPcSkillFlagIndices[11][2] = // 005e3840
+{
+    { 0, 0 },
+    { 2702, 2703 },
+    { 2608, 2626 },
+    { 2609, 2627 },
+    { 2610, 2628 },
+    { 2611, 2629 },
+    { 2612, 2630 },
+    { 2613, 2631 },
+    { 2614, 2632 },
+    { 2615, 2633 },
+    { 2616, 2634 },
+};
+
+
+extern u32 D_0083aa98[];
+extern u32 gSpecialStatusMessage;
+extern void* gDatChunkDestUnit;
+extern void* gDatChunkDestCompendium;
+extern void* gDatChunkDestFlags;
+extern void* gDatChunkDestCharIdBits;
+
+extern u8 (*gDatEffectStatBonusRows)[5];
+
+#define PTRP(addr) (*(u8**)(addr))
+
+/* The retail data tables are deliberately kept at their original addresses. */
+typedef struct ResourceEntry
+{
+    u16 id;
+    u16 reserved;
+    u8 data[0x10];
+} ResourceEntry;
+
+typedef struct DateRecord
+{
+    u8 month;
+    u8 day;
+    s16 year;
+    s32 serial;
+} DateRecord;
+
+
+
+
+
+
+
+
+static s32 bit_index(s32 value)
+{
+    if (value < 0) return 0;
+    return value >> 5;
+}
+
+static u32 bit_mask(s32 value)
+{
+    return 1u << (value & 31);
+}
+
+
+// FUN_00177A90
+
+
+void* func_00177a90(u16 pcId, s32 index)
+{
+    s32 adjustedPcId;
+    DatPc* pc;
+
+    adjustedPcId = pcId - 2;
+    K_ASSERT(adjustedPcId >= 0 && adjustedPcId < 10, 0xf22);
+    K_ASSERT(index >= 0 && index < 4, 0xf23);
+
+    pc = &gPcs[2];
+    return &pc[adjustedPcId].savedEquipments[index];
+}
+
+/* W357 pragma sweep: FUN_00177db0 default nd3325/object4636; loop_invariants on nd3322/object4636; lifetimes on nd3321/object4636; common_subs off nd3176/object4704; common+loop nd3177/object4704; common+lifetimes nd3175/object4704 retained; loop+lifetimes nd3320/object4636; all three nd3176/object4704; window 4736. */
+// FUN_00177B50
+void func_00177b50(int pcId, int index)
+{
+    gPcs[pcId].savedEquipments[index].id = 0;
+}
+
+// FUN_00177B90
+void func_00177b90(u32 pcId, int dstIndex, int srcIndex)
+{
+    DatPc* pcs;
+    DatPc* pc;
+
+    pcs = &gPcs[2];
+    pc = &pcs[(pcId & 0xffff) - 2];
+    memcpy(&pc->savedEquipments[dstIndex], &pc->equipments[srcIndex], sizeof(DatEquipment));
+}
+ 
+// FUN_00177C10
+void func_00177c10(int pcId, int slot)
+{
+    pcId -= 2;
+    gPartyPcs[pcId].slotFlags[slot] |= 1;
+}
+
+
+// FUN_00177C50
+void func_00177c50(int pcId, int slot)
+{
+    pcId -= 2;
+    gPartyPcs[pcId].slotFlags[slot] &= ~1;
+}
+
+// FUN_00177CA0
+u32 func_00177ca0(int pcId, int slot)
+{
+    pcId -= 2;
+    return gPartyPcs[pcId].slotFlags[slot] & 1;
+}
+
+/* W357 pragma sweep: func_0017ac60 default nd121/object296; loop_invariants on nd55/object296; lifetimes on nd118/object296; loop+lifetimes nd0/object296 retained; window 304. */
+// FUN_00177ce0
+void dat00177ce0(s32 pcId, u32 value)
+{
+    gPcs[pcId].unk_360 = value;
+}
+
+/* W357 measured optimization_level 1: without nd5/object96 (MISMATCH), with nd0/object96 (MATCH); retained. */
+// FUN_00177d10
+u32 dat00177d10(s32 pcId)
+{
+    return gPcs[pcId].unk_360;
+}
+
+// FUN_00177d40
+void func_00177d40(void)
+{
+    gGlobalWork.heroEquip.equipments = (DatEquipment*)RwCalloc(300, 0x14, 0x40000);
+    gGlobalWork.heroEquip.itemCounts = (u16*)RwCalloc(300, 2, 0x40000);
+}
+
+/* W419 DAT_00960184 first two loads via _sda: nd3098/object4696/window4736 (65.97%) vs baseline nd3175/object4704 (67.49%); retained. */
+/* Save slot header, written right after the save type word. */
+typedef struct DatSaveHeader
+{
+    s16 days;       // 0x00. Days since Apr 5
+    s16 time;       // 0x02
+    s32 playTime;   // 0x04
+    s8 level;       // 0x08
+    s8 mode;        // 0x09
+    s8 persona;     // 0x0a
+    u8 unk_0b;      // 0x0b
+    s8 name1[0x12]; // 0x0c
+    s8 name2[0x12]; // 0x1e
+    s8 fldMajor;    // 0x30
+    s8 fldMinor;    // 0x31
+    s16 checksum;   // 0x32. Byte sum of the first 0x32 bytes
+} DatSaveHeader;
+
+typedef char DatSaveHeaderSizeCheck[(sizeof(DatSaveHeader) == 0x34) ? 1 : -1];
+
+
+/* One save chunk: id word, size word, data. cursor and offset advance together. */
+#define SAVE_CHUNK(chunkIdValue, data, dataSize) \
+    do { \
+        chunkId = (chunkIdValue); \
+        memcpy(cursor, &chunkId, 4); \
+        chunkSize = (dataSize); \
+        memcpy(cursor + 4, &chunkSize, 4); \
+        memcpy(cursor + 8, (data), (dataSize)); \
+        cursor += 8 + (dataSize); \
+        offset += 8 + (dataSize); \
+    } while (0)
+
+#pragma push
+#pragma opt_loop_invariants on
+/* Builds the save image in a fresh 0x20000 byte buffer: the save type word, the 0x34 byte slot header, then the chunks (id, size, data) of every
+ * persistent block, the ten party records, a checksum chunk and the -1 end marker. *outSize receives the used size. measured: opt_loop_invariants on
+ * hoists the base of the name copies; the offsets before the party loop fold into constants because cursor and offset advance together by
+ * literal sizes (a chunk size read back from its stack slot did not fold); the party records are gPartyPcs[i] (gPcs[i + 2] adds the bias first). */
+// FUN_00177db0
+void* FUN_00177db0(u32 saveType, s32* outSize)
+{
+    DatSaveHeader header;
+    u8* buffer;
+    u8* cursor;
+    u8* body;
+    u32 chunkId;
+    u32 chunkSize;
+    u8 bodySum;
+    u8 headerSum;
+    u8* headerBytes;
+    s32 offset;
+    u32 i;
+    u32 charIndex;
+    u32 sumIndex;
+    u32 bodyIndex;
+
+    gGlobalWork.savedFldMajorId = gMtScene->fldMajorId;
+    gGlobalWork.savedFldMinorId = gMtScene->fldMinorId;
+    gGlobalWork.savedDungeonFloor = K_FldDungeon_GetCurrentFloor();
+    buffer = RwCalloc(1, 0x20000, 0x40000);
+    chunkId = 0;
+    cursor = buffer;
+    offset = 0;
+    memcpy(cursor, &saveType, 4);
+    cursor += 4;
+    offset += 4;
+    header.playTime = gGlobalWork.auxData[47];
+    header.days = gGlobalWork.calendarWork.daysSinceApr5;
+    header.time = gGlobalWork.calendarWork.time;
+    for (charIndex = 0; charIndex < 0x12; charIndex++) {
+        header.name1[charIndex] = gGlobalWork.heroName[charIndex];
+    }
+    for (charIndex = 0; charIndex < 0x12; charIndex++) {
+        header.name2[charIndex] = gGlobalWork.heroName[charIndex + 0x12];
+    }
+    header.fldMajor = gMtScene->fldMajorId;
+    header.fldMinor = gMtScene->fldMinorId;
+    header.level = datGetLevelFromExp_impl(gGlobalWork.heroStatus.nextExp);
+    header.persona = func_0017d7b0();
+    if (gGlobalWork.flags[152] & 0x02000000) {
+        header.mode = 2;
+    } else if (gGlobalWork.flags[152] & 0x20000) {
+        header.mode = 1;
+    } else {
+        header.mode = 0;
+    }
+    headerBytes = (u8*)&header;
+    headerSum = 0;
+    for (sumIndex = 0; sumIndex < 0x32; sumIndex++) {
+        headerSum += headerBytes[sumIndex];
+    }
+    header.checksum = headerSum;
+    memcpy(cursor, &header, 0x34);
+    cursor += 0x34;
+    offset += 0x34;
+    body = cursor;
+    SAVE_CHUNK(1, gGlobalWork.heroName, 0x24);
+    SAVE_CHUNK(2, &gGlobalWork.heroUnit, 0x50);
+    SAVE_CHUNK(3, &gGlobalWork.heroStatus.socialLink, 0x508);
+    SAVE_CHUNK(4, gGlobalWork.heroStatus.unk_51c, 0x10);
+    SAVE_CHUNK(5, gGlobalWork.heroEquip.equipmentsIdx, 8);
+    SAVE_CHUNK(6, gGlobalWork.heroEquip.equipments, 0x1770);
+    SAVE_CHUNK(7, gGlobalWork.heroEquip.itemCounts, 0x258);
+    SAVE_CHUNK(8, &gGlobalWork.calendarWork.daysSinceApr5, 2);
+    SAVE_CHUNK(9, &gGlobalWork.calendarWork.time, 1);
+    SAVE_CHUNK(0xA, &gGlobalWork.calendarWork.skipToTarget, 4);
+    SAVE_CHUNK(0xB, &gGlobalWork.calendarWork.daysSkipTarget, 2);
+    SAVE_CHUNK(0xC, &gGlobalWork.calendarWork.timeSkipTarget, 1);
+    SAVE_CHUNK(0xD, gGlobalWork.calendarWork.dates, 0x400);
+    SAVE_CHUNK(0xE, &gGlobalWork.heroPersona.equippedPersona, 2);
+    SAVE_CHUNK(0xF, gGlobalWork.heroPersona.personas, 0x270);
+    SAVE_CHUNK(0x10, gGlobalWork.compendium, 0x3400);
+    SAVE_CHUNK(0x11, gGlobalWork.flags, 0x2c0);
+    SAVE_CHUNK(0x12, &gGlobalWork.heroMoney, 4);
+    SAVE_CHUNK(0x13, gGlobalWork.partyIds, 8);
+    SAVE_CHUNK(0x14, &gGlobalWork.totalBtl, 4);
+    SAVE_CHUNK(0x15, &gGlobalWork.savedFldMajorId, 4);
+    SAVE_CHUNK(0x16, &gGlobalWork.savedFldMinorId, 4);
+    SAVE_CHUNK(0x17, &gGlobalWork.savedDungeonFloor, 4);
+    SAVE_CHUNK(0x18, gGlobalWork.charIdBits, 0x2c);
+    SAVE_CHUNK(0x19, gGlobalWork.auxData, 0x200);
+    SAVE_CHUNK(0x1A, gGlobalWork.unk_44fc, 0x1c);
+    SAVE_CHUNK(0x1B, gGlobalWork.calendarSlots, 0x10);
+    SAVE_CHUNK(0x1C, gGlobalWork.unk_4528, 8);
+    SAVE_CHUNK(0x1D, &gGlobalWork.pairCounterSeq, 4);
+    SAVE_CHUNK(0x1E, gGlobalWork.pairCounters, 0x100);
+    SAVE_CHUNK(0x1F, gGlobalWork.shopStockHistory, 0x90);
+    SAVE_CHUNK(0x21, gGlobalWork.personaSlotBits, 0x1a8);
+    SAVE_CHUNK(0x22, &gGlobalWork.calendarWork.time, 1);
+    SAVE_CHUNK(0x23, D_0083aa98, 4);
+    SAVE_CHUNK(0x24, &gGlobalWork.unk_44f8, 4);
+    for (i = 0; i < 10; i++) {
+        SAVE_CHUNK(0x100 + (i << 8), &gPartyPcs[i].unk_00, 4);
+        SAVE_CHUNK(0x100 + (i << 8) + 0x1, &gPartyPcs[i].unit, 0x50);
+        SAVE_CHUNK(0x100 + (i << 8) + 0x2, gPartyPcs[i].equipmentsIdx, 8);
+        SAVE_CHUNK(0x100 + (i << 8) + 0x3, gPartyPcs[i].equipments, 0x50);
+        SAVE_CHUNK(0x100 + (i << 8) + 0x4, gPartyPcs[i].itemSlots, 0x30);
+        SAVE_CHUNK(0x100 + (i << 8) + 0x5, &gPartyPcs[i].persona, 0x34);
+        SAVE_CHUNK(0x100 + (i << 8) + 0x6, &gPartyPcs[i].slotFlags[0], 0x10);
+        SAVE_CHUNK(0x100 + (i << 8) + 0x7, &gPartyPcs[i].slotFlags[4], 0x10);
+        SAVE_CHUNK(0x100 + (i << 8) + 0x8, gPartyPcs[i].savedEquipments, 0x50);
+        SAVE_CHUNK(0x100 + (i << 8) + 0x9, gPartyPcs[i].altEquipments, 0x190);
+        SAVE_CHUNK(0x100 + (i << 8) + 0xA, gPartyPcs[i].equipPairs, 0x50);
+        SAVE_CHUNK(0x100 + (i << 8) + 0xB, &gPartyPcs[i].unk_360, 4);
+    }
+    SAVE_CHUNK(0x1000, gEquipmentStock, 0x190);
+    SAVE_CHUNK(0x1001, gDatNameWork.saveBlock, 0x258);
+    bodySum = 0;
+    for (bodyIndex = 0; bodyIndex < offset - 0x38; bodyIndex++) {
+        bodySum += body[bodyIndex];
+    }
+    SAVE_CHUNK(0x2000, &bodySum, 1);
+    chunkId = -1;
+    memcpy(cursor, &chunkId, 4);
+    offset += 4;
+    *outSize = offset;
+    printf("save size = %d \n", offset);
+    return buffer;
+}
+#pragma pop
+
+// FUN_00179030
+void FUN_00179030(u32 saveType, void* stream, s32 streamSize)
+{
+    u8* cursor = (u8*)stream;
+    u32 id;
+    u32 size;
+
+    if (saveType >= 2) cursor += 0x34;
+    for (;;)
+    {
+        memcpy(&id, cursor, 4);
+        printf((const char*)" extract data ID = %08X\n", id);
+        if (id == 0xffffffff || id == 0x2000) break;
+        memcpy(&size, cursor + 4, 4);
+        cursor += 8;
+        if (gMcOtherGameSaveMode != 0)
+            FUN_0017a430(saveType, id, size, cursor);
+        else
+            FUN_00179360(saveType, id, size, cursor);
+        cursor += size;
+    }
+    if (gMcOtherGameSaveMode == 0)
+    {
+        memset(gDatNameWork.firstName, 0, 0x12);
+        memset(gDatNameWork.secondName, 0, 0x12);
+        memset(gDatNameWork.fullName, 0, 0x24);
+        memcpy(gDatNameWork.firstName, gGlobalWork.heroName, 0x12);
+        memcpy(gDatNameWork.secondName, &gGlobalWork.heroName[0x12], 0x12);
+        sprintf(gDatNameWork.fullName, gp0xffff9388, gDatNameWork.secondName, gDatNameWork.firstName);
+    }
+}
+
+// FUN_001791d0
+bool FUN_001791d0(u32 saveType, const void* stream, s32 streamSize)
+{
+    u32 consumed;
+    const u8* start;
+    const u8* cursor;
+    u32 limit;
+    u32 id;
+    u32 size;
+    u32 checksum;
+    u32 i;
+    u8 stored;
+
+    cursor = (const u8*)stream;
+    start = (const u8*)stream;
+    if (streamSize < 0x1000) return false;
+    if (saveType >= 2)
+    {
+        cursor += 0x34;
+        start = cursor;
+    }
+    if (saveType >= 3)
+    {
+        consumed = 0;
+        limit = (u32)(streamSize - 0x34);
+        for (;;)
+        {
+            memcpy(&id, cursor, 4);
+            if (id == 0xffffffff)
+                break;
+            if (id == 0x2000)
+            {
+                checksum = 0;
+                for (i = 0; i < consumed; i++)
+                    checksum = (checksum + start[i]) & 0xff;
+                memcpy(&size, cursor + 4, 4);
+                memcpy(&stored, cursor + 8, 1);
+                return ((u32)((u8)checksum ^ stored) < 1);
+            }
+            memcpy(&size, cursor + 4, 4);
+            if (size == 0)
+                return false;
+            cursor += 8;
+            cursor += size;
+            consumed += 8;
+            consumed += size;
+            if (consumed < limit)
+                continue;
+            return false;
+        }
+        return false;
+    }
+    return true;
+}
+
+// FUN_00179360
+void FUN_00179360(u32 saveType, u32 id, u32 size, const void* data)
+{
+    u32 group;
+    (void)saveType;
+
+    /* Scalar records: retail bodies 0x179ad8..0x17a01c. */
+    switch (id)
+    {
+        case 1:
+            if (size == 0x24) memcpy(gGlobalWork.heroName, data, 0x24);
+            break;
+        case 2:
+            if (size == 0x50) memcpy(&gGlobalWork.heroUnit, data, 0x50);
+            break;
+        case 3:
+            if (size == 0x508) memcpy(&gGlobalWork.heroStatus.socialLink, data, 0x508);
+            break;
+        case 4:
+            if (size == 0x10) memcpy(gGlobalWork.heroStatus.unk_51c, data, 0x10);
+            break;
+        case 5:
+            if (size == 8) memcpy(gGlobalWork.heroEquip.equipmentsIdx, data, 8);
+            break;
+        case 6:
+            if (size == 6000) memcpy(gGlobalWork.heroEquip.equipments, data, size);
+            break;
+        case 7:
+            if (size == 600) memcpy(gGlobalWork.heroEquip.itemCounts, data, size);
+            break;
+        case 8:
+            if (size == 2) memcpy(&gGlobalWork.calendarWork.daysSinceApr5, data, size);
+            break;
+        case 9:
+            if (size == 1) memcpy(&gGlobalWork.calendarWork.time, data, size);
+            break;
+        case 10:
+            if (size == 4) memcpy(&gGlobalWork.calendarWork.skipToTarget, data, size);
+            break;
+        case 11:
+            if (size == 2) memcpy(&gGlobalWork.calendarWork.daysSkipTarget, data, size);
+            break;
+        case 12:
+            if (size == 1) memcpy(&gGlobalWork.calendarWork.timeSkipTarget, data, size);
+            break;
+        case 13:
+            if (size == 0x400) memcpy(gGlobalWork.calendarWork.dates, data, size);
+            break;
+        case 14:
+            if (size == 2) memcpy(&gGlobalWork.heroPersona.equippedPersona, data, size);
+            break;
+        case 15:
+            if (size == 0x270) memcpy(gGlobalWork.heroPersona.personas, data, size);
+            break;
+        case 16:
+            if (size == 0x3400) memcpy(gGlobalWork.compendium, data, size);
+            break;
+        case 17:
+            if (size == 0x2c0) memcpy(gGlobalWork.flags, data, size);
+            break;
+        case 18:
+            if (size == 4) memcpy(&gGlobalWork.heroMoney, data, size);
+            break;
+        case 19:
+            if (size == 8) memcpy(gGlobalWork.partyIds, data, size);
+            break;
+        case 20:
+            if (size == 4) memcpy(&gGlobalWork.totalBtl, data, size);
+            break;
+        case 21:
+            if (size == 4) memcpy(&gGlobalWork.savedFldMajorId, data, size);
+            break;
+        case 22:
+            if (size == 4) memcpy(&gGlobalWork.savedFldMinorId, data, size);
+            break;
+        case 23:
+            if (size == 4) memcpy(&gGlobalWork.savedDungeonFloor, data, size);
+            break;
+        case 24:
+            if (size == 0x2c) memcpy(gGlobalWork.charIdBits, data, size);
+            break;
+        case 25:
+            if (size == 0x200) memcpy(gGlobalWork.auxData, data, size);
+            break;
+        case 26:
+            if (size == 0x1c) memcpy(gGlobalWork.unk_44fc, data, size);
+            break;
+        case 27:
+            if (size == 0x10) memcpy(gGlobalWork.calendarSlots, data, size);
+            break;
+        case 28:
+            if (size == 8) memcpy(gGlobalWork.unk_4528, data, size);
+            break;
+        case 29:
+            if (size == 4) memcpy(&gGlobalWork.pairCounterSeq, data, size);
+            break;
+        case 30:
+            if (size == 0x100) memcpy(gGlobalWork.pairCounters, data, size);
+            break;
+        case 31:
+            if (size == 0x90) memcpy(gGlobalWork.shopStockHistory, data, size);
+            break;
+        case 32:
+            break;
+        case 33:
+            if (size == 0x1a8) memcpy(gGlobalWork.personaSlotBits, data, size);
+            break;
+        case 34:
+            if (size == 1) memcpy(&gGlobalWork.calendarWork.time, data, size);
+            break;
+        case 35:
+            if (size == 4) memcpy(D_0083aa98, data, size);
+            break;
+        case 36:
+            if (size == 4) memcpy(&gGlobalWork.unk_44f8, data, size);
+            break;
+
+        /* Group bodies: retail 0x17a044..0x17a3b8. */
+        case 0x100:
+        case 0x200:
+        case 0x300:
+        case 0x400:
+        case 0x500:
+        case 0x600:
+        case 0x700:
+        case 0x800:
+        case 0x900:
+        case 0xa00:
+            group = id >> 8;
+            if (size == 4)
+                memcpy(&gPartyPcs[group - 1].unk_00, data, size);
+            break;
+        case 0x101:
+        case 0x201:
+        case 0x301:
+        case 0x401:
+        case 0x501:
+        case 0x601:
+        case 0x701:
+        case 0x801:
+        case 0x901:
+        case 0xa01:
+            group = id >> 8;
+            if (size == 0x50)
+                memcpy(&gPartyPcs[group - 1].unit, data, size);
+            break;
+        case 0x102:
+        case 0x202:
+        case 0x302:
+        case 0x402:
+        case 0x502:
+        case 0x602:
+        case 0x702:
+        case 0x802:
+        case 0x902:
+        case 0xa02:
+            group = id >> 8;
+            if (size == 8)
+                memcpy(gPartyPcs[group - 1].equipmentsIdx, data, size);
+            break;
+        case 0x103:
+        case 0x203:
+        case 0x303:
+        case 0x403:
+        case 0x503:
+        case 0x603:
+        case 0x703:
+        case 0x803:
+        case 0x903:
+        case 0xa03:
+            group = id >> 8;
+            if (size == 0x50)
+                memcpy(gPartyPcs[group - 1].equipments, data, size);
+            break;
+        case 0x104:
+        case 0x204:
+        case 0x304:
+        case 0x404:
+        case 0x504:
+        case 0x604:
+        case 0x704:
+        case 0x804:
+        case 0x904:
+        case 0xa04:
+            group = id >> 8;
+            if (size == 0x30)
+                memcpy(gPartyPcs[group - 1].itemSlots, data, size);
+            break;
+        case 0x105:
+        case 0x205:
+        case 0x305:
+        case 0x405:
+        case 0x505:
+        case 0x605:
+        case 0x705:
+        case 0x805:
+        case 0x905:
+        case 0xa05:
+            group = id >> 8;
+            if (size == 0x34)
+                memcpy(&gPartyPcs[group - 1].persona, data, size);
+            break;
+        case 0x106:
+        case 0x206:
+        case 0x306:
+        case 0x406:
+        case 0x506:
+        case 0x606:
+        case 0x706:
+        case 0x806:
+        case 0x906:
+        case 0xa06:
+            group = id >> 8;
+            if (size == 0x10)
+                memcpy(&gPartyPcs[group - 1].slotFlags[0], data, size);
+            break;
+        case 0x107:
+        case 0x207:
+        case 0x307:
+        case 0x407:
+        case 0x507:
+        case 0x607:
+        case 0x707:
+        case 0x807:
+        case 0x907:
+        case 0xa07:
+            group = id >> 8;
+            if (size == 0x10)
+                memcpy(&gPartyPcs[group - 1].slotFlags[4], data, size);
+            break;
+        case 0x108:
+        case 0x208:
+        case 0x308:
+        case 0x408:
+        case 0x508:
+        case 0x608:
+        case 0x708:
+        case 0x808:
+        case 0x908:
+        case 0xa08:
+            group = id >> 8;
+            if (size == 0x50)
+                memcpy(gPartyPcs[group - 1].savedEquipments, data, size);
+            break;
+        case 0x109:
+        case 0x209:
+        case 0x309:
+        case 0x409:
+        case 0x509:
+        case 0x609:
+        case 0x709:
+        case 0x809:
+        case 0x909:
+        case 0xa09:
+            group = id >> 8;
+            if (size == 0x190)
+                memcpy(gPartyPcs[group - 1].altEquipments, data, size);
+            break;
+        case 0x10a:
+        case 0x20a:
+        case 0x30a:
+        case 0x40a:
+        case 0x50a:
+        case 0x60a:
+        case 0x70a:
+        case 0x80a:
+        case 0x90a:
+        case 0xa0a:
+            group = id >> 8;
+            if (size == 0x50)
+                memcpy(gPartyPcs[group - 1].equipPairs, data, size);
+            break;
+        case 0x10b:
+        case 0x20b:
+        case 0x30b:
+        case 0x40b:
+        case 0x50b:
+        case 0x60b:
+        case 0x70b:
+        case 0x80b:
+        case 0x90b:
+        case 0xa0b:
+            group = id >> 8;
+            if (size == 4)
+                memcpy(&gPartyPcs[group - 1].unk_360, data, size);
+            break;
+
+        case 0x1000:
+            if (size == 400) memcpy(gEquipmentStock, data, size);
+            break;
+        case 0x1001:
+            if (size == 600) memcpy(gDatNameWork.saveBlock, data, size);
+            break;
+        default:
+            break;
+    }
+}
+
+// FUN_0017a430
+void FUN_0017a430(u32 saveType, u32 id, u32 size, const void* data)
+{
+    (void)saveType;
+    switch (id)
+    {
+        case 1: break;
+        case 2:
+            if (gDatChunkDestUnit != NULL && size == 0x50)
+                memcpy(gDatChunkDestUnit, data, 0x50);
+            break;
+        case 3: break;
+        case 4: break;
+        case 5: break;
+        case 6: break;
+        case 7: break;
+        case 8: break;
+        case 9: break;
+        case 10: break;
+        case 11: break;
+        case 12: break;
+        case 13: break;
+        case 14: break;
+        case 15: break;
+        case 16:
+            if (gDatChunkDestCompendium != NULL && size == 0x3400)
+                memcpy(gDatChunkDestCompendium, data, size);
+            break;
+        case 17:
+            if (gDatChunkDestFlags != NULL && size == 0x2c0)
+                memcpy(gDatChunkDestFlags, data, size);
+            break;
+        case 18: break;
+        case 19: break;
+        case 20: break;
+        case 21: break;
+        case 22: break;
+        case 23: break;
+        case 24:
+            if (size == 0x2c)
+                memcpy(gDatChunkDestCharIdBits, data, size);
+            break;
+        case 25: break;
+        case 26: break;
+        case 27: break;
+        case 28: break;
+        case 29: break;
+        case 30: break;
+        case 31: break;
+        case 32: break;
+        case 33: break;
+        case 34: break;
+        case 35: break;
+        case 36: break;
+        case 0x100: break;
+        case 0x200: break;
+        case 0x300: break;
+        case 0x400: break;
+        case 0x500: break;
+        case 0x600: break;
+        case 0x700: break;
+        case 0x800: break;
+        case 0x900: break;
+        case 0xa00: break;
+        case 0x101: break;
+        case 0x201: break;
+        case 0x301: break;
+        case 0x401: break;
+        case 0x501: break;
+        case 0x601: break;
+        case 0x701: break;
+        case 0x801: break;
+        case 0x901: break;
+        case 0xa01: break;
+        case 0x102: break;
+        case 0x202: break;
+        case 0x302: break;
+        case 0x402: break;
+        case 0x502: break;
+        case 0x602: break;
+        case 0x702: break;
+        case 0x802: break;
+        case 0x902: break;
+        case 0xa02: break;
+        case 0x103: break;
+        case 0x203: break;
+        case 0x303: break;
+        case 0x403: break;
+        case 0x503: break;
+        case 0x603: break;
+        case 0x703: break;
+        case 0x803: break;
+        case 0x903: break;
+        case 0xa03: break;
+        case 0x104: break;
+        case 0x204: break;
+        case 0x304: break;
+        case 0x404: break;
+        case 0x504: break;
+        case 0x604: break;
+        case 0x704: break;
+        case 0x804: break;
+        case 0x904: break;
+        case 0xa04: break;
+        case 0x105: break;
+        case 0x205: break;
+        case 0x305: break;
+        case 0x405: break;
+        case 0x505: break;
+        case 0x605: break;
+        case 0x705: break;
+        case 0x805: break;
+        case 0x905: break;
+        case 0xa05: break;
+        case 0x106: break;
+        case 0x206: break;
+        case 0x306: break;
+        case 0x406: break;
+        case 0x506: break;
+        case 0x606: break;
+        case 0x706: break;
+        case 0x806: break;
+        case 0x906: break;
+        case 0xa06: break;
+        case 0x107: break;
+        case 0x207: break;
+        case 0x307: break;
+        case 0x407: break;
+        case 0x507: break;
+        case 0x607: break;
+        case 0x707: break;
+        case 0x807: break;
+        case 0x907: break;
+        case 0xa07: break;
+        case 0x108: break;
+        case 0x208: break;
+        case 0x308: break;
+        case 0x408: break;
+        case 0x508: break;
+        case 0x608: break;
+        case 0x708: break;
+        case 0x808: break;
+        case 0x908: break;
+        case 0xa08: break;
+        case 0x109: break;
+        case 0x209: break;
+        case 0x309: break;
+        case 0x409: break;
+        case 0x509: break;
+        case 0x609: break;
+        case 0x709: break;
+        case 0x809: break;
+        case 0x909: break;
+        case 0xa09: break;
+        case 0x10a: break;
+        case 0x20a: break;
+        case 0x30a: break;
+        case 0x40a: break;
+        case 0x50a: break;
+        case 0x60a: break;
+        case 0x70a: break;
+        case 0x80a: break;
+        case 0x90a: break;
+        case 0xa0a: break;
+        case 0x10b: break;
+        case 0x20b: break;
+        case 0x30b: break;
+        case 0x40b: break;
+        case 0x50b: break;
+        case 0x60b: break;
+        case 0x70b: break;
+        case 0x80b: break;
+        case 0x90b: break;
+        case 0xa0b: break;
+        case 0x1000: break;
+        case 0x1001: break;
+        default: break;
+    }
+}
+
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+/* Residual: 22 edit instructions (measured; the best of the member forms). Retail walks the dates as gGlobalWork + i * 4 with 0x5a7 as the
+ * load displacement; indexing calendarWork.dates folds that 0x5a7 into the base register. The raw spelling that matches is a local overlay
+ * `struct { u8 unused[0x5a7]; struct { u8 first, second, third, fourth; } entries[0x100]; }*` cast from gGlobalWork's address, which is a
+ * type pun over the typed object, so this function keeps the honest member form and is NONMATCHING. See docs/notes/gglobalwork-one-object-or-several.md. */
+// FUN_0017ac60 NONMATCHING
+void func_0017ac60(u32 code)
+{
+    u8 bytes[4];
+    DatSocialLinkDate* work;
+    s32 i;
+    s32 j;
+    s32 b0;
+    s32 b1;
+    s32 b2;
+
+    *(u32*)bytes = code;
+    i = 0;
+    b0 = bytes[0];
+    b1 = bytes[1];
+    b2 = bytes[2];
+    work = gGlobalWork.calendarWork.dates;
+    while (i < 0x100)
+    {
+        if (work[i].month != 0 && work[i].month == b0 &&
+            work[i].day == b1 && work[i].linkId == b2)
+        {
+            j = i;
+            while (j < 0xff)
+            {
+                work[j] = work[j + 1];
+                j++;
+            }
+            gGlobalWork.calendarWork.dates[255].month = 0;
+        }
+        i++;
+    }
+    i = 0;
+    work = gGlobalWork.calendarWork.dates;
+    while (i < 0x100)
+    {
+        if (work[i].month == 0)
+        {
+            work[i] = *(DatSocialLinkDate*)bytes;
+            break;
+        }
+        i++;
+    }
+}
+#pragma opt_lifetimes reset
+#pragma opt_loop_invariants reset
+
+#pragma push
+/* measured: FUN_0017ad90 nd 21 -> 0 (the dates base is hoisted out of the scan and coloured $a0) */
+#pragma opt_loop_invariants on
+// FUN_0017ad90
+void FUN_0017ad90(void)
+{
+    s32 i;
+
+    for (i = 0; i < 0x100; i++)
+    {
+        DatSocialLinkDate* date = &gGlobalWork.calendarWork.dates[i];
+        if (date->month == 0)
+        {
+            if (i == 0)
+            {
+                return;
+            }
+            gGlobalWork.calendarWork.dates[i - 1].month = 0;
+            return;
+        }
+    }
+}
+#pragma opt_loop_invariants reset
+#pragma pop
+
+// FUN_0017adf0
+void func_0017adf0(void)
+{
+    DatGlobal* global;
+    s32 i;
+
+    i = 0;
+    global = &gGlobalWork;
+    while (i < 0x100)
+    {
+        u8* flag = &global->calendarWork.dates[i].month;
+        *flag = 0;
+        i++;
+    }
+}
+
+// FUN_0017ae30
+DatSocialLinkDate* FUN_0017ae30(s32 index)
+{
+    return &gGlobalWork.calendarWork.dates[index];
+}
+// FUN_0017ae50
+u32 FUN_0017ae50(s32 id)
+{
+    s32 i;
+    DatEquipment* entries;
+    u16 target;
+    u16* levels;
+
+    if (((u16)id & 0x8000) != 0) id = gGlobalWork.heroEquip.equipments[(u16)id].id;
+    target = (u16)id;
+    if (target >= 4000)
+    {
+        levels = gGlobalWork.heroEquip.itemCounts;
+        if (levels[(s16)id - 4000] != 0) return 1;
+    }
+    else
+    {
+        i = 0;
+        entries = gGlobalWork.heroEquip.equipments;
+        while (i < 300)
+        {
+            if (entries[i].id == target) return 1;
+            i++;
+        }
+    }
+    return 0;
+}
+
+// FUN_0017af20
+void FUN_0017af20(u16 id)
+{
+    DatEquipment record;
+    u16* levels;
+
+    if (id & 0x8000) id = gGlobalWork.heroEquip.equipments[id].id;
+    if (id >= 4000)
+    {
+        levels = gGlobalWork.heroEquip.itemCounts;
+        func_00170860(1, (s16)id, levels[(s16)id - 4000] + 1);
+    }
+    else
+    {
+        func_001828d0((s16)id, &record);
+        func_001830c0(&record);
+    }
+}
+
+// FUN_0017afd0
+u32 FUN_0017afd0(u16 id)
+{
+    s32 i;
+    DatEquipment* entries;
+    if (id & 0x8000) id = gGlobalWork.heroEquip.equipments[id].id;
+    if (id >= 4000) return 1;
+    i = 0;
+    entries = gGlobalWork.heroEquip.equipments;
+    while (i < 300)
+    {
+        if (entries[i].id == 0) return 1;
+        i++;
+    }
+    return 0;
+}
+
+// FUN_0017b070
+void FUN_0017b070(u32 id)
+{
+    u16 value = (u16)id;
+
+    if ((value & 0x8000) != 0)
+    {
+        gGlobalWork.heroEquip.equipments[value & 0x7fff].id = 0;
+    }
+    else
+    {
+        s16 signedId = (s16)id;
+        s32 levelAddress;
+        u16* level;
+        levelAddress = signedId * 2;
+        levelAddress = ((u32)gGlobalWork.heroEquip.itemCounts - 0x1f40) + levelAddress;
+        level = (u16*)levelAddress;
+        if (*level != 0)
+        {
+            func_00170860(1, signedId, *level - 1);
+        }
+    }
+}
+
+// FUN_0017b100
+const char* FUN_0017b100(u16 id)
+{
+    if (id & 0x8000) id = gGlobalWork.heroEquip.equipments[id].id;
+    return func_00171110(id, 2);
+}
+
+// FUN_0017b160
+void datResetTotalBtl()
+{
+    gGlobalWork.totalBtl = 0;
+}
+
+// FUN_0017b170
+s32 datGetTotalBtl(void)
+{
+    return gGlobalWork.totalBtl;
+}
+
+// FUN_0017b180
+u32 datAddBattleCount(s32 amount)
+{
+    u32 totalBtl;
+
+    totalBtl = gGlobalWork.totalBtl + amount;
+    gGlobalWork.totalBtl = totalBtl;
+    return totalBtl;
+}
+
+/* measured: func_0017b1a0 nd 1 -> 0 (retail adds the base first). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0017b1a0
+void func_0017b1a0(void)
+{
+    s32 i = 0;
+    DatGlobal* data = &gGlobalWork;
+    for (; i < 11; i++) data->charIdBits[i] = 0;
+}
+#pragma pop
+
+// FUN_0017b1e0
+void FUN_0017b1e0(u32 id)
+{
+    s32 key = id & 0xffff;
+    u32 mask = 1u << (key & 31);
+    s32 index = key >> 5;
+    u32* bits = gGlobalWork.charIdBits;
+    bits[index] |= mask;
+}
+
+// FUN_0017b220
+void FUN_0017b220(u32 id)
+{
+    s32 key = id & 0xffff;
+    u32 mask = 1u << (key & 31);
+    s32 index = key >> 5;
+    u32* bits = gGlobalWork.charIdBits;
+    bits[index] &= ~mask;
+}
+
+// FUN_0017b260
+u32 func_0017b260(u16 charId)
+{
+    s32 key = charId;
+    s32 index = key >> 5;
+    u32* bits = gGlobalWork.charIdBits;
+    u32 mask = 1u << (key & 31);
+    u32 result = bits[index];
+    return result & mask;
+}
+
+/* measured: func_0017b2a0 nd 1 -> 0 (retail adds the base first). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0017b2a0
+void func_0017b2a0(void)
+{
+    s32 i = 0;
+    DatGlobal* data = &gGlobalWork;
+    for (; i < 0x6a; i++) data->personaSlotBits[i] = 0;
+}
+#pragma pop
+
+// FUN_0017b2e0
+void FUN_0017b2e0(u32 personaId, u32 slot, s32 enabled)
+{
+    u32 persona = personaId & 0xffff;
+    u32 slotValue;
+    u32 index;
+    u32 wordIndex;
+    u32 mask;
+
+    if ((s32)persona >= 0x150) K_Assert("g_data.c", 0x1631);
+    slotValue = slot & 0xffff;
+    if ((s32)slotValue >= 10) K_Assert("g_data.c", 0x1632);
+    index = slotValue + persona * 10;
+    wordIndex = index >> 5;
+    mask = 1u << (index & 31);
+    if (enabled != 0)
+        gGlobalWork.personaSlotBits[wordIndex] |= mask;
+    else
+        gGlobalWork.personaSlotBits[wordIndex] &= ~mask;
+}
+
+// FUN_0017b3d0
+bool FUN_0017b3d0(u32 personaId, u32 slot)
+{
+    u32 index;
+    s32 wordIndex;
+    u32* bits;
+    u32 mask;
+    u32 result;
+    if ((s32)(personaId & 0xffff) >= 0x150) K_Assert("g_data.c", 0x1644);
+    if ((s32)(slot & 0xffff) >= 10) K_Assert("g_data.c", 0x1645);
+    index = (slot & 0xffff) + (personaId & 0xffff) * 10;
+    wordIndex = index >> 5;
+    bits = gGlobalWork.personaSlotBits;
+    mask = 1u << (index & 31);
+    result = bits[wordIndex];
+    return (result & mask) != 0;
+}
+
+// FUN_0017b480
+s16 FUN_0017b480(u16 id)
+{
+    if (id >= 0x270) K_Assert("g_data.c", 0x166b);
+    return gDatSkillAttrTable[id].unk_01;
+}
+
+// FUN_0017B4E0
+s32 dat0017b4e0(u16 skillId) {
+    return FUN_00300af0(skillId);
+}
+
+// FUN_0017b500
+u16 FUN_0017b500(s16 player, u16 skillId)
+{
+    DatUnit* record;
+    if (player == 1) record = &gGlobalWork.heroUnit;
+    else
+    {
+        if ((s32)player >= 0xb) K_Assert("g_data.c", 0x2e1);
+        record = &gPartyPcs[player - 2].unit;
+    }
+    return FUN_003086c0(record, skillId);
+}
+// FUN_0017b5b0
+u32 FUN_0017b5b0(s16 player, u16 skillId)
+{
+    DatUnit* record;
+    if (player == 1) record = &gGlobalWork.heroUnit;
+    else
+    {
+        if ((s32)player >= 0xb) K_Assert("g_data.c", 0x2e1);
+        record = &gPartyPcs[player - 2].unit;
+    }
+    return FUN_003083f0(record, skillId);
+}
+
+/* Residual: retail forms the address of the flag array as one folded constant (lui 0x84, addiu -0x5de4 = 0x83a21c) and then adds the
+ * scaled index; gGlobalWork.flags + index / 32 adds the index first and the member offset 0x401c last (11 edit instructions, measured).
+ * A no-op (u32*) cast on the array reaches 0 edits but only steers the folding, and the raw spelling D_0083a21c is a second name of
+ * gGlobalWork.flags: this function keeps the honest member form and is NONMATCHING. See docs/notes/gglobalwork-one-object-or-several.md. */
+// FUN_0017b660 NONMATCHING
+s32 FUN_0017b660(s16 player, u16 id)
+{
+    DatPc* pcsNoReserved;
+    DatUnit* record;
+    s32 index;
+    u32* word;
+    u32 mask;
+
+    if (player == 1)
+    {
+        record = &gGlobalWork.heroUnit;
+    }
+    else
+    {
+        K_ASSERT(player < 11, 0x2e1);
+        pcsNoReserved = &gPcs[PC_YUKARI];
+        record = &pcsNoReserved[player - PC_YUKARI].unit;
+    }
+
+    K_ASSERT(record->id != 0 && record->id < 11, 0x16aa);
+
+    switch (id)
+    {
+    case 0x19f:
+        index = sDatPcSkillFlagIndices[record->id][0];
+        word = gGlobalWork.flags + index / 32;
+        mask = 1u << (index % 32);
+        return (*word & mask) != 0 ? 4 : 0;
+    case 0x1a9:
+        index = sDatPcSkillFlagIndices[record->id][1];
+        word = gGlobalWork.flags + index / 32;
+        mask = 1u << (index % 32);
+        return (*word & mask) != 0 ? 4 : 0;
+    default:
+        return FUN_003086f0(record, id);
+    }
+}
+
+// FUN_0017b860
+s32 FUN_0017b860(s16 player, s16 sourcePlayer, u16 id, u32 value)
+{
+    s32 index;
+    DatUnit* left;
+    DatUnit* right;
+
+    if (sourcePlayer == 0 || (s32)sourcePlayer >= 0xb)
+        K_Assert("g_data.c", 0x16c0);
+
+    switch (id)
+    {
+    case 0x19f:
+        index = sDatPcSkillFlagIndices[sourcePlayer][0];
+        if (index < 0 || index >= 0x1600)
+            K_Assert("g_data.c", 0x78d);
+        if (index == 0x1376) printf((char*)&gSpecialStatusMessage);
+        gGlobalWork.flags[index / 32] |= 1u << (index % 32);
+        return 1;
+    case 0x1a9:
+        index = sDatPcSkillFlagIndices[sourcePlayer][1];
+        if (index < 0 || index >= 0x1600)
+            K_Assert("g_data.c", 0x78d);
+        if (index == 0x1376) printf((char*)&gSpecialStatusMessage);
+        gGlobalWork.flags[index / 32] |= 1u << (index % 32);
+        return 1;
+    }
+
+    if (player == 1) left = &gGlobalWork.heroUnit;
+    else
+    {
+        DatPc* pcs;
+        if ((s32)player >= 0xb) K_Assert("g_data.c", 0x2e1);
+        pcs = &gPcs[2];
+        left = &pcs[player - 2].unit;
+    }
+    if (sourcePlayer == 1) right = &gGlobalWork.heroUnit;
+    else
+    {
+        DatPc* pcs;
+        if ((s32)sourcePlayer >= 0xb) K_Assert("g_data.c", 0x2e1);
+        pcs = &gPcs[2];
+        right = &pcs[sourcePlayer - 2].unit;
+    }
+
+    return FUN_00306610(id, left, right, value);
+}
+// FUN_0017bb40
+u16 FUN_0017bb40(u16 id)
+{
+    if (id >= 0x1d0)
+        K_Assert("g_data.c", 0x16dd);
+    return gBtlSkillTable[id].kind;
+}
+
+/* W357 measured opt_loop_invariants on: without nd23/object400, with nd0/object400; window 400 (exact MATCH). */
+// FUN_0017bbb0
+u16 FUN_0017bbb0(u16 id)
+{
+    if (id >= 0x1d0)
+        K_Assert("g_data.c", 0x16ec);
+    return gBtlSkillTable[id].targetKind;
+}
+
+/* W357 measured optimization_level 1: without nd22/object176 (MISMATCH), with nd0/object176 (MATCH); retained. */
+// FUN_0017bc20
+s32 FUN_0017bc20(s16 player, s16 sourcePlayer, u16 id, u32 value)
+{
+    DatUnit* left;
+    DatUnit* right;
+    u16 condition;
+
+    if (sourcePlayer == 0 || (s32)sourcePlayer >= 0xb)
+        K_Assert("g_data.c", 0x1702);
+
+    switch (id)
+    {
+    case 0x19f:
+    case 0x1a9:
+        condition = sourcePlayer == 1
+            ? gGlobalWork.heroStatus.physicalState.physicalCondition
+            : gPcs[sourcePlayer].physicalState.physicalCondition;
+        return condition == 5 ? 0 : 8;
+    }
+
+    if (player == 1) left = &gGlobalWork.heroUnit;
+    else
+    {
+        DatPc* pcs;
+        if ((s32)player >= 0xb) K_Assert("g_data.c", 0x2e1);
+        pcs = &gPcs[2];
+        left = &pcs[player - 2].unit;
+    }
+    if (sourcePlayer == 1) right = &gGlobalWork.heroUnit;
+    else
+    {
+        DatPc* pcs;
+        if ((s32)sourcePlayer >= 0xb) K_Assert("g_data.c", 0x2e1);
+        pcs = &gPcs[2];
+        right = &pcs[sourcePlayer - 2].unit;
+    }
+
+    return FUN_003068d0(id, left, right, value);
+}
+// FUN_0017be10
+void FUN_0017be10(s16 player, s16 sourcePlayer, u16 skillId, int mode, void* outPhys, void* outMagic, void* outSpecial)
+{
+    DatUnit* left;
+    DatUnit* right;
+    if (player == 1) left = &gGlobalWork.heroUnit;
+    else { if ((s32)player >= 0xb) K_Assert("g_data.c", 0x2e1); left = &gPartyPcs[player - 2].unit; }
+    if (sourcePlayer == 1) right = &gGlobalWork.heroUnit;
+    else { if ((s32)sourcePlayer >= 0xb) K_Assert("g_data.c", 0x2e1); right = &gPartyPcs[sourcePlayer - 2].unit; }
+    FUN_00306bc0(skillId, left, right, mode, outPhys, outMagic, outSpecial);
+}
+
+// FUN_0017BF70
+u32 dat0017bf70(u16 id)
+{
+    if (id < 0x1bf)
+    {
+        return 0;
+    }
+
+    return id < 0x1d0;
+}
+
+// FUN_0017bfa0
+u8 FUN_0017bfa0(s32 id, s32 field)
+{
+    u8 checkedField = field;
+    u32 inRange;
+    s32 maskedId;
+
+    if ((s32)checkedField < 0 || (s32)checkedField >= 5)
+        K_Assert("g_data.c", 0x173b);
+    maskedId = id & 0xffff;
+    if (maskedId < 0x1bf)
+    {
+        inRange = 0;
+    }
+    else
+    {
+        if (maskedId > 0x1cf)
+        {
+            inRange = 0;
+        }
+        else
+        {
+            inRange = 1;
+        }
+    }
+    if (inRange == 0) return 0;
+    return gDatEffectStatBonusRows[maskedId - 0x1bf][field & 0xff];
+}
+
+/* Removing this loses FUN_0017c700 (MATCH nd0 -> MISMATCH nd21) - measured W161. */
+// FUN_0017c070
+u32 FUN_0017c070(u32 id)
+{
+    u32 result;
+
+    if ((s32)(id & 0xffff) >= 0x1d0) return 0;
+    if (gBtlSkillTable[id & 0xffff].effectKind == 0xb &&
+        gBtlSkillTable[id & 0xffff].power == 100)
+        result = 1;
+    else
+        result = 0;
+    return result;
+}
+
+// FUN_0017c0e0
+u32 FUN_0017c0e0(u32 id)
+{
+    u16 flags;
+    u32 valid = id < 0x100;
+
+    if (valid == 0) K_Assert("g_data.c", 0x1755);
+    flags = gBtlCharRecords[id].flags;
+    if (flags & 2) return 2;
+    if (flags & 4) return 4;
+    if (flags & 8) return 8;
+    return 0;
+}
+
+// FUN_0017C190
+
+
+void func_0017c190(void)
+
+
+
+{
+
+  memset(gGlobalWork.unk_44fc,0,0x1c);
+
+  return;
+
+}
+
+// FUN_0017c1c0
+void FUN_0017c1c0(const void* source)
+{
+    if (source == NULL) K_Assert("g_data.c", 0x176d);
+    memcpy(gGlobalWork.unk_44fc, source, 0x1c);
+}
+
+// FUN_0017c220
+void FUN_0017c220(void* destination)
+{
+    if (destination == NULL) K_Assert("g_data.c", 0x1775);
+    memcpy(destination, gGlobalWork.unk_44fc, 0x1c);
+}
+
+/* W357 measured opt_lifetimes on: without nd42/object796, with nd15/object796; window 800 (under). */
+/* measured: func_0017c280 nd 46 -> 0 with invariant motion on the typed loop.
+ * Retail shares the indexed base but applies the member offset separately
+ * for the clear and the sentinel store. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0017C280
+void func_0017c280(void)
+{
+    s32 i;
+
+    for (i = 0; i < (s32)(ARRAY_SIZE(gGlobalWork.calendarSlots)); i++)
+    {
+        memset(&gGlobalWork.calendarSlots[i], 0, sizeof(DatCalendarSlot));
+        gGlobalWork.calendarSlots[i].value = -1;
+    }
+}
+
+#pragma pop
+
+// FUN_0017c2f0
+s32 FUN_0017c2f0(const u32* left, const u32* right)
+{
+    const s16* leftValue = (const s16*)*left;
+    const s16* rightValue = (const s16*)*right;
+    return FUN_00403740(*leftValue) - FUN_00403740(*rightValue);
+}
+
+#pragma opt_loop_invariants on
+// FUN_0017c350
+void FUN_0017c350(void)
+{
+    DatCalendarSlot* source;
+    DatCalendarSlot** sorted;
+    s32 count;
+    s32 i;
+    s16 empty = -1;
+
+    count = 0;
+    source = (DatCalendarSlot*)RwMalloc(0x10, 0x40000);
+    memcpy(source, gGlobalWork.calendarSlots, 0x10);
+    sorted = (DatCalendarSlot**)RwMalloc(0x10, 0x40000);
+    memset(sorted, 0, 0x10);
+    for (i = 0; i < 4; i++)
+    {
+        if (source[i].value != empty)
+            sorted[count++] = &source[i];
+    }
+    if (count != 0)
+    {
+        qsort(sorted, count, 4, (int (*)(const void*, const void*))FUN_0017c2f0);
+        count = 0;
+        while (count < 4)
+        {
+            if (sorted[count] != NULL)
+                memcpy(&gGlobalWork.calendarSlots[count], sorted[count], 4);
+            else
+                gGlobalWork.calendarSlots[count].value = -1;
+            count++;
+        }
+    }
+    RwFree(sorted);
+    RwFree(source);
+}
+#pragma opt_loop_invariants reset
+
+/* measured: FUN_0017c4e0 nd 97 -> 0 with opt_loop_invariants on at the default optimisation level: the work base is hoisted and the
+   slot address is shared between the test and the found path. */
+#pragma opt_loop_invariants on
+static inline DatCalendarSlot* datFindFreeCalendarSlot(void)
+{
+    s32 i = 0;
+    DatGlobal* work = &gGlobalWork;
+    s32 empty = -1;
+
+    while (i < 3)
+    {
+        if (work->calendarSlots[i].value == empty)
+        {
+            DatCalendarSlot* slot = &work->calendarSlots[i];
+            memset(slot, 0, sizeof(DatCalendarSlot));
+            return slot;
+        }
+        i++;
+    }
+    return NULL;
+}
+
+// FUN_0017c4e0
+bool FUN_0017c4e0(s16 value)
+{
+    DatCalendarSlot* slot = datFindFreeCalendarSlot();
+    if (slot == NULL) return false;
+    slot->value = value;
+    FUN_0017c350();
+    return true;
+}
+#pragma opt_loop_invariants reset
+
+// FUN_0017c590
+void FUN_0017c590(s16 value)
+{
+    s32 i = 0;
+    s32 target = value;
+    DatGlobal* data = &gGlobalWork;
+
+    while (i < 3)
+    {
+        DatCalendarSlot* slot = &data->calendarSlots[i];
+        if (slot->value == target)
+        {
+            slot->value = -1;
+            break;
+        }
+        i++;
+    }
+    FUN_0017c350();
+}
+
+
+/* W389 pragma: opt_loop_invariants on matches retail base-first addu in FUN_0017c610 (nd 1 -> 0 MATCH). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0017c610
+s16* FUN_0017c610(s16 value)
+{
+    s32 i = 0;
+    s32 target = value;
+    DatGlobal* data = &gGlobalWork;
+
+    for (; i < 3; i++)
+    {
+        if (data->calendarSlots[i].value == target)
+            return &data->calendarSlots[i].value;
+    }
+    return NULL;
+}
+#pragma pop
+
+// FUN_0017c670
+s16* FUN_0017c670(s32 index)
+{
+    if (gGlobalWork.calendarSlots[index].value != -1)
+        return &gGlobalWork.calendarSlots[index].value;
+    return NULL;
+}
+
+// FUN_0017c6c0
+void dat0017c6c0(s32 x, s32 y, s32 depth, s32 color, s32 style, s32 effect, s16 slot)
+{
+    FUN_00403130(x, y, depth, color, style, effect, slot);
+}
+
+// FUN_0017c6e0
+void dat0017c6e0(s32 x, s32 y, s32 depth, s32 color, s32 style, s32 effect, s16 slot)
+{
+    FUN_00403220(x, y, depth, color, style, effect, slot);
+}
+
+#pragma opt_loop_invariants on
+// FUN_0017c700
+s32 FUN_0017c700(void)
+{
+    s32 count = 0;
+    s32 sentinel = -1;
+    s32 i = 0;
+    DatGlobal* data = &gGlobalWork;
+    for (; i < 3; i++)
+    {
+        s32 value = data->calendarSlots[i].value;
+        if (value != sentinel) count++;
+    }
+    return count;
+}
+#pragma opt_loop_invariants reset
+
+/* W212: first divergence is the prologue (ours 0x60-byte frame, retail 0x50).
+ * Replacing the addressed u8[8] with a u64 aggregate measured identically
+ * (nd228, 440/448) and was reverted; FUN_0017cd30 has no comparable date cascade. */
+/* measured: opt_loop_invariants on shares the indexed base between value and counter
+ * accesses, folding in the field displacements (nd 82 -> 0). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0017c750
+void FUN_0017c750(s16 value)
+{
+    s32 i;
+    for (i = 0; i < 3; i++)
+    {
+        s16 slotValue = gGlobalWork.calendarSlots[i].value;
+        if (slotValue != -1 &&
+            FUN_00403920(slotValue, value) != 0)
+        {
+            s16* counter = &gGlobalWork.calendarSlots[i].counter;
+            s16 current = *counter;
+            if (current < 0x7d01) *counter = current + 1;
+        }
+    }
+}
+#pragma pop
+
+// FUN_0017c7f0
+void FUN_0017c7f0(s32 index, u8 value)
+{
+    if (index < 0 || index >= 8) K_Assert("g_data.c", 0x180f);
+    gGlobalWork.unk_4528[index] = value;
+}
+
+// FUN_0017c860
+u32 FUN_0017c860(s32 index)
+{
+    if (index < 0 || index >= 8) K_Assert("g_data.c", 0x1814);
+    return gGlobalWork.unk_4528[index];
+}
+
+// FUN_0017c8c0
+DatPersonaWork* datGetPersonaByCompendium(s32 idx)
+{
+    K_ASSERT(idx >= 0 && idx < 256, 6177);
+
+    if (gGlobalWork.compendium[idx].flags & PERSONA_FLAG_VALID)
+    {
+        return &gGlobalWork.compendium[idx];
+    }
+
+    return NULL;
+}
+
+/* W357 measured optimization_level 1: without nd12/object36 (MISMATCH), with nd0/object40 (MATCH); window 48; retained. */
+// FUN_0017C960
+void FUN_0017c960(const DatPersonaWork* record)
+{
+    s32 id;
+
+    if (record == NULL) K_Assert("g_data.c", 0x182b);
+    id = record->id;
+    if (id < 0 || id >= 0x100) K_Assert("g_data.c", 0x182c);
+    memcpy(&gGlobalWork.compendium[record->id], record, sizeof(DatPersonaWork));
+}
+#pragma opt_lifetimes on
+#pragma opt_loop_invariants on
+// FUN_0017ca10
+s32 FUN_0017ca10(DatPersonaWork* persona)
+{
+    DatPersonaWork* stored;
+    u16* storedSkills;
+    u16* personaSkills;
+    s32 id;
+    s32 i;
+
+    K_ASSERT(persona != NULL, 0x1837);
+    id = persona->id;
+    K_ASSERT(id >= 0 && id < 0x100, 0x1838);
+    stored = &gGlobalWork.compendium[persona->id];
+    if (!(stored->flags & 1))
+    {
+        return -1;
+    }
+    if (stored->flags != persona->flags)
+    {
+        return 1;
+    }
+    if (stored->level != persona->level)
+    {
+        return 1;
+    }
+    if (stored->nextExp != persona->nextExp)
+    {
+        return 1;
+    }
+    for (i = 0; i < PERSONA_STAT_MAX; i++)
+    {
+        if (datPersonaGetNaturalStat(stored, i) != datPersonaGetNaturalStat(persona, i))
+        {
+            return 1;
+        }
+    }
+    for (i = 0; i < PERSONA_STAT_MAX; i++)
+    {
+        if (datPersonaGetBonusStat(stored, i) != datPersonaGetBonusStat(persona, i))
+        {
+            return 1;
+        }
+    }
+    for (i = 0; i < PERSONA_STAT_MAX; i++)
+    {
+        if (datPersonaGetStat3(stored, i) != datPersonaGetStat3(persona, i))
+        {
+            return 1;
+        }
+    }
+    storedSkills = datPersonaGetSkills(stored);
+    personaSkills = datPersonaGetSkills(persona);
+    for (i = 0; i < PERSONA_MAX_SKILLS; i++)
+    {
+        if (storedSkills[i] != personaSkills[i])
+        {
+            return 1;
+        }
+    }
+    return 0;
+}
+#pragma opt_lifetimes reset
+#pragma opt_loop_invariants reset
+
+// FUN_0017cd30
+void* FUN_0017cd30(void* record)
+{
+    DatPersonaWork* source = (DatPersonaWork*)record;
+    DatPersonaTableEntry* definition;
+    DatPersonaWork* stored;
+    s32 id;
+    s32 storedId;
+    u16 flags;
+
+    if (source == NULL) K_Assert("g_data.c", 0x1861);
+    id = source->id;
+    if (id < 0 || id >= 0x100) K_Assert("g_data.c", 0x1862);
+    id = source->id;
+    definition = &gPersonaTable[id];
+    flags = *(u16*)definition;
+    if (flags & 8) return source;
+    if (flags & 0x20) return source;
+
+    if (id < 0 || id >= 0x100) K_Assert("g_data.c", 0x1821);
+    if ((gGlobalWork.compendium[id].flags & PERSONA_FLAG_VALID) != 0)
+        stored = &gGlobalWork.compendium[id];
+    else
+        stored = NULL;
+    if (stored != NULL) return stored;
+
+    if (source == NULL) K_Assert("g_data.c", 0x182b);
+    storedId = source->id;
+    if (storedId < 0 || storedId >= 0x100)
+        K_Assert("g_data.c", 0x182c);
+    memcpy(&gGlobalWork.compendium[source->id], source, sizeof(DatPersonaWork));
+    return NULL;
+}
+
+/* Keeping the two compendium loop invariants lets MWCC evaluate the direct global
+ * access in retail order (nd 15 -> 0 with the typed definition flags). */
+#pragma push
+#pragma opt_propagation off
+#pragma opt_loop_invariants on
+// FUN_0017CF00
+s32 FUN_0017cf00(void)
+{
+    s32 id;
+    s32 valid;
+    s32 definitionId;
+    s32 eligible;
+    DatPersonaWork* stored;
+    DatPersonaTableEntry* definitions;
+
+    valid = 0;
+    id = 0;
+    while (id < 0x100)
+    {
+        if (id < 0 || id >= 0x100) K_Assert("g_data.c", 0x1821);
+        if ((gGlobalWork.compendium[id].flags & PERSONA_FLAG_VALID) != 0)
+            stored = &gGlobalWork.compendium[id];
+        else
+            stored = NULL;
+        if (stored != NULL) valid++;
+        id++;
+    }
+
+    eligible = 0;
+    definitionId = 0;
+    definitions = gPersonaTable;
+    while (definitionId < 0x100)
+    {
+        u16 flags = definitions[definitionId].flags;
+        if ((flags & 8) == 0 && (flags & 0x20) == 0) eligible++;
+        definitionId++;
+    }
+    return valid * 100 / eligible;
+}
+#pragma pop
+// FUN_0017d030
+u32 datGetPairCounterSeq(void)
+{
+    return gGlobalWork.pairCounterSeq;
+}
+// FUN_0017d040
+void FUN_0017d040(void)
+{
+    gGlobalWork.pairCounterSeq = gGlobalWork.pairCounterSeq + 1;
+}
+static inline DatPairCounter* datFindPairCounterKey(DatPairKey key, u16 id)
+{
+    s32 i = 0;
+    u32 keyValue = key.low;
+    u32 idValue = id;
+    DatGlobal* work = &gGlobalWork;
+
+    while (i < 0x20)
+    {
+        if (work->pairCounters[i].key.parts.low == keyValue &&
+            work->pairCounters[i].id == idValue)
+        {
+            return &work->pairCounters[i];
+        }
+        i++;
+    }
+    return NULL;
+}
+
+static inline DatPairCounter* datFindFreePairCounter(void)
+{
+    s32 j = 0;
+    DatGlobal* work = &gGlobalWork;
+
+    while (j < 0x20)
+    {
+        if (work->pairCounters[j].id == 0)
+        {
+            return &work->pairCounters[j];
+        }
+        j++;
+    }
+    return NULL;
+}
+
+/* W389 pragma: opt_loop_invariants on matches retail base-first addu in FUN_0017d060/1a0/250. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0017d060
+DatPairCounter *FUN_0017d060(DatPairStoredKey key, u16 id, s16 value)
+{
+    DatPairCounter* found = datFindPairCounterKey(key.parts, id);
+    DatPairCounter* freeEntry;
+
+    if (found != NULL)
+    {
+        if (found->key.parts.high != key.parts.high)
+        {
+            found->key = key;
+            found->remaining = value;
+        }
+        return found;
+    }
+
+    freeEntry = datFindFreePairCounter();
+    if (freeEntry == NULL)
+    {
+        K_Assert("g_data.c", 0x18c5);
+    }
+    freeEntry->key = key;
+    freeEntry->id = id;
+    freeEntry->remaining = value;
+    return freeEntry;
+}
+// FUN_0017D1A0
+u32 FUN_0017d1a0(DatPairKey key, u16 id, s16 amount)
+{
+    DatPairCounter* found = datFindPairCounterKey(key, id);
+
+    if (found != NULL)
+    {
+        s16 remaining = (s16)(found->remaining - amount);
+        if (remaining < 0) remaining = 0;
+        found->remaining = remaining;
+        return found->remaining;
+    }
+    return 0xffffffff;
+}
+// FUN_0017d250
+u32 FUN_0017d250(DatPairKey key, u16 id)
+{
+    DatPairCounter* found = datFindPairCounterKey(key, id);
+
+    if (found != NULL) return found->remaining;
+    return 0xffffffff;
+}
+#pragma pop
+// FUN_0017d2e0
+s32 FUN_0017d2e0(u16 id)
+{
+    s32 index;
+
+    index = FUN_003082f0(NULL, id);
+    {
+        s8 values[0x13] = {
+            0, 1, 2, 3, 4, 5, 6, 7, 8, 9,
+            10, 10, 10, 10, 10, 10, 10, 10, 10
+        };
+        if (index == -1)
+        {
+            if (id >= 0x270)
+                K_Assert("g_data.c", 0x166b);
+            if (gDatSkillAttrTable[id].unk_01 == 2)
+                return 0xc;
+        }
+        return values[index];
+    }
+}
+
+// FUN_0017D3C0
+void func_0017d3c0(void)
+{
+    FclShopStockResult initial[2] = { { 1, 0, 5, 0 }, { 1, 0, 5, 0 } };
+    s32 i;
+
+    i = 0;
+    while (i < 9)
+    {
+        memcpy(&gGlobalWork.shopStockHistory[i * 2], initial, sizeof(initial));
+        i++;
+    }
+}
+
+/* Measured: keep the two history lookups separate (CSE off, nd 268 without),
+ * and preserve their argument setup order (propagation off, nd 27 without). */
+#pragma push
+/* Removing this loses FUN_0017D450 (MATCH nd0 -> MISMATCH nd268) - measured. */
+#pragma opt_common_subs off
+#pragma opt_propagation off
+// FUN_0017D450
+u32 FUN_0017d450(s32 index, const FclShopStockResult* fresh)
+{
+    FclShopStockResult saved;
+    FclShopStockResult* history;
+    s32 changed;
+
+    changed = 0;
+    if (fresh == NULL) {
+        K_Assert("g_data.c", 0x1933);
+    }
+    if (index > 4) {
+        return 0;
+    }
+    {
+        const FclShopStockResult* source = &gGlobalWork.shopStockHistory[index + index];
+        memcpy(&saved, source, sizeof(saved));
+    }
+    switch (index) {
+    case 4:
+        if (fresh->kind > saved.kind) {
+            return 1;
+        }
+        break;
+    case 3:
+        break;
+    default:
+        if (fresh->count > saved.count) {
+            changed = 1;
+        }
+        if (!changed && fresh->kind > saved.kind) {
+            changed = 1;
+        }
+        if (!changed && fresh->value != saved.value) {
+            changed = 1;
+        }
+        if (!changed && fresh->result != saved.result) {
+            changed = 1;
+        }
+        if (changed) {
+            if (FUN_003f33d0(index, 4) != NULL) {
+                return 1;
+            }
+            {
+                s32 slot = index + index;
+                DatGlobal* global;
+                /* Retail scales the two slot indices separately. A nested pair scores nd 83;
+                   multiplying by two or assigning global separately delays the first scale (nd 7). */
+                history = &(global = &gGlobalWork)->shopStockHistory[index + index];
+                memcpy(&global->shopStockHistory[slot + 1], history, sizeof(saved));
+                memcpy(history, &saved, sizeof(saved));
+            }
+        }
+        break;
+    }
+    return 0;
+}
+#pragma pop
+
+// FUN_0017D610
+u32 FUN_0017d610(u32 index)
+{
+    FclShopStockResult date;
+    FclShopStockResult* history;
+    u32 doubled;
+    u32 result;
+
+    if ((s32)index > 4)
+    {
+        result = 0;
+    }
+    else
+    {
+        FUN_003eff00(index, &date);
+        if (FUN_0017d450(index, &date) != 0)
+        {
+            doubled = index * 2;
+            history = &gGlobalWork.shopStockHistory[doubled];
+            memcpy(&gGlobalWork.shopStockHistory[doubled + 1], history, 8);
+            memcpy(history, &date, sizeof(date));
+            result = 1;
+        }
+        else
+        {
+            result = 0;
+        }
+    }
+    return result;
+}
+
+
+// FUN_0017D6D0
+void dat0017d6d0(s32 index, void *date)
+{
+    FUN_0017d700(index, 1, date);
+}
+
+// FUN_0017d700
+void FUN_0017d700(s32 index, s32 slot, void* date)
+{
+    if (date == NULL) K_Assert("g_data.c", 0x197f);
+    memcpy(date, &gGlobalWork.shopStockHistory[(index << 1) + slot], 8);
+}
+
+
+// FUN_0017d790
+s32 dat0017d790(u32 personaId)
+{
+    return fclCombineMisc003d74b0(personaId);
+}
+
+
+// FUN_0017d7b0
+u32 func_0017d7b0(void)
+{
+    return D_0083aa98[0];
+}
+
+// FUN_0017d7c0
+void func_0017d7c0(u32 value)
+{
+    D_0083aa98[0] = value;
+    if (D_0083aa98[0] > 99)
+        D_0083aa98[0] = 99;
+}
+
+
+// FUN_0017d7f0
+void datSetScenarioMode(u32 scenario)
+{
+    sScenarioMode = scenario;
+}
+
+
+// FUN_0017d800
+u32 datGetScenarioMode(void)
+{
+    return sScenarioMode;
+}
+
+
+// FUN_0017d810
+u32 FUN_0017d810(void)
+{
+    return gGlobalWork.unk_44f8;
+}
+
+// FUN_0017d820
+void func_0017d820(u32 value)
+{
+    gGlobalWork.unk_44f8 = value;
+}
+
+
+/* Camp/data bridge functions at retail 0x001675B0-0x0016C2F0. */
+
+
+/* Retail globals shared by the Camp bridge state machines. */
+/* Retail accesses these flag words by absolute address. */
+
+/* Data bridge globals initialized by FUN_0016C010/FUN_0016C2F0. */
+
+/* Unresolved retail helpers. Old-style declarations preserve the mixed-width
+ * call ABI recovered from the stripped executable. */
+
+/* These task archive names are addressed absolutely by retail. */
+
+/* Target entry prototypes keep all callbacks visible before their first use. */
+
+
+
+/* Work area for the 0x14-byte state task (the first five words overlap the
+ * screen work above but carry different meanings). */
+
+/* Work area allocated by h_campFrStatusUpdatePersonaDrawTask for the persona display child. */
+
+/* Work area allocated by h_campFrStatusCreateFrStatusFlashDrawTask (0x1c bytes). */
+
+
+/* Work area used by FUN_00168810/FUN_00169040. */
+
+/* Work area used by FUN_00169470/FUN_00169AE0. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* opt_loop_invariants on: baseline nd1045/2096B -> on nd1038/2096B; retained. */
+
+
+
+
+
+/* opt_loop_invariants on: baseline nd1082/1628B -> on nd1079/1628B; opt_propagation off nd1070/1600B; stacked nd1045/1596B; retained. */
+
+/* Existing lifetime/propagation scope: baseline nd555/812B; single probes nd552/812B and nd552/808B; stacked probe nd551/808B; retained. */
+
+/* opt_lifetimes on and opt_propagation off are both active for this draw helper. */
+
+/* opt_lifetimes on: baseline nd1098/1576B -> on nd1087/1576B; propagation off nd1093/1576B; stacked nd1099/1576B; lifetimes retained. */
+
+
+
+/* opt_lifetimes on: baseline nd1526/2180B -> on nd1518/2180B; retained. */
+
+/* opt_propagation off: baseline nd1935/2576B -> off nd1912/2464B; retained. */

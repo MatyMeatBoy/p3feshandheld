@@ -1,0 +1,86 @@
+# Reading progress
+
+The [README](../README.md) badges and the snapshots in `progress/` answer three different
+questions: how many of the bytes match, how many functions match, and how many functions the
+linked image takes from C. All are generated; the committed JSON is the source of the badge
+text, and the numbers below are copied from it, not maintained by hand.
+
+## Bytes
+
+The headline is byte-weighted. Each function weighs its retail window
+(`tools/slus21621_functions.json`); it counts as matching when its `verify.py` row says
+`MATCH`. The badge `game code (bytes)` is that share over the first-party C and
+`executable (bytes)` is the share over every function, vendor code included; the vendor
+code is the RenderWare block, the CRI ADX middleware, the SDK and the compiler runtime
+archives (`VENDOR_PREFIXES` in `tools/progress.py`, the files under `src/rw`, `src/cri`,
+`src/sce`, `src/lib/` and the runtime objects). The three groups are in `bytes` of
+`progress/metrics.json`. These are function bytes: data, strings and padding between functions
+are not counted, and the total is 4,750 KiB of the 9,096,860-byte ELF.
+
+The "first-party" counts `tools/verify.py` prints (and the `first-party functions scanned` line the gates quote) use the same
+split: the files under `src/rw`, `src/cri`, `src/sce` and `src/lib/`, the C runtime (`crt0.c`, `libc_core.c`, `libcdvd.c`) and the libgcc 64-bit
+division routines `src/_divdi3.c` and `src/_moddi3.c` are vendor/runtime code, not the game's own. The last two are ee-gcc's `libgcc2.c`
+(`__divdi3`, `__moddi3` and the `__udivmoddi4` copies they carry: `sd` register saves, DImode values handled as word pairs), so reproducing them
+means writing the compiler runtime's own source; they stay `INCLUDE_ASM`/`NONMATCHING` and no longer count against the game code.
+
+## Matching
+
+`tools/verify.py` compiles each marked function with its unit's compiler and flags, compares
+the bytes with retail and reports one of `MATCH`, `NONMATCHING`, `STALE_NONMATCHING`,
+`SIZE_MISMATCH`, `STUB` or `WRONG_SYMBOL`. Relocation fields are masked in the comparison, so
+the reloc gate covers what the byte comparison cannot (see [Building](building.md)). Only
+`MATCH` counts as matching; a `NONMATCHING` body is a useful draft, not a match.
+
+The badge `matching` is the share of the essential scope that reports `MATCH`. The scope is
+the explicit essential-function policy in `config/function_scope.json`: it keeps
+Persona-specific game and engine functions and excludes replaceable vendor, runtime and
+generic machinery. Whole-executable verifier totals are reported separately under
+`whole_executable` in `progress/metrics.json`.
+
+## Linked from C
+
+A unit links as one C object only when its compiled functions sit on the retail addresses, its
+symbols resolve and the data it uses lands at retail's addresses. A function in such a unit
+that is `NONMATCHING` or `STUB`, or that the link checks demoted, keeps retail's own bytes
+inside the object. The badge `linked` counts the functions whose bytes in the linked image come
+from the repository's C: a marked `MATCH` function of a unit that links as C, not demoted.
+
+A matched function is therefore linked unless its unit does not link or the link checks demoted
+it; the gap between the two badges is the work list. `python tools/link_report.py --explain
+UNIT` and `build/elig/<unit>.c.json` say why a unit or a function is not linked
+([Linking](linking.md)).
+
+## Snapshot
+
+From the committed [`progress/metrics.json`](../progress/metrics.json):
+
+| Group | Function bytes matched | Functions matched |
+|---|---:|---:|
+| Game code | 97.20% (3,354 of 3,450 KiB) | 8,168 of 8,245 |
+| Vendor code | 8.44% (110 of 1,300 KiB) | 2,007 of 5,802 |
+| Whole executable | 72.91% (3,463 of 4,750 KiB) | 10,175 of 14,047 |
+
+| Scope | Known functions | Matching (`verify.py`) | Linked from C |
+|---|---:|---:|---:|
+| Essential (`config/function_scope.json`) | 8,289 | 8,170 (98.564%) | 8,169 (98.552%) |
+| Whole executable | 14,048 (14,047 with a verifier row) | 10,175 (72.43%) | 9,324 (66.372%) |
+
+Essential statuses: 8,170 `MATCH`, 118 `NONMATCHING`, 1 `SIZE_MISMATCH`. Whole-executable
+statuses: 10,175 `MATCH`, 3,869 `NONMATCHING`, 1 `SIZE_MISMATCH` and 2 `STUB`. Matched body bytes
+(the compiled object sizes, not the retail windows) are 3,386,544 in the essential scope and
+3,495,148 executable-wide.
+
+## Regenerating the snapshots
+
+```sh
+ninja report                                        # writes build/linked_report.json
+python tools/verify.py --json build/verify_report.json
+python tools/progress.py --report build/verify_report.json --linked-report build/linked_report.json --write-dir progress
+```
+
+Pass the report paths explicitly: `tools/progress.py` runs the verifier itself when `--report`
+is omitted, but then records the absolute temporary path in `metrics.json`. Keep the recorded
+paths repository-relative. `python tools/progress.py --validate-dir progress` checks the
+committed snapshots, and `--readme README.md` with it checks the byte figures the README table
+quotes; CI runs it on a clean checkout. Treat the numbers as a snapshot and rerun
+the commands rather than trusting a table or a badge's cached text.

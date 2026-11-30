@@ -1,0 +1,126 @@
+#ifndef BRP_PARAM_H
+#define BRP_PARAM_H
+
+#include "Utils.h"
+#include "rw/rwplcore.h"
+#include "fr_font_internal.h"
+
+// 0x110 bytes. Skill/parameter list row with a quad and font handle.
+typedef struct BrpParamListItem
+{
+    RwIm2DVertex quad[4];       // 0x000
+    FrFontLineLayout* fontHandle; // 0x100
+    u8 pad_104[0x0c];           // 0x104
+} BrpParamListItem;
+
+// 0x720 bytes. Per-character parameter bar entry.
+typedef struct BrpParamEntry
+{
+    u32 drawHandle;             // 0x000
+    u8 pad_004[0x0c];           // 0x004
+    RwIm2DVertex draw[2][4];    // 0x010
+    s32 unk_210;                // 0x210
+    s32 unk_214;                // 0x214
+    u8 pad_218[0x08];           // 0x218
+    RwIm2DVertex panel18[4];    // 0x220
+    RwIm2DVertex panel1b[4];    // 0x320
+    RwIm2DVertex panel14[4];    // 0x420
+    RwIm2DVertex panel14Alt[4]; // 0x520
+    RwIm2DVertex panel15[4];    // 0x620
+} BrpParamEntry;
+
+// 0x3c70 bytes. Battle-result parameter / level-up panel work area (gBrpParamWork).
+typedef struct BrpParamWork
+{
+    u32 flags;                      // 0x0000
+    u8 pad_004[0x0c];               // 0x0004
+    BrpParamListItem list12[8];     // 0x0010
+    BrpParamEntry entries[5];       // 0x0890
+    RwIm2DVertex panel13[4];        // 0x2c30
+    RwIm2DVertex panel15[4];        // 0x2d30
+    RwIm2DVertex panel15Alt[4];     // 0x2e30
+    RwIm2DVertex panel17[4];        // 0x2f30
+    RwIm2DVertex list14[7][4];      // 0x3030
+    s32 unlockedSkillIndex;         // 0x3730
+    u32 unlockedSkillLevel;         // 0x3734
+    s32 fontCount;                  // 0x3738
+    s32 state;                      // 0x373c
+    s32 frame;                      // 0x3740
+    s32 timer;                      // 0x3744
+    u8 pad_3748[0x08];              // 0x3748
+    RwIm2DVertex draw[2][4];        // 0x3750
+    FrFontLineLayout* labelFontHandle; // 0x3950
+    u8 pad_3954[0x0c];              // 0x3954
+    RwIm2DVertex texture1[4];       // 0x3960
+    RwIm2DVertex texture0[4];       // 0x3a60
+    s32 cursorCol;                  // 0x3b60
+    s32 cursorRow;                  // 0x3b64
+    u8 pad_3b68[0x08];              // 0x3b68
+    RwIm2DVertex texture0Alt[4];    // 0x3b70
+} BrpParamWork;
+
+typedef char BrpParamEntry_size_must_be_0x720[sizeof(BrpParamEntry) == 0x720 ? 1 : -1];
+typedef char BrpParamWork_size_must_be_0x3c70[sizeof(BrpParamWork) == 0x3c70 ? 1 : -1];
+
+// 0x1c bytes. Binary header for ending credits data.
+typedef struct EdCreditsHeader
+{
+    u32 flags;          // 0x00
+    u32 textOffset;     // 0x04
+    u32 textSize;       // 0x08
+    u32 lineCount;      // 0x0c
+    u32 lengthsOffset;  // 0x10
+    u32 tableOffset;    // 0x14
+    u32 tableSize;      // 0x18
+} EdCreditsHeader;
+
+// 0x14 bytes. Unpacked ending credits container.
+typedef struct EdCreditsData
+{
+    u32 flags;          // 0x00
+    u32 lineCount;      // 0x04
+    u32* lineOffsets;   // 0x08
+    void* table;        // 0x0c
+    void* text;         // 0x10
+} EdCreditsData;
+EdCreditsData* func_00279940(const EdCreditsHeader* header);
+void func_00279ac0(void* data);
+
+// 0x90 bytes. Active line record in ending credits scroll.
+typedef struct EdScrollRecord
+{
+    u32 flags;          // 0x00
+    u8 unk_04[0x8c];    // 0x04
+} EdScrollRecord;
+
+// 0x1230 bytes. Ending credits scroll work area (gEdScrollWork).
+typedef struct EdScrollWork
+{
+    u32 flags;                      // 0x0000
+    EdScrollRecord records[0x20];   // 0x0004
+    u8 unk_1204[0x28];              // 0x1204
+    RwRGBA color;                   // 0x122c
+} EdScrollWork;
+
+typedef char EdScrollRecord_size_must_be_0x90[sizeof(EdScrollRecord) == 0x90 ? 1 : -1];
+typedef char EdScrollWork_size_must_be_0x1230[sizeof(EdScrollWork) == 0x1230 ? 1 : -1];
+void func_00279750(void);
+void func_002796b0(void);
+u32 func_00279700(void);
+u32 func_002797a0(void);
+void func_002797f0(void);
+void func_00279890(u32 a, u32 b);
+void func_002798f0(void);
+void func_00279120(void);
+void func_002791b0(u32 id);
+void func_002792c0(void);
+void func_00279330(u32 id);
+void brpParamSetUnlockedSkillLevel(u32 level);
+void brpParamSetUnlockedSkillIndex(u32 index);
+void func_00279510(s32 index, u32 value);
+void func_00279580(s32 index, u32 value);
+void func_002795f0(s32 index, u32 value);
+void func_00279660(void);
+void func_00279840(void);
+
+#endif

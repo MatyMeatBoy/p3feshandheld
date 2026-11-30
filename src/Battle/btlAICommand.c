@@ -1,0 +1,5576 @@
+#include "Battle/btlEffect.h"
+#include "Battle/btlFormation.h"
+#include "Battle/btlAction.h"
+#include "Battle/btlFade.h"
+#include "Battle/btlUnit.h"
+#include "Main/Battle/Data/datCalc.h"
+#include "Battle/battle.h"
+#include "Battle/btlVoice.h"
+#include "Battle/btlBoss.h"
+#include "Script/scrTraceCode.h"
+#include "Battle/btlEffectTwinTypes.h"
+#include "h_pad.h"
+#include "dds3Process.h"
+#include "Script/scrScriptProcess.h"
+#include "Battle/btlAICommand.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "Main/g_data.h"
+#include "Battle/btlAIScript.h"
+/* Old-style on purpose: the skill-slot count is the constant 8 (datCalc.c defines it with no parameter) and retail's call sites here still pass the
+ * unit's DatUnit*, which a prototype rejects. */
+extern u32 datCalc00308ba0();
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+
+
+
+
+
+
+
+
+
+
+
+
+/* Retail formation reference recovery, retained NONMATCHING until codegen cleanup. */
+typedef u8 bool;
+typedef int (*code)(...);
+typedef struct BtlFormationState {
+  u8 padding[0x630];
+  u16 flags;
+  u16 counter;
+  u32 value;
+} BtlFormationState;
+typedef struct BtlFormationWork {
+  u32 state;
+  u32 list;
+  u32 argument5;
+  u8 padding0c[4];
+  s32 sentinel;
+  u8 random;
+  u8 padding15[3];
+  u32 argument3;
+  u32 argument4;
+  u8 padding20[0x34];
+  u16 count;
+  u16 padding56;
+  u32 items;
+} BtlFormationWork;
+
+
+#ifndef CONCAT44
+#define CONCAT44(hi, lo) ((((u64)(hi)) << 32) | (u32)(lo))
+#endif
+extern void FUN_003a4220(s32 index, s32 slot, const char* text);
+typedef struct FormationUpdateResult {
+  u32 flags;
+  s32 state;
+  u16 value0;
+  u16 value1;
+  u16 value2;
+  u16 value3;
+  u32 value4;
+} FormationUpdateResult;
+extern u16 func_002ffd70(u32 unit);
+extern u16 func_002ffdf0(u32 unit);
+#pragma ali08860
+extern s32 DAT_00696fb0[];
+extern BtlAction* func_0029a210(u32);
+extern u8 DAT_007cc740;
+extern u8* DAT_007ce41c;
+extern u8* DAT_007ce4cc;
+extern u8* DAT_007ce4d0;
+extern char* gDatCharNames;
+
+
+/* Target forward declarations. */
+extern bool btlFormationGetCount(int param_1);
+extern u32 func_002b93e0_4arg(u32 param_1,u16 param_2,u32 param_3,u32 param_4);
+extern void func_002ba0f0(int param_1,int param_2,u8 *param_3,u8 (*param_4) [16]);
+u16 *btlEffectAllocEntry(int pool);
+u32 btlEffectFreeEntry(int pool, u16 *entry);
+void btlUnitResourceClearFlag(void** units);
+/* Work of the formation dispatch packet: the three arguments handed on to func_00352c50. */
+typedef struct BtlFormationDispatchWork {
+    u32 arg0;
+    u32 arg1;
+    u32 arg2;
+} BtlFormationDispatchWork;
+
+static u32 func_002bdfb0(int param_1);
+extern void func_002bfcb0(BtlAction *action,BtlTargetSelection *selection,u32 sideFlags,u32 filterFlags,u32 statusMask);
+extern void func_002bfcb0_u64call(u64 param_1,u64 param_2,u32 param_3,u32 param_4,long param_5);
+extern u16 func_002bff60(BtlAction* action, BtlTargetSelection* selection, u16 skillId, s32 keepSides);
+// Typed alias for callers that consume the helper's full 16-bit result.
+extern bool btlCond_MYHP(BtlAction* action, s32 percent);
+bool btlCond_MYID(int action, int conditionValue);
+bool btlCond_FRLV_O(int action, u32 conditionValue);
+bool btlCond_ENLV_O(int action, u32 conditionValue);
+bool btlCond_ENCNT(int action, u32 conditionValue);
+extern bool btlCond_MYWEAK(BtlAction* action, s16 slot);
+extern s32 func_002c2ed0(BtlAction* action, s16 skillCategory, s32 flag);
+extern bool func_002c3400(BtlAction* action);
+extern s32 func_002c5fc0(u32 param_1, u32 param_2, short param_3, int param_4);
+extern u32 btlAICommandTryReleaseProc(BtlAiCommandWork *work);
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* W322 probe: func_002ba0f0 with opt_common_subs off improved normalized_diff 389 -> 372 (object 680/688). */
+
+
+
+
+typedef struct FormationLoadWork {
+  BtlFormationState* state;
+  u32 request;
+  u32 source;
+  u16 flags;
+  u16 padding;
+} FormationLoadWork;
+
+
+
+
+
+
+
+
+
+
+
+
+/* W357 measured btlEffectDrawAll: opt_propagation off nd224/480B -> nd222/480B; window 480B. */
+#pragma opt_propagation off
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+bool btlCond_TURN(int action, u32 conditionValue);
+bool btlCond_TURN_O(int action, u32 conditionValue);
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+
+
+
+
+#pragma opt_propagation on
+
+#pragma push
+#pragma opt_propagation off
+/* Residual: the first loop is exact. In the second loop retail keeps index * 4 in a saved register across the
+ * formation callback (the raw `state + offset + 0xc24` form of the original) and numbers the registers
+ * the other way round (index in $s1, offset in $s0); `slot = &effectFormations[index]` re-derives it.
+ * Needs a typed spelling that holds a scaled element offset. */
+#pragma pop
+
+#pragma push
+#pragma opt_propagation off
+// measured: opt_loop_invariants on restores base-first formation slot addresses, nd 8 -> 0.
+#pragma opt_loop_invariants on
+#pragma opt_loop_invariants reset
+#pragma pop
+
+#pragma push
+#pragma opt_propagation off
+#pragma pop
+
+/* BtlCore2 W419 negative: DAT_00960088 array-alias spelling was byte-identical (nd508, 784B); cached DAT_00960090/a4 absolute pointers worsened nd508->511 and grew 784->804B over the 784B window. */
+/* W357 measured func_002bce10: opt_lifetimes on nd332/592B -> nd130/584B; window 592B. */
+#pragma opt_lifetimes on
+static inline f32 btlEffectAddFloatFirst(f32 left, f32 right)
+{
+  return left + right;
+}
+
+#pragma opt_lifetimes off
+/* Removing this loses FUN_002bde10 (MATCH nd0 -> MISMATCH nd119) - measured W161. */
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+#pragma opt_lifetimes off
+#pragma opt_loop_invariants off
+
+/* W416 triage: retail offset 0x240 has a 0x10 extension pair already present at ours 0x230; layout-only, no width edit retained. */
+/* W322 probe: func_002bdfb0 with opt_loop_invariants on improved normalized_diff 431 -> 373 (object 796/816). */
+#pragma opt_loop_invariants on
+/* W357 measured func_002bdfb0: opt_lifetimes on stacked with existing opt_loop_invariants on, nd373/796B -> nd360/796B; window 816B. */
+#pragma opt_lifetimes on
+#pragma opt_lifetimes off
+#pragma opt_loop_invariants off
+
+/* W416 triage: retail offsets 0xD0/0xD4 and ours 0xC8/0xCC use the same 0x10 extension; s16-parameter probe nd272/object500 exceeded the 496-byte window (single-parameter nd343/object496), reverted. */
+/* W357 measured func_002be390: opt_propagation off nd299/492B -> nd298/492B; window 496B. */
+#pragma opt_propagation off
+#pragma opt_propagation on
+/* W357 measured func_002be720: opt_propagation off nd415/684B -> nd402/684B; window 688B. */
+#pragma opt_propagation off
+#pragma opt_propagation reset
+
+/* W416 shape probe: update.state if/else chain converted to ascending switch cases; nd550/object892 -> nd537/object900, window912. */
+/* W415: inverted both mutually exclusive helper branches; each isolated inversion kept nd 230, final call census matches retail (object 588/608). */
+/* BtlCore2 W419 negative: inverting either bf3f0 helper branch kept nd230 (588/608B); retain baseline. */
+/* Candidate list of the target selection (P3 layout): entry pointers, then counters. */
+/* NONMATCHING (nd 327): retail reaches one shared store block from two places with fewer live values (frame 0xb0, 172
+ * instructions); the selected-flag form needs frame 0xc0 and 180 instructions. */
+/* W322 probe: func_002c0070 with opt_loop_invariants on improved normalized_diff 1574 -> 1570 (object 1988/2064). */
+#pragma opt_loop_invariants on
+/* W357 measured func_002c0070: opt_lifetimes on stacked with existing opt_loop_invariants on, nd1570/1988B -> nd1565/1988B; window 2064B. */
+#pragma opt_lifetimes on
+/* BtlCore2 W419 negative: absolute aliases for c0070 DAT_007e095{2,4,8,a} worsened nd1565->1604 and grew 1988->2028B (window2064); per-symbol probes also worsened nd1577-1588. */
+#pragma opt_lifetimes off
+#pragma opt_loop_invariants off
+
+/* Removing this loses func_002c0970 (MATCH nd0 -> MISMATCH nd12) - measured W161. */
+/* Removing this loses FUN_002c09f0 (MATCH nd0 -> MISMATCH nd50) - measured W161. */
+#pragma opt_common_subs on
+
+#pragma opt_loop_invariants off
+
+/* W357 measured func_002c0ac0: opt_lifetimes on nd574/824B -> nd572/824B; window 880B. */
+#pragma opt_lifetimes on
+#pragma opt_lifetimes off
+
+#pragma push
+/* Removing this loses FUN_002c1490 (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses btlCond_ENHP_O (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses FUN_002c15e0 (MATCH nd0 -> MISMATCH nd49) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+
+#pragma push
+/* Removing this loses FUN_002c16a0 (MATCH nd0 -> MISMATCH nd49) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+
+#pragma push
+/* Removing this loses FUN_002c17b0 (MATCH nd0 -> MISMATCH nd86) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses btlCond_ENBAD_ALL (MATCH nd0 -> MISMATCH nd153) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses btlCond_ENID (MATCH nd0 -> MISMATCH nd124) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses btlCond_ENHOJO (MATCH nd0 -> MISMATCH nd135) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses btlCond_ENHANSYA (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses btlCond_ENKYUSYU (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses btlCond_ENMUKOU (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses btlCond_ENWEAK (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses btlCond_ENUSEATTR (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses btlCond_ENUSESKIL (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses btlCond_ENGROUP (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses btlCond_ENHANSYA_ST (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses btlCond_ENKYUSYU_ST (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses btlCond_ENMUKOU_ST (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses btlCond_ENWEAK_ST (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+#pragma push
+/* Removing this loses btlCond_ENALLHP (MATCH nd0 -> MISMATCH nd175) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma pop
+
+/* measured: func_002c6300 nd 411 -> 0 (retail hoists the (s16) conversions of the persona id out of the slot loop) */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_002c6300
+s32 func_002c6300(BtlAction* action, BtlAction* target, s16 category, s32 mode)
+{
+    BtlUnit* unit;
+    u16 candidates[12];
+    u16 personaId;
+    u16 slot;
+    u16 count;
+    u16 skillId;
+    u16 skillIndex;
+    s32 skillCategory;
+    s32 result;
+
+    if (category == 0x10)
+    {
+        result = func_002c59d0(action, target, category, mode);
+    }
+    else
+    {
+        count = 0;
+        unit = action->unit;
+        if (unit->genus != UNIT_GENUS_PC)
+        {
+            result = -1;
+        }
+        else
+        {
+            personaId = unit->datUnit->id;
+            if (personaId == 1 || personaId >= 11)
+            {
+                result = -1;
+            }
+            else
+            {
+                for (slot = 0; slot < 12; slot++)
+                {
+                    skillId = func_00170670(personaId, slot);
+                    if (skillId > 4000 && skillId < 0x1080)
+                    {
+                        skillIndex = FUN_0030bc20(skillId);
+                        if (skillIndex > 0 && skillIndex < 0x1d0)
+                        {
+                            skillCategory = FUN_003082f0(unit->datUnit, skillIndex);
+                            if (skillCategory == category && func_001706c0(personaId, slot) > 0)
+                            {
+                                result = func_002c2ed0(target, skillCategory, 1);
+                                if (result != 0)
+                                {
+                                    candidates[count++] = skillId;
+                                }
+                            }
+                        }
+                    }
+                }
+                if (count > 0)
+                {
+                    switch (mode)
+                    {
+                    case 0:
+                        result = func_002c4a90(action, target, candidates, count, 0);
+                        if (result < 0)
+                        {
+                            result = func_002c4a90(action, target, candidates, count, 1);
+                        }
+                        break;
+                    case 1:
+                        result = func_002c4a90(action, target, candidates, count, 1);
+                        if (result < 0)
+                        {
+                            result = func_002c4a90(action, target, candidates, count, 0);
+                        }
+                        break;
+                    default:
+                        result = func_002c4a90(action, target, candidates, count, 0xffff);
+                        break;
+                    }
+                }
+                else
+                {
+                    result = -1;
+                }
+            }
+        }
+    }
+    return result;
+}
+#pragma pop
+#pragma opt_common_subs reset
+
+/* W322 rerun probe: func_002c65d0 with opt_loop_invariants on improved normalized_diff 191 -> 125 (object 1068/1072). */
+#pragma opt_loop_invariants on
+/* W357 measured func_002c65d0: opt_lifetimes on stacked with existing opt_loop_invariants on, nd125/1068B -> nd118/1068B; window 1072B. */
+#pragma opt_lifetimes on
+// FUN_002C65D0
+BtlAction *func_002c65d0(BtlAction *action)
+{
+    s16 scores[16];
+    s16 below;
+    s16 above;
+    u16 maxHp;
+    u16 hp;
+    BtlAction *entry;
+    BtlAction *swap;
+    u32 status;
+    u32 swapped;
+    u32 index;
+    u32 pick;
+    u32 sum;
+    u32 slot;
+    s16 *score;
+    s32 total;
+
+    if (action->selection.count == 1) {
+        return action->selection.entries[0];
+    }
+    total = 0;
+    for (index = 0; index < action->selection.count; index++) {
+        total = total + DAT_00696fb0[index];
+        entry = action->selection.entries[index];
+        score = scores + index;
+        *score = 0;
+        maxHp = datCalcGetMaxHp(entry->unit->datUnit);
+        hp = datCalcGetHp(entry->unit->datUnit);
+        *score = *score + (s16)(s32)(100.0f - ((f32)hp / (f32)maxHp) * 100.0f);
+        status = datCalcGetBadStatusNoDown(entry->unit->datUnit);
+        switch (status) {
+        case 2:
+            *score = (s16)(s32)btlEffectAddFloatFirst((f32)(s32)*score, 20.0f);
+            break;
+        case 4:
+            *score = (s16)(s32)btlEffectAddFloatFirst((f32)(s32)*score, 30.0f);
+            break;
+        case 8:
+            *score = (s16)(s32)btlEffectAddFloatFirst((f32)(s32)*score, 50.0f);
+            break;
+        case 0x10:
+            *score = (s16)(s32)btlEffectAddFloatFirst((f32)(s32)*score, 30.0f);
+            break;
+        case 0x20:
+            *score = (s16)(s32)btlEffectAddFloatFirst((f32)(s32)*score, 20.0f);
+            break;
+        case 0x40:
+            *score = (s16)(s32)btlEffectAddFloatFirst((f32)(s32)*score, 20.0f);
+            break;
+        }
+    }
+    do {
+        swapped = false;
+        for (index = 0; index < action->selection.count - 1; index++) {
+            above = scores[index + 1];
+            below = scores[index];
+            if (below < above) {
+                swap = action->selection.entries[index];
+                action->selection.entries[index] = action->selection.entries[index + 1];
+                action->selection.entries[index + 1] = swap;
+                scores[index] = above;
+                scores[index + 1] = below;
+                swapped = true;
+            }
+        }
+    } while (swapped);
+    sum = 0;
+    pick = datCalcRand(total);
+    for (slot = 0; slot < action->selection.count; slot++) {
+        sum = sum + DAT_00696fb0[slot];
+        if (pick < sum) {
+            return action->selection.entries[slot];
+        }
+    }
+    return NULL;
+}
+#pragma opt_lifetimes reset
+#pragma opt_loop_invariants off
+
+// FUN_002c6a00
+void func_002c6a00(BtlAction *action, BtlTarget *target, u16 command)
+{
+    u16 value;
+    u16 dispatch;
+    u32 category;
+
+    category = command & 0xf000;
+    if (category == 0x8000) {
+        dispatch = command;
+    } else {
+        dispatch = category;
+    }
+    switch (dispatch) {
+    case 0x8000:
+        target->commandId = 1;
+        value = FUN_00308930(action->unit->datUnit);
+        target->specificId = value;
+        break;
+    case 0x1000:
+        target->commandId = 9;
+        target->specificId = 0x155;
+        target->unk_3e[0] = command & ~0xf000;
+        break;
+    case 0x2000:
+        action->messageId = command & ~0xf000;
+    case 0x8002:
+        target->commandId = 7;
+        break;
+    case 0x8007:
+        target->commandId = 8;
+        break;
+    case 0x8005:
+        break;
+    case 0x8006:
+        target->commandId = 0xb;
+        break;
+    case 0x8001:
+        target->commandId = 6;
+        break;
+    case 0x8008:
+        target->commandId = 0xc;
+        break;
+    case 0x8004:
+        command = FUN_00308a80(action->unit->datUnit);
+    default:
+        target->commandId = 2;
+        target->specificId = command;
+        break;
+    }
+}
+
+
+/* Evaluate two rows of three conditions and return the first eligible action selector. */
+// FUN_002C6BA0
+u16 btlAICommandPickTableAction(BtlAction* action)
+{
+  BtlAiRecord* base;
+  BtlAiConditionRow* row;
+  s32 rowIndex;
+  s32 conditionIndex;
+  u32 packedCondition;
+  u32 conditionKind;
+  u32 conditionValue;
+  s32 conditionResult;
+  u32 conditionResults[3];
+
+  base = &((BtlAiRecord*)DAT_007ce41c)[action->unit->charId];
+  rowIndex = 0;
+  while ((u16)rowIndex < 2) {
+    row = &base->conditionRows[rowIndex & 0xFFFF];
+    conditionIndex = 0;
+    while ((u16)conditionIndex < 3) {
+      packedCondition = (s32)row->conditions[conditionIndex & 0xFFFF];
+      conditionKind = (packedCondition & 0xFF000000) >> 24;
+      conditionValue = packedCondition & 0xFFFFFF;
+      if (conditionKind == 0)
+        conditionResult = 0;
+      else
+        conditionResult = gBtlAiConditionTable[conditionKind].test(action, conditionValue);
+      conditionResults[conditionIndex & 0xFFFF] = conditionResult;
+      conditionIndex = (conditionIndex + 1) & 0xFFFF;
+    }
+    if (conditionResults[0] && conditionResults[1] && conditionResults[2] && row->actions[0] != 8)
+      return row->actions[0];
+    if (conditionResults[0] && conditionResults[1] && row->actions[1] != 8)
+      return row->actions[1];
+    if (conditionResults[0] && conditionResults[2] && row->actions[2] != 8)
+      return row->actions[2];
+    if (conditionResults[1] && conditionResults[2] && row->actions[3] != 8)
+      return row->actions[3];
+    if (conditionResults[0] && row->actions[4] != 8)
+      return row->actions[4];
+    if (conditionResults[1] && row->actions[5] != 8)
+      return row->actions[5];
+    if (conditionResults[2] && row->actions[6] != 8)
+      return row->actions[6];
+    if (row->actions[7] != 8)
+      return row->actions[7];
+    rowIndex = (rowIndex + 1) & 0xFFFF;
+  }
+  return 0;
+}
+#pragma opt_loop_invariants off
+
+/* Choose a positive-weight command from the selected five-entry AI table; the random helper takes
+ * the summed weights, not the record pointer. */
+/* measured: btlAISelectWeightedEntry nd 77 -> 0 (retail hoists record + group * 0x28 out of both
+ * loops and keeps the 0x2c table offset in the lbu displacement) */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_002c6e30
+BtlAiWeightedCommand* btlAISelectWeightedEntry(BtlAction* action, u16 group)
+{
+  BtlAiRecord* record;
+  u16 i;
+  u16 sum;
+  u16 total;
+  u16 j;
+  s32 random;
+
+  record = &((BtlAiRecord*)DAT_007ce41c)[action->unit->charId];
+  sum = 0;
+  for (i = 0; i < 5; i++) {
+    sum += record->commands[group][i].weight;
+  }
+  if (sum == 0) {
+    return (BtlAiWeightedCommand*)&DAT_007cc740;
+  }
+  random = datCalcRand(sum) & 0xffff;
+  total = 0;
+  for (j = 0; j < 5; j++) {
+    total += record->commands[group][j].weight;
+    if (random <= total && record->commands[group][j].weight > 0) {
+      return &record->commands[group][j];
+    }
+  }
+  return NULL;
+}
+#pragma pop
+
+// FUN_002c6f50
+u32 func_002c6f50(BtlAction* action, BtlTarget* target, ScrHeader* script, u32 procedureId)
+{
+    BtlUnit* unit;
+    KwlnTask* task;
+    ScrData* scr;
+    const char* name;
+    s32 prcdIdx;
+    char procedureName[32];
+
+    unit = action->unit;
+    if (unit->genus == UNIT_GENUS_PC)
+    {
+        /* %X prints the tactic as an unsigned byte (retail loads it with lbu) */
+        sprintf(procedureName, "AI_PC_%03X_%03X", procedureId, (u8)unit->datUnit->aiTactic);
+        prcdIdx = scrFindPrcdIdxByName(script, procedureName);
+    }
+    else
+    {
+        prcdIdx = procedureId;
+    }
+    task = scrCreateTaskFromHeader(gBtl->btlTask->priority - 1, script, prcdIdx);
+    func_0035c1a0(task, action);
+    scr = (ScrData*)dds3GetProcessWorkData(task);
+    if (scr->mesHandleIdx >= 0)
+    {
+        unit = action->unit;
+        switch (unit->genus)
+        {
+        case UNIT_GENUS_PC:
+            name = func_001778b0(unit->charId);
+            break;
+        case UNIT_GENUS_EC:
+            name = gDatCharNames + unit->charId * 0x13;
+            break;
+        }
+        FUN_003a4220(scr->mesHandleIdx, 0, name);
+    }
+    kwlnTaskAddChild(gBtl->btlTask, task);
+    target->procedureTask = task;
+    return 1;
+}
+
+// FUN_002C70D0
+void btlAICommandSetUnitAction(BtlAction *action, BtlTarget *target)
+{
+    u8 genus;
+    u16 baseActionId;
+    u16 actionId;
+    BtlAiRecord *records;
+    BtlAiWeightedCommand *entry;
+    u32 data;
+    u32 actionWord;
+    u32 result;
+
+    baseActionId = action->unit->charId;
+    btlTargetReset(target);
+    genus = action->unit->genus;
+    switch (genus) {
+    case 0:
+        actionId = baseActionId;
+        data = (u32)DAT_007ce4cc;
+        break;
+    case 1:
+        records = (BtlAiRecord *)DAT_007ce41c;
+        actionId = records[baseActionId].procedure;
+        data = (u32)DAT_007ce4d0;
+        break;
+    }
+    if (actionId > 0) {
+        func_002c6f50(action, target, (ScrHeader*)data, actionId);
+        target->procedureActive = 1;
+    } else {
+        actionId = btlAICommandPickTableAction(action);
+        entry = btlAISelectWeightedEntry(action, actionId);
+        func_002c6a00(action, target, entry->command);
+        actionWord = entry->targetCondition;
+        result = gFormationActionTable[(actionWord & 0xff000000) >> 24].callback(action, actionWord & 0xffffff);
+        if (result == 0) {
+            gFormationActionTable[0].callback(action, 0);
+        }
+    }
+}
+
+// FUN_002C7250
+u32 func_002c7250(void* object)
+{
+    if (((BtlAiCommandWork *)object)->procedureActive != 0)
+    {
+        return 1;
+    }
+    return (((BtlAiCommandWork *)object)->procedureTask != 0);
+}
+
+// FUN_002C7280
+u32 btlAICommandTryReleaseProc(BtlAiCommandWork *work)
+{
+    if (work->procedureActive == 0) {
+        return 1;
+    }
+    if (work->procedureTask == 0) {
+        return 1;
+    }
+    if (kwlnTaskExists(work->procedureTask) == 0) {
+        work->procedureActive = 0;
+        work->procedureTask = 0;
+        return 1;
+    }
+    return 0;
+}
+
+// FUN_002C7300
+u32 btlAICommandScriptSetDefaultAction(void)
+{
+    BtlAction *action;
+
+    action = scrGetUnkF0();
+    func_002c6a00(action, &action->target, 0x8000);
+    return 1;
+}
+
+// FUN_002c7340
+
+u32 btlAICommandScriptSetActionParam(void)
+{
+  BtlAction* action;
+  s32 selection;
+
+  action = scrGetUnkF0();
+  selection = scrGetIntPara(0);
+  if (selection == 0) {
+    func_002c6a00(action,&action->target,0x8000);
+  }
+  else if (selection > 0) {
+    func_002c6a00(action,&action->target,(u16)selection);
+  }
+  else {
+    func_002c6a00(action,&action->target,0x8002);
+  }
+  return 1;
+}
+// FUN_002C73E0
+u32 btlAICommandScriptSetSkillAction(void)
+{
+    BtlAction *action;
+    s32 skillId;
+
+    action = scrGetUnkF0();
+    skillId = scrGetIntPara(0);
+    if (skillId >= 0) {
+        action->target.commandId = 3;
+        action->target.unk_38 = skillId;
+        action->target.specificId = FUN_0030bc20((u16)skillId);
+    } else {
+        func_002c6a00(action, &action->target, 0x8002);
+    }
+    return 1;
+}
+
+// FUN_002C7460
+u32 btlAICommandScriptSetAction8001(void)
+{
+    BtlAction *action;
+
+    action = scrGetUnkF0();
+    func_002c6a00(action, &action->target, 0x8001);
+    return 1;
+}
+
+// FUN_002C74A0
+u32 btlAICommandScriptSetAction8002(void)
+{
+    BtlAction *action;
+
+    action = scrGetUnkF0();
+    func_002c6a00(action, &action->target, 0x8002);
+    return 1;
+}
+
+// FUN_002C74E0
+u32 func_002c74e0(void)
+{
+    BtlAction *action;
+    u16 value;
+
+    action = scrGetUnkF0();
+    value = scrGetIntPara(0);
+    action->messageId = value;
+    func_002c6a00(action, &action->target, 0x8002);
+    return 1;
+}
+
+// FUN_002C7540
+u32 func_002c7540(void)
+{
+    BtlAction* action;
+    s32 result;
+
+    action = scrGetUnkF0();
+    action->target.commandId = 9;
+    action->target.specificId = 0x155;
+    action->target.unk_3e[0] = scrGetIntPara(0);
+    result = gFormationActionTable[8].callback(action, 0);
+    if (result == 0) {
+        gFormationActionTable[0].callback(action, 0);
+    }
+    return 1;
+}
+
+// FUN_002C75D0
+u32 func_002c75d0(void)
+{
+    BtlAction* action;
+    s32 result;
+
+    action = scrGetUnkF0();
+    action->target.commandId = 9;
+    action->target.specificId = 0x155;
+    action->target.unk_3e[0] = scrGetIntPara(0);
+    action->target.unk_3e[1] = scrGetIntPara(1);
+    result = gFormationActionTable[8].callback(action, 0);
+    if (result == 0) {
+        gFormationActionTable[0].callback(action, 0);
+    }
+    return 1;
+}
+
+// FUN_002C7670
+u32 btlAICommandScriptSetAction8007(void)
+{
+    BtlAction *action;
+
+    action = scrGetUnkF0();
+    func_002c6a00(action, &action->target, 0x8007);
+    return 1;
+}
+
+// FUN_002c76b0
+
+u32 func_002c76b0(void)
+{
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x1000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c7760
+
+u32 func_002c7760(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x2000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c7810
+
+u32 func_002c7810(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x03000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c78c0
+
+u32 func_002c78c0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x04000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c7970
+
+u32 func_002c7970(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x05000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c7a20
+
+u32 func_002c7a20(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x06000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c7ad0
+
+u32 func_002c7ad0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x07000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c7b80
+
+u32 func_002c7b80(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x08000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c7c30
+
+u32 func_002c7c30(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x09000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c7ce0
+
+u32 func_002c7ce0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x0a000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c7d90
+
+u32 func_002c7d90(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x0b000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c7e40
+
+u32 func_002c7e40(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x0c000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c7ef0
+
+u32 func_002c7ef0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x0d000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c7fa0
+
+u32 func_002c7fa0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x0e000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8050
+
+u32 func_002c8050(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x0f000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8100
+
+u32 func_002c8100(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x10000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c81b0
+
+u32 func_002c81b0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x11000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8260
+
+u32 func_002c8260(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x12000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002C8310
+s32 btlAICommandScriptQueryEscape(void) {
+    scrSetIntReturnVal((s32)(gBtlAiConditionTable[19].test(scrGetUnkF0(), 0) != 0));
+    return 1;
+}
+
+// FUN_002C8360
+s32 func_002c8360(void) {
+    scrSetIntReturnVal((s32)(gBtlAiConditionTable[20].test(scrGetUnkF0(), 0) != 0));
+    return 1;
+}
+
+// FUN_002C83B0
+s32 func_002c83b0(void) {
+    scrSetIntReturnVal((s32)(gBtlAiConditionTable[21].test(scrGetUnkF0(), 0) != 0));
+    return 1;
+}
+
+// FUN_002c8400
+
+u32 func_002c8400(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x16000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c84b0
+
+u32 func_002c84b0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x17000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8560
+
+u32 func_002c8560(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x18000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8610
+
+u32 func_002c8610(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x19000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c86c0
+
+u32 func_002c86c0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x1a000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8770
+
+u32 func_002c8770(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x1b000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8820
+
+u32 func_002c8820(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x1c000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c88d0
+
+u32 func_002c88d0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x1d000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8980
+
+u32 func_002c8980(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x1e000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8a30
+
+u32 func_002c8a30(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x1f000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8ae0
+
+u32 func_002c8ae0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x20000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8b90
+
+u32 func_002c8b90(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x21000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8c40
+
+u32 func_002c8c40(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x22000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8cf0
+
+u32 func_002c8cf0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x23000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8da0
+
+u32 func_002c8da0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x24000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8e50
+
+u32 func_002c8e50(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x25000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8f00
+
+u32 func_002c8f00(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x26000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c8fb0
+
+u32 func_002c8fb0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x27000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002C9060
+s32 func_002c9060(void) {
+    scrSetIntReturnVal((s32)(gBtlAiConditionTable[40].test(scrGetUnkF0(), 0) != 0));
+    return 1;
+}
+
+// FUN_002C90B0
+s32 func_002c90b0(void) {
+    scrSetIntReturnVal((s32)(gBtlAiConditionTable[41].test(scrGetUnkF0(), 0) != 0));
+    return 1;
+}
+
+// FUN_002C9100
+s32 func_002c9100(void) {
+    scrSetIntReturnVal((s32)(gBtlAiConditionTable[42].test(scrGetUnkF0(), 0) != 0));
+    return 1;
+}
+
+// FUN_002c9150
+
+u32 func_002c9150(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x2b000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c9200
+
+u32 func_002c9200(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x2c000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002C92B0
+s32 func_002c92b0(void) {
+    scrSetIntReturnVal((s32)(gBtlAiConditionTable[45].test(scrGetUnkF0(), 0) != 0));
+    return 1;
+}
+
+// FUN_002C9300
+s32 func_002c9300(void) {
+    scrSetIntReturnVal((s32)(gBtlAiConditionTable[46].test(scrGetUnkF0(), 0) != 0));
+    return 1;
+}
+
+// FUN_002c9350
+
+u32 func_002c9350(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x2f000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c9400
+
+u32 func_002c9400(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x30000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c94b0
+
+u32 func_002c94b0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x31000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c9560
+
+u32 func_002c9560(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x32000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c9610
+
+u32 func_002c9610(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x33000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c96c0
+
+u32 func_002c96c0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x34000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c9770
+
+u32 func_002c9770(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x35000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002c9820
+
+u32 func_002c9820(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x36000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002C98D0
+u32 btlAICommandSideIdQueryMyHp(void)
+{
+    BtlAction *unit;
+    u16 id;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << unit->unit->genus & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x01000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+
+// FUN_002C99C0
+u32 func_002c99c0(void)
+{
+    BtlAction *unit;
+    u16 id;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << unit->unit->genus & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x02000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+
+// FUN_002C9AB0
+u32 func_002c9ab0(void)
+{
+    BtlAction *unit;
+    u16 id;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << unit->unit->genus & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x06000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+
+// FUN_002C9BA0
+u32 btlAICommandSideIdQueryMyBad(void)
+{
+    u16 id;
+    BtlAction *unit;
+    u32 argument;
+    u32 sideMask;
+    BtlAction *context;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    argument = (u32)scrGetIntPara(1);
+    unit = scrGetUnkF0();
+    sideMask = 1 << unit->unit->genus & 0xffff;
+    if ((argument & 0x80000) != 0) {
+        id = (u32)scrGetIntPara(0);
+        context = func_002c0e30(id, sideMask, 0);
+    } else {
+        id = (u32)scrGetIntPara(0);
+        context = func_002c0e30(id, sideMask, 0x80000);
+    }
+    if (context != 0) {
+        dispatchType = (((argument & 0xffffff) | 0x0b000000) & 0xff000000) >> 24;
+        payload = (argument | 0x0b000000) & 0xffffff;
+        if (dispatchType == 0)
+            dispatchResult = 0;
+        else
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+
+// FUN_002C9CE0 MATCHING
+u32 func_002c9ce0(void)
+{
+    BtlAction* action;
+    u16 id;
+    BtlAction *context;
+    u32 argument;
+    s32 result;
+
+    action = scrGetUnkF0();
+    id = scrGetIntPara(0);
+    context = func_002c0e30(id, 1 << action->unit->genus & 0xffff, 0x80000);
+    if (context != 0) {
+        argument = scrGetIntPara(1);
+        result = FUN_00301ca0(context->unit->datUnit, argument);
+        if (result != 0) {
+            result = 1;
+        } else {
+            result = 0;
+        }
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal(result != 0);
+    return 1;
+}
+
+// FUN_002C9DA0
+u32 func_002c9da0(void)
+{
+    BtlAction *unit;
+    u16 id;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << unit->unit->genus & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x16000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+
+// FUN_002C9E90
+u32 func_002c9e90(void)
+{
+    BtlAction *unit;
+    u16 id;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << unit->unit->genus & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x17000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+
+// FUN_002C9F80
+u32 func_002c9f80(void)
+{
+    BtlAction *unit;
+    u16 id;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << unit->unit->genus & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x18000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+
+// FUN_002CA070
+u32 func_002ca070(void)
+{
+    BtlAction *unit;
+    u16 id;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << unit->unit->genus & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x19000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+
+// FUN_002CA160
+u32 func_002ca160(void)
+{
+    BtlAction *unit;
+    u16 id;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << unit->unit->genus & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x22000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+
+// FUN_002CA250
+u32 func_002ca250(void)
+{
+    BtlAction *unit;
+    u16 id;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << unit->unit->genus & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x25000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+
+// FUN_002CA340
+s32 btlAICommandSideIdQueryMyGroup(void) {
+    BtlAction *action = scrGetUnkF0();
+    BtlAction *targetAction = func_002c0e30((u16)((u32)scrGetIntPara(0) & 0xFFFF), (u32)((1 << (action->unit->genus)) & 0xFFFF), 0x80000);
+    s32 queryResult;
+    if (targetAction != 0)
+        queryResult = gBtlAiConditionTable[40].test(targetAction, 0);
+    else
+        queryResult = 0;
+    scrSetIntReturnVal((s32)(queryResult != 0));
+    return 1;
+}
+
+// FUN_002CA3E0
+s32 func_002ca3e0(void) {
+    BtlAction *action = scrGetUnkF0();
+    BtlAction *targetAction = func_002c0e30((u16)((u32)scrGetIntPara(0) & 0xFFFF), (u32)((1 << (action->unit->genus)) & 0xFFFF), 0x80000);
+    s32 queryResult;
+    if (targetAction != 0)
+        queryResult = gBtlAiConditionTable[45].test(targetAction, 0);
+    else
+        queryResult = 0;
+    scrSetIntReturnVal((s32)(queryResult != 0));
+    return 1;
+}
+
+#pragma push
+/* Removing this loses FUN_002ca480 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+#pragma opt_rebuildconditionals off
+// FUN_002CA480
+u32 btlAICommandOppSideIdQueryMyHp(void)
+{
+    BtlAction *unit;
+    u16 id;
+    u32 shift;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    if (unit->unit->genus == 0) {
+        shift = 1;
+    } else {
+        shift = 0;
+    }
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << shift & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x01000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+#pragma pop
+
+#pragma push
+/* Removing this loses FUN_002ca590 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+#pragma opt_rebuildconditionals off
+// FUN_002CA590
+u32 func_002ca590(void)
+{
+    BtlAction *unit;
+    u16 id;
+    u32 shift;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    if (unit->unit->genus == 0) {
+        shift = 1;
+    } else {
+        shift = 0;
+    }
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << shift & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x02000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+#pragma pop
+
+#pragma push
+/* Removing this loses FUN_002ca6a0 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+#pragma opt_rebuildconditionals off
+// FUN_002CA6A0
+u32 func_002ca6a0(void)
+{
+    BtlAction *unit;
+    u16 id;
+    u32 shift;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    if (unit->unit->genus == 0) {
+        shift = 1;
+    } else {
+        shift = 0;
+    }
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << shift & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x06000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+#pragma pop
+
+#pragma push
+/* Removing this loses FUN_002ca7b0 (MATCH nd0 -> MISMATCH nd202) - measured W161. */
+#pragma opt_rebuildconditionals off
+// FUN_002CA7B0
+u32 btlAICommandOppSideIdQueryMyBad(void)
+{
+    u16 id;
+    BtlAction *unit;
+    u32 argument;
+    u32 sideMask;
+    u32 shift;
+    BtlAction *context;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    argument = (u32)scrGetIntPara(1);
+    unit = scrGetUnkF0();
+    if (unit->unit->genus == 0) {
+        shift = 1;
+    } else {
+        shift = 0;
+    }
+    sideMask = 1 << shift & 0xffff;
+    if ((argument & 0x80000) != 0) {
+        id = (u32)scrGetIntPara(0);
+        context = func_002c0e30(id, sideMask, 0);
+    } else {
+        id = (u32)scrGetIntPara(0);
+        context = func_002c0e30(id, sideMask, 0x80000);
+    }
+    if (context != 0) {
+        dispatchType = (((argument & 0xffffff) | 0x0b000000) & 0xff000000) >> 24;
+        payload = (argument | 0x0b000000) & 0xffffff;
+        if (dispatchType == 0)
+            dispatchResult = 0;
+        else
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+#pragma pop
+
+#pragma push
+/* Removing this loses FUN_002ca900 (MATCH nd0 -> MISMATCH nd113) - measured W161. */
+#pragma opt_rebuildconditionals off
+// FUN_002CA900
+u32 func_002ca900(void)
+{
+    BtlAction *action;
+    u32 shift;
+    u16 id;
+    BtlAction *target;
+    u32 selector;
+    u32 result;
+
+    action = scrGetUnkF0();
+    if (action->unit->genus == 0) {
+        shift = 1;
+    } else {
+        shift = 0;
+    }
+    id = scrGetIntPara(0);
+    target = func_002c0e30(id, 1 << shift & 0xffff, 0x80000);
+    if (target != NULL) {
+        selector = scrGetIntPara(1);
+        if (FUN_00301ca0(target->unit->datUnit, selector) != 0) {
+            result = 1;
+        } else {
+            result = 0;
+        }
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal(result != 0);
+    return 1;
+}
+#pragma pop
+
+#pragma push
+/* Removing this loses FUN_002ca9d0 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+#pragma opt_rebuildconditionals off
+// FUN_002CA9D0
+u32 func_002ca9d0(void)
+{
+    BtlAction *unit;
+    u16 id;
+    u32 shift;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    if (unit->unit->genus == 0) {
+        shift = 1;
+    } else {
+        shift = 0;
+    }
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << shift & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x16000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+#pragma pop
+
+#pragma push
+/* Removing this loses FUN_002caae0 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+#pragma opt_rebuildconditionals off
+// FUN_002CAAE0
+u32 func_002caae0(void)
+{
+    BtlAction *unit;
+    u16 id;
+    u32 shift;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    if (unit->unit->genus == 0) {
+        shift = 1;
+    } else {
+        shift = 0;
+    }
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << shift & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x17000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+#pragma pop
+
+#pragma push
+/* Removing this loses FUN_002cabf0 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+#pragma opt_rebuildconditionals off
+// FUN_002CABF0
+u32 func_002cabf0(void)
+{
+    BtlAction *unit;
+    u16 id;
+    u32 shift;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    if (unit->unit->genus == 0) {
+        shift = 1;
+    } else {
+        shift = 0;
+    }
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << shift & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x18000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+#pragma pop
+
+#pragma push
+/* Removing this loses FUN_002cad00 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+#pragma opt_rebuildconditionals off
+// FUN_002CAD00
+u32 func_002cad00(void)
+{
+    BtlAction *unit;
+    u16 id;
+    u32 shift;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    if (unit->unit->genus == 0) {
+        shift = 1;
+    } else {
+        shift = 0;
+    }
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << shift & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x19000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+#pragma pop
+
+#pragma push
+/* Removing this loses FUN_002cae10 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+#pragma opt_rebuildconditionals off
+// FUN_002CAE10
+u32 func_002cae10(void)
+{
+    BtlAction *unit;
+    u16 id;
+    u32 shift;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    if (unit->unit->genus == 0) {
+        shift = 1;
+    } else {
+        shift = 0;
+    }
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << shift & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x22000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+#pragma pop
+
+#pragma push
+/* Removing this loses FUN_002caf20 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+#pragma opt_rebuildconditionals off
+// FUN_002CAF20
+u32 func_002caf20(void)
+{
+    BtlAction *unit;
+    u16 id;
+    u32 shift;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    if (unit->unit->genus == 0) {
+        shift = 1;
+    } else {
+        shift = 0;
+    }
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << shift & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x25000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+#pragma pop
+
+#pragma push
+/* Removing this loses FUN_002cb030 (MATCH nd0 -> MISMATCH nd89) - measured W161. */
+#pragma opt_rebuildconditionals off
+// FUN_002CB030
+s32 btlAICommandOppSideIdQueryMyGroup(void) {
+    u32 shift;
+    BtlAction *targetAction;
+    s32 queryResult;
+    BtlAction *action;
+    action = scrGetUnkF0();
+    if (action->unit->genus == 0) {
+        shift = 1;
+    } else {
+        shift = 0;
+    }
+    targetAction = func_002c0e30((u16)((u32)scrGetIntPara(0) & 0xFFFF), (u32)((1 << shift) & 0xffff), 0x80000);
+    if (targetAction != 0)
+        queryResult = gBtlAiConditionTable[40].test(targetAction, 0);
+    else
+        queryResult = 0;
+    scrSetIntReturnVal((s32)(queryResult != 0));
+    return 1;
+}
+#pragma pop
+
+#pragma push
+/* Removing this loses FUN_002cb0e0 (MATCH nd0 -> MISMATCH nd89) - measured W161. */
+#pragma opt_rebuildconditionals off
+// FUN_002CB0E0
+s32 func_002cb0e0(void) {
+    u32 shift;
+    BtlAction *targetAction;
+    s32 queryResult;
+    BtlAction *action;
+    action = scrGetUnkF0();
+    if (action->unit->genus == 0) {
+        shift = 1;
+    } else {
+        shift = 0;
+    }
+    targetAction = func_002c0e30((u16)((u32)scrGetIntPara(0) & 0xFFFF), (u32)((1 << shift) & 0xffff), 0x80000);
+    if (targetAction != 0)
+        queryResult = gBtlAiConditionTable[45].test(targetAction, 0);
+    else
+        queryResult = 0;
+    scrSetIntReturnVal((s32)(queryResult != 0));
+    return 1;
+}
+#pragma pop
+
+// FUN_002CB190
+s32 btlAICommandScriptUnitIsIdOnSide(void) {
+    BtlAction *action = scrGetUnkF0();
+    u32 a = (u32)scrGetIntPara(0) & 0xFFFF;
+    u32 unitId = (u32)scrGetIntPara(1) & 0xFFFF;
+    u32 matches = 1;
+    switch (a & 0xFFFF) {
+    case 0:
+        if (action->unit->genus != 0)
+            matches = 0;
+        break;
+    case 1:
+        if (action->unit->genus != 1)
+            matches = 0;
+        break;
+    default:
+        break;
+    }
+    if (matches == 1 && action->unit->charId != (unitId & 0xFFFF))
+        matches = 0;
+    scrSetIntReturnVal((s32)(matches != 0));
+    return 1;
+}
+
+// FUN_002cb270
+
+u32 func_002cb270(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x38000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002cb320
+
+u32 func_002cb320(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x39000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002cb3d0
+
+u32 func_002cb3d0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x3a000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002cb480
+
+u32 func_002cb480(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x3b000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002cb530
+
+u32 func_002cb530(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x3c000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002cb5e0
+
+u32 func_002cb5e0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x3d000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002cb690
+
+u32 func_002cb690(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x3e000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002cb740
+
+u32 func_002cb740(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x3f000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002cb7f0
+
+u32 func_002cb7f0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x40000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002cb8a0
+
+u32 func_002cb8a0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x41000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002cb950
+
+u32 func_002cb950(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x42000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002CBA00
+s32 func_002cba00(void) {
+    scrSetIntReturnVal((s32)(gBtlAiConditionTable[67].test(scrGetUnkF0(), 0) != 0));
+    return 1;
+}
+
+// FUN_002CBA50
+s32 func_002cba50(void) {
+    scrSetIntReturnVal((s32)(gBtlAiConditionTable[68].test(scrGetUnkF0(), 0) != 0));
+    return 1;
+}
+
+// FUN_002CBAA0
+s32 func_002cbaa0(void) {
+    scrSetIntReturnVal((s32)(gBtlAiConditionTable[69].test(scrGetUnkF0(), 0) != 0));
+    return 1;
+}
+
+// FUN_002cbaf0
+
+u32 func_002cbaf0(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x46000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002cbba0
+
+u32 btlAICommandSideSwitchIdQueryMyWeak(void)
+{
+  BtlAction *context;
+  u16 side;
+  u16 id;
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  int result;
+  int dispatchResult;
+
+  side = scrGetIntPara(0);
+  id = scrGetIntPara(1);
+  context = 0;
+  switch (side) {
+  case 0:
+    context = func_002c0e30(id,1,0x80000);
+    break;
+  case 1:
+    context = func_002c0e30(id,2,0x80000);
+    break;
+  }
+  if (context != 0) {
+    selector = (scrGetIntPara(2) & 0xffffff) | 0x19000000;
+    dispatchType = (selector & 0xff000000) >> 24;
+    payload = selector & 0xffffff;
+    if (dispatchType == 0) {
+      dispatchResult = 0;
+    }
+    else {
+      dispatchResult = gBtlAiConditionTable[dispatchType].test(context,payload);
+    }
+    result = dispatchResult;
+  }
+  else {
+    result = 0;
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002CBCD0
+u32 btlScriptIsSideUnitHitFlagged(void)
+{
+    u16 side;
+    u16 id;
+    BtlAction *target;
+    int result;
+
+    side = scrGetIntPara(0);
+    id = scrGetIntPara(1);
+    target = NULL;
+    switch (side) {
+    case 0:
+        target = func_002c0e30(id, 1, 0x80000);
+        break;
+    case 1:
+        target = func_002c0e30(id, 2, 0x80000);
+        break;
+    }
+    if (target != NULL) {
+        result = (target->flags & (BTL_ACTION_FLAG_HIT_WEAK | BTL_ACTION_FLAG_HIT_CRITICAL)) != 0;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal(result != 0);
+    return 1;
+}
+
+// FUN_002CBD90
+u32 btlScriptIsSideUnitLandedFlagged(void)
+{
+    u16 side;
+    u16 id;
+    BtlAction *target;
+    int result;
+
+    side = scrGetIntPara(0);
+    id = scrGetIntPara(1);
+    target = NULL;
+    switch (side) {
+    case 0:
+        target = func_002c0e30(id, 1, 0x80000);
+        break;
+    case 1:
+        target = func_002c0e30(id, 2, 0x80000);
+        break;
+    }
+    if (target != NULL) {
+        result = (target->flags & (BTL_ACTION_FLAG_HIT_CRITICAL)) != 0;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal(result != 0);
+    return 1;
+}
+
+// FUN_002CBE50
+u32 btlScriptIsSideUnitCriticalFlagged(void)
+{
+    u16 side;
+    u16 id;
+    BtlAction *target;
+    int result;
+
+    side = scrGetIntPara(0);
+    id = scrGetIntPara(1);
+    target = NULL;
+    switch (side) {
+    case 0:
+        target = func_002c0e30(id, 1, 0x80000);
+        break;
+    case 1:
+        target = func_002c0e30(id, 2, 0x80000);
+        break;
+    }
+    if (target != NULL) {
+        result = (target->flags & (BTL_ACTION_FLAG_HIT_WEAK)) != 0;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal(result != 0);
+    return 1;
+}
+
+// FUN_002CBF10
+u32 btlScriptIsSideUnitDownFlagged(void)
+{
+    u16 side;
+    u16 id;
+    BtlAction *target;
+    int result;
+
+    side = scrGetIntPara(0);
+    id = scrGetIntPara(1);
+    target = NULL;
+    switch (side) {
+    case 0:
+        target = func_002c0e30(id, 1, 0x80000);
+        break;
+    case 1:
+        target = func_002c0e30(id, 2, 0x80000);
+        break;
+    }
+    if (target != NULL) {
+        result = (target->flags & (BTL_ACTION_FLAG_DOWN)) != 0;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal(result != 0);
+    return 1;
+}
+
+// FUN_002cbfd0
+
+u32 btlAICommandSideSwitchQueryAnalyze(void)
+{
+  u16 side;
+  u16 id;
+  BtlAction *context;
+  int result;
+
+  side = scrGetIntPara(0);
+  id = scrGetIntPara(1);
+  context = 0;
+  switch (side) {
+  case 0:
+    context = func_002c0e30(id,1,0x80000);
+    break;
+  case 1:
+    context = func_002c0e30(id,2,0x80000);
+    break;
+  }
+  if (context != 0) {
+    result = gBtlAiConditionTable[67].test(context,0);
+  }
+  else {
+    result = 0;
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002CC0A0
+u32 func_002cc0a0(void)
+{
+    BtlAction *unit;
+    u16 id;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << unit->unit->genus & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x3A000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+
+// FUN_002cc190
+
+u32 func_002cc190(void) {
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x47000000;
+  actor = scrGetUnkF0();
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = selector & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002CC240
+u32 func_002cc240(void)
+{
+    BtlAction *unit;
+    u16 id;
+    BtlAction *context;
+    u32 selector;
+    u32 dispatchType;
+    u32 payload;
+    s32 result;
+    s32 dispatchResult;
+
+    unit = scrGetUnkF0();
+    id = (u32)scrGetIntPara(0) & 0xFFFF;
+    context = func_002c0e30(id, (u32)(1 << unit->unit->genus & 0xffff), 0x80000);
+    if (context != 0) {
+        selector = ((u32)scrGetIntPara(1) & 0xffffff) | 0x3E000000;
+        dispatchType = (selector & 0xff000000) >> 24;
+        payload = selector & 0xffffff;
+        if (dispatchType == 0) {
+            dispatchResult = 0;
+        } else {
+            dispatchResult = gBtlAiConditionTable[dispatchType].test(context, payload);
+        }
+        result = dispatchResult;
+    } else {
+        result = 0;
+    }
+    scrSetIntReturnVal((s32)(result != 0));
+    return 1;
+}
+
+// FUN_002CC330
+u32 func_002cc330(void)
+{
+    BtlAction* current;
+    u32 found;
+    u16 id;
+    BtlAction* value;
+
+    current = scrGetUnkF0();
+    found = 0;
+    id = 1;
+    while (id < 12) {
+        value = btlOrderGetActionByIdx(id);
+        if (value == NULL || value == gBtl->actionList.head) {
+            break;
+        }
+        if (value == current) {
+            found = 1;
+            break;
+        }
+        id++;
+    }
+    scrSetIntReturnVal(found != 0);
+    return 1;
+}
+
+// FUN_002CC3E0
+s32 btlAICommandScriptRunAi(void) {
+    BtlAction* action = scrGetUnkF0();
+    if (!gFormationActionTable[0].callback(action, 0))
+        gFormationActionTable[0].callback(action, 0);
+    return 1;
+}
+
+// FUN_002CC450
+s32 btlAICommandAiUnlessHpMin(void) {
+    BtlAction* action = scrGetUnkF0();
+    if (!gFormationActionTable[1].callback(action, 0))
+        gFormationActionTable[0].callback(action, 0);
+    return 1;
+}
+
+// FUN_002CC4C0
+s32 func_002cc4c0(void) {
+    BtlAction* action = scrGetUnkF0();
+    if (!gFormationActionTable[2].callback(action, 0))
+        gFormationActionTable[0].callback(action, 0);
+    return 1;
+}
+
+// FUN_002CC530
+s32 func_002cc530(void) {
+    BtlAction* action = scrGetUnkF0();
+    if (!gFormationActionTable[3].callback(action, 0))
+        gFormationActionTable[0].callback(action, 0);
+    return 1;
+}
+
+// FUN_002cc5a0
+
+u32 func_002cc5a0(void)
+{
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x04000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002cc650
+
+u32 func_002cc650(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x05000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002cc700
+
+u32 func_002cc700(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x06000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002CC7B0
+s32 func_002cc7b0(void) {
+    BtlAction* action = scrGetUnkF0();
+    if (!gFormationActionTable[7].callback(action, 0))
+        gFormationActionTable[0].callback(action, 0);
+    return 1;
+}
+
+// FUN_002CC820
+s32 func_002cc820(void) {
+    BtlAction* action = scrGetUnkF0();
+    if (!gFormationActionTable[8].callback(action, 0))
+        gFormationActionTable[0].callback(action, 0);
+    return 1;
+}
+
+// FUN_002cc890
+
+u32 func_002cc890(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x09000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002cc940
+
+u32 func_002cc940(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x0a000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002cc9f0
+
+u32 func_002cc9f0(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x0b000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002ccaa0
+
+u32 func_002ccaa0(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x0c000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002ccb50
+
+u32 func_002ccb50(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x0d000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002ccc00
+
+u32 func_002ccc00(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x0e000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002cccb0
+
+u32 func_002cccb0(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x0f000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002ccd60
+
+u32 func_002ccd60(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x10000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002CCE10
+s32 func_002cce10(void) {
+    BtlAction* action = scrGetUnkF0();
+    if (!gFormationActionTable[18].callback(action, 0))
+        gFormationActionTable[0].callback(action, 0);
+    return 1;
+}
+
+// FUN_002CCE80
+s32 func_002cce80(void) {
+    BtlAction* action = scrGetUnkF0();
+    if (!gFormationActionTable[19].callback(action, 0))
+        gFormationActionTable[0].callback(action, 0);
+    return 1;
+}
+
+// FUN_002CCEF0
+s32 func_002ccef0(void) {
+    BtlAction* action = scrGetUnkF0();
+    if (!gFormationActionTable[20].callback(action, 0))
+        gFormationActionTable[0].callback(action, 0);
+    return 1;
+}
+
+// FUN_002ccf60
+
+u32 func_002ccf60(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x15000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002cd010
+
+u32 func_002cd010(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x16000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002cd0c0
+
+u32 func_002cd0c0(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x17000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002cd170
+
+u32 func_002cd170(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x18000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002cd220
+
+u32 func_002cd220(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x19000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002cd2d0
+
+u32 func_002cd2d0(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x1a000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002cd380
+
+u32 func_002cd380(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x1b000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002cd430
+
+u32 func_002cd430(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x1c000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002CD4E0
+u32 func_002cd4e0(void)
+{
+    BtlAction* actor;
+    s32 result;
+    BtlTargetSelection* destination;
+    BtlTargetSelection* source;
+
+    actor = scrGetUnkF0();
+    if (gBtl->actionList.head != NULL) {
+        destination = btlActionSelection(actor);
+        source = btlActionSelection(gBtl->actionList.head);
+        btlFormationEntryCopySelected((int)destination, (int)source);
+        result = gFormationActionTable[18].callback(actor, 0);
+        if (result == 0) {
+            gFormationActionTable[0].callback(actor, 0);
+        }
+    }
+    return 1;
+}
+
+// FUN_002cd570
+
+u32 func_002cd570(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x21000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002CD620
+s32 func_002cd620(void) {
+    BtlAction* action = scrGetUnkF0();
+    if (!gFormationActionTable[34].callback(action, 0))
+        gFormationActionTable[0].callback(action, 0);
+    return 1;
+}
+
+// FUN_002cd690
+
+u32 func_002cd690(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x23000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002cd740
+
+u32 func_002cd740(void) {
+  u32 selector;
+  u32 payload;
+  u32 dispatchType;
+  BtlAction *actor;
+  int result;
+
+  selector = (scrGetIntPara(0) & 0xffffff) | 0x24000000;
+  actor = scrGetUnkF0();
+  payload = selector & 0xffffff;
+  dispatchType = (selector & 0xff000000) >> 24;
+  result = gFormationActionTable[dispatchType].callback(actor,payload);
+  if (result == 0) {
+    gFormationActionTable[0].callback(actor,0);
+  }
+  return 1;
+}
+
+// FUN_002CD7F0
+u32 func_002cd7f0(void)
+{
+    u16 value;
+    BtlAction* action;
+
+    action = scrGetUnkF0();
+    value = scrGetIntPara(0);
+    if (gBtl->startInfo.enmUnits->encountId != 0x1b4) {
+        FUN_0017b220(action->unit->charId);
+    }
+    FUN_00301540(action->unit->datUnit, 0xd);
+    FUN_00301540(action->unit->datUnit, 0xe);
+    FUN_00301540(action->unit->datUnit, 0xf);
+    FUN_00301540(action->unit->datUnit, 0x10);
+    action->unit->datUnit->id2 = value;
+    return 1;
+}
+
+// FUN_002CD8C0
+u32 func_002cd8c0(void)
+{
+    DatUnit* datUnit;
+    u16 value;
+    BtlAction* action;
+
+    action = scrGetUnkF0();
+    value = scrGetIntPara(0);
+    if (value == 0) {
+        datUnit = action->unit->datUnit;
+        datUnit->flags = datUnit->flags | 0x10;
+    } else {
+        datUnit = action->unit->datUnit;
+        datUnit->flags = datUnit->flags & 0xffef;
+    }
+    return 1;
+}
+
+// FUN_002CD940
+u32 func_002cd940(void)
+{
+    DatUnit* datUnit;
+    u16 value;
+    BtlAction* action;
+
+    action = scrGetUnkF0();
+    value = scrGetIntPara(0);
+    if (value == 0) {
+        datUnit = action->unit->datUnit;
+        datUnit->flags = datUnit->flags | 0x20;
+    } else {
+        datUnit = action->unit->datUnit;
+        datUnit->flags = datUnit->flags & 0xffdf;
+    }
+    return 1;
+}
+
+// FUN_002CD9C0
+u32 btlAICommandScriptSetCommandOverride(void)
+{
+    BtlAction *action;
+
+    action = scrGetUnkF0();
+    action->target.rewardPersonaId = scrGetIntPara(0);
+    action->target.rewardPersonaChance = scrGetIntPara(1);
+    return 1;
+}
+
+// FUN_002CDA10
+u32 func_002cda10(void)
+{
+    BtlAction* action;
+
+    action = scrGetUnkF0();
+    scrSetIntReturnVal(action->unit->datUnit->id2);
+    return 1;
+}
+
+// FUN_002CDA50
+s32 btlScriptGetSameSideUnitValue(void) {
+    BtlAction *action = scrGetUnkF0();
+    u32 *r = (u32 *)func_002c0e30((u16)((u32)scrGetIntPara(0) & 0xFFFF), (u32)((1 << (action->unit->genus)) & 0xFFFF), 0x80000);
+    scrSetIntReturnVal((s32)(r != 0 ? ((BtlAction *)r)->unk_20 : 0));
+    return 1;
+}
+
+#pragma push
+/* Removing this loses FUN_002cdad0 (MATCH nd0 -> MISMATCH nd74) - measured W161. */
+#pragma opt_rebuildconditionals off
+// FUN_002CDAD0
+s32 btlScriptGetOppositeSideUnitValue(void) {
+    u32 shift;
+    u32 *r;
+    BtlAction *action;
+    action = scrGetUnkF0();
+    if (action->unit->genus == 0) {
+        shift = 1;
+    } else {
+        shift = 0;
+    }
+    r = (u32 *)func_002c0e30((u16)((u32)scrGetIntPara(0) & 0xFFFF), (u32)((1 << shift) & 0xffff), 0x80000);
+    scrSetIntReturnVal((s32)(r != 0 ? ((BtlAction *)r)->unk_20 : 0));
+    return 1;
+}
+#pragma pop
+
+// FUN_002CDB70
+u32 func_002cdb70(void)
+{
+    BtlAction *action;
+    u16 count;
+
+    action = scrGetUnkF0();
+    count = func_002c0f40(action, scrGetIntPara(0), 0x80000, 1, 0, (FormationPredicate)func_002c3400, 0);
+    scrSetIntReturnVal(count);
+    return 1;
+}
+
+// FUN_002CDBE0
+u32 btlAICommandScriptCountOwnNotHojo(void)
+{
+    BtlAction *action;
+    u16 count;
+
+    action = scrGetUnkF0();
+    count = func_002c0f40(action, scrGetIntPara(0), 0x80000, 1, 1, (FormationPredicate)func_002c3400, 0);
+    scrSetIntReturnVal(count);
+    return 1;
+}
+
+// FUN_002CDC50
+u32 func_002cdc50(void)
+{
+    BtlAction *action;
+    u16 count;
+
+    action = scrGetUnkF0();
+    count = func_002c0f40(action, scrGetIntPara(0), 0x80000, 1, 0, (FormationPredicate)btlCond_MYBAD, 0);
+    scrSetIntReturnVal(count);
+    return 1;
+}
+
+// FUN_002CDCC0
+u32 func_002cdcc0(void)
+{
+    BtlAction *action;
+    u16 count;
+
+    action = scrGetUnkF0();
+    count = func_002c0f40(action, scrGetIntPara(0), 0x80000, 2, 0, (FormationPredicate)func_002c3400, 0);
+    scrSetIntReturnVal(count);
+    return 1;
+}
+
+// FUN_002CDD30
+u32 btlAICommandScriptCountOppNotHojo(void)
+{
+    BtlAction *action;
+    u16 count;
+
+    action = scrGetUnkF0();
+    count = func_002c0f40(action, scrGetIntPara(0), 0x80000, 2, 1, (FormationPredicate)func_002c3400, 0);
+    scrSetIntReturnVal(count);
+    return 1;
+}
+
+// FUN_002CDDA0
+u32 func_002cdda0(void)
+{
+    BtlAction *action;
+    u16 count;
+
+    action = scrGetUnkF0();
+    count = func_002c0f40(action, scrGetIntPara(0), 0x80000, 1, 0, (FormationPredicate)btlCond_MYHP, 0);
+    scrSetIntReturnVal(count);
+    return 1;
+}
+
+// FUN_002CDE10
+s32 btlAICommandScriptAverageOwnLevel(void) {
+    BtlAction *action;
+
+    action = scrGetUnkF0();
+    scrSetIntReturnVal((s32)(FUN_002d4cf0((1 << (action->unit->genus)) & 0xFFFF, 0x80000) & 0xFFFF));
+    return -1;
+}
+
+#pragma push
+/* Removing this loses FUN_002cde60 (MATCH nd0 -> MISMATCH nd42) - measured W161. */
+#pragma opt_rebuildconditionals off
+// FUN_002CDE60
+s32 btlAICommandScriptAverageOppLevel(void) {
+    u32 shift;
+    BtlAction *action;
+    action = scrGetUnkF0();
+    if (action->unit->genus == 0) {
+        shift = 1;
+    } else {
+        shift = 0;
+    }
+    scrSetIntReturnVal((s32)(FUN_002d4cf0((1 << (shift & 0xffff)) & 0xffff, 0x80000) & 0xFFFF));
+    return -1;
+}
+#pragma pop
+
+// FUN_002CDED0
+u32 func_002cded0(void)
+{
+    s16 id;
+    s16 result;
+    BtlAction* action;
+
+    action = scrGetUnkF0();
+    id = scrGetIntPara(0);
+    result = FUN_003082f0(action->unit->datUnit, id);
+    scrSetIntReturnVal(result);
+    return 0xffffffff;
+}
+
+// FUN_002cdf40
+
+u32 func_002cdf40(void)
+{
+  u32 actorId;
+  u32 rawPayload;
+  BtlAction* actor;
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  int result;
+
+  actorId = scrGetIntPara(0);
+  rawPayload = scrGetIntPara(1);
+  actor = func_0029a210(actorId & 0xfffffff);
+  selector = rawPayload & 0xffffff;
+  selector |= 0x01000000;
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = (rawPayload | 0x01000000) & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002CE010
+u32 func_002ce010(void)
+{
+    BtlAction* actor;
+    u32 actorId;
+    u32 statusId;
+    u32 active;
+
+    actorId = scrGetIntPara(0);
+    statusId = scrGetIntPara(1);
+    actor = btlActionFindById(actorId & 0xfffffff);
+    active = FUN_00301ca0(actor->unit->datUnit, statusId) != 0;
+    scrSetIntReturnVal(active != 0);
+    return 1;
+}
+
+// FUN_002CE090
+u32 func_002ce090(void)
+{
+    BtlAction* action;
+    BtlAction* actor;
+    s32 relation;
+    u32 status;
+    u32 actorId;
+
+    action = scrGetUnkF0();
+    actorId = scrGetIntPara(0);
+    actor = btlActionFindById(actorId & 0xfffffff);
+    relation = FUN_00303130(0, action->unit->datUnit, actor->unit->datUnit, 1, 1, 1, 0, 1);
+    datCalcClearBuffQueue(action->unit->datUnit);
+    datCalcClearBuffQueue(actor->unit->datUnit);
+    status = datCalcGetHp(actor->unit->datUnit);
+    scrSetIntReturnVal((s32)((status & 0xffff) + relation) <= 0);
+    return 1;
+}
+
+// FUN_002ce170
+
+u32 func_002ce170(void)
+
+{
+  BtlAction* unit;
+  u32 actorId;
+  u32 actionId;
+  BtlAction* target;
+  s32 result;
+
+  unit = scrGetUnkF0();
+  actorId = scrGetIntPara(0);
+  actionId = scrGetIntPara(1);
+  target = func_0029a210(actorId & 0xfffffff);
+  result = func_002c5fc0((u32)unit,(u32)target,(s16)actionId,0);
+  scrSetIntReturnVal(result != -1);
+  return 1;
+}
+
+// FUN_002CE210
+s32 btlAICommandScriptHasCommandOfType(void) {
+    u32 element;
+    u32 targetId;
+    BtlAction *action;
+
+    action = scrGetUnkF0();
+    targetId = (u32)scrGetIntPara(0);
+    element = (u32)scrGetIntPara(1);
+    scrSetIntReturnVal((s32)(~func_002c6300(action, btlActionFindById(targetId & 0xFFFFFFF), element, 0) != 0));
+    return 1;
+}
+
+// FUN_002ce2b0
+
+u32 func_002ce2b0(void)
+{
+  u32 actorId;
+  u32 rawPayload;
+  BtlAction* actor;
+  u32 selector;
+  u32 dispatchType;
+  u32 payload;
+  int result;
+
+  actorId = scrGetIntPara(0);
+  rawPayload = scrGetIntPara(1);
+  actor = func_0029a210(actorId & 0xfffffff);
+  selector = rawPayload & 0xffffff;
+  selector |= 0x3f000000;
+  dispatchType = (selector & 0xff000000) >> 24;
+  payload = (rawPayload | 0x3f000000) & 0xffffff;
+  if (dispatchType == 0) {
+    result = 0;
+  }
+  else {
+    result = gBtlAiConditionTable[dispatchType].test(actor,payload);
+  }
+  scrSetIntReturnVal(result != 0);
+  return 1;
+}
+
+// FUN_002CE380
+u32 btlAICommandSetTarget(void)
+{
+    BtlAction *action;
+    u16 available;
+    u32 index;
+
+    action = scrGetUnkF0();
+    available = func_002bff60(action, NULL, action->target.specificId, 0);
+    if (available == 0) {
+        index = scrGetIntPara(0);
+        action->target.targetedActions[0] = btlActionFindById(index & 0xfffffff);
+        action->target.targetedCount = 1;
+    } else if (gFormationActionTable[0].callback(action, 0) == 0) {
+        gFormationActionTable[0].callback(action, 0);
+    }
+    return 1;
+}
+
+// FUN_002CE440
+u32 func_002ce440(void)
+{
+    u16 side;
+    u16 id;
+    BtlAction *context;
+
+    side = scrGetIntPara(0);
+    id = scrGetIntPara(1);
+    context = NULL;
+    switch (side) {
+    case 0:
+        context = func_002c0e30(id, 1, 0x80000);
+        break;
+    case 1:
+        context = func_002c0e30(id, 2, 0x80000);
+        break;
+    }
+    scrSetIntReturnVal(context->id | 0x80000000);
+    return 1;
+}
+
+// FUN_002CE4E0
+u32 func_002ce4e0(void)
+{
+    BtlAction* entry;
+    BtlAction* selected;
+    s32 excluded;
+    u16 stat;
+    u32 lowestStat;
+
+    selected = NULL;
+    lowestStat = 0xfffffff;
+    for (entry = gBtl->actionList.tail; entry != NULL; entry = entry->prev) {
+        if (((((entry->unk_1a & 1) != 0) && ((entry->unk_1a & 8) != 0)) && (entry->unit->genus == 1)) &&
+            ((excluded = datCalcIsDead(entry->unit->datUnit, 0)) == 0)) {
+            stat = datCalcGetHp(entry->unit->datUnit);
+            if (stat < lowestStat) {
+                selected = entry;
+                lowestStat = stat;
+            }
+        }
+    }
+    scrSetIntReturnVal(selected->id | 0x80000000);
+    return 1;
+}
+
+// FUN_002CE5C0
+u32 func_002ce5c0(void)
+{
+    BtlAction* action;
+    u32 selector;
+    BtlAction* selectedUnit;
+    u32 offset;
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    if (btlAICommandSelectCandidates(action, selector, 0, 0x2e, 0, (FormationPredicate)btlCond_MYWEAK) == 1) {
+        if (action->target.targetedCount == 1) {
+            scrSetIntReturnVal(action->target.targetedActions[0]->id | 0x80000000);
+        } else {
+            if ((selector & 0xe) != 0) {
+                selectedUnit = func_002c65d0(action);
+            } else {
+                offset = datCalcRand(action->target.targetedCount);
+                selectedUnit = action->target.targetedActions[offset];
+            }
+            scrSetIntReturnVal(selectedUnit->id | 0x80000000);
+        }
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 1;
+}
+
+// FUN_002CE6C0
+u32 btlAICommandPickWeakCandidateGated(void)
+{
+    BtlAction *action;
+    u32 selector;
+    u32 offset;
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    if (btlAICommandSelectCandidates(action, selector, 0x100000, 0x2e, 0, (FormationPredicate)btlCond_MYWEAK) == 1) {
+        if (action->target.targetedCount == 1) {
+            scrSetIntReturnVal(action->target.targetedActions[0]->id | 0x80000000);
+        } else {
+            offset = datCalcRand(action->target.targetedCount);
+            scrSetIntReturnVal(action->target.targetedActions[offset]->id | 0x80000000);
+        }
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 1;
+}
+
+// FUN_002CE7A0
+u32 btlAICommandPickWeakCandidate(void)
+{
+    BtlAction *action;
+    u32 selector;
+    u32 offset;
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    if (btlAICommandSelectCandidates(action, selector, 0, 0x2f, 0, (FormationPredicate)btlCond_MYWEAK) == 1) {
+        if (action->target.targetedCount == 1) {
+            scrSetIntReturnVal(action->target.targetedActions[0]->id | 0x80000000);
+        } else {
+            offset = datCalcRand(action->target.targetedCount);
+            scrSetIntReturnVal(action->target.targetedActions[offset]->id | 0x80000000);
+        }
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 1;
+}
+
+// FUN_002CE880
+u32 btlAICommandPickNormalCandidate(void)
+{
+    BtlAction *action;
+    u32 selector;
+    u32 offset;
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    if (btlAICommandSelectCandidates(action, selector, 0, 0x2c, 0, (FormationPredicate)btlCond_MYNOMAL) == 1) {
+        if (action->target.targetedCount == 1) {
+            scrSetIntReturnVal(action->target.targetedActions[0]->id | 0x80000000);
+        } else {
+            offset = datCalcRand(action->target.targetedCount);
+            scrSetIntReturnVal(action->target.targetedActions[offset]->id | 0x80000000);
+        }
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 1;
+}
+
+// FUN_002CE960
+u32 btlAICommandPickNormalCandidateGated(void)
+{
+    BtlAction *action;
+    u32 selector;
+    u32 offset;
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    if (btlAICommandSelectCandidates(action, selector, 0x100000, 0x2c, 0, (FormationPredicate)btlCond_MYNOMAL) == 1) {
+        if (action->target.targetedCount == 1) {
+            scrSetIntReturnVal(action->target.targetedActions[0]->id | 0x80000000);
+        } else {
+            offset = datCalcRand(action->target.targetedCount);
+            scrSetIntReturnVal(action->target.targetedActions[offset]->id | 0x80000000);
+        }
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 1;
+}
+
+// FUN_002CEA40
+u32 btlAICommandPickNormalCandidateAlt(void)
+{
+    BtlAction *action;
+    u32 selector;
+    u32 offset;
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    if (btlAICommandSelectCandidates(action, selector, 0, 0x2d, 0, (FormationPredicate)btlCond_MYNOMAL) == 1) {
+        if (action->target.targetedCount == 1) {
+            scrSetIntReturnVal(action->target.targetedActions[0]->id | 0x80000000);
+        } else {
+            offset = datCalcRand(action->target.targetedCount);
+            scrSetIntReturnVal(action->target.targetedActions[offset]->id | 0x80000000);
+        }
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 1;
+}
+
+// FUN_002CEB20
+u32 func_002ceb20(void)
+{
+    Battle* formation;
+    u16 count;
+    BtlAction* selected;
+    BtlAction* action;
+    u32 selector;
+    u16 index;
+    BtlAction* candidates[12];
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    count = func_002c0f40(action, selector, 0x80000, 1, 1, (FormationPredicate)&func_002c3400, candidates);
+    if (count > 0) {
+        index = 0;
+        formation = gBtl;
+        while (index < count) {
+            if (formation->actionList.head == candidates[index]) {
+                break;
+            }
+            index++;
+        }
+        if (index == count) {
+            selected = candidates[datCalcRand(count)];
+        } else {
+            selected = formation->actionList.head;
+        }
+        scrSetIntReturnVal(selected->id | 0x80000000);
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 1;
+}
+
+// FUN_002CEC30
+u32 func_002cec30(void)
+{
+    BtlAction* action;
+    u32 selector;
+    u16 count;
+    BtlAction* selected;
+    u16 index;
+    BtlAction** candidate;
+    BtlAction* candidates[12];
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    count = func_002c0f40(action, selector, 0x80000, 2, 1, (FormationPredicate)&func_002c3400, candidates);
+    if (count > 0) {
+        selected = NULL;
+        for (index = 0; index < count; index++) {
+            candidate = &candidates[index];
+            if (datCalcGetLevel((*candidate)->unit->datUnit) > 0) {
+                selected = *candidate;
+            }
+        }
+        if (selected == NULL) {
+            selected = candidates[datCalcRand(count)];
+        }
+        scrSetIntReturnVal(selected->id | 0x80000000);
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 1;
+}
+
+#pragma push
+/* Removing this loses FUN_002ced60 (MATCH nd0 -> MISMATCH nd263) - measured W161. */
+#pragma opt_rebuildconditionals off
+static inline u16 btlFormationGetOpposingGenus(BtlAction* action)
+{
+    u32 side;
+
+    if (action->unit->genus == 0) {
+        side = 1;
+    } else {
+        side = 0;
+    }
+    return side;
+}
+// FUN_002CED60
+u32 func_002ced60(void)
+{
+    BtlTargetSelection candidates;
+    BtlAction* selected[12];
+    BtlAction* action;
+    u16 desired;
+    u32 highest;
+    u16 index;
+    u16 selectedCount;
+    BtlAction* candidate;
+    u32 value;
+    u32 desiredValue;
+
+    action = scrGetUnkF0();
+    desired = btlFormationGetOpposingGenus(action);
+    func_002bfcb0(action, &candidates, 2, 0, 0);
+    highest = 0;
+    selectedCount = 0;
+    index = 0;
+    desiredValue = desired;
+    while (index < candidates.count) {
+        candidate = candidates.entries[index];
+        if (((candidate->unk_1a & 1) != 0) && ((candidate->unk_1a & 8) != 0) &&
+            (candidate->unit->genus == desiredValue) &&
+            (datCalcIsDead(candidate->unit->datUnit, 0) == 0)) {
+            value = datCalcGetLevel(candidate->unit->datUnit);
+            if (value == highest) {
+                selected[selectedCount] = candidate;
+                selectedCount++;
+            } else if (highest < value) {
+                highest = value;
+                selected[0] = candidate;
+                selectedCount = 1;
+            }
+        }
+        index++;
+    }
+    if (selectedCount > 0) {
+        value = datCalcRand(selectedCount);
+        scrSetIntReturnVal(selected[value]->id | 0x80000000);
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 1;
+}
+#pragma pop
+
+// FUN_002CEF10
+u32 func_002cef10(void)
+{
+    BtlAction* action;
+    u32 selector;
+    BtlAction* candidate;
+    BtlAction* selected;
+    u32 index;
+    u32 level;
+    u32 highestHp;
+    u32 highestLevel;
+    u32 hp;
+    BtlAction** entry;
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    if (btlAICommandSelectCandidates(action, selector, 0, 0x2c, 0, (FormationPredicate)btlCond_MYNOMAL) == 1) {
+        if (action->target.targetedCount == 1) {
+            selected = action->target.targetedActions[0];
+        } else {
+            selected = NULL;
+            highestLevel = 0;
+            highestHp = 0;
+            for (index = 0; index < action->target.targetedCount; index++) {
+                entry = &action->target.targetedActions[index];
+                candidate = *entry;
+                level = datCalcGetLevel(candidate->unit->datUnit);
+                if (level >= highestLevel) {
+                    hp = datCalcGetHp(candidate->unit->datUnit);
+                    if (highestHp < hp) {
+                        selected = candidate;
+                        highestHp = hp;
+                    }
+                    highestLevel = level;
+                }
+            }
+        }
+        scrSetIntReturnVal(selected->id | 0x80000000);
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 0xffffffff;
+}
+
+// FUN_002CF070
+u32 func_002cf070(void)
+{
+    BtlAction* action;
+    u32 selector;
+    u16 index;
+    u16 selectedCount;
+    BtlAction* candidate;
+    BtlAction** entry;
+    BtlAction* selected[12];
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    if (btlAICommandSelectCandidates(action, selector, 0, 0x2c, 0, (FormationPredicate)btlCond_MYNOMAL) == 1) {
+        selectedCount = 0;
+        for (index = 0; index < action->target.targetedCount; index++) {
+            entry = &action->target.targetedActions[index];
+            candidate = *entry;
+            if ((datCalcGetBadStatusNoDown(candidate->unit->datUnit) & 0xffefffff) == 0) {
+                selected[selectedCount] = candidate;
+                selectedCount++;
+            }
+        }
+        if (selectedCount == 0) {
+            scrSetIntReturnVal(0xffffffff);
+        } else {
+            candidate = selected[datCalcRand(selectedCount)];
+            scrSetIntReturnVal(candidate->id | 0x80000000);
+        }
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 0xffffffff;
+}
+
+// FUN_002CF1D0
+u32 func_002cf1d0(void)
+{
+    BtlAction* action;
+    u32 selector;
+    BtlAction* selectedUnit;
+    BtlAction* candidate;
+    u32 index;
+    u32 highestLevel;
+    u16 selectedCount;
+    u32 level;
+    BtlAction* selected[12];
+    BtlAction** entry;
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    if (btlAICommandSelectCandidates(action, selector, 0, 0x2c, 1, (FormationPredicate)btlAICommandNomalCheckNoGate) == 1) {
+        if (action->target.targetedCount == 1) {
+            selectedUnit = action->target.targetedActions[0];
+        } else {
+            selectedCount = 0;
+            highestLevel = 0;
+            for (index = 0; index < action->target.targetedCount; index++) {
+                entry = &action->target.targetedActions[index];
+                candidate = *entry;
+                level = datCalcGetLevel(candidate->unit->datUnit);
+                if (level >= highestLevel) {
+                    if (level == highestLevel) {
+                        selected[selectedCount] = candidate;
+                        selectedCount++;
+                    } else {
+                        highestLevel = level;
+                        selected[0] = candidate;
+                        selectedCount = 1;
+                    }
+                }
+            }
+            selectedUnit = selected[datCalcRand(selectedCount)];
+        }
+        scrSetIntReturnVal(selectedUnit->id | 0x80000000);
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 0xffffffff;
+}
+
+// FUN_002CF340
+u32 func_002cf340(void)
+{
+    BtlAction* action;
+    u16 index;
+    u16 count;
+    BtlAction** entry;
+
+    action = scrGetUnkF0();
+    if (btlAICommandSelectCandidates(action, scrGetIntPara(0), 0, 0x2c, 0, (FormationPredicate)btlCond_MYNOMAL) == 1) {
+        count = 0;
+        for (index = 0; index < action->target.targetedCount; index++) {
+            entry = &action->target.targetedActions[index];
+            if ((datCalcGetBadStatusNoDown((*entry)->unit->datUnit) & 0xffefffff) == 0)
+                count++;
+        }
+        scrSetIntReturnVal(count);
+    } else {
+        scrSetIntReturnVal(0);
+    }
+    return 0xffffffff;
+}
+
+// FUN_002CF450
+u32 func_002cf450(void)
+{
+    BtlAction* action;
+    u32 selector;
+    BtlAction* selected;
+    BtlAction* candidate;
+    u32 index;
+    u32 lowestStat;
+    u16 stat;
+    BtlAction** entry;
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    if (btlAICommandSelectCandidates(action, selector, 0, 0x2e, 0, (FormationPredicate)btlCond_MYWEAK) == 1) {
+        if (action->target.targetedCount == 1) {
+            selected = action->target.targetedActions[0];
+        } else {
+            selected = NULL;
+            lowestStat = 0xfffffff;
+            for (index = 0; index < action->target.targetedCount; index++) {
+                entry = &action->target.targetedActions[index];
+                candidate = *entry;
+                stat = datCalcGetHp(candidate->unit->datUnit);
+                if (stat < lowestStat) {
+                    selected = candidate;
+                    lowestStat = stat;
+                }
+            }
+        }
+        scrSetIntReturnVal(selected->id | 0x80000000);
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 1;
+}
+
+// FUN_002CF580
+u32 func_002cf580(void)
+{
+    BtlAction* action;
+    u32 selector;
+    BtlAction* selected;
+    BtlAction* candidate;
+    u32 index;
+    u32 lowestStat;
+    u16 stat;
+    BtlAction** entry;
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    if (btlAICommandSelectCandidates(action, selector, 0x100000, 0x2e, 0, (FormationPredicate)btlCond_MYWEAK) == 1) {
+        if (action->target.targetedCount == 1) {
+            selected = action->target.targetedActions[0];
+        } else {
+            selected = NULL;
+            lowestStat = 0xfffffff;
+            for (index = 0; index < action->target.targetedCount; index++) {
+                entry = &action->target.targetedActions[index];
+                candidate = *entry;
+                stat = datCalcGetHp(candidate->unit->datUnit);
+                if (stat < lowestStat) {
+                    selected = candidate;
+                    lowestStat = stat;
+                }
+            }
+        }
+        scrSetIntReturnVal(selected->id | 0x80000000);
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 1;
+}
+
+// FUN_002CF6B0
+u32 func_002cf6b0(void)
+{
+    BtlAction* action;
+    u32 selector;
+    BtlAction* selected;
+    BtlAction* candidate;
+    u32 index;
+    u32 lowestStat;
+    u16 stat;
+    BtlAction** entry;
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    if (btlAICommandSelectCandidates(action, selector, 0, 0x2f, 0, (FormationPredicate)btlCond_MYWEAK) == 1) {
+        if (action->target.targetedCount == 1) {
+            selected = action->target.targetedActions[0];
+        } else {
+            selected = NULL;
+            lowestStat = 0xfffffff;
+            for (index = 0; index < action->target.targetedCount; index++) {
+                entry = &action->target.targetedActions[index];
+                candidate = *entry;
+                stat = datCalcGetHp(candidate->unit->datUnit);
+                if (stat < lowestStat) {
+                    selected = candidate;
+                    lowestStat = stat;
+                }
+            }
+        }
+        scrSetIntReturnVal(selected->id | 0x80000000);
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 1;
+}
+
+// FUN_002cf7e0
+
+u32 func_002cf7e0(void)
+{
+  BtlAction* unit;
+  u32 selector;
+  u32 actionId;
+  u32 mode;
+  BtlAction* target;
+  s32 result;
+
+  unit = scrGetUnkF0();
+  selector = scrGetIntPara(0);
+  actionId = scrGetIntPara(1);
+  mode = scrGetIntPara(2);
+  target = func_0029a210(selector & 0xfffffff);
+  result = func_002c5fc0((u32)unit,(u32)target,(s16)actionId,mode);
+  scrSetIntReturnVal(result);
+  return 1;
+}
+
+// FUN_002cf890
+
+u32 func_002cf890(void)
+{
+  BtlAction* unit;
+  u32 selector;
+  u32 actionId;
+  u32 mode;
+  BtlAction* target;
+  s32 result;
+
+  unit = scrGetUnkF0();
+  selector = scrGetIntPara(0);
+  actionId = scrGetIntPara(1);
+  mode = scrGetIntPara(2);
+  target = func_0029a210(selector & 0xfffffff);
+  result = func_002c6300(unit, target, actionId, mode);
+  scrSetIntReturnVal(result);
+  return 1;
+}
+
+// FUN_002cf940
+
+u32 btlAICommandScriptCollectSkills(void)
+{
+  BtlAction* unit;
+  u32 selector;
+  u32 actionId;
+  u32 mode;
+  BtlAction* target;
+  s32 result;
+
+  unit = scrGetUnkF0();
+  selector = scrGetIntPara(0);
+  actionId = scrGetIntPara(1);
+  mode = scrGetIntPara(2);
+  target = func_0029a210(selector & 0xfffffff);
+  result = func_002c5030(unit,target,actionId,mode);
+  scrSetIntReturnVal(result);
+  return 1;
+}
+
+// FUN_002CF9F0
+u32 func_002cf9f0(void)
+{
+    BtlAction* action;
+    s16 result;
+
+    action = scrGetUnkF0();
+    result = FUN_003082f0(action->unit->datUnit, 0);
+    scrSetIntReturnVal(result);
+    return 1;
+}
+
+// FUN_002CFA40
+u32 func_002cfa40(void)
+{
+    BtlAction* entry;
+    BtlAction* selected;
+    s32 excluded;
+    u16 stat;
+    u32 lowestStat;
+
+    selected = NULL;
+    lowestStat = 0xfffffff;
+    for (entry = gBtl->actionList.tail; entry != NULL; entry = entry->prev) {
+        if (((((entry->unk_1a & 1) != 0) && ((entry->unk_1a & 8) != 0)) && (entry->unit->genus == 0)) &&
+            ((excluded = datCalcIsDead(entry->unit->datUnit, 0)) == 0)) {
+            stat = datCalcGetHp(entry->unit->datUnit);
+            if (stat < lowestStat) {
+                selected = entry;
+                lowestStat = stat;
+            }
+        }
+    }
+    scrSetIntReturnVal(selected->id | 0x80000000);
+    return 1;
+}
+
+// FUN_002CFB20
+u32 func_002cfb20(void)
+{
+    BtlAction* action;
+    u32 selector;
+    BtlAction* selected;
+    BtlAction* candidate;
+    u32 index;
+    u32 lowestStat;
+    u16 stat;
+    BtlAction** entry;
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    if (btlAICommandSelectCandidates(action, selector, 0, 0x2c, 0, (FormationPredicate)btlCond_MYNOMAL) == 1) {
+        if (action->target.targetedCount == 1) {
+            selected = action->target.targetedActions[0];
+        } else {
+            selected = NULL;
+            lowestStat = 0xfffffff;
+            for (index = 0; index < action->target.targetedCount; index++) {
+                entry = &action->target.targetedActions[index];
+                candidate = *entry;
+                stat = datCalcGetHp(candidate->unit->datUnit);
+                if (stat < lowestStat) {
+                    selected = candidate;
+                    lowestStat = stat;
+                }
+            }
+        }
+        scrSetIntReturnVal(selected->id | 0x80000000);
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 1;
+}
+
+// FUN_002CFC50
+u32 func_002cfc50(void)
+{
+    BtlAction* action;
+    u32 selector;
+    BtlAction* selected;
+    BtlAction* candidate;
+    u32 index;
+    u32 lowestStat;
+    u16 stat;
+    BtlAction** entry;
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    if (btlAICommandSelectCandidates(action, selector, 0x100000, 0x2c, 0, (FormationPredicate)btlCond_MYNOMAL) == 1) {
+        if (action->target.targetedCount == 1) {
+            selected = action->target.targetedActions[0];
+        } else {
+            selected = NULL;
+            lowestStat = 0xfffffff;
+            for (index = 0; index < action->target.targetedCount; index++) {
+                entry = &action->target.targetedActions[index];
+                candidate = *entry;
+                stat = datCalcGetHp(candidate->unit->datUnit);
+                if (stat < lowestStat) {
+                    selected = candidate;
+                    lowestStat = stat;
+                }
+            }
+        }
+        scrSetIntReturnVal(selected->id | 0x80000000);
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 1;
+}
+
+// FUN_002CFD80
+u32 func_002cfd80(void)
+{
+    BtlAction* action;
+    u32 selector;
+    BtlAction* selected;
+    BtlAction* candidate;
+    u32 index;
+    u32 lowestStat;
+    u16 stat;
+    BtlAction** entry;
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    if (btlAICommandSelectCandidates(action, selector, 0, 0x2d, 0, (FormationPredicate)btlCond_MYNOMAL) == 1) {
+        if (action->target.targetedCount == 1) {
+            selected = action->target.targetedActions[0];
+        } else {
+            selected = NULL;
+            lowestStat = 0xfffffff;
+            for (index = 0; index < action->target.targetedCount; index++) {
+                entry = &action->target.targetedActions[index];
+                candidate = *entry;
+                stat = datCalcGetHp(candidate->unit->datUnit);
+                if (stat < lowestStat) {
+                    selected = candidate;
+                    lowestStat = stat;
+                }
+            }
+        }
+        scrSetIntReturnVal(selected->id | 0x80000000);
+    } else {
+        scrSetIntReturnVal(0xffffffff);
+    }
+    return 1;
+}
+
+// FUN_002CFEB0
+u32 func_002cfeb0(void)
+{
+    BtlAction* selected;
+    BtlAction* candidate;
+    DatUnit* candidateData;
+    u16 selectedCount;
+    BtlAction* candidates[12];
+
+    selected = func_002c08c0(btlActionSelection(scrGetUnkF0()));
+    if ((selected == NULL) || (selected->unit->genus != 1)) {
+        selectedCount = 0;
+        for (candidate = gBtl->actionList.tail; candidate != NULL; candidate = candidate->prev) {
+            if (((candidate->unk_1a & 1) != 0) && ((candidate->unk_1a & 8) != 0) &&
+                (candidate->unit->genus == 1)) {
+                candidateData = candidate->unit->datUnit;
+                if ((candidateData == NULL) || (datCalcIsDead(candidateData, 0) == 0)) {
+                    candidates[selectedCount] = candidate;
+                    selectedCount++;
+                }
+            }
+        }
+        selected = candidates[datCalcRand(selectedCount)];
+    }
+    scrSetIntReturnVal(selected->id | 0x80000000);
+    return 1;
+}
+
+// FUN_002CFFC0
+u32 func_002cffc0(void)
+{
+    BtlAction* target;
+    BtlAction* actorAction;
+    BtlUnit* actor;
+    u32 selector;
+    u32 count;
+    u16* ids;
+    u32 i;
+    u16 id;
+    s16 option;
+    u32 flags;
+
+    actorAction = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    target = btlActionFindById(selector & 0xfffffff);
+    actor = actorAction->unit;
+    option = FUN_003082f0(actor->datUnit, 0);
+    flags = FUN_0030b4b0(target->unit->datUnit, option);
+    if ((flags & 0x8000000) != 0) {
+        scrSetIntReturnVal((s32)option);
+        return 1;
+    }
+    count = (u16)datCalc00308ba0(actor->datUnit);
+    ids = FUN_00308bb0(actor->datUnit);
+    for (i = 0; i < count; i++) {
+        id = ids[i];
+        if ((id != 0) && (id < 0x1d0)) {
+            option = FUN_003082f0(actor->datUnit, id);
+            flags = FUN_0030b4b0(target->unit->datUnit, option);
+            if ((flags & 0x8000000) != 0) {
+                scrSetIntReturnVal((s32)option);
+                return 1;
+            }
+        }
+    }
+    scrSetIntReturnVal(0xffffffff);
+    return 1;
+}
+
+// FUN_002D0150
+u32 func_002d0150(void)
+{
+    BtlAction* selected;
+    BtlAction* candidate;
+    DatUnit* candidateData;
+    u16 selectedCount;
+    BtlAction* candidates[12];
+
+    scrGetUnkF0();
+    selected = func_002c08c0(btlActionSelection(gBtl->actionList.head));
+    if ((selected == NULL) || (selected->unit->genus != 1)) {
+        selectedCount = 0;
+        for (candidate = gBtl->actionList.tail; candidate != NULL; candidate = candidate->prev) {
+            if (((candidate->unk_1a & 1) != 0) && ((candidate->unk_1a & 8) != 0) &&
+                (candidate->unit->genus == 1)) {
+                candidateData = candidate->unit->datUnit;
+                if ((candidateData == NULL) || (datCalcIsDead(candidateData, 0) == 0)) {
+                    candidates[selectedCount] = candidate;
+                    selectedCount++;
+                }
+            }
+        }
+        selected = candidates[datCalcRand(selectedCount)];
+    }
+    scrSetIntReturnVal(selected->id | 0x80000000);
+    return 1;
+}
+
+// FUN_002D0270
+u32 func_002d0270(void)
+{
+    BtlAction* context;
+    BtlAction* candidate;
+    BtlAction* fallbackSelected;
+    BtlAction* preferredSelected;
+    u32 fallbackLowest;
+    u32 preferredLowest;
+    BtlUnit* unit;
+    u32 hp;
+
+    context = scrGetUnkF0();
+    fallbackSelected = NULL;
+    fallbackLowest = 0xfffffff;
+    preferredSelected = NULL;
+    preferredLowest = fallbackLowest;
+    for (candidate = gBtl->actionList.tail; candidate != NULL; candidate = candidate->prev) {
+        if (((candidate->unk_1a & 1) != 0) && ((candidate->unk_1a & 8) != 0)) {
+            unit = candidate->unit;
+            if ((unit->genus == 1) && (datCalcIsDead(unit->datUnit, 0) == 0)) {
+                hp = datCalcGetHp(unit->datUnit) & 0xffff;
+                if ((hp < preferredLowest) && (func_002c5030(context, candidate, 0, 0) >= 0)) {
+                    preferredSelected = candidate;
+                    preferredLowest = hp;
+                }
+                if (hp < fallbackLowest) {
+                    fallbackSelected = candidate;
+                    fallbackLowest = hp;
+                }
+            }
+        }
+    }
+    if (preferredSelected != NULL)
+        scrSetIntReturnVal(preferredSelected->id | 0x80000000);
+    else
+        scrSetIntReturnVal(fallbackSelected->id | 0x80000000);
+    return 1;
+}
+
+// FUN_002D03E0
+u32 func_002d03e0(void)
+{
+  u32 storedHp;
+  u32 maximumHp;
+  s32 minimumHp;
+  s32 maximumPercent;
+  BtlAction* current;
+  BtlAction* best;
+  u32 hp;
+  u32 bestHp;
+  s32 statusMask;
+  u16 flags;
+  DatUnit* unitData;
+  s32 allowDead;
+
+  minimumHp = scrGetIntPara(0);
+  maximumPercent = scrGetIntPara(1);
+  statusMask = scrGetIntPara(2);
+  best = NULL;
+  bestHp = 0x0FFFFFFF;
+  current = gBtl->actionList.tail;
+  allowDead = statusMask & 0x80000;
+  for (; current != NULL; current = current->prev) {
+    flags = current->unk_1a;
+    if ((flags & 1) == 0)
+      continue;
+    if ((flags & 8) == 0)
+      continue;
+    if (current->unit->genus != 0)
+      continue;
+    if ((allowDead == 0) && (datCalcIsDead(current->unit->datUnit, 0) != 0))
+      continue;
+    hp = func_002ffd70((u32)current->unit->datUnit) & 0xFFFF;
+    if ((u32)minimumHp > hp)
+      continue;
+    unitData = current->unit->datUnit;
+    storedHp = unitData->hp;
+    maximumHp = (u32)(func_002ffdf0((u32)unitData) & 0xFFFF);
+    if ((u32)storedHp * 0x64 > maximumHp * (u32)maximumPercent)
+      continue;
+    if ((statusMask != 0) && (datCalcChkBadStatus(current->unit->datUnit, statusMask) == 0))
+      continue;
+    if (hp >= bestHp)
+      continue;
+    best = current;
+    bestHp = hp;
+  }
+  if (best != NULL) {
+    scrSetIntReturnVal(best->id | 0x80000000);
+  } else {
+    scrSetIntReturnVal(-1);
+  }
+  return 1;
+}
+
+// FUN_002D05C0
+u32 func_002d05c0(void)
+{
+    BtlAction* action;
+    u16 skillId;
+    s32 result;
+
+    action = scrGetUnkF0();
+    action->target.specificId = scrGetIntPara(0);
+    skillId = action->target.specificId;
+    switch (skillId) {
+    case 0x132:
+    case 0x68:
+        action->target.commandId = 8;
+        func_002efc90(action);
+        break;
+    case 0x133:
+        action->target.commandId = 8;
+        func_002efcd0(action);
+        break;
+    default:
+        action->target.commandId = 9;
+        break;
+    }
+    action->target.unk_3e[0] = scrGetIntPara(1);
+    action->target.unk_3e[1] = scrGetIntPara(2);
+    action->target.unk_3e[2] = scrGetIntPara(3);
+    result = gFormationActionTable[8].callback(action, 0);
+    if (result == 0) {
+        gFormationActionTable[0].callback(action, 0);
+    }
+    return 1;
+}
+
+// FUN_002D06E0
+u32 func_002d06e0(void)
+{
+    BtlAction* action;
+
+    func_002eab70();
+    action = scrGetUnkF0();
+    action->target.commandId = 8;
+    return 1;
+}
+
+// FUN_002D0720
+u32 func_002d0720(void)
+{
+    BtlAction* action;
+
+    func_002eabb0();
+    action = scrGetUnkF0();
+    action->target.commandId = 8;
+    return 1;
+}
+
+// FUN_002D0760
+u32 func_002d0760(void)
+{
+    BtlAction* action;
+    u32 selector;
+    u16 encounterId;
+    s32 result;
+
+    action = scrGetUnkF0();
+    selector = scrGetIntPara(0);
+    encounterId = gBtl->startInfo.enmUnits->encountId;
+    switch (encounterId) {
+    case 0x1a5:
+        func_002c6a00(action, &action->target, 0x16b);
+        func_002ec560(selector);
+        break;
+    case 0x1b4:
+        func_002c6a00(action, &action->target, 0x126);
+        func_002f6bf0(selector);
+        break;
+    }
+    result = gFormationActionTable[8].callback(action, 0);
+    if (result == 0) {
+        gFormationActionTable[0].callback(action, 0);
+    }
+    return 1;
+}
+
+// FUN_002D0860
+u32 func_002d0860(void)
+{
+    u16 encounterId;
+
+    encounterId = gBtl->startInfo.enmUnits->encountId;
+    switch (encounterId) {
+    case 0x1a5:
+        scrSetIntReturnVal(func_002ec590() != 0);
+        break;
+    case 0x1b4:
+        scrSetIntReturnVal(func_002f6c20() != 0);
+        break;
+    }
+    return 1;
+}
+
+// FUN_002D08E0
+u32 btlAICommandScriptSpawnChild(void)
+{
+    BtlAction *action;
+    u32 childKey;
+    u32 actionCode;
+
+    action = scrGetUnkF0();
+    childKey = scrGetIntPara(0);
+    actionCode = scrGetIntPara(1);
+    btlUnitInitPersona(action->unit, childKey);
+    func_002c6a00(action, &action->target, (u16)actionCode);
+    return 1;
+}
+
+
+// FUN_002D0970
+u32 func_002d0970(void)
+{
+    if (gBtl->startInfo.enmUnits->encountId == 0x1b0) {
+        scrSetIntReturnVal(func_002f5320());
+    } else {
+        scrSetIntReturnVal(7);
+    }
+    return 1;
+}
+
+// FUN_002D09D0
+u32 func_002d09d0(void)
+{
+    BtlAction* action;
+
+    action = scrGetUnkF0();
+    if (gBtl->startInfo.enmUnits->encountId == 0x1b0) {
+        func_002f5030(action);
+    }
+    action->target.commandId = 5;
+    return 1;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+#pragma opt_loop_invariants reset
+#pragma opt_loop_invariants reset

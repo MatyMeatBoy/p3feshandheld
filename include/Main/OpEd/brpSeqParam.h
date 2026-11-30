@@ -1,0 +1,15 @@
+#ifndef MAIN_OPED_BRPSEQPARAM_H
+#define MAIN_OPED_BRPSEQPARAM_H
+
+#include "type.h"
+
+typedef struct BrpSeqParam {
+    u32 unitId;             /* 0x00 */
+    u16 personaId;          /* 0x04 */
+    u16 pad_0x06;           /* 0x06 */
+} BrpSeqParam;
+
+void func_00272400(const BrpSeqParam *param);
+void func_002755d0(const BrpSeqParam *param);
+
+#endif

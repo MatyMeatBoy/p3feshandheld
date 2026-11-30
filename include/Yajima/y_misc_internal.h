@@ -1,0 +1,946 @@
+#ifndef Y_MISC_INTERNAL_H
+#define Y_MISC_INTERNAL_H
+
+/* Shared layouts for src/Yajima/y_misc.c: the script command bindings, the
+ * lmap/smap/tmx display tasks and the fusion combine-effect player
+ * ("fclCombineEffect.c"). Field comments give the byte offset. */
+
+#include "Utils.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Scene/resrcManager.h"
+#include "rw/rwcore.h"
+#include "rw/rwTextureInternal.h"
+#include "rw/rtquat.h"
+#include "h_maestro.h"
+#include "Event/Fcl/fclCombineEffect.h"
+#include "Event/Fcl/fclCombineTypes.h"
+
+/* Small vector/colour records shared by the y_misc.c task API. */
+typedef RwV2d YajimaVec2;
+typedef RwV3d YajimaVec3;
+typedef struct YajimaVec4 {
+    f32 x;
+    f32 y;
+    f32 z;
+    f32 w;
+} YajimaVec4;
+typedef RwRGBA YajimaColor; /* the sprite API passes colours as RwRGBA by value */
+typedef struct YajimaVec16 {
+    f32 lane[16];
+} YajimaVec16;
+
+/* True (1) when both runtime resources of a field unit row exist; callers compare with 1 (y_misc.c and y_stparts.c:
+ * retail has the expanded test, flag cleared first and tested as a value, at every site, including the functions that
+ * keep their other callees as calls). */
+#define Y_UnitRow_IsActive(row) (((row)->genusBase != NULL && (row)->resrc != NULL) ? 1 : 0)
+typedef RwV3d YVec3f;
+
+/* nmlist.c allocates 0x18-byte node and 0x28-byte manager prefixes, followed
+ * by their inline payloads. The manager embeds its 0x10-byte list at +4. */
+typedef struct NmlistNode {
+    union {
+        s32 owner;              /* 0x00 key searched by FUN_003c4b50 */
+        struct {
+            u8 kind;            /* 0x00 resource kind when the key is a FclCmbEffItem id */
+            u8 index;           /* 0x01 */
+        };
+    };
+    u32 unk_04;                 /* 0x04 */
+    s32 size;                   /* 0x08 */
+    struct NmlistNode *prev;    /* 0x0c */
+    struct NmlistNode *next;    /* 0x10 */
+    void *data;                 /* 0x14 payload that follows the node */
+} NmlistNode;
+
+typedef struct NmlistList {
+    NmlistNode *head;           /* 0x00 */
+    NmlistNode *tail;           /* 0x04 */
+    NmlistNode *cursor;         /* 0x08 */
+    u16 count;                  /* 0x0c */
+    u8 pad_0e[2];
+} NmlistList;
+
+typedef struct NmlistManager {
+    u8 unk_00[4];               /* 0x00 */
+    NmlistList list;            /* 0x04 */
+    s32 (*onInsert)();          /* 0x14 */
+    s32 (*onRemove)();          /* 0x18 */
+    s32 (*onUpdate)();          /* 0x1c */
+    u32 size;                   /* 0x20 */
+    void *data;                 /* 0x24 payload that follows the manager */
+} NmlistManager;
+
+/* Script command state: the block gYScrCmdState points at. */
+typedef struct YScrCmdState {
+    u8 param[6];                /* 0x00 script parameters 0..5 */
+    s8 unk_06;                  /* 0x06 */
+    u8 unk_07;                  /* 0x07 */
+    s8 phase;                   /* 0x08 */
+    s8 flag_09;                 /* 0x09 */
+    s8 unk_0a;                  /* 0x0a */
+} YScrCmdState;
+
+/* One scripted slot of gYSmapCfg: key byte plus value. */
+typedef struct YSmapCfgEntry {
+    s8 id;                      /* 0x00 */
+    u8 pad_01;
+    s16 value;                  /* 0x02 */
+} YSmapCfgEntry;
+
+typedef struct YSmapCfgSlot {
+    s16 value;                  /* 0x00 */
+    s16 unk_02;                 /* 0x02 */
+    u16 unk_04;                 /* 0x04 */
+} YSmapCfgSlot;
+
+/* Smap/lmap event configuration, retail gYSmapCfg. */
+typedef struct YSmapCfg {
+    u8 pad_00[4];
+    YSmapCfgEntry entry[30];    /* 0x04 */
+    YSmapCfgSlot slot[6];       /* 0x7c */
+    s8 entryCount;              /* 0xa0 */
+    u8 pad_a1;
+    s16 unk_a2;                 /* 0xa2 */
+    s8 unk_a4;                  /* 0xa4 */
+    s8 unk_a5;                  /* 0xa5 */
+    s8 slotFlag[6];             /* 0xa6 */
+    s8 unk_ac;                  /* 0xac */
+    s8 slotCount;               /* 0xad */
+    s8 unk_ae;                  /* 0xae */
+    s8 unk_af;                  /* 0xaf */
+    s32 unk_b0;                 /* 0xb0 */
+    s32 unk_b4;                 /* 0xb4 */
+    s32 unk_b8;                 /* 0xb8 */
+    s32 unk_bc;                 /* 0xbc */
+    s32 unk_c0;                 /* 0xc0 per-slot delay step of the member screen */
+    s32 unk_c4;                 /* 0xc4 */
+} YSmapCfg;
+
+/* Script state returned by scrGetUnkF0. */
+typedef struct YScrUnk {
+    u8 pad_000[0x1aa];
+    u16 unk_1aa;                /* 0x1aa */
+    u16 unk_1ac;                /* 0x1ac */
+} YScrUnk;
+
+/* One cell of the path search grid in YUnitWork. */
+typedef struct YPathNode {
+    s16 prevX;                  /* 0x00 */
+    s16 prevY;                  /* 0x02 */
+    s16 nextX;                  /* 0x04 */
+    s16 nextY;                  /* 0x06 */
+} YPathNode;
+
+typedef struct YPathPoint {
+    s16 x;                      /* 0x00 */
+    s16 y;                      /* 0x02 */
+} YPathPoint;
+
+/* Work of a unit control task (FldUnit.unk_16c is its KwlnTask). */
+/* The work of the unit control tasks. The party NPC think task keeps a model pointer in the word at 0x08, the enemy task a byte:
+ * two task types, so two structs from one field list (WORD08 is that word). */
+#define Y_UNIT_WORK_FIELDS(WORD08) \
+    s8 state;                   /* 0x0000 */ \
+    s8 unk_01;                  /* 0x0001 */ \
+    u8 unk_02;                  /* 0x0002 */ \
+    u8 unk_03;                  /* 0x0003 */ \
+    union { \
+        s32 unitIndex;          /* 0x0004 index into the unit row table */ \
+        struct { \
+            s8 unk_04;          /* 0x0004 */ \
+            u8 unk_05;          /* 0x0005 */ \
+            s8 unk_06;          /* 0x0006 */ \
+            s8 unk_07;          /* 0x0007 */ \
+        }; \
+    }; \
+    WORD08 \
+    ResrcModelChar* mainModel;   /* 0x000c */ \
+    struct KwlnTask *cueTask;    /* 0x0010 effect cue started by the party NPC task */ \
+    u8 pad_0014[4]; \
+    u8 unk_18;                  /* 0x0018 */ \
+    u8 pad_0019[0xb]; \
+    struct FldUnit *body;            /* 0x0024 */ \
+    struct FldObject *collision; /* 0x0028 object found by func_001c7270 */ \
+    struct KwlnTask *unk_2c;    /* 0x002c pickup effect task */ \
+    u8 pad_0030[0x10]; \
+    u8 unk_40;                  /* 0x0040 */ \
+    u8 unk_41;                  /* 0x0041 */ \
+    u8 pad_0042[0x8e]; \
+    RwV3d position;             /* 0x00d0 */ \
+    s8 mapX;                    /* 0x00dc dungeon cell column */ \
+    s8 mapY;                    /* 0x00dd dungeon cell row */ \
+    u8 pad_00de[2]; \
+    YVec3f goal;                /* 0x00e0 */ \
+    RwV3d target;               /* 0x00ec */ \
+    u8 savedX;                  /* 0x00f8 */ \
+    u8 savedY;                  /* 0x00f9 */ \
+    u8 pad_00fa[2]; \
+    s32 unk_00fc;               /* 0x00fc */ \
+    s8 unk_100;                 /* 0x0100 */ \
+    s8 phase;                   /* 0x0101 */ \
+    s8 direction;               /* 0x0102 */ \
+    u8 goalX;                   /* 0x0103 */ \
+    u8 goalY;                   /* 0x0104 */ \
+    u8 destX;                   /* 0x0105 */ \
+    u8 destY;                   /* 0x0106 */ \
+    u8 unk_107;                 /* 0x0107 */ \
+    u8 unk_108;                 /* 0x0108 */ \
+    u8 visit[0x100];            /* 0x0109 visit counters, index mapY * 16 + mapX */ \
+    u8 pad_0209[3]; \
+    s32 stepCount;              /* 0x020c */ \
+    YPathNode path[0x100];      /* 0x0210 index y * 16 + x */ \
+    u32 queue[0x100];           /* 0x0a10 */ \
+    YPathPoint route[0x100];    /* 0x0e10 */ \
+    u8 pad_1210[4]; \
+    s8 unk_1214;                /* 0x1214 */ \
+    s8 unk_1215;                /* 0x1215 */ \
+    s8 unk_1216;                /* 0x1216 */ \
+    s8 unk_1217;                /* 0x1217 */ \
+    s8 unk_1218;                /* 0x1218 */ \
+    s8 unk_1219;                /* 0x1219 */ \
+    u8 unk_121a;                /* 0x121a */ \
+    u8 pad_121b[5]; \
+    s8 unk_1220;                /* 0x1220 */ \
+    u8 unk_1221;                /* 0x1221 */ \
+    s8 unk_1222;                /* 0x1222 */ \
+    s8 unk_1223;                /* 0x1223 */ \
+    u8 unk_1224;                /* 0x1224 */ \
+    u8 pad_1225; \
+    s16 unk_1226;               /* 0x1226 */ \
+    RwV3d unk_1228;             /* 0x1228 */ \
+    s8 unk_1234;                /* 0x1234 */ \
+    s8 unk_1235;                /* 0x1235 */ \
+    s8 unk_1236;                /* 0x1236 */ \
+    s8 unk_1237;                /* 0x1237 */ \
+    s8 unk_1238;                /* 0x1238 */ \
+    s8 unk_1239;                /* 0x1239 */ \
+    u8 unk_123a;                /* 0x123a */ \
+    s8 unk_123b;                /* 0x123b */ \
+    RwV3d unk_123c;             /* 0x123c */ \
+    RwV3d unk_1248;             /* 0x1248 */ \
+    s8 unk_1254;                /* 0x1254 */ \
+    s8 unk_1255;                /* 0x1255 */ \
+    u8 pad_1256[2]; \
+    KwlnTask *battleTask;       /* 0x1258 battle started by the unit */ \
+    KwlnTask *scriptTask;       /* 0x125c script task started for the event */ \
+    s8 unk_1260;                /* 0x1260 */
+
+/* Work of a unit control task (FldUnit.unk_16c is its KwlnTask): the enemy task. */
+typedef struct YUnitWork {
+    Y_UNIT_WORK_FIELDS(u8 unk_08;                  /* 0x0008 byte state in the enemy task */ u8 pad_0009[3];)
+} YUnitWork;
+typedef char YUnitWorkSizeCheck[(sizeof(YUnitWork) == 0x1264) ? 1 : -1];
+
+/* Work of the party NPC think task (Y_Misc_CreateNpcThinkProcTask): the same layout with the hero model at 0x08. */
+typedef struct YNpcThinkWork {
+    Y_UNIT_WORK_FIELDS(ResrcModelChar* heroModel; /* 0x0008 */)
+} YNpcThinkWork;
+typedef char YNpcThinkWorkSizeCheck[(sizeof(YNpcThinkWork) == 0x1264) ? 1 : -1];
+#undef Y_UNIT_WORK_FIELDS
+
+extern s8 DAT_007ce6bc; /* default party follow mode */
+extern s8 DAT_007cdb10; /* default target check mode */
+
+/* Marker table at gSmapMarkers, stride 0x10. */
+typedef struct YSmapMarker {
+    u32 active;                 /* 0x00 */
+    RwV3d position;             /* 0x04 */
+} YSmapMarker;
+
+/* "y_lmap_model proc" work, allocated with RwCalloc(1, 4). */
+typedef struct YLmapModelWork {
+    s8 state;                   /* 0x00 */
+    s8 modelIdx;                /* 0x01 index into gLmapModelsB */
+    s8 unk_02;                  /* 0x02 */
+    s8 unk_03;                  /* 0x03 index into gLmapModelsA */
+} YLmapModelWork;
+
+/* "lmap_model_move" work, allocated with RwCalloc(1, 2). */
+typedef struct YLmapMoveWork {
+    s8 state;                   /* 0x00 */
+    u8 target;                  /* 0x01 */
+} YLmapMoveWork;
+
+
+/* fclCombineEffect.c: Velvet Room fusion effect player. A work struct drives a
+ * loader (request list), a pool of display items and a queue of timed commands
+ * taken from a script table. */
+
+/* The packed 16-bit key of the fusion effect commands and items: the kind in the low byte, a sub index in the high byte. Retail
+ * loads the whole key (lh) and each byte (lb) from memory, so the original had both views of the one halfword. */
+typedef union FclCmbEffKey /* packed: lh .id at 0x41b63c; lb .kind at 0x41b640 (FUN_0041b5c0) */ {
+    s16 id;
+    struct {
+        s8 kind;
+        s8 sub;
+    };
+} FclCmbEffKey;
+
+/* The load requests' key: the same halfword, its bytes read unsigned (lbu). */
+typedef union FclCmbEffRequestKey /* packed: lh .id at 0x417a14; lbu .kind at 0x417918 and .sub at 0x4179e8 (FUN_004178c0) */ {
+    s16 id;
+    struct {
+        u8 kind;
+        u8 sub;
+    };
+} FclCmbEffRequestKey;
+
+/* One timed command of a script; 7 words. */
+typedef struct FclCmbEffCmd {
+    s32 startFrame;             /* 0x00 */
+    FclCmbEffKey key;           /* 0x04 key of the item the command acts on; retail reads it as lh and its kind as lb in FUN_0041b5c0 */
+    s16 handler;                /* 0x06 index of the update function */
+    s32 duration;               /* 0x08 frames */
+    union {
+        s32 arg0;               /* 0x0c fixed point, divided by 0xffff */
+        struct { s16 arg0Lo; s16 arg0Hi; };
+    };
+    union {
+        s32 arg1;               /* 0x10 */
+        struct { s16 arg1Lo; s16 arg1Hi; };
+    };
+    union {
+        s32 arg2;               /* 0x14 */
+        struct { s16 arg2Lo; s16 arg2Hi; };
+    };
+    u32 flags;                  /* 0x18 */
+} FclCmbEffCmd;
+
+typedef struct FclCmbEffScript {
+    FclCmbEffCmd *cmds;         /* 0x00 */
+    s32 cmdCount;               /* 0x04 */
+} FclCmbEffScript;
+
+/* A displayed object (model effect, mesh, panel or scene camera). */
+typedef struct FclCmbEffItem {
+    s16 flags;                  /* 0x00 bit0 visible, bits1..4 draw passes */
+    FclCmbEffKey key;           /* 0x02 kind: 1 effect, 2 mesh, 3 model, 6 panel, 0x40 scene */
+    s32 endFrame;               /* 0x04 */
+    void *object;               /* 0x08 payload type by item->kind */
+} FclCmbEffItem;
+
+/* Pool of items plus the running frame counter, payload of an Nmlist manager. */
+typedef struct FclCmbEffPool {
+    NmlistManager *self;        /* 0x00 items live in this manager */
+    NmlistManager *cmds;        /* 0x04 active command nodes */
+    s32 frame;                  /* 0x08 */
+    s32 cmdSpawned;             /* 0x0c */
+    u32 flags;                  /* 0x10 bit0 finished, bit1 abort */
+} FclCmbEffPool;
+
+typedef struct FclCmbEffLoad {
+    s32 phase;                  /* 0x00 */
+    struct HCdvd *file;         /* 0x04 cdvd request */
+    void *fileData;             /* 0x08 */
+    struct HSfdAsyncEntry *stream; /* 0x0c async request for the mesh texture */
+    void *model;                /* 0x10 */
+    NmlistManager *requests;    /* 0x14 */
+    u32 fileSize;               /* 0x18 */
+} FclCmbEffLoad;
+
+typedef struct FclCmbEffWork {
+    s32 state;                  /* 0x00 */
+    u32 flags;                  /* 0x04 bit0 playing, bit1 loading, bit2 running */
+    KwlnTask *drawTask;         /* 0x08 fclCmbEffDraw */
+    KwlnTask *draw3DTask;       /* 0x0c fclCmbEffDraw3D */
+    KwlnTask *draw2DLowTask;    /* 0x10 fclCmbEffDraw2DLow */
+    KwlnTask *drawSPTask;       /* 0x14 fclCmbEffDrawSP */
+    u32 sceneHandle;            /* 0x18 */
+    FclCombineSummary init;         /* 0x1c */
+    FclCmbEffLoad *load;        /* 0x34 */
+    RwFrame *cameraFrame;       /* 0x38 */
+    FclCmbEffPool *pool;        /* 0x3c */
+    NmlistManager *queue;       /* 0x40 requested script ids */
+    const FclCmbEffScript *script; /* 0x44 */
+    u8 pad_48[0x18];
+} FclCmbEffWork;
+
+/* Item kind 4: the panels of one fusion layout. */
+typedef struct FclCmbEffPanelSet {
+    u32 visibleMask;            /* 0x00 */
+    s32 count;                  /* 0x04 */
+    FclCmbEffItem *panel[6];    /* 0x08 */
+} FclCmbEffPanelSet;
+
+/* Layout panel owned by an item of kind 6. */
+typedef struct FclCmbEffSprite {
+    u8 pad_00[0x10];
+    RtQuat rotation;            /* 0x10 */
+} FclCmbEffSprite;
+
+/* Scene resource of type 0x14 holding the event camera. */
+typedef struct FclCmbEffCameraRes {
+    Resrc base;                 /* 0x00 */
+    s32 unk_100;                /* 0x100 */
+    f32 fov;                    /* 0x104 */
+    RwMatrix *matrix;           /* 0x108 */
+} FclCmbEffCameraRes;
+
+/* Runtime state of one running command; payload of a 0x8c node. */
+typedef struct FclCmbEffCmdNode {
+    FclCmbEffCmd *cmd;          /* 0x00 points at cmdCopy */
+    FclCmbEffItem *item;        /* 0x04 */
+    u32 (*update)();            /* 0x08 */
+    s32 frame;                  /* 0x0c */
+    s32 freeCamera;             /* 0x10 free-camera toggle of the debug camera command */
+    u8 unk_14[0xc];             /* 0x14 */
+    RwMatrix matrix;            /* 0x20 */
+    RwV3d base;                 /* 0x60 */
+    u8 pad_6c[4];
+    FclCmbEffCmd cmdCopy;       /* 0x70 */
+} FclCmbEffCmdNode;
+
+/* One file of the fusion effect load list (FUN_004177e0). */
+typedef struct FclCmbEffLoadEntry {
+    s16 id;                     /* 0x00 effect id, the key of FUN_003c4b50 */
+    const char *path;           /* 0x04 NULL for the ids that load nothing */
+} FclCmbEffLoadEntry;
+
+/* Fusion screen work read by the result panel builder FUN_0041c180: only the result stream (0x3ac) is used. */
+typedef struct YFusionPanelWork {
+    u8 pad_000[0x3ac];
+    FclResultStream *list;      /* 0x3ac */
+} YFusionPanelWork;
+
+/* Load request, payload of a node of FclCmbEffLoad.requests. */
+typedef struct FclCmbEffRequest {
+    FclCmbEffRequestKey key;    /* 0x00 item id: the kind in the low byte */
+    u16 pad_02;
+    const char *path;           /* 0x04 */
+    char pathBuf[1];            /* 0x08 inline copy of the path */
+} FclCmbEffRequest;
+
+/* Mesh of textured quads. */
+typedef struct FclCmbEffVertex {
+    RwV3d pos;                  /* 0x00 */
+    u8 color[4];                /* 0x0c */
+    u8 unk_10[0xc];             /* 0x10 */
+    f32 u;                      /* 0x1c */
+    f32 v;                      /* 0x20 */
+} FclCmbEffVertex;
+
+typedef struct FclCmbEffMesh {
+    u32 flags;                  /* 0x00 bit0: place relative to the camera frame */
+    FclCmbEffVertex *vertices;  /* 0x04 */
+    s32 vertexCount;            /* 0x08 */
+    RwTexture *texture;         /* 0x0c */
+    RwMatrix *matrix;           /* 0x10 */
+} FclCmbEffMesh;
+
+/* Work of the marker task named DAT_006b44f0, allocated with RwCalloc(1, 0x1c). */
+typedef struct YMarkWork {
+    s16 x;                      /* 0x00 */
+    s16 y;                      /* 0x02 */
+    f32 scale;                  /* 0x04 */
+    union {
+        RwV4d box;              /* 0x08 */
+        struct {
+            f32 boxX;           /* 0x08 */
+            f32 boxY;           /* 0x0c */
+            s32 width;          /* 0x10 sprite size, written by the draw proc */
+            s32 height;         /* 0x14 */
+        };
+    };
+    s8 flag18;                  /* 0x18 */
+    u8 pad_19[3];
+} YMarkWork;
+
+/* One 0x28-byte section of a floor's map file table, following the section count. */
+typedef struct YSmapFloorEntry {
+    s32 category;               /* 0x00 */
+    u16 primary;                /* 0x04 */
+    u16 secondary;              /* 0x06 */
+    f32 unk_08;                 /* 0x08 */
+    f32 unk_0c;                 /* 0x0c */
+    f32 textureX;               /* 0x10 */
+    f32 textureY;               /* 0x14 */
+    f32 cursorRotation;         /* 0x18 */
+    f32 originX;                /* 0x1c */
+    u8 unk_20[4];
+    f32 originZ;                /* 0x24 */
+} YSmapFloorEntry;
+
+/* One tile of the dungeon map: the sprite task drawing it. */
+typedef struct YSmapTile {
+    KwlnTask *task;             /* 0x00 */
+    u8 unk_04;                  /* 0x04 */
+    u8 pad_05[3];
+} YSmapTile;
+
+/* Work of the "y_smap draw proc" task, the Tartarus mini map (0xbb4 bytes). */
+typedef struct YSmapDrawWork {
+    s8 state;                   /* 0x000 */
+    u8 pad_001[3];
+    struct HCdvd *cdvd[9];      /* 0x004 file requests of the nine map textures */
+    RwTexture *texture[9];      /* 0x028 */
+    MaestroRenderNode *handle[4];        /* 0x04c */
+    YSmapTile tile[16][16];     /* 0x05c: a 16x16 grid; the floor overlay uses the first row as linear slots */
+    RwV2d scroll;              /* 0x85c */
+    s8 unk_864;                 /* 0x864 */
+    s8 useFixedPosition;        /* 0x865 */
+    u8 pad_866[2];
+    RwV3d position;             /* 0x868 */
+    struct HSfdAsyncEntry *fileData[9]; /* 0x874 */
+    KwlnTask *cursorTask;       /* 0x898 */
+    YajimaVec2 cursorPos;       /* 0x89c */
+    u8 pad_8a4[0x14];
+    u32 unk_8b8;                /* 0x8b8 */
+    u32 unk_8bc;                /* 0x8bc */
+    YajimaVec2 partyPos[3];     /* 0x8c0 */
+    s8 counter[15];             /* 0x8d8: five pulses per party slot */
+    s8 delay[15];               /* 0x8e7 */
+    s16 offsetX[15];            /* 0x8f6 */
+    s16 offsetY[15];            /* 0x914 */
+    s16 slotTimer[3];          /* 0x932 */
+    s8 unk_938[3];              /* 0x938 */
+    u8 pad_93b;
+    YajimaVec2 enemyPos[24];    /* 0x93c */
+    s16 unk_9fc;                /* 0x9fc */
+    u8 unk_9fe;                /* 0x9fe */
+    u8 unk_9ff;                /* 0x9ff */
+    YajimaVec2 objectPos[32];   /* 0xa00 */
+    YajimaVec2 markerPos;       /* 0xb00 */
+    s8 unk_b08;                 /* 0xb08 */
+    s8 unk_b09;                 /* 0xb09 */
+    u8 unk_b0a;                /* 0xb0a */
+    s8 unk_b0b;                 /* 0xb0b */
+    s8 unk_b0c;                 /* 0xb0c */
+    u8 pad_b0d[3];
+    RwV3d startPos;             /* 0xb10 only x and y are ever written (retail never stores z); readers pass it as RwV3d and use x and z */
+    KwlnTask *markTask;         /* 0xb1c */
+    u32 unk_b20;                /* 0xb20 */
+    KwlnTask *markerTask;       /* 0xb24 */
+    s8 unk_b28;                 /* 0xb28 */
+    s8 scale;                   /* 0xb29 */
+    s8 count;                   /* 0xb2a */
+    u8 pad_b2b;
+    YajimaVec2 tileOffset[10];  /* 0xb2c */
+    s16 slot[10];               /* 0xb7c */
+    s16 selected;               /* 0xb90 */
+    u8 pad_b92[0x12];
+    YajimaVec3 unk_ba4;         /* 0xba4 */
+    u8 startColumn;             /* 0xbb0 */
+    u8 startRow;                /* 0xbb1 */
+    u8 pad_bb2[2];
+} YSmapDrawWork;
+typedef char YSmapDrawWorkSizeCheck[(sizeof(YSmapDrawWork) == 0xbb4) ? 1 : -1];
+
+/* Work of the icon task named DAT_006b4a60, allocated with RwCalloc(1, 0x150). */
+typedef struct YIconWork {
+    s8 state;                   /* 0x000 */
+    u8 pad_001[3];
+    u32 handle;                 /* 0x004 */
+    RwTexture *texture;         /* 0x008 */
+    u8 pad_00c[4];
+    RwIm2DVertex vertex[4];     /* 0x010 */
+    u8 pad_110[8];
+    u32 unk_118;                /* 0x118 */
+    u32 unk_11c;                /* 0x11c */
+    f32 x;                      /* 0x120 */
+    f32 y;                      /* 0x124 */
+    f32 unk_128;                /* 0x128 */
+    u8 unk_12c;                 /* 0x12c */
+    u8 pad_12d[3];
+    RwV2d unk_130;              /* 0x130 */
+    f32 rotation;               /* 0x138 */
+    f32 scaleX;                 /* 0x13c */
+    f32 scaleY;                 /* 0x140 */
+    ResrcModelChar *resource;   /* 0x144 */
+    s8 unk_148;                 /* 0x148 */
+    u8 pad_149[7];
+} YIconWork;
+
+/* Work of the task named DAT_006b45e0, allocated with RwCalloc(1, 0x80). */
+typedef struct YMarkerWork {
+    s8 state;                   /* 0x00 */
+    u8 pad_01[0x13];
+    f32 position[2];            /* 0x14 */
+    u8 pad_1c[0x30];
+    MaestroRenderNode *sprite[4];        /* 0x4c */
+    u8 pad_5c[0x20];
+    u8 unk_7c;                  /* 0x7c */
+    u8 unk_7d;                  /* 0x7d */
+    u8 pad_7e[2];
+} YMarkerWork;
+
+/* One cell of the time-limit clock pulse table at 0x006b4b80: the sprite frame and its screen position. */
+typedef struct YTimerPulseCell {
+    s8 frame;                   /* 0x00 */
+    s16 x;                      /* 0x02 */
+    s16 y;                      /* 0x04 */
+} YTimerPulseCell;
+
+/* Work of the time-limit clock task created by Y_StParts_CreateTimeLimitDrawTask (0x60 bytes). */
+typedef struct YTimerWork {
+    MaestroBlobNode* handle;     /* 0x00 sprite set handle */
+    s8 state;                   /* 0x04 */
+    s8 stopRequested;           /* 0x05 */
+    s16 pulseFrame;             /* 0x06 */
+    u8 pad_08[2];
+    s16 spriteVariant;          /* 0x0a */
+    u8 pad_0c[0x36];
+    s8 pulseIndex;              /* 0x42 digit cell being pulsed, 0..8 */
+    s8 pulsePhase;              /* 0x43 frames since the last pulse step, drives the sine fade */
+    s16 transitionFrame;        /* 0x44 */
+    u8 pad_46[2];
+    union {
+        u32 unk_48;             /* 0x48 */
+        f32 scale;              /* 0x48 */
+    };
+    s8 enabled;                 /* 0x4c */
+    u8 pad_4d[3];
+    s32 seconds;                /* 0x50 */
+    s8 digit[4];                /* 0x54 minute tens/ones, second tens/ones */
+    s32 stopTime;               /* 0x58 */
+    s8 unk_5c;                  /* 0x5c */
+    s8 paused;                  /* 0x5d: pause state advancement */
+    u8 pad_5e[2];
+} YTimerWork;
+
+typedef char YTimerWorkSizeCheck[(sizeof(YTimerWork) == 0x60) ? 1 : -1];
+
+typedef struct YSpriteRect {
+    f32 x;                      /* 0x00 */
+    f32 y;                      /* 0x04 */
+    s32 width;                  /* 0x08 */
+    s32 height;                 /* 0x0c */
+} YSpriteRect;
+
+/* Three 16-bit counters per entry of YMapMemberWork.counter. */
+typedef struct YMapCounter {
+    s16 a;                      /* 0x00 */
+    s16 b;                      /* 0x02 */
+    s16 c;                      /* 0x04 */
+} YMapCounter;
+
+/* Six-byte record of YMapMemberWork.pair/hold/listPair: two progress counters and a halfword the init arms clear and nothing reads. */
+typedef struct YMapPair6 {
+    s16 a;                      /* 0x00 */
+    s16 b;                      /* 0x02 */
+    s16 c;                      /* 0x04 */
+} YMapPair6;
+
+/* YMapMemberWork.trio: two progress counters and the eased alpha of the highlighted row (stored, then reused by the sprite calls). */
+typedef struct YMapTrio {
+    s16 a;                      /* 0x00 */
+    s16 b;                      /* 0x02 */
+    s16 fade;                   /* 0x04 */
+} YMapTrio;
+
+/* YMapMemberWork.grow: progress counter, unused halfword and the per-row start delay counted down before the row animates. */
+typedef struct YMapGrow {
+    s16 a;                      /* 0x00 */
+    s16 b;                      /* 0x02 */
+    s16 delay;                  /* 0x04 */
+} YMapGrow;
+
+/* Work of the map member task created by Y_StParts_CreateStratumPartsProcTask (0x95c bytes, partial). */
+typedef struct YMapMemberWork {
+    s8 state;                   /* 0x000 */
+    u8 pad_001[3];
+    MaestroBlobNode* spriteSet; /* 0x004 */
+    MaestroRenderNode *sprite[0x38];     /* 0x008 */
+    MaestroBlobNode* spriteSet2; /* 0x0e8 */
+    YMapCounter counter[0x38];  /* 0x0ec */
+    KwlnTask *scriptTask;       /* 0x23c */
+    struct HCdvd *file;         /* 0x240 */
+    u32 scriptSize;             /* 0x244 */
+    void *scriptMemory;         /* 0x248 */
+    struct HCdvd *archive;      /* 0x24c */
+    s8 unk_250;                 /* 0x250 */
+    s8 unk_251;                 /* 0x251 */
+    s8 unk_252;                 /* 0x252 */
+    s8 unk_253;                 /* 0x253 */
+    s8 unk_254;                 /* 0x254 */
+    u8 pad_255;
+    s16 unk_256;                /* 0x256 */
+    s8 unk_258;                 /* 0x258 */
+    u8 unk_259;                 /* 0x259 */
+    u8 pad_25a[0x1a];
+    RwTexture *textureA[6];      /* 0x274 */
+    KwlnTask *handle[6];        /* 0x28c sprite tasks of the member rows */
+    YSpriteRect rect;           /* 0x2a4 */
+    RwRGBA color[6];            /* 0x2b4 */
+    YajimaVec2 pos[6];          /* 0x2cc */
+    YSpriteRect size;           /* 0x2fc */
+    f32 unk_30c;                /* 0x30c */
+    u8 pad_310[0x2c];
+    MaestroRenderNode *extra[6];         /* 0x33c */
+    YMapPair6 pair[6];          /* 0x354 */
+    s8 delay[6];                /* 0x378 */
+    u8 pad_37e[2];
+    struct HSfdAsyncEntry *request[13]; /* 0x380 */
+    u8 pad_3b4[0x14];
+    RwTexture *textureB[5];      /* 0x3c8 */
+    KwlnTask *handle2[5];       /* 0x3dc */
+    YSpriteRect rect2;          /* 0x3f0 */
+    YajimaVec2 pos2;            /* 0x400 */
+    RwRGBA color2[5];           /* 0x408 */
+    u8 pad_41c[8];
+    RwTexture *textureC[2];      /* 0x424 */
+    KwlnTask *handle3[2];       /* 0x42c */
+    u8 pad_434[0x10];
+    RwRGBA color3[2];           /* 0x444 */
+    YSpriteRect cursorRect[2];  /* 0x44c */
+    YajimaVec2 pos3[2];         /* 0x46c */
+    void *effect;               /* 0x47c title mesh (opTitle00269690) */
+    s32 frame;                  /* 0x480 */
+    YMapTrio trio[3];           /* 0x484 */
+    s8 trioDelay[3];            /* 0x496 */
+    s8 unk_499;                 /* 0x499 */
+    s8 unk_49a;                 /* 0x49a */
+    s8 unk_49b;                 /* 0x49b */
+    s8 unk_49c;                 /* 0x49c */
+    u8 pad_49d[0xb];
+    MaestroRenderNode *icon[4][6];       /* 0x4a8 */
+    MaestroRenderNode *grid[6][3][12];   /* 0x508 */
+    MaestroRenderNode *spriteA;          /* 0x868 */
+    MaestroRenderNode *spriteB;          /* 0x86c */
+    YMapPair6 hold[2];          /* 0x870 */
+    YMapGrow grow[6];           /* 0x87c */
+    u32 panelSprite;            /* 0x8a0 */
+    YajimaVec2 panelPos;        /* 0x8a4 */
+    YSpriteRect panelRect;      /* 0x8ac */
+    YMapPair6 listPair[6];      /* 0x8bc */
+    YajimaVec2 listPos[7];      /* 0x8e0 */
+    s32 unk_918;                /* 0x918 */
+    s32 unk_91c;                /* 0x91c */
+    u8 pad_920[0x18];
+    s8 listDelay[6];            /* 0x938 */
+    s8 cursor;                  /* 0x93e */
+    s8 iconCount;               /* 0x93f */
+    s8 listCount;               /* 0x940 */
+    s8 scroll;                  /* 0x941 */
+    u8 pad_942[2];
+    RwV2d cursorPos;            /* 0x944 */
+    u8 pad_94c[4];
+    f32 unk_950;                /* 0x950 */
+    s16 pulse[2];               /* 0x954 */
+    s16 pulseDelay[2];          /* 0x958 */
+} YMapMemberWork;
+typedef char YMapMemberWorkSizeCheck[(sizeof(YMapMemberWork) == 0x95c) ? 1 : -1];
+
+/* Work of the effect spawn task created by Y_StParts_CreateEneDeadEffectProcTask (0x10 bytes). */
+typedef struct YFxSpawnWork {
+    s8 state;                   /* 0x00 */
+    u8 pad_01[3];
+    YVec3f position;            /* 0x04 */
+} YFxSpawnWork;
+
+/* Unit data pointed to by FldUnit.unk_168. */
+typedef struct YUnitData {
+    u8 pad_000[0x100];
+    RwV3d position;             /* 0x100 */
+    f32 unk_10c;                /* 0x10c */
+} YUnitData;
+
+
+/* Entry of DAT_006b4ab0 (0x1c bytes per party slot): effect ranges and the cue the party NPC task starts. */
+typedef struct YUnitFxConfig {
+    f32 unk_00;                 /* 0x00 */
+    f32 unk_04;                 /* 0x04 trigger radius around the unit */
+    f32 unk_08;                 /* 0x08 sight distance */
+    f32 unk_0c;                 /* 0x0c close radius */
+    s16 cueId;                  /* 0x10 */
+    s16 unk_12;                 /* 0x12 */
+    s16 unk_14;                 /* 0x14 */
+    s16 unk_16;                 /* 0x16 */
+    s16 unk_18;                 /* 0x18 */
+    s16 unk_1a;                 /* 0x1a */
+} YUnitFxConfig;
+
+/* Entry of the unit radius table (gUnitRadiusTable). */
+typedef struct YUnitRadius {
+    f32 radius;                 /* 0x00 */
+    f32 unk_04;                 /* 0x04 */
+    f32 unk_08;                 /* 0x08 */
+    f32 unk_0c;                 /* 0x0c */
+    f32 unk_10;                 /* 0x10 */
+    f32 unk_14;                 /* 0x14 */
+    s32 unk_18;                 /* 0x18 */
+    s32 unk_1c;                 /* 0x1c */
+    u32 unk_20;                 /* 0x20 */
+    s32 unk_24;                 /* 0x24 */
+    s32 unk_28;                 /* 0x28 */
+    u8 pad_2c[0x14];
+} YUnitRadius;
+
+/* Collision entry returned by func_001c7270 for a unit body. */
+/* Work of the unit control task named DAT_006b4a18 (0x1098 bytes, partial). */
+typedef struct YUnitCtlWork {
+    char state;             /* 0x00 */
+    char unitIndex;         /* 0x01 */
+    char kind;              /* 0x02 */
+    char unk_03;            /* 0x03 */
+    char unk_04;            /* 0x04 */
+    char unk_05;            /* 0x05 */
+    u8 pad_06;
+    char unk_07;            /* 0x07 */
+    char unk_08;            /* 0x08 */
+    u8 pad_09[3];
+    KwlnTask *battleTask;       /* 0x0c encounter task started for this unit */
+    KwlnTask *ctlTask;          /* 0x10 */
+    KwlnTask *unk_14;           /* 0x14 */
+    char unk_18;            /* 0x18 */
+    u8 pad_19[3];
+    YVec3f trackedPosition;     /* 0x1c last known position of the followed unit */
+    YVec3f position;            /* 0x28 */
+    YVec3f unk_34;              /* 0x34 */
+    char unk_40;            /* 0x40 */
+    char unk_41;            /* 0x41 */
+    u8 pad_42[2];
+    f32 unk_44;             /* 0x44 */
+    char unk_48;            /* 0x48 */
+    u8 pad_49[7];
+    YVec3f unk_50;              /* 0x50 */
+    char goalCellX;             /* 0x5c the goal cell again, signed (FUN_0044e560 compares it with searchX) */
+    char goalCellY;             /* 0x5d */
+    u8 pad_5e[2];
+    YVec3f unk_60;              /* 0x60 */
+    YVec3f unk_6c;              /* 0x6c */
+    u8 searchX;                 /* 0x78 path search: column of the cell being expanded */
+    u8 searchY;                 /* 0x79 path search: its row */
+    u8 pad_7a[0x10];
+    char unk_8a;            /* 0x8a */
+    u8 startX;                  /* 0x8b path search start column */
+    u8 startY;                  /* 0x8c path search start row */
+    u8 goalX;                   /* 0x8d */
+    u8 goalY;                   /* 0x8e */
+    u8 pad_8f[3];
+    u16 unk_92;             /* 0x92 */
+    s32 queueHead;              /* 0x94 */
+    YPathNode path[0x100];      /* 0x98 index y * 16 + x */
+    s32 open[0x100];            /* 0x898 node indices of the open list */
+    YPathPoint queue[0x100];    /* 0xc98 */
+} YUnitCtlWork;
+
+/* Work of the party loader task Y_StParts_UpdateKyotoNpcModeReadProcTask (one state byte). */
+typedef struct YPartyLoadWork {
+    s8 state;                   /* 0x00 */
+} YPartyLoadWork;
+
+/* One waypoint of the party NPC walk (YUnitFxWork.step). */
+typedef struct YUnitFxStep {
+    s32 unk_00;                 /* 0x00 */
+    RwV3d position;             /* 0x04 */
+    u8 pad_10[8];
+} YUnitFxStep;
+
+/* Work of a party unit task (Y_StParts_CreateKyotoNpcThinkProcTask creates it, Y_StParts_UpdateKyotoNpcThinkProcTask runs it). */
+typedef struct YUnitFxWork {
+    s8 state;                   /* 0x000 */
+    s8 unitIndex;               /* 0x001 */
+    s8 slot;                    /* 0x002 */
+    u8 pad_003;
+    s16 counter;                /* 0x004 */
+    s8 unk_06;                  /* 0x006 */
+    s8 unk_07;                  /* 0x007 */
+    s8 unk_08;                  /* 0x008 */
+    u8 pad_009[3];
+    KwlnTask* scriptTask;       /* 0x00c */
+    KwlnTask* unk_10;           /* 0x010 */
+    s8 unk_14;                  /* 0x014 */
+    u8 pad_015;
+    s16 unk_16;                 /* 0x016 */
+    s16 unk_18;                 /* 0x018 */
+    RwV3d anchor;               /* 0x01c */
+    s16 stepCount;              /* 0x028 */
+    u8 pad_02a[2];
+    YUnitFxStep step[0x30];     /* 0x02c */
+    KwlnTask* fxHandle[2];      /* 0x4ac */
+} YUnitFxWork;
+
+/* Argument block the particle system passes to a draw callback. */
+typedef struct YParticleArg {
+    YajimaVec16 **vertices;     /* 0x00 */
+    f32 x;                      /* 0x04 */
+    f32 y;                      /* 0x08 */
+    YMapMemberWork *context;    /* 0x0c */
+    s32 index;                  /* 0x10 */
+} YParticleArg;
+
+/* Work of the effect-cue task created by Y_StParts_CreateWaitTask (0xc bytes). */
+typedef struct YCueWork {
+    s16 id;                     /* 0x00 frames to wait before the cue starts */
+    s16 timer;                  /* 0x02 */
+    s16 arg;                    /* 0x04 */
+    u8 pad_06[2];
+    u32 handle;                 /* 0x08 started cue */
+} YCueWork;
+
+/* Rectangle copied into a YSpriteWork; the last two fields are pixel sizes. */
+/* Work of the screen sprite task created by Y_Misc_CreateTmxDispProcTask/830/a10/bf0 (400 bytes). */
+typedef struct YSpriteWork {
+    s8 state;                   /* 0x000 */
+    u8 pad_001[0xf];
+    YajimaVec16 vertex[4];      /* 0x010 immediate-mode quad */
+    YajimaColor color[4];       /* 0x110 vertex colours */
+    YSpriteRect rect;           /* 0x120 */
+    f32 depth;                  /* 0x130 */
+    YajimaVec2 position;        /* 0x134 */
+    RwTexture *texture;         /* 0x13c */
+    s8 unk_140;                 /* 0x140 */
+    s8 blend;                   /* 0x141 */
+    u8 pad_142[2];
+    f32 unk_144;                /* 0x144 */
+    f32 unk_148;                /* 0x148 */
+    f32 unk_14c;                /* 0x14c */
+    s8 unk_150;                 /* 0x150 */
+    u8 pad_151[3];
+    YajimaVec2 vertexOffset[4]; /* 0x154 */
+    f32 unk_174;                /* 0x174 */
+    f32 unk_178;                /* 0x178 */
+    f32 unk_17c;                /* 0x17c */
+    f32 unk_180;                /* 0x180 */
+    f32 unk_184;                /* 0x184 */
+    f32 unk_188;                /* 0x188 */
+    s8 unk_18c;                 /* 0x18c */
+    u8 pad_18d[3];
+} YSpriteWork;
+
+/* Work of the task created by Y_Misc_CreateTreasureFreeProcTask (0xc bytes). */
+typedef struct YArgTaskWork {
+    s8 state;                   /* 0x00 */
+    u8 pad_01[3];
+    u32 resource;               /* 0x04 */
+    void *arg;                  /* 0x08 object the task watches */
+} YArgTaskWork;
+
+/* Effect object behind ResrcModelChar.effects[1] (partial). */
+typedef struct YFxObject {
+    u8 pad_00[0xee];
+    u8 done;                    /* 0xee */
+} YFxObject;
+
+/* Character data passed to the unit effect task. */
+typedef struct YUnitActorData {
+    u8 pad_00[8];
+    u16 resourceId;             /* 0x08 */
+} YUnitActorData;
+
+/* Work of the map frame task Y_Misc_UpdateSmapMaskDrawTask (0x80 bytes): four border sprites around a box. */
+typedef struct YMapFrameWork {
+    s8 state;                   /* 0x00 */
+    u8 pad_01[3];
+    u32 sprite[4];              /* 0x04 */
+    YajimaVec2 origin;          /* 0x14 */
+    YSpriteRect rect[4];        /* 0x1c */
+    YajimaVec2 position[4];     /* 0x5c */
+    u8 pad_7c;
+    s8 wide;                    /* 0x7d full-screen layout */
+    u8 pad_7e[2];
+} YMapFrameWork;
+
+/* Map-screen state bytes shared by y_misc.c, y_stparts.c and y_timeLimit.c; signed in retail (lb). */
+extern s8 DAT_007ce6c4;
+extern s8 DAT_007ce6c8;
+extern s8 DAT_007ce6d8;
+extern s8 DAT_007ce6dc;
+extern s8 DAT_0095c110[];
+
+extern YSmapCfg* gYSmapCfg;
+extern YScrCmdState* gYScrCmdState; /* filled by the Yajima script commands; freed by FUN_00421fb0; defined in y_misc.c */
+extern s8 gYLmapQuitRequest; /* set by FUN_00424470, cleared by FUN_004243d0; read by the y_lmap proc (y_misc.c defines it) */
+extern KwlnTask* gYTimerTask; /* the "y_TimeLimit draw" task (Y_StParts_CreateTimeLimitDrawTask); defined in y_misc.c */
+
+#endif

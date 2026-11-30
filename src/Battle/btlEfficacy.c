@@ -1,0 +1,3289 @@
+#include "Kosaka/k_assert.h"
+#include "rw/std/stdlib.h"
+#include "Battle/btlSkillData.h"
+#include "Battle/btlTarget.h"
+#include "Battle/btlTargetGeometry.h"
+#include "include_asm.h"
+#include "rw/rtquat.h"
+#include "Script/scrScriptProcess.h"
+#include "Script/scr.h"
+#include "Kernel/Kwln/kwln.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Battle/btlPacket.h"
+#include "Battle/btlAction.h"
+#include "Battle/battle.h"
+#include "Battle/btlUnit.h"
+#include "Battle/btlVoice.h"
+#include "Battle/btlBoss.h"
+#include "Battle/btlCalls.h"
+#include "Main/Battle/Panel/bp_root.h"
+#include "Main/Battle/Data/datCalc.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "Main/Battle/Data/datPersonaGetByPcId.h"
+#include "Main/g_data.h"
+#include "h_cdvd.h"
+#include "Kosaka/k_assert.h"
+#include "libm.h"
+#include "Main/Battle/Panel/bp_root.h"
+#include "temporary.h"
+#include "Script/scrTraceCode.h"
+#include "Battle/btlSupport.h"
+
+void FUN_002dc550(BtlAction* action, u32 flags);
+extern f32 FUN_004c6af0(f32*);
+extern void FUN_004c6be0(f32*, u64, s32);
+extern f32 FUN_0052e9e8(f32);
+extern f32 FUN_0052ea18(f32, f32);
+typedef s32 (*BtlTargetEffectFn)(BtlAction*, s32, s32, s32);
+extern BtlTargetEffectFn D_006978F0[];
+extern u32 FUN_0030fc40(u32 command, DatUnit* unit_a, DatUnit* unit_b,
+                        u32 param_4, u32 param_5);
+extern void fclMiscSetDoneFlag(void);
+extern void func_003c8f40(void);
+extern void FUN_003c8f70(void);
+extern void fclMiscCloseActiveHandle(void);
+extern void fclMiscOrStateFlags(u32 flags);
+/* Private helper; every caller is in this file. */
+static s32 btlTargetCrossSign(const float *param_1, const float *param_2, const float *param_3);
+typedef u8 undefined1;
+typedef void (*code)();
+typedef u64 undefined8;
+typedef u8 bool;
+#ifndef false
+#define false 0
+#define true 1
+#endif
+
+/* One 12-byte directory entry of the preload archive. */
+typedef struct BtlPreloadEntry
+{
+    u32 unk_00;
+    u32 offset; // 0x04. From the start of the archive
+    u32 unk_08;
+} BtlPreloadEntry;
+typedef struct BtlTargetActionWork
+{
+    BtlAction* action; // 0x00
+    u16 command;       // 0x04
+    u16 pad_06;        // 0x06
+    s32 argument;      // 0x08. First argument of the action handler
+    s32 argument2;     // 0x0c. Second argument of the action handler
+    s32 mode;          // 0x10. Handler mode bits; bit 0 also gates the preload result
+    s32 result;        // 0x14. Handler result, 0 until it ran
+} BtlTargetActionWork;
+typedef struct BtlTargetSimpleWork
+{
+    u16 command;
+    u16 pad_02;
+    u32 param;
+} BtlTargetSimpleWork;
+#include "Battle/btlFormation.h"
+#include "Battle/btlFade.h"
+extern u32 btlFormation002b8c00(void* work);
+extern u32 btlFormation002b8dc0(void* work);
+typedef u8 undefined1;
+typedef u8 bool;
+typedef u64 undefined8;
+typedef struct BtlFormationState {
+  u8 padding[0x630];
+  u16 flags;
+  u16 counter;
+  u32 value;
+} BtlFormationState;
+typedef struct BtlFormationWork {
+  u32 state;
+  u32 list;
+  u32 argument5;
+  u8 padding0c[4];
+  s32 sentinel;
+  u8 random;
+  u8 padding15[3];
+  u32 argument3;
+  u32 argument4;
+  u8 padding20[0x34];
+  u16 count;
+  u16 padding56;
+  u32 items;
+} BtlFormationWork;
+#ifndef CONCAT44
+#define CONCAT44(hi, lo) ((((u64)(hi)) << 32) | (u32)(lo))
+#endif
+extern const char* func_00171110(s16 id, s16 field);
+typedef struct FormationUpdateResult {
+  u32 flags;
+  s32 state;
+  u16 value0;
+  u16 value1;
+  u16 value2;
+  u16 value3;
+  u32 value4;
+} FormationUpdateResult;
+extern void func_002f5030(int param_1);
+extern u16 func_002ffd70(u32 unit);
+extern u16 func_002ffdf0(u32 unit);
+extern u32 func_00318b90(u32 param_1);
+extern void func_003297a0(float *position);
+extern void effMiscEulerToQuatVU(f32 angleX, f32 angleY, f32 angleZ);
+extern u32 func_00524388();
+extern u32 func_0052ea18(float param_1, float param_2);
+/* Four 16-byte camera keyframe points edited by the script commands (0x00957140 .. 0x0095717f). */
+extern void btlFormationSetState(int param_1);
+extern bool btlFormationGetCount(int param_1);
+extern u32 btlFormationGetIndex(int param_1,u16 param_2);
+extern u32 btlFormationGetEntry(int param_1,u16 param_2);
+extern u32 func_002b93e0_4arg(u32 param_1,u16 param_2,u32 param_3,u32 param_4);
+extern void btlFormationResetState(BtlFormationWork *param_1);
+extern void func_002ba0f0(int param_1,int param_2,u8 *param_3,u8 (*param_4) [16]);
+extern void func_002ba3a0(int param_1);
+extern void func_002ba3a0_void(void);
+extern void func_002ba900(int param_1);
+extern void func_002baa20(int *param_1);
+extern bool btlFormationHasEntry(u32 *param_1);
+extern void func_002bb050(u32 *param_1);
+extern u32 func_002bb0b0(u32 *param_1);
+extern void func_002bb290(u32 *param_1);
+extern void func_002bb770(void);
+extern u16 * btlEffectAllocEntry(int param_1);
+extern u32 btlEffectFreeEntry(int param_1,u16 *param_2);
+extern void btlUnitResourceClearFlag(int param_1);
+extern u32 func_002bbfa0(int param_1);
+extern void func_002bc2f0(void);
+extern void func_002bc420(void);
+extern u32 func_002bc480(void);
+extern void func_002bc6d0(void);
+extern u32 btlFormationDispatchArgs(u32 *param_1);
+extern u32 func_002bdcd0(u16 *param_1);
+extern void func_002bddd0(void);
+static u32 func_002bdfb0(int param_1);
+extern u16 func_002becc0(void);
+extern void func_002bed10(void);
+extern void func_002bf9b0(void);
+extern BtlPacket* func_002bfae0(void);
+extern u32 func_002bfb90(int *param_1);
+extern void func_002bfc50(void);
+extern void func_002bfc90(void);
+extern void func_002bfcb0(int param_1,void *param_2,u32 param_3,u32 param_4,int param_5);
+extern void func_002bfcb0_u64call(u64 param_1,u64 param_2,u32 param_3,u32 param_4,long param_5);
+extern u8 func_002bff60(u64 param_1,long param_2,u32 param_3,long param_4);
+extern void func_002c0a50(u32 param_1,u16 param_2);
+typedef u32 (*FormationPredicate)(int unit,u32 selector);
+extern bool btlCond_MYHP(int param_1,int param_2);
+extern bool btlCond_MYUSESKIL(int param_1,int param_2);
+extern bool btlCond_MYID(int param_1,int param_2);
+extern bool btlCond_FRLV_O(int param_1,u32 param_2);
+extern bool btlCond_ENLV_O(int param_1,u32 param_2);
+extern bool btlCond_ENCNT(int param_1,u32 param_2);
+extern bool func_002c1e10(int param_1,short param_2);
+extern bool func_002c1e50(int param_1,short param_2);
+extern bool func_002c1e90(int param_1,short param_2);
+extern bool func_002c1ed0(int param_1,short param_2);
+extern bool btlCond_MYUSEATTR(int param_1,int param_2);
+extern bool btlCond_ENALLHP(int param_1,int param_2);
+extern bool func_002c2ed0(int param_1,u16 param_2,int param_3);
+extern bool func_002c3400(int param_1);
+extern s32 func_002c5fc0(u32 param_1,u32 param_2,short param_3,int param_4);
+extern u32 func_002c6f50(u32 param_1,int param_2,u32 param_3,u32 param_4);
+extern u32 btlAICommandTryReleaseProc(int param_1);
+extern u32 func_002c7540(void);
+extern u32 func_002c75d0(void);
+extern u32 func_002c9ce0(void);
+extern u32 func_002cc330(void);
+extern u32 func_002cd4e0(void);
+extern u32 func_002cd7f0(void);
+extern u32 func_002cd8c0(void);
+extern u32 func_002cd940(void);
+extern u32 func_002cda10(void);
+extern u32 func_002cded0(void);
+extern u32 func_002ce010(void);
+extern u32 func_002ce090(void);
+extern u32 func_002ce440(void);
+extern u32 func_002ce4e0(void);
+extern u32 func_002ce5c0(void);
+extern u32 func_002ceb20(void);
+extern u32 func_002cec30(void);
+extern u32 func_002ced60(void);
+extern u32 func_002cef10(void);
+extern u32 func_002cf070(void);
+extern u32 func_002cf1d0(void);
+extern u32 func_002cf340(void);
+extern u32 func_002cf450(void);
+extern u32 func_002cf580(void);
+extern u32 func_002cf6b0(void);
+extern u32 func_002cf9f0(void);
+extern u32 func_002cfa40(void);
+extern u32 func_002cfb20(void);
+extern u32 func_002cfc50(void);
+extern u32 func_002cfd80(void);
+extern u32 func_002cfeb0(void);
+extern u32 func_002cffc0(void);
+extern u32 func_002d0150(void);
+extern u32 func_002d0270(void);
+extern u32 func_002d05c0(void);
+extern u32 func_002d06e0(void);
+extern u32 func_002d0720(void);
+extern u32 func_002d0760(void);
+extern u32 func_002d0860(void);
+extern u32 func_002d0970(void);
+extern u32 func_002d09d0(void);
+typedef struct FormationLoadWork {
+  BtlFormationState* state;
+  u32 request;
+  u32 source;
+  u16 flags;
+  u16 padding;
+} FormationLoadWork;
+#include "Battle/btlEfficacy.h"
+#include "Battle/btlPacketCreators.h"
+#include "Main/Battle/Data/datUnit.h"
+#include "Battle/btlTargetTwinTypes.h"
+#include "h_pad.h"
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+enum
+{
+    BTL_EFFICACY_ENEMY_GENUS_MASK = 1 << UNIT_GENUS_EC,
+    BTL_EFFICACY_NO_RESULT = -1,
+    BTL_EFFICACY_ONE_TO_FOUR_ENEMY_COUNT_END = 5,
+    BTL_EFFICACY_TWO_TO_FIVE_ENEMY_COUNT_START = 2,
+    BTL_EFFICACY_TWO_TO_FIVE_ENEMY_COUNT_END = 6,
+    BTL_EFFICACY_ONE_TO_FOUR_RESULT_BASE = 0x6C,
+    BTL_EFFICACY_TWO_TO_FIVE_RESULT_BASE = 0x72
+};
+
+
+
+
+#define BTLT_D16(ptr, offset) (*(u16*)((u8*)(ptr) + (offset)))
+#define BTLT_B32(offset) (*(u32*)(gBtl + (offset)))
+#define BTLT_BS16(offset) (*(s16*)(gBtl + (offset)))
+typedef struct BtlTargetPacketWork
+{
+    BtlAction *source;
+    BtlAction *action;
+    BtlTargetResult result;
+    u16 effect;
+    u16 targetFlags;
+} BtlTargetPacketWork;
+
+
+typedef struct BtlTargetStatePacketWork
+{
+    BtlAction* action;
+    u8 flags;
+} BtlTargetStatePacketWork;
+
+typedef struct BtlTargetActionPacketWork
+{
+    BtlAction* action;
+} BtlTargetActionPacketWork;
+
+/* Removing this loses FUN_002d1600 (MATCH nd0 -> MISMATCH nd28) - measured W161. */
+/* Declaration notes: these raw FUN/LAB/DAT symbols are retained where no canonical
+ * target-module API has been established.  btlPacketCreate is btlPacketCreate;
+ * FUN_00300580/FUN_0030b5a0/FUN_0030b5e0/FUN_003005e0 are datCalc status/dead,
+ * low-HP, and skill queries; datCalcGetLevel/datCalcGetHp/datCalcGetMaxHp are the
+ * datCalc level/HP/max-HP queries.  FUN_00174800/FUN_00174a90 map to the
+ * persona getters, FUN_0016c4f0/FUN_0016c5f0/FUN_0016c970/datGetPhysicalCondition/
+ * FUN_0016dd60/FUN_0017b170 map to datGetHp/datGetMaxHp/
+ * datGetBadStatusNoDown/datGetPhysicalCondition/datGetPartyId/datGetTotalBtl.
+ * iGpffffb6fc is the battle-work base (gBtl/gBtl alias); gBtlEnemyDataTable
+ * is the enemy-data table (gBtlEnemyDataTable alias).  Retail ABI arguments omitted by
+ * Ghidra are explicit in FUN_002d9d70: party slot, persona pc-id, and random-list
+ * count.  FUN_002d8390 uses the retail slti/xori inversion (difference >= 4). */
+/* Narrow ABI aliases used by FUN_002d8110; the raw declarations above serve
+ * other decompiler-style callers in this translation unit. */
+
+#pragma opt_loop_invariants on
+#pragma opt_loop_invariants off
+/* Interval state advanced by btlTargetSmoothStep (btlCamera and btlFormation keep one per curve). */
+/* Measured: propagation sinks the remaining-interval read below the slope and result reads (nd 6). */
+#pragma push
+#pragma opt_propagation off
+#pragma pop
+
+#pragma push
+#pragma opt_propagation off
+#pragma pop
+
+/* NONMATCHING: typed obstacle->corners[i] accesses swap the commutative addu operand order and retail keeps one more saved
+ * register (frame 0xb0 vs 0xa0) for the per-corner pointers. */
+/* W419 negative: split/reordered the second-loop index declaration in FUN_002d2c10; nd15 -> 22/23 at object 712/720. */
+/* W421 classification: baseline verify nd15 at 712/720 (rate 0.021067).
+ * The second-loop residual is saved-register role coloring, not argument
+ * setup or a commutative swap: +376 ours lw $s5,0x2cc($v0) versus retail
+ * lw $s1,0x2cc($v0); +388 move $s1,$zero versus move $s0,$zero;
+ * +400 sll $v0,$s1,3 versus sll $v0,$s0,3; +404 and +412 addu
+ * $v0,$v0,$s1 versus addu $v0,$v0,$s0; +420 addu $v0,$s5,$v0 versus
+ * addu $v0,$s1,$v0; +472 lw $s0,0x18($v0) versus lw $s5,0x18($v0);
+ * +476 beqz $s0 versus beqz $s5; +488/+512 move $a1,$s0 versus move
+ * $a1,$s5; +568 move $a2,$s0 versus move $a2,$s5; +636 addiu $s1,$s1,1
+ * versus addiu $s0,$s0,1; +640 slti uses $s1 versus $s0; +652 lw
+ * $s5,0x4cc($s5) versus lw $s1,0x4cc($s1); +656 bnez $s5 versus bnez
+ * $s1.  Declaration reorder measured nd22 at 712/720 (rate 0.030899);
+ * formal-parameter flip measured nd34 at 712/720 (rate 0.047753). */
+/* Navigation neighbor nodes are 0x130 bytes; obstacle groups hold four after an 8-byte header. */
+typedef struct BtlTargetNeighborNode {
+    u8 pad00[8];
+    f32 x;           /* 0x08 */
+    f32 z;           /* 0x0c */
+    f32 unk10;
+    f32 active;      /* 0x14 */
+    f32 clearance;   /* 0x18 */
+    u8 pad1c[0x130 - 0x1c];
+} BtlTargetNeighborNode;
+typedef struct BtlTargetNeighborGroup {
+    u8 pad00[8];
+    BtlTargetNeighborNode nodes[4];
+    u8 pad4c8[4];
+    struct BtlTargetNeighborGroup *next;  /* 0x4cc */
+} BtlTargetNeighborGroup;
+typedef struct BtlTargetNeighborWorld {
+    u8 pad00[0x2d0];
+    BtlTargetNeighborNode nodes[4];
+} BtlTargetNeighborWorld;
+/* Route node: position at +8, search costs and list links, neighbor pointers at +0x30 and their
+ * planar distances at +0xb0. */
+/* NONMATCHING (nd 20, 4 edits): the typed corners[index] / partyNodes[index] subscripts emit index + base where retail emits
+ * base + index (commutative addu). */
+// Retail VA range: 0x002d9aa0-0x002d9b1f (128 bytes)
+// Retail VA range: 0x002d9b20-0x002d9bdf (192 bytes)
+// Retail VA range: 0x002d9be0-0x002d9c9f (192 bytes)
+// Retail VA range: 0x002d9ca0-0x002d9d5f (192 bytes)
+// Retail VA range: 0x002d9d60-0x002d9d6f (16 bytes)
+/* Test whether the route node is linked into the open search list. */
+/* Test whether the route node is linked into the closed search list. */
+/* Edge arrays are read with a byte-stride index. */
+/* NONMATCHING (nd 14, 4 edits): node->neighbors[index] subscripts emit index + base where retail emits base + index
+ * (commutative addu); the Battle global reloads match once a local battle pointer is reloaded at the retail sites. */
+/* measured: default nd 14 -> nd 0 with opt_loop_invariants on. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma pop
+#pragma opt_loop_invariants reset
+
+/* Caveats:
+ * - iGpffffb6fc, (-0.7f), and DAT_006978c0 are raw retail globals; no stable named API was established.
+ * - FUN_002d2470, FUN_002d25c0, and FUN_004C6B20 are raw helper declarations; FUN_004C6B20 is the retail 2-D normalize helper.
+ */
+/* View of the BtlAction fields from resultCount (0xC8) that the resolution clear touches. */
+#pragma opt_loop_invariants on
+#pragma opt_loop_invariants off
+
+/* Removing this loses FUN_002d5eb0 (MATCH nd0 -> MISMATCH nd66) - measured W161. */
+#pragma opt_loop_invariants on
+#pragma opt_loop_invariants off
+
+/* Removing this loses FUN_002d5f50 (MATCH nd0 -> MISMATCH nd1) - measured W161. */
+#pragma opt_loop_invariants on
+#pragma opt_loop_invariants off
+
+/* Removing this loses FUN_002d5fb0 (MATCH nd0 -> MISMATCH nd156) - measured W161. */
+#pragma opt_loop_invariants on
+/* Residual: retail addresses both result fields from the record base (target plus the scaled index) and folds the 0xe0 array offset into each displacement; the typed element address folds it into the base first (nd 77). */
+#pragma opt_loop_invariants off
+
+/* Removing this loses FUN_002d6090 (MATCH nd0 -> MISMATCH nd66) - measured W161. */
+#pragma opt_loop_invariants on
+#pragma opt_loop_invariants off
+
+/* Removing this loses FUN_002d6130 (MATCH nd0 -> MISMATCH nd159) - measured W161. */
+#pragma opt_loop_invariants on
+#pragma opt_loop_invariants off
+
+/* Removing this loses FUN_002d5e10 (MATCH nd0 -> MISMATCH nd1) - measured W161. */
+u16 btlTargetGetUnitIndex(BtlTarget* target);
+
+/* measured: FUN_002d7560 nd 308 -> 0 with opt_loop_invariants on (gBtl is hoisted out of the reward-slot loops). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_002D7560
+void FUN_002d7560(BtlAction *action)
+{
+    extern f32 FUN_001c0070(void);
+    BtlUnit *unit;
+
+    if ((action->unk_1a & 1) != 0)
+    {
+        unit = action->unit;
+        if (unit->genus == 1)
+        {
+            s32 outFlag;
+            K_ASSERT(unit->charId < 0x150, 0x37e);
+            if ((action->unk_1a & 0x20) == 0)
+            {
+                u32 rawValue;
+                f32 timeScale;
+                f32 value;
+                u32 amount;
+                u16 personaId;
+                int found;
+                action->unk_1a |= 0x20;
+                rawValue = FUN_0030bc50(unit->datUnit);
+                timeScale = FUN_001c0070();
+                value = (f32)rawValue;
+                amount = (u32)(value * timeScale);
+                gBtl->result.unk_20 += amount;
+
+                personaId = FUN_0030bde0(unit->datUnit, &outFlag);
+                if ((outFlag != 1) && (action->target.rewardPersonaId != 0))
+                {
+                    u8 roll = datCalcRand(100);
+
+                    if (roll < action->target.rewardPersonaChance)
+                        personaId = action->target.rewardPersonaId;
+                }
+                if (personaId != 0)
+                {
+                    u16 i;
+                    found = 0;
+                    for (i = 0; i < 3; i++)
+                    {
+                        if (gBtl->result.rewards[i].personaId != personaId)
+                            continue;
+                        gBtl->result.rewards[i].count++;
+                        found = 1;
+                        break;
+                    }
+                    if (found == 0)
+                    {
+                        for (i = 0; i < 3; i++)
+                        {
+                            if (gBtl->result.rewards[i].personaId == 0)
+                            {
+                                gBtl->result.rewards[i].personaId = personaId;
+                                gBtl->result.rewards[i].count = 1;
+                                gBtl->result.rewardCount = i + 1;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if ((gBtlEnemyDataTable[unit->charId].flags & 0x40) != 0)
+                    gBtl->result.flags |= 2;
+                switch (unit->datUnit->id)
+                {
+                case 0xc1: gBtl->resultBonusFlags |= 1; break;
+                case 0xc2: gBtl->resultBonusFlags |= 2; break;
+                case 0xc3: gBtl->resultBonusFlags |= 4; break;
+                case 0xc4: gBtl->resultBonusFlags |= 8; break;
+                default: break;
+                }
+            }
+        }
+    }
+}
+#pragma pop
+// FUN_002d7890
+void FUN_002d7890(BtlAction* action, u32 mode)
+{
+    BtlUnit* unit = action->unit;
+    u32 flags;
+
+    FUN_002fa510(action, mode);
+    if (mode == 1)
+    {
+        if (action->skillId != 0x1b6)
+        {
+            datCalcSetHp(unit->datUnit, 1);
+        }
+        datCalcClearBadStatus(unit->datUnit, 0x80000);
+        unit->flags3 |= 0x10;
+    }
+    else
+    {
+        datCalcSetHp(unit->datUnit, 0);
+        datCalcClearBadStatus(unit->datUnit, 0xffffff);
+        datCalcSetBadStatus(unit->datUnit, 0x80000);
+        flags = unit->flags3 | 1;
+        unit->flags3 = flags;
+        unit->flags3 = flags & 0xffffffef;
+    }
+}
+// FUN_002d7970
+void btlTargetPacketAddPending(void* arg)
+{
+    BtlTargetPacketWork* work = (BtlTargetPacketWork*)arg;
+    work->source->unit->packetCount++;
+    work->action->unit->packetCount++;
+}
+
+// FUN_002D79A0
+u32 FUN_002d79a0(void *arg)
+{
+    BtlTargetPacketWork *work = (BtlTargetPacketWork *)arg;
+    BtlAction *action = work->action;
+    BtlUnit *unit;
+    u32 oldDead;
+    u32 oldLowHp;
+    u32 oldDown;
+
+    if ((action->unk_1a & 1) == 0)
+        return 1;
+    unit = action->unit;
+    oldDead = datCalcIsDead(unit->datUnit, 0);
+    oldLowHp = datCalcIsLowHp(unit->datUnit);
+    oldDown = datCalcChkBadStatus(unit->datUnit, 0x200);
+
+    if ((work->targetFlags & 2) != 0)
+        action->flags |= 0x1000;
+    if ((work->targetFlags & 4) != 0)
+        action->flags |= 0x800;
+    if ((work->result.statusFlags & 0x100000) != 0)
+        action->flags |= 0x2000;
+
+    if ((gBtl->flags & 0x10) != 0)
+    {
+        datCalcAddHp(unit->datUnit, work->result.hpDelta);
+        datCalcAddSp(unit->datUnit, work->result.spDelta);
+        if (((work->result.hpDelta < 0) || (work->result.spDelta < 0)) && (unit->genus == 0))
+            FUN_001feea0(unit->charId);
+    }
+    if ((gBtl->flags & 0x20) != 0)
+    {
+        FUN_002dc550(action, work->result.statusFlags);
+        datCalcSetBadStatus(unit->datUnit, work->result.statusFlags);
+        datCalcClearBadStatus(unit->datUnit, work->result.otherStatusFlags);
+    }
+    if (work->result.baseValue != 0)
+        FUN_00302380(unit->datUnit, work->result.baseValue, 1);
+
+    {
+        u32 currentDead = datCalcIsDead(unit->datUnit, 0);
+        if ((currentDead != 0) && (oldDead == 0))
+        {
+            if (unit->genus == 1)
+            {
+                gBtl->killCount++;
+                if ((work->result.flags & 8) != 0)
+                    gBtl->weaknessKillCount++;
+                {
+                    u32 level = datCalcGetLevel(unit->datUnit);
+                    gBtl->result.levelSum += level;
+                    if ((s32)gBtl->result.maxLevel < (s32)level)
+                        gBtl->result.maxLevel = level;
+                }
+            }
+            FUN_002d7890(action, (work->result.flags & 0x10) != 0);
+            if ((u32)datCalcIsDead(unit->datUnit, 0) != 0)
+            {
+                if (gBtl->actionList.head == action)
+                {
+                    H_Pad_StartRumblePattern(0x19, 0x96, 0x19, 0);
+                    FUN_002daa20(action, 0x13, ((work->result.statusFlags & 0x80000) != 0), 0, 2);
+                }
+                else
+                    FUN_002daa20(action, 0x1b, 0, 0, 0);
+            }
+        }
+        else
+        {
+            u32 currentLowHp = datCalcIsLowHp(unit->datUnit);
+            if ((currentLowHp != 0) && (oldLowHp == 0))
+                FUN_002daa20(action, 0x1a, 0, 0, 0);
+            else
+            {
+                u32 currentDown = datCalcChkBadStatus(unit->datUnit, 0x200);
+                if ((currentDown != 0) && (oldDown == 0))
+                    FUN_002daa20(action, 0x1c, 0, 0, 0);
+            }
+        }
+    }
+    func_002faa50(work->source, action, &work->result);
+    func_002831c0(unit, 6);
+    return 1;
+}
+
+// FUN_002d7df0
+void btlTargetPacketReleasePending(void* arg)
+{
+    BtlTargetPacketWork* work = (BtlTargetPacketWork*)arg;
+    work->source->unit->packetCount--;
+    work->action->unit->packetCount--;
+}
+
+// FUN_002d7e20
+BtlPacket *FUN_002d7e20(BtlAction *source, BtlAction *action, const void *data, u16 effect, u16 targetFlags)
+{
+    BtlPacket *packet = btlPacketCreate(0x700, 0x28);
+    BtlTargetPacketWork *work;
+    packet->initFunc = btlTargetPacketAddPending;
+    packet->updateFunc = FUN_002d79a0;
+    packet->destroyFunc = btlTargetPacketReleasePending;
+    work = (BtlTargetPacketWork *)packet->workData;
+    work->source = source;
+    work->action = action;
+    memcpy(&work->result, data, sizeof(BtlTargetResult));
+    work->effect = effect;
+    work->targetFlags = targetFlags;
+    return packet;
+}
+
+// FUN_002d7ef0
+void func_002d7ef0(void* arg)
+{
+    BtlTargetStatePacketWork* work = (BtlTargetStatePacketWork*)arg;
+    work->action->unit->packetCount++;
+}
+// FUN_002d7f10
+u32 btlTargetStatePacketUpdate(void* arg)
+{
+    BtlTargetStatePacketWork* work = (BtlTargetStatePacketWork*)arg;
+    u8 value;
+
+    if ((work->flags & 2) != 0)
+    {
+        work->action->unk_28 = 0;
+    }
+    else if ((work->flags & 1) != 0)
+    {
+        work->action->unk_28++;
+    }
+    else
+    {
+        value = work->action->unk_28;
+        if (value > 0)
+        {
+            if (value > 1)
+            {
+                value = 1;
+            }
+            work->action->unk_28 = value - 1;
+        }
+    }
+    return 1;
+}
+
+/* Retail initializes the target-loop result state before dispatch.
+ * Keep these aggregate values live across each target's slot loop.
+ * The original reconstruction left successfulTargets/finalFlags indeterminate.
+ * Retail also selects the nonnegative HP path before the negative callback.
+ * This source follows that state transition order intentionally.
+ */
+// FUN_002d7f90
+void func_002d7f90(void* arg)
+{
+    BtlTargetStatePacketWork* work = (BtlTargetStatePacketWork*)arg;
+    work->action->unit->packetCount--;
+}
+
+// FUN_002d7fb0
+BtlPacket* btlTargetCreateActionPacket(BtlAction* action, u8 flags)
+{
+    BtlPacket* packet = btlPacketCreate(0x701, sizeof(BtlTargetStatePacketWork));
+    BtlTargetStatePacketWork* work;
+
+    packet->initFunc = func_002d7ef0;
+    packet->updateFunc = btlTargetStatePacketUpdate;
+    packet->destroyFunc = func_002d7f90;
+    work = (BtlTargetStatePacketWork*)packet->workData;
+    work->action = action;
+    work->flags = flags;
+    return packet;
+}
+
+// FUN_002d8020
+void func_002d8020(void* arg)
+{
+    BtlTargetActionPacketWork* work = (BtlTargetActionPacketWork*)arg;
+    work->action->unit->packetCount++;
+}
+
+// FUN_002d8040
+u32 FUN_002d8040(void* arg)
+{
+    BtlTargetActionPacketWork* work = (BtlTargetActionPacketWork*)arg;
+    FUN_00302c50(work->action->unit->datUnit);
+    return 1;
+}
+
+// FUN_002d8070
+void FUN_002d8070(void* arg)
+{
+    BtlTargetActionPacketWork* work = (BtlTargetActionPacketWork*)arg;
+    work->action->unit->packetCount--;
+}
+
+/* Required existing declarations/notes:
+ * - gBtl is the battle-global base; gBtlSkillTable is the 0x2c-byte
+ *   attack/effect table, gBtlEnemyDataTable is the 0x3e-byte character table, and
+ *   DAT_007ce484 is the weapon-type x three-column scale table.
+ * - FUN_002d6460 is the preceding target-slot helper.  All other raw FUN_/DAT_
+ *   names above remain unnamed because no canonical public API was established.
+ */
+
+// FUN_002d8090
+BtlPacket* btlTargetCreateRecordPacket(BtlAction* action)
+{
+    BtlPacket* packet = btlPacketCreate(0x703, sizeof(BtlTargetActionPacketWork));
+    BtlTargetActionPacketWork* work;
+
+    packet->initFunc = func_002d8020;
+    packet->updateFunc = FUN_002d8040;
+    packet->destroyFunc = FUN_002d8070;
+    work = (BtlTargetActionPacketWork*)packet->workData;
+    work->action = action;
+    return packet;
+}
+
+// FUN_002d80f0
+void func_002d80f0(void* arg)
+{
+    BtlTargetActionPacketWork* work = (BtlTargetActionPacketWork*)arg;
+    work->action->unit->packetCount++;
+}
+
+// FUN_002d8110
+u32 FUN_002d8110(BtlAction **first)
+{
+    BtlAction *action;
+    BtlUnit *unit;
+    u32 command;
+    action = *first;
+    unit = action->unit;
+    command = action->target.commandId;
+    switch (command)
+    {
+    case 2:
+    {
+        u16 personaId = action->target.specificId;
+        u32 amount = FUN_003083f0(unit->datUnit, personaId);
+        if (amount != 0)
+        {
+            u8 effect = gBtlSkillTable[personaId].costType;
+            switch (effect)
+            {
+            case 1:
+                datCalcAddHp(unit->datUnit, -(s32)amount);
+                break;
+            case 2:
+                datCalcAddSp(unit->datUnit, -(s32)amount);
+                break;
+            default:
+                break;
+            }
+        }
+        break;
+    }
+    case 3:
+        if (unit->genus == 0)
+        {
+            u16 state = action->target.unk_38;
+            if (unit->datUnit->id == 1)
+            {
+                u16 value = func_00170760((s16)unit->datUnit->id,
+                                             (s16)state);
+                func_00170860((s16)unit->datUnit->id, (s16)state,
+                                  (u16)(value - 1));
+            }
+            else
+            {
+                u16 i;
+                u32 stateMasked;
+                u16 value;
+                i = 0;
+                stateMasked = (u32)state & 0xffff;
+                for (; i < 0xc; i++)
+                {
+                    value = func_00170670((s16)unit->datUnit->id,
+                                             (s16)i);
+                    if (stateMasked == value)
+                        break;
+                }
+                value = func_001706c0((s16)unit->datUnit->id, (s16)i);
+                func_00170710((s16)unit->datUnit->id, (s16)i,
+                                  (s32)value - 1);
+        }
+        }
+        break;
+    case 9:
+    case 1:
+        break;
+    default:
+        break;
+    }
+    return 1;
+}
+
+// FUN_002d8310
+void func_002d8310(void* arg)
+{
+    BtlTargetActionPacketWork* work = (BtlTargetActionPacketWork*)arg;
+    work->action->unit->packetCount--;
+}
+
+// FUN_002d8330
+
+void btlTargetCreateHitPacket(BtlAction* action)
+{
+    BtlPacket* packet = btlPacketCreate(0x702, sizeof(BtlTargetActionPacketWork));
+    BtlTargetActionPacketWork* work;
+
+    packet->initFunc = func_002d80f0;
+    packet->updateFunc = (BtlPacketUpdateFunc)FUN_002d8110;
+    packet->destroyFunc = func_002d8310;
+    work = (BtlTargetActionPacketWork*)packet->workData;
+    work->action = action;
+}
+
+/* measured: default nd 17 -> nd 0 with opt_propagation off. */
+#pragma push
+#pragma opt_propagation off
+// FUN_002d8390
+int FUN_002d8390(void)
+{
+  u16 selector;
+  u32 comparison;
+  u32 level;
+  BtlUnit* unit;
+  u16 enemyFlags;
+  BtlEnemyData* enemyTable;
+  u16 state;
+  int difference;
+  int hasStatus;
+  int hasFlag40;
+  int hasFlag80;
+
+  selector = FUN_002d4e10(2, 0x80000);
+  if (selector > 5) {
+    return -1;
+  }
+  comparison = FUN_002d4cf0(2, 0x80000);
+  level = datCalcGetLevel(gBtl->actionList.head->unit->datUnit);
+  difference = (s32)(comparison - (level & 0xff)) >= 4;
+  hasStatus = 0;
+  hasFlag40 = 0;
+  hasFlag80 = 0;
+  for (unit = gBtl->unitLists[UNIT_GENUS_EC].head; unit != NULL; unit = unit->next) {
+    if (datCalcChkBadStatus(unit->datUnit, 2) != 0) {
+      hasStatus = 1;
+    }
+    enemyTable = gBtlEnemyDataTable;
+    enemyFlags = enemyTable[unit->charId].flags;
+    if ((enemyFlags & 0x40) != 0) {
+      hasFlag40 = 1;
+    }
+    if ((enemyFlags & 0x80) != 0) {
+      hasFlag80 = 1;
+    }
+  }
+  state = gBtl->unk_1a;
+  switch (state) {
+  case 0:
+    if (hasFlag80) {
+      return 10;
+    }
+    if (hasFlag40) {
+      return 0xb;
+    }
+    if (difference) {
+      return selector + 4;
+    }
+    return selector - 1;
+  case 1:
+    if (hasFlag80) {
+      return 0x50;
+    }
+    if (hasFlag40) {
+      return 0x51;
+    }
+    if (difference) {
+      return selector + 0x45 + (hasStatus ? 5 : 0);
+    }
+    return selector + 0x3b + (hasStatus ? 5 : 0);
+  case 2:
+    if (hasFlag80) {
+      return 0x5c;
+    }
+    if (hasFlag40) {
+      return 0x5d;
+    }
+    if (difference) {
+      return selector + 0x56;
+    }
+    return selector + 0x51;
+  default:
+    return -1;
+  }
+}
+#pragma pop
+#pragma opt_propagation reset
+
+
+
+// FUN_002D8610
+u32 FUN_002d8610(void)
+{
+  u16 count;
+  u32 result;
+  if (gBtl->preloadSlots[0].id == 0x5e) {
+    result = 0xffffffff;
+  }
+  else {
+    count = FUN_002d4e10(1,0x80000);
+    if (count < 2) {
+      result = 0xffffffff;
+    }
+    else {
+      result = 0x5e;
+    }
+  }
+  return result;
+}
+
+/* Residual: retail places the second==1 result block between the case 0 block and the default block; structured control flow puts it after the switch (nd 2, branch targets only). */
+// FUN_002D8680
+int func_002D8680(u32 first, int second)
+{
+    int result;
+
+    switch (second)
+    {
+    case 0:
+        result = 0x5f;
+        break;
+    case 1:
+        result = -1;
+        break;
+    default:
+        result = -1;
+        break;
+    }
+    return result;
+}
+
+// FUN_002D86C0
+int func_002D86C0(BtlAction* action)
+{
+    BtlUnit* unit = action->unit;
+    if (unit->genus != 0)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+        case 2: return 0x60;
+        case 3: return 0x61;
+        case 4: return 0x62;
+        case 5: return 0x63;
+        case 7: return 0x64;
+        case 8: return 0x65;
+        case 9: return 0x66;
+        case 10: return 0x67;
+        default: return -1;
+    }
+}
+
+// FUN_002d8780
+int btlEfficacyGetResultIndexForOneToFourEnemies(void)
+{
+    int activeEnemyCount;
+
+    activeEnemyCount = FUN_002d4e10(BTL_EFFICACY_ENEMY_GENUS_MASK, UNIT_BADSTATUS_DEAD) & 0xffff;
+    if (activeEnemyCount >= BTL_EFFICACY_ONE_TO_FOUR_ENEMY_COUNT_END)
+    {
+        return BTL_EFFICACY_NO_RESULT;
+    }
+    if (activeEnemyCount == 0)
+    {
+        return BTL_EFFICACY_NO_RESULT;
+    }
+    return BTL_EFFICACY_ONE_TO_FOUR_RESULT_BASE - activeEnemyCount;
+}
+
+// FUN_002d87e0
+int btlEfficacyGetResultIndexForTwoToFiveEnemies(void)
+{
+    int activeEnemyCount;
+
+    activeEnemyCount = FUN_002d4e10(BTL_EFFICACY_ENEMY_GENUS_MASK, UNIT_BADSTATUS_DEAD) & 0xffff;
+    // Keep the retail comparison forms: this callback accepts enemy counts [2, 5].
+    if (activeEnemyCount > 5)
+    {
+        return BTL_EFFICACY_NO_RESULT;
+    }
+    if (activeEnemyCount < 2)
+    {
+        return BTL_EFFICACY_NO_RESULT;
+    }
+    return BTL_EFFICACY_TWO_TO_FIVE_RESULT_BASE - activeEnemyCount;
+}
+
+// FUN_002d8850
+s32 FUN_002d8850(BtlAction* action)
+{
+    bool noRandom;
+    if (action->unit->genus != 0) {
+        return -1;
+    }
+    noRandom = (u16)FUN_002db480() == 0;
+    switch (action->unit->charId) {
+    case 2:
+        if (noRandom) return 0x72;
+        return 0x71;
+    case 3:
+        if (noRandom) return 0x74;
+        return 0x73;
+    case 4:
+        if (noRandom) return 0x76;
+        return 0x75;
+    case 5:
+        if (noRandom) return 0x78;
+        return 0x77;
+    case 7:
+        if (noRandom) return 0x7a;
+        return 0x79;
+    case 8:
+        if (noRandom) return 0x7c;
+        return 0x7b;
+    case 9:
+        if (noRandom) return 0x7e;
+        return 0x7d;
+    case 10:
+        if (noRandom) return 0x80;
+        return 0x7f;
+    default:
+        return -1;
+    }
+}
+
+// FUN_002d89e0 MATCHING
+s32 func_002d89e0(u32 first, s32 second)
+{
+    (void)first;
+    switch (second)
+    {
+    case 2:
+        return 0xbf;
+    case 3:
+        return 0xc0;
+    case 4:
+        return 0xc1;
+    case 5:
+        return 0xc2;
+    case 7:
+        return 0xc3;
+    case 8:
+        return 0xc4;
+    case 9:
+        return 0xc5;
+    case 10:
+        return 0xc6;
+    default:
+        return -1;
+    }
+}
+
+// FUN_002d8a80
+s32 func_002d8a80(void)
+{
+    s32 result;
+    switch (gBtl->startInfo.enmUnits->encountId)
+    {
+    case 0x1a1:
+        result = 0x88;
+        break;
+    default:
+        result = 0x87;
+        break;
+    }
+    return result;
+}
+
+// FUN_002d8ac0
+s32 func_002d8ac0(void)
+{
+    s32 result;
+    switch (gBtl->startInfo.enmUnits->encountId)
+    {
+    case 0x1a1:
+        result = 0x84;
+        break;
+    default:
+        result = 0x83;
+        break;
+    }
+    return result;
+}
+
+// FUN_002d8b00 MATCHING
+s32 func_002d8b00(void)
+{
+    return 0x8f;
+}
+
+// FUN_002d8b10 MATCHING
+s32 func_002d8b10(void)
+{
+    return 0xb6;
+}
+
+// FUN_002d8b20 MATCHING
+s32 func_002d8b20(void)
+{
+    return 0xb1;
+}
+
+// FUN_002d8b30 MATCHING
+s32 func_002d8b30(void)
+{
+    return 0xb2;
+}
+
+// FUN_002D8B40
+s32 FUN_002d8b40(BtlAction* action)
+{
+    DatUnit* datUnit;
+    u16 hp;
+    u16 maxHp;
+    s32 hpPercent;
+    if (gBtl->actionList.head != action)
+    {
+        return -1;
+    }
+    if (datGetFlag(0x1362) != 0)
+    {
+        if (datGetFlag(0x1361) != 0)
+        {
+            return 0x1ba;
+        }
+        if (datGetFlag(0x1360) != 0)
+        {
+            return 0x1bc;
+        }
+    }
+    if (gBtl->killCount == 0)
+    {
+        return 0x6c;
+    }
+    datUnit = action->unit->datUnit;
+    hp = (u16)datCalcGetHp(datUnit);
+    maxHp = (u16)datCalcGetMaxHp(datUnit);
+    hpPercent = hp * 100 / maxHp;
+    if (hpPercent > 0x46)
+    {
+        if ((s32)gBtl->actionList.head->unk_20 < 3)
+        {
+            if (func_002ddc10(6) == 0)
+            {
+                return 0xce;
+            }
+            return 0xd1;
+        }
+    }
+    if (hpPercent > 0x1e)
+    {
+        if (func_002ddc10(6) == 0)
+        {
+            return 0xcf;
+        }
+        return 0xd2;
+    }
+    if (func_002ddc10(6) == 0)
+    {
+        return 0xd0;
+    }
+    return 0xd3;
+}
+
+// FUN_002d8cf0
+s32 func_002d8cf0(BtlAction* action)
+{
+    BtlUnit* unit;
+    unit = action->unit;
+    if (unit->genus != 0)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+    case 1:
+        return 0xd4;
+    case 2:
+        return 0xd5;
+    case 3:
+        return 0xd6;
+    case 4:
+        return 0xd7;
+    case 5:
+        return 0xd8;
+    case 7:
+        return 0xd9;
+    case 8:
+        return 0xda;
+    case 9:
+        return 0xdb;
+    case 10:
+        return 0xdc;
+    default:
+        return -1;
+    }
+}
+
+// FUN_002d8db0 MATCHING
+s32 func_002d8db0(void)
+{
+    return -1;
+}
+
+// FUN_002d8dc0
+s32 func_002d8dc0(BtlAction* action)
+{
+    BtlUnit* unit;
+    unit = action->unit;
+    if (unit->genus != 0)
+    {
+        return -1;
+    }
+    switch (unit->charId)
+    {
+    case 1:
+        return 0xdd;
+    case 2:
+        return 0xde;
+    case 3:
+        return 0xdf;
+    case 4:
+        return 0xe0;
+    case 5:
+        return 0xe1;
+    case 7:
+        return 0xe2;
+    case 8:
+        return 0xe3;
+    case 9:
+        return 0xe4;
+    case 10:
+        return 0xe5;
+    default:
+        return -1;
+    }
+}
+
+// FUN_002d8e80
+
+s32 FUN_002d8e80(BtlAction* action, s32 mode)
+{
+    s32 result;
+
+    if (mode != 0)
+    {
+        result = 0xe8;
+    }
+    else if ((action->flags & 0x1800) != 0)
+    {
+        result = 0xe9;
+    }
+    else
+    {
+        if (func_002ddc10(6) == 0)
+        {
+            result = 0xe6;
+        }
+        else
+        {
+            result = 0xe7;
+        }
+    }
+    return result;
+}
+
+
+
+
+
+
+/* Required symbol/type notes:
+ * - The canonical TU must provide iGpffffb6fc (Battle work base), gEncountTbl
+ *   (the 0x1c-byte effect-flag table base), and D_006978F0, an array of
+ *   four-argument effect callbacks returning signed 64-bit values.
+ * - Existing headers provide BtlAction/BtlTarget/BtlUnit, datCalcRand,
+ *   datCalcChkBadStatus, datCalcIsDead, datGetFlag, datGetScenarioMode, and
+ *   btlUnitFindFromId. If the TU keeps raw retail aliases instead, map these
+ *   to FUN_002FFBC0, FUN_00300580, FUN_0030B5A0, FUN_0016F190,
+ *   FUN_0017D800, and FUN_00289030 respectively.
+ * - Unresolved retail helpers required by these bodies are FUN_002d1600,
+ *   FUN_00308860, FUN_002db9f0, FUN_002dba80, btlGetPreloadTarget, FUN_002db650,
+ *   FUN_002ff790, btlGetEncountId, FUN_003a3010, FUN_003c8dd0,
+ *   FUN_003c8de0, FUN_003c8ea0, FUN_0029adf0, FUN_0029a380,
+ *   FUN_00289650, bpRoot001fdd40, and the recursive FUN_002daa20/FUN_002db2a0.
+ * - FUN_002db2a0 intentionally leaves threshold unchanged when both 0x140
+ *   and 0x141 are clear, matching retail's uninitialized saved-register path;
+ *   normal retail call paths select one of those flags.
+ */
+
+/* Removing this loses FUN_002dc550 (MATCH nd0 -> MISMATCH nd52) - measured W161. */
+
+
+/* Removing this loses FUN_002dcbc0 (MATCH nd0 -> MISMATCH nd64) - measured W161. */
+
+
+// FUN_002d8ef0
+s32 FUN_002d8ef0(BtlAction* action)
+{
+    s32 result;
+
+    if (gBtl->actionList.head == action)
+    {
+        result = 0xea;
+    }
+    else if (action->unit->genus == UNIT_GENUS_EC)
+    {
+        result = 0xeb;
+    }
+    else
+    {
+        result = -1;
+    }
+    return result;
+}
+
+
+// FUN_002d8f40
+s32 FUN_002d8f40(BtlAction* action)
+{
+    s32 result;
+
+    if (gBtl->actionList.head == action)
+    {
+        result = 0x18e;
+    }
+    else
+    {
+        result = -1;
+    }
+    return result;
+}
+
+
+// FUN_002D8F70
+s32 FUN_002d8f70(BtlAction* action)
+{
+    s32 count;
+    s32 wasSet;
+    u8 level;
+
+    if (action->unit->genus != 0) {
+        return -1;
+    }
+    count = FUN_002d4e10(2, 0x80000) & 0xffff;
+    wasSet = (action->unk_1a & 0x40) != 0;
+    action->unk_1a |= 0x40;
+    switch (action->unit->charId) {
+    case 1:
+        level = action->unk_28;
+        if (level <= 1 || !wasSet) {
+            if (count >= 5 || count == 0) {
+                return -1;
+            }
+            return 0xF0 - count;
+        }
+        if (level == 2) {
+            if (count >= 4 || count == 0) {
+                return -1;
+            }
+            return 0xF3 - count;
+        }
+        if (level == 3) {
+            if (count >= 3 || count == 0) {
+                return -1;
+            }
+            return 0xF5 - count;
+        }
+        if (level == 4) {
+            if (count >= 2 || count == 0) {
+                return -1;
+            }
+            return 0xF6 - count;
+        }
+        return -1;
+    case 2:
+        level = action->unk_28;
+        if (level < 2) {
+            if (count >= 5 || count == 0) {
+                return -1;
+            }
+            return 0xFB - count;
+        }
+        if (level == 2) {
+            if (count >= 4 || count == 0) {
+                return -1;
+            }
+            return 0xFE - count;
+        }
+        if (level == 3) {
+            if (count >= 3 || count == 0) {
+                return -1;
+            }
+            return 0x100 - count;
+        }
+        if (level == 4) {
+            if (count >= 2 || count == 0) {
+                return -1;
+            }
+            return 0x101 - count;
+        }
+        if (level == 5) {
+            if (count > 0) {
+                return -1;
+            }
+            return 0x101 - count;
+        }
+        return -1;
+    case 3:
+        level = action->unk_28;
+        if (level < 2) {
+            if (count >= 5 || count == 0) {
+                return -1;
+            }
+            return 0x106 - count;
+        }
+        if (level == 2) {
+            if (count >= 4 || count == 0) {
+                return -1;
+            }
+            return 0x109 - count;
+        }
+        if (level == 3) {
+            if (count >= 3 || count == 0) {
+                return -1;
+            }
+            return 0x10B - count;
+        }
+        if (level == 4) {
+            if (count >= 2 || count == 0) {
+                return -1;
+            }
+            return 0x10C - count;
+        }
+        if (level == 5) {
+            if (count > 0) {
+                return -1;
+            }
+            return 0x10C - count;
+        }
+        return -1;
+    case 4:
+        level = action->unk_28;
+        if (level < 2) {
+            if (count >= 5 || count == 0) {
+                return -1;
+            }
+            return 0x111 - count;
+        }
+        if (level == 2) {
+            if (count >= 4 || count == 0) {
+                return -1;
+            }
+            return 0x114 - count;
+        }
+        if (level == 3) {
+            if (count >= 3 || count == 0) {
+                return -1;
+            }
+            return 0x116 - count;
+        }
+        if (level == 4) {
+            if (count >= 2 || count == 0) {
+                return -1;
+            }
+            return 0x117 - count;
+        }
+        if (level == 5) {
+            if (count > 0) {
+                return -1;
+            }
+            return 0x117 - count;
+        }
+        return -1;
+    case 5:
+        level = action->unk_28;
+        if (level < 2) {
+            if (count >= 5 || count == 0) {
+                return -1;
+            }
+            return 0x11C - count;
+        }
+        if (level == 2) {
+            if (count >= 4 || count == 0) {
+                return -1;
+            }
+            return 0x11F - count;
+        }
+        if (level == 3) {
+            if (count >= 3 || count == 0) {
+                return -1;
+            }
+            return 0x121 - count;
+        }
+        if (level == 4) {
+            if (count >= 2 || count == 0) {
+                return -1;
+            }
+            return 0x122 - count;
+        }
+        if (level == 5) {
+            if (count > 0) {
+                return -1;
+            }
+            return 0x122 - count;
+        }
+        return -1;
+    case 7:
+        level = action->unk_28;
+        if (level < 2) {
+            if (count >= 5 || count == 0) {
+                return -1;
+            }
+            return 0x127 - count;
+        }
+        if (level == 2) {
+            if (count >= 4 || count == 0) {
+                return -1;
+            }
+            return 0x12A - count;
+        }
+        if (level == 3) {
+            if (count >= 3 || count == 0) {
+                return -1;
+            }
+            return 0x12C - count;
+        }
+        if (level == 4) {
+            if (count >= 2 || count == 0) {
+                return -1;
+            }
+            return 0x12D - count;
+        }
+        if (level == 5) {
+            if (count > 0) {
+                return -1;
+            }
+            return 0x12D - count;
+        }
+        return -1;
+    case 8:
+        level = action->unk_28;
+        if (level < 2) {
+            if (count >= 5 || count == 0) {
+                return -1;
+            }
+            return 0x132 - count;
+        }
+        if (level == 2) {
+            if (count >= 4 || count == 0) {
+                return -1;
+            }
+            return 0x135 - count;
+        }
+        if (level == 3) {
+            if (count >= 3 || count == 0) {
+                return -1;
+            }
+            return 0x137 - count;
+        }
+        if (level == 4) {
+            if (count >= 2 || count == 0) {
+                return -1;
+            }
+            return 0x138 - count;
+        }
+        if (level == 5) {
+            if (count > 0) {
+                return -1;
+            }
+            return 0x138 - count;
+        }
+        return -1;
+    case 9:
+        level = action->unk_28;
+        if (level < 2) {
+            if (count >= 5 || count == 0) {
+                return -1;
+            }
+            return 0x13D - count;
+        }
+        if (level == 2) {
+            if (count >= 4 || count == 0) {
+                return -1;
+            }
+            return 0x140 - count;
+        }
+        if (level == 3) {
+            if (count >= 3 || count == 0) {
+                return -1;
+            }
+            return 0x142 - count;
+        }
+        if (level == 4) {
+            if (count >= 2 || count == 0) {
+                return -1;
+            }
+            return 0x143 - count;
+        }
+        if (level == 5) {
+            if (count > 0) {
+                return -1;
+            }
+            return 0x143 - count;
+        }
+        return -1;
+    case 10:
+        level = action->unk_28;
+        if (level < 2) {
+            if (count >= 5 || count == 0) {
+                return -1;
+            }
+            return 0x148 - count;
+        }
+        if (level == 2) {
+            if (count >= 4 || count == 0) {
+                return -1;
+            }
+            return 0x14B - count;
+        }
+        if (level == 3) {
+            if (count >= 3 || count == 0) {
+                return -1;
+            }
+            return 0x14D - count;
+        }
+        if (level == 4) {
+            if (count >= 2 || count == 0) {
+                return -1;
+            }
+            return 0x14E - count;
+        }
+        if (level == 5) {
+            if (count > 0) {
+                return -1;
+            }
+            return 0x14E - count;
+        }
+        return -1;
+    default:
+        return -1;
+    }
+}
+
+
+// FUN_002d9aa0
+s32 FUN_002d9aa0(BtlAction* action, u32 flags)
+{
+    if (action->unit->genus != 0)
+    {
+        return -1;
+    }
+    if (gBtl->actionList.head != action)
+    {
+        return -1;
+    }
+    if ((flags & 2) != 0)
+    {
+        return 0x150;
+    }
+    if ((flags & 4) != 0)
+    {
+        return 0x14f;
+    }
+    return -1;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Retail formation reference recovery, retained NONMATCHING until codegen cleanup. */
+
+
+
+
+/* Target forward declarations. */
+// Typed alias for callers that consume the helper's full 16-bit result.
+// The caller passes two 32-bit resource identifiers.
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* W322 probe: func_002ba0f0 with opt_common_subs off improved normalized_diff 389 -> 372 (object 680/688). */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Removing this loses FUN_002bde10 (MATCH nd0 -> MISMATCH nd119) - measured W161. */
+
+/* W322 probe: func_002bdfb0 with opt_loop_invariants on improved normalized_diff 431 -> 373 (object 796/816). */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* W322 probe: func_002bfcb0 with opt_loop_invariants on improved normalized_diff 479 -> 446 (object 688/688). */
+
+/* W322 probe: func_002c0070 with opt_loop_invariants on improved normalized_diff 1574 -> 1570 (object 1988/2064). */
+
+
+
+
+
+/* Removing this loses func_002c0970 (MATCH nd0 -> MISMATCH nd12) - measured W161. */
+/* Removing this loses FUN_002c09f0 (MATCH nd0 -> MISMATCH nd50) - measured W161. */
+
+
+
+
+
+
+
+
+
+
+/* Removing this loses FUN_002c1490 (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+/* Removing this loses btlCond_ENHP_O (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+
+/* Removing this loses FUN_002c15e0 (MATCH nd0 -> MISMATCH nd49) - measured W161. */
+
+
+/* Removing this loses FUN_002c16a0 (MATCH nd0 -> MISMATCH nd49) - measured W161. */
+
+
+
+/* Removing this loses FUN_002c17b0 (MATCH nd0 -> MISMATCH nd86) - measured W161. */
+/* Removing this loses btlCond_ENBAD_ALL (MATCH nd0 -> MISMATCH nd153) - measured W161. */
+
+/* Removing this loses btlCond_ENID (MATCH nd0 -> MISMATCH nd124) - measured W161. */
+
+/* Removing this loses btlCond_ENHOJO (MATCH nd0 -> MISMATCH nd135) - measured W161. */
+
+
+
+
+
+
+
+
+/* Removing this loses btlCond_ENHANSYA (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+/* Removing this loses btlCond_ENKYUSYU (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+/* Removing this loses btlCond_ENMUKOU (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+/* Removing this loses btlCond_ENWEAK (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+
+/* Removing this loses btlCond_ENUSEATTR (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+
+/* Removing this loses btlCond_ENUSESKIL (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+
+/* Removing this loses btlCond_ENGROUP (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+
+
+
+
+/* Removing this loses btlCond_ENHANSYA_ST (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+/* Removing this loses btlCond_ENKYUSYU_ST (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+/* Removing this loses btlCond_ENMUKOU_ST (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+/* Removing this loses btlCond_ENWEAK_ST (MATCH nd0 -> MISMATCH nd44) - measured W161. */
+
+
+/* Removing this loses btlCond_ENALLHP (MATCH nd0 -> MISMATCH nd175) - measured W161. */
+
+/* Removing this loses FUN_002c2be0 (MATCH nd0 -> MISMATCH nd43) - measured W161. */
+/* Removing this loses btlCond_ENWEAK_ST_PAI (MATCH nd0 -> MISMATCH nd43) - measured W161. */
+/* Removing this loses FUN_002c2ca0 (MATCH nd0 -> MISMATCH nd43) - measured W161. */
+
+
+/* W322 probe: func_002c2ed0 with opt_loop_invariants on improved normalized_diff 178 -> 158 (object 540/544). */
+
+
+/* Removing this loses FUN_002c3150 (MATCH nd0 -> MISMATCH nd43) - measured W161. */
+/* Removing this loses btlCond_ENNOMAL_ST (MATCH nd0 -> MISMATCH nd43) - measured W161. */
+/* Removing this loses FUN_002c3210 (MATCH nd0 -> MISMATCH nd43) - measured W161. */
+
+
+
+/* Removing this loses btlCond_ENOVERLV (MATCH nd0 -> MISMATCH nd148) - measured W161. */
+
+
+
+/* W322 probe: func_002c3770 with opt_loop_invariants on improved normalized_diff 817 -> 808 (object 1056/1136). */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* W322 probe: func_002c48a0 with opt_loop_invariants on improved normalized_diff 206 -> 48 (object 484/496). */
+
+/* W322 probe: func_002c4a90 with opt_loop_invariants on improved normalized_diff 206 -> 56 (object 492/496). */
+
+/* W322 probe: func_002c4c80 with opt_loop_invariants on improved normalized_diff 239 -> 19 (object 460/464). */
+
+/* W322 probe: func_002c4e50 with opt_common_subs off improved normalized_diff 288 -> 210 (object 472/480). */
+
+/* W322 probe: func_002c5030 with opt_loop_invariants on improved normalized_diff 534 -> 533 (object 840/848). */
+
+
+
+
+/* W322 probe: func_002c6300 with opt_common_subs off improved normalized_diff 457 -> 456 (object 664/720). */
+
+/* W322 rerun probe: func_002c65d0 with opt_loop_invariants on improved normalized_diff 191 -> 125 (object 1068/1072). */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Removing this loses FUN_002ca480 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002ca590 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002ca6a0 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002ca7b0 (MATCH nd0 -> MISMATCH nd202) - measured W161. */
+/* Removing this loses FUN_002ca900 (MATCH nd0 -> MISMATCH nd113) - measured W161. */
+/* Removing this loses FUN_002ca9d0 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002caae0 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002cabf0 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002cad00 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002cae10 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002caf20 (MATCH nd0 -> MISMATCH nd158) - measured W161. */
+/* Removing this loses FUN_002cb030 (MATCH nd0 -> MISMATCH nd89) - measured W161. */
+/* Removing this loses FUN_002cb0e0 (MATCH nd0 -> MISMATCH nd89) - measured W161. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Removing this loses FUN_002cdad0 (MATCH nd0 -> MISMATCH nd74) - measured W161. */
+
+
+
+
+
+
+
+/* Removing this loses FUN_002cde60 (MATCH nd0 -> MISMATCH nd42) - measured W161. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Removing this loses FUN_002ced60 (MATCH nd0 -> MISMATCH nd263) - measured W161. */
+#pragma opt_rebuildconditionals off
+#pragma opt_rebuildconditionals reset
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* W322 probe: func_002d03e0 with opt_loop_invariants on improved normalized_diff 190 -> 188 (object 472/480). */
+
+
+
+
+
+
+
+
+
+
+// FUN_002d9b20
+s32 FUN_002d9b20(BtlAction* action)
+{
+    if (action->unit->genus != 0)
+    {
+        return -1;
+    }
+    switch (action->unit->charId)
+    {
+    case 1:
+        return 0x151;
+    case 2:
+        return 0x152;
+    case 3:
+        return 0x153;
+    case 4:
+        return 0x154;
+    case 5:
+        return 0x155;
+    case 7:
+        return 0x156;
+    case 8:
+        return 0x157;
+    case 9:
+        return 0x158;
+    case 10:
+        return 0x159;
+    case 0:
+    case 6:
+    default:
+        return -1;
+    }
+}
+
+// FUN_002d9be0
+s32 FUN_002d9be0(BtlAction* action)
+{
+    if (action->unit->genus != 0)
+    {
+        return -1;
+    }
+    switch (action->unit->charId)
+    {
+    case 1:
+        return 0x15a;
+    case 2:
+        return 0x15b;
+    case 3:
+        return 0x15c;
+    case 4:
+        return 0x15d;
+    case 5:
+        return 0x15e;
+    case 7:
+        return 0x15f;
+    case 8:
+        return 0x160;
+    case 9:
+        return 0x161;
+    case 10:
+        return 0x162;
+    case 0:
+    case 6:
+    default:
+        return -1;
+    }
+}
+
+// FUN_002d9ca0
+s32 FUN_002d9ca0(BtlAction* action)
+{
+    if (action->unit->genus != 0)
+    {
+        return -1;
+    }
+    switch (action->unit->charId)
+    {
+    case 1:
+        return -1;
+    case 2:
+        return 0x163;
+    case 3:
+        return 0x165;
+    case 4:
+        return 0x167;
+    case 5:
+        return 0x169;
+    case 7:
+        return 0x16b;
+    case 8:
+        return 0x16d;
+    case 9:
+        return 0x16f;
+    case 10:
+        return 0x171;
+    case 0:
+    case 6:
+    default:
+        return -1;
+    }
+}
+
+// FUN_002d9d60
+s32 FUN_002d9d60(BtlAction* action)
+{
+    return -1;
+}
+
+/* One idle-voice candidate: the voice id and the party member (DatUnit id, -1 for the whole party) it is spoken for. */
+typedef struct BtlVoiceCandidate {
+    s16 voiceId;
+    s16 charId;
+} BtlVoiceCandidate;
+
+/* Idle party voice picker: collects the candidate lines (low HP, bad statuses, absent party members, boss flags, skill
+ * flags) and picks one at random. measured: FUN_002d9d70 nd 1845 -> 0 with opt_loop_invariants on (the gBtl load is
+ * hoisted ahead of the party and enemy scans); the id is read through the picked entry and the char id by re-indexing
+ * the list (nd 10 with the entry pointer for both). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_002D9D70
+s32 FUN_002d9d70(BtlAction* action)
+{
+    BtlVoiceCandidate list[64];
+    BtlVoiceCandidate* entry;
+    BtlUnit* unit;
+    BtlAction* unitAction;
+    DatPersonaWork* persona;
+    u16 count;
+    u16 lowHpCount;
+    u16 i;
+    u16 pcId;
+    u16 slot;
+    u16 extra;
+    u16 hp;
+    u16 pick;
+    u16 selector;
+    u32 badStatus;
+    s32 hasFlag;
+    BtlUnit* enemy;
+    s16 voice;
+
+    if (action->unit->genus != 0) {
+        return -1;
+    }
+    count = 0;
+    lowHpCount = 0;
+    for (unit = gBtl->unitLists[UNIT_GENUS_PC].head; unit != NULL; unit = unit->next) {
+        if (datCalcIsDead(unit->datUnit, 0) == 0) {
+            unitAction = btlActionFindByUnit(unit);
+            if (unitAction == NULL || (unitAction->flags & 0x20) == 0) {
+                if (datCalcIsLowHp(unit->datUnit) != 0) {
+                    list[count].voiceId = 0x174;
+                    list[count].charId = unit->charId;
+                    count++;
+                    lowHpCount++;
+                }
+                if (datCalcChkBadStatus(unit->datUnit, 0x1) != 0) {
+                    list[count].voiceId = 0x18f;
+                    list[count].charId = unit->charId;
+                    count++;
+                } else if (datCalcChkBadStatus(unit->datUnit, 0x4) != 0) {
+                    list[count].voiceId = 0x19a;
+                    list[count].charId = unit->charId;
+                    count++;
+                } else if (datCalcChkBadStatus(unit->datUnit, 0x8) != 0) {
+                    list[count].voiceId = 0x1a3;
+                    list[count].charId = unit->charId;
+                    count++;
+                } else if (datCalcChkBadStatus(unit->datUnit, 0x10) != 0) {
+                    list[count].voiceId = 0x1ac;
+                    list[count].charId = unit->charId;
+                    count++;
+                } else if (datCalcChkBadStatus(unit->datUnit, 0x20) != 0) {
+                    list[count].voiceId = 0x1bd;
+                    list[count].charId = unit->charId;
+                    count++;
+                } else if (datCalcChkBadStatus(unit->datUnit, 0x40) != 0) {
+                    list[count].voiceId = 0x1c6;
+                    list[count].charId = unit->charId;
+                    count++;
+                }
+                if (unit->charId != 1 && unit->charId < 0xb) {
+                    FUN_00175ca0(datPersonaGetByPcId(unit->charId));
+                }
+                if (unit->charId == 1 && datGetTotalBtl() < 2) {
+                    entry = &list[count];
+                    entry->voiceId = -1;
+                    switch (datGetPhysicalCondition(unit->charId)) {
+                    case 2:
+                        entry->voiceId = 0x186;
+                        break;
+                    case 1:
+                        entry->voiceId = -1;
+                        break;
+                    case 3:
+                        entry->voiceId = 0x187;
+                        break;
+                    case 4:
+                        entry->voiceId = -1;
+                        break;
+                    case 5:
+                        entry->voiceId = 0x188;
+                        break;
+                    }
+                    if (entry->voiceId >= 0) {
+                        entry->charId = -1;
+                        count++;
+                    }
+                } else if (unit->charId == 3 && datCalcChkBadStatus(unit->datUnit, 0x200) != 0) {
+                    list[count].voiceId = 0x1b5;
+                    list[count].charId = -1;
+                    count++;
+                }
+            }
+        }
+    }
+    if (lowHpCount >= 3) {
+        list[count].voiceId = 0x17d;
+        list[count].charId = -1;
+        count++;
+    }
+    for (i = 0; i < 4; i++) {
+        pcId = datGetPartyId(i);
+        if (pcId > 0 && pcId < 0xb && FUN_00288fe0(0, pcId) == 0) {
+            for (slot = 0; slot < 4U; slot++) {
+                DatUnitPc* member = gBtl->startInfo.partyUnits[slot];
+
+                if (member != NULL && member->base.unit != NULL && member->base.unit->id == pcId) {
+                    break;
+                }
+            }
+            if (slot == 4) {
+                for (extra = 0; extra < 3U; extra++) {
+                    DatUnitGenusBase* genus = gBtl->startInfo.extraUnits[extra].genus;
+
+                    if (genus != NULL && genus->unit != NULL && genus->unit->id == pcId) {
+                        break;
+                    }
+                }
+                if (extra == 3) {
+                    hp = datGetHp(pcId);
+                    badStatus = datGetBadStatusNoDown(pcId);
+                    if (hp != 0 && (badStatus & 0x80000) == 0 && (hp * 100) / datGetMaxHp(pcId) < 0x1f) {
+                        switch (pcId) {
+                        case 2:
+                            list[count].voiceId = 0x17e;
+                            break;
+                        case 3:
+                            list[count].voiceId = 0x17f;
+                            break;
+                        case 4:
+                            list[count].voiceId = 0x180;
+                            break;
+                        case 5:
+                            list[count].voiceId = 0x181;
+                            break;
+                        case 7:
+                            list[count].voiceId = 0x182;
+                            break;
+                        case 8:
+                            list[count].voiceId = 0x183;
+                            break;
+                        case 9:
+                            list[count].voiceId = 0x184;
+                            break;
+                        case 10:
+                            list[count].voiceId = 0x185;
+                            break;
+                        }
+                        list[count].charId = -1;
+                        count++;
+                    }
+                }
+            }
+        }
+    }
+    hasFlag = 0;
+    for (enemy = gBtl->unitLists[UNIT_GENUS_EC].head; enemy != NULL; enemy = enemy->next) {
+        if ((gBtlEnemyDataTable[enemy->charId].flags & 0x40) != 0) {
+            hasFlag = 1;
+        }
+    }
+    if (hasFlag != 0) {
+        list[count].voiceId = 0x18d;
+        list[count].charId = -1;
+        count++;
+    }
+    selector = FUN_002d4e10(2, 0x80000);
+    if (gBtl->preloadSlots[2].slot == selector) {
+        if (selector < 5 && selector > 0) {
+            list[count].voiceId = selector + 0x188;
+            list[count].charId = -1;
+            count++;
+        }
+    } else {
+        gBtl->preloadSlots[2].slot = selector;
+    }
+    if (FUN_00301ca0(gBtl->actionList.head->unit->datUnit, 0xa) != 0) {
+        list[count].voiceId = 0x1b6;
+        list[count].charId = -1;
+        count++;
+    }
+    if (FUN_00301ca0(gBtl->actionList.head->unit->datUnit, 0x80) != 0) {
+        list[count].voiceId = 0x1b7;
+        list[count].charId = -1;
+        count++;
+    }
+    if (FUN_00301ca0(gBtl->actionList.head->unit->datUnit, 0x220) != 0) {
+        list[count].voiceId = 0x1b8;
+        list[count].charId = -1;
+        count++;
+    }
+    persona = datPersonaGetHeroPersona(FUN_00175360());
+    if (btlGetEncountId() == 0x1ad ||
+        (persona->id != 0xbf && datCalcHasSkill(gBtl->actionList.head->unit->datUnit, 0x261) == 0)) {
+        FUN_00175ca0(persona);
+    }
+    if (count <= 0) {
+        return -1;
+    }
+    pick = datCalcRand(count);
+    entry = &list[pick];
+    voice = entry->voiceId;
+    if (gBtl->preloadSlots[2].id == voice) {
+        return -1;
+    }
+    gBtl->preloadSlots[2].id = voice;
+    if (list[pick].charId >= 0) {
+        if (voice == 0x18f) {
+            if (list[pick].charId != 1) {
+                voice += 2;
+            } else {
+                voice = -1;
+            }
+        }
+        switch (list[pick].charId) {
+        case 2:
+            voice += 1;
+            break;
+        case 3:
+            voice += 2;
+            break;
+        case 4:
+            voice += 3;
+            break;
+        case 5:
+            voice += 4;
+            break;
+        case 7:
+            voice += 5;
+            break;
+        case 8:
+            voice += 6;
+            break;
+        case 9:
+            voice += 7;
+            break;
+        case 10:
+            voice += 8;
+            break;
+        }
+    }
+    return voice;
+}
+#pragma pop
+
+// FUN_002da810
+s32 FUN_002da810(BtlAction* action)
+{
+    if (gBtl->actionList.head != action)
+    {
+        return -1;
+    }
+    if (datCalcChkBadStatus(action->unit->datUnit, 1) == 0)
+    {
+        return -1;
+    }
+
+    switch (action->target.commandId)
+    {
+        case 1:
+            if (btlTargetGetUnitIndex(&action->target) == 1)
+            {
+                return 0x18f;
+            }
+            break;
+        case 2:
+            if (btlTargetGetUnitIndex(&action->target) == 2 &&
+                datCalcIsSpecialItem(action->target.specificId) != 0)
+            {
+                return 0x190;
+            }
+            break;
+        case 0xb:
+            if (datGetScenarioMode() == 0)
+            {
+                return 0x191;
+            }
+            break;
+        default:
+            break;
+    }
+
+    return -1;
+}
+
+// FUN_002da930
+u32 FUN_002da930(u32 first, u32 command, u32 third, u32 fourth)
+{
+    switch (command)
+    {
+        case 0x1cf:
+            gBtl->soundBank = 2;
+            break;
+        case 0x1d0:
+            gBtl->soundBank = 3;
+            break;
+        case 0x1d1:
+            gBtl->soundBank = 4;
+            break;
+        case 0x1d2:
+            gBtl->soundBank = 5;
+            break;
+        case 0x1d3:
+            gBtl->soundBank = 7;
+            break;
+        case 0x1d4:
+            gBtl->soundBank = 8;
+            break;
+        case 0x1d5:
+            gBtl->soundBank = 9;
+            break;
+        case 0x1d6:
+            gBtl->soundBank = 10;
+            break;
+        case 0x1d7:
+            gBtl->soundBank = 6;
+            break;
+        default:
+            break;
+    }
+    return command;
+}
+
+/* 0xc-byte record of the loaded battle effect resource, indexed by the effect handler's result. */
+typedef struct BtlEffectResultRecord
+{
+    union
+    {
+        u8 unk_00;
+        u16 flags;
+    };
+    u8 unk_02[10];
+} BtlEffectResultRecord;
+
+/* 0x1c-byte record per encounter, indexed by the start info's encounter id. */
+typedef struct BtlEncountEffectInfo
+{
+    u32 flags; // 0x00
+    u8 unk_04[0x18];
+} BtlEncountEffectInfo;
+
+// FUN_002DAA20
+s32 FUN_002daa20(BtlAction* action, u16 effectId, s32 argument, s32 argument2, s32 flags)
+{
+    BtlEncountEffectInfo* effectInfo;
+    BtlTargetEffectFn effect;
+    s32 result;
+
+    if ((gBtl->flags & 0x01000000) == 0)
+    {
+        return 1;
+    }
+    if (gBtl->preloadResult != 0)
+    {
+        return 0;
+    }
+    if (datGetFlag(0x1317) != 0)
+    {
+        return 1;
+    }
+    if ((flags & 6) == 0 && (gBtl->preloadFlags & 1) != 0)
+    {
+        return 1;
+    }
+
+    effectInfo = &((BtlEncountEffectInfo*)gEncountTbl)[gBtl->startInfo.enmUnits->encountId];
+    if (effectId != 0x1f && (effectInfo->flags & 0x400) != 0)
+    {
+        return 1;
+    }
+    if ((gBtl->preloadFlags & 1) != 0)
+    {
+        if ((s32)gBtl->preloadSlots[0].slot == (s32)effectId)
+        {
+            return 1;
+        }
+        if ((s32)gBtl->preloadSlots[1].slot == (s32)effectId)
+        {
+            return 1;
+        }
+    }
+
+    effect = D_006978F0[effectId];
+    if (effect == NULL)
+    {
+        return 1;
+    }
+    result = effect(action, argument, argument2, 0);
+    if (result < 0)
+    {
+        return 1;
+    }
+
+    if ((effectInfo->flags & 0x1000) != 0 &&
+        ((BtlEffectResultRecord*)gBtl->soundBankCdvd->fileMemory)[(u16)result].unk_00 != 0)
+    {
+        return 1;
+    }
+
+    if (datGetScenarioMode() != 0)
+    {
+        switch (btlGetEncountId())
+        {
+        case 0x1b1:
+        case 0x1b2:
+        case 0x1b3:
+            {
+                /* retail reads the pair as one halfword (lhu, sra 8, andi 0xffff) */
+                u16 mode = ((BtlEffectResultRecord*)gBtl->soundBankCdvd->fileMemory)[(u16)result].flags >> 8;
+
+                if (mode != 0)
+                {
+                    return 1;
+                }
+            }
+            break;
+        default:
+            break;
+        }
+    }
+
+    if ((flags & 2) != 0)
+    {
+        FUN_002dba80();
+        gBtl->preloadSlots[2].unk_06 = 2;
+    }
+    else
+    {
+        gBtl->preloadSlots[2].unk_06 = 0;
+    }
+
+    return FUN_002db9f0(effectId, result);
+}
+
+// FUN_002DAD00
+void FUN_002dad00(void)
+{
+    u8* stream;
+    BtlPreloadEntry* entries;
+    u8* record;
+    s32 offset;
+    u32 randomValue;
+    u16 mode;
+    mode = gBtl->preloadResult;
+    switch (mode) {
+    case 0:
+        break;
+    case 1:
+        if (gBtl->preloadSlots[2].unk_06 > 0) {
+            gBtl->preloadSlots[2].unk_06 = gBtl->preloadSlots[2].unk_06 - 1;
+            break;
+        }
+        gBtl->preloadResult = 2;
+    case 2:
+        /* The loaded sound bank is a byte stream.  Its entry table sits at the
+         * start and names each record's byte offset. */
+        stream = gBtl->soundBankCdvd->fileMemory;
+        entries = (BtlPreloadEntry*)stream;
+        offset = entries[(u16)gBtl->preloadSlots[1].id].offset;
+        record = stream + offset;
+        fclMiscSetStatusCode(record);
+        randomValue = datCalcRand((u32)FUN_003a3010(record));
+        FUN_003c8de0(gBtl->soundBank, randomValue, 0, 0);
+        gBtl->preloadSlots[0].id = gBtl->preloadSlots[1].id;
+        gBtl->preloadSlots[0].slot = gBtl->preloadSlots[1].slot;
+        gBtl->preloadFlags |= 1;
+        gBtl->preloadResult = 0;
+        break;
+    default:
+        break;
+    }
+    if (fclMiscGetRecordCount() == 0)
+        gBtl->preloadFlags &= (u16)~1;
+}
+
+/* measured: FUN_002dae30 nd 22 -> 0; keep the battle base staged before
+ * indexing the extra-unit and expired-timer records. */
+#pragma push
+#pragma opt_propagation off
+// FUN_002DAE30
+void FUN_002dae30(u32 advance)
+{
+    BtlUnit* replacementUnit;
+    u16 slotIndex;
+    u16 extraIndex;
+    u16 candidateCount;
+    s32 queuedAction;
+
+    queuedAction = 0;
+    for (slotIndex = 0; slotIndex < 3 && queuedAction == 0; slotIndex++)
+    {
+        u16 timerMask = 1 << slotIndex;
+        if ((gBtl->unk_a04 & timerMask) != 0)
+        {
+            if (advance != 0)
+            {
+                BtlTimerSlot* timer = &gBtl->unk_9f8[slotIndex];
+                timer->elapsed++;
+            }
+
+            switch (timerMask)
+            {
+            case 1:
+                /* Select an unused extra unit for the assist. */
+                if (gBtl->unk_a10 == NULL &&
+                    FUN_0029adf0(gBtl->actionList.head) == 0)
+                {
+                    DatUnitPc* candidates[3];
+                    candidateCount = 0;
+                    for (extraIndex = 0; extraIndex < 3u; extraIndex++)
+                    {
+                        Battle* battle = gBtl;
+                        BtlStartInfoExtraUnit* extra = &battle->startInfo.extraUnits[extraIndex];
+                        DatUnitPc* candidate = (DatUnitPc*)extra->genus;
+                        if (candidate != NULL && (candidate->unk_0a & 1) == 0 &&
+                            func_002ff790(&candidate->base) == 0)
+                        {
+                            extra = &gBtl->startInfo.extraUnits[extraIndex];
+                            candidates[candidateCount] = (DatUnitPc*)extra->genus;
+                            candidateCount++;
+                        }
+                    }
+                    if (candidateCount == 0)
+                    {
+                        gBtl->unk_a04 &= (u16)~1;
+                    }
+                    else
+                    {
+                        u16 id;
+                        gBtl->unk_a10 = candidates[datCalcRand(candidateCount)];
+                        id = gBtl->unk_a10->base.unit->id;
+                        FUN_002daa20(NULL, 7, id, 0, 4);
+                    }
+                }
+                break;
+            case 4:
+            {
+                u16 currentId = btlGetPreloadTarget();
+                BtlUnit* currentUnit = btlUnitFindFromId(currentId);
+                if (currentUnit == NULL ||
+                    datCalcIsDead(currentUnit->datUnit, 0) != 0)
+                {
+                    /* Keep the preloaded enemy type if another live unit can use it. */
+                    replacementUnit = gBtl->unitLists[UNIT_GENUS_EC].head;
+                    while (replacementUnit != NULL)
+                    {
+                        if ((replacementUnit->flags3 & 8) != 0 &&
+                            datCalcIsDead(replacementUnit->datUnit, 0) == 0 &&
+                            replacementUnit->charId == gBtl->preloadCharId)
+                        {
+                            break;
+                        }
+                        replacementUnit = replacementUnit->next;
+                    }
+                    if (replacementUnit != NULL)
+                    {
+                        FUN_002db650(replacementUnit->id);
+                    }
+                    else
+                    {
+                        Battle* battle = gBtl;
+                        BtlTimerSlot* timer = &battle->unk_9f8[slotIndex];
+                        timer->elapsed = timer->threshold;
+                    }
+                }
+                break;
+            }
+            }
+
+            {
+                Battle* battle = gBtl;
+                BtlTimerSlot* timer = &battle->unk_9f8[slotIndex];
+                if (timer->elapsed >= timer->threshold)
+                {
+                    switch (timerMask)
+                    {
+                    case 1:
+                        if ((gBtl->unk_a06 & 1) == 0 &&
+                            FUN_0029adf0(gBtl->actionList.head) == 0)
+                        {
+                            DatUnitPc* selected;
+                            if ((u16)FUN_002db480() != 0 || (selected = gBtl->unk_a10) == NULL)
+                            {
+                                gBtl->unk_a04 &= (u16)~1;
+                            }
+                            else
+                            {
+                                DatUnit* data = selected->base.unit;
+                                BtlAction* action = FUN_00289650(0, data->id, data);
+                                selected->unk_0a |= 1;
+                                bpRoot001fdd40();
+                                action->unk_16 = 0x11;
+                                FUN_0029a380(action);
+                                gBtl->unk_a06 |= 1;
+                                queuedAction = 1;
+                                FUN_002db2a0(0);
+                            }
+                        }
+                        break;
+                    case 2:
+                        if (FUN_0029adf0(gBtl->actionList.head) == 0)
+                        {
+                            gBtl->actionList.head->unk_16 = 0x13;
+                            FUN_0029a380(gBtl->actionList.head);
+                            queuedAction = 1;
+                            gBtl->unk_a04 &= (u16)~2;
+                        }
+                        break;
+                    case 4:
+                        if (FUN_0029adf0(gBtl->actionList.head) == 0)
+                        {
+                            gBtl->actionList.head->unk_16 = 7;
+                            FUN_0029a380(gBtl->actionList.head);
+                            queuedAction = 1;
+                            gBtl->unk_a04 &= (u16)~4;
+                        }
+                        break;
+                    default:
+                        break;
+                    }
+                }
+            }
+        }
+    }
+}
+#pragma pop
+
+// FUN_002DB2A0
+void FUN_002db2a0(u16 slot)
+{
+    u16 threshold;
+
+    u16 slotMask = 1u << slot;
+
+    gBtl->unk_a04 |= slotMask;
+    switch (slot) {
+    case 0:
+        threshold = 2;
+        threshold += (u16)datCalcRand(2);
+        gBtl->unk_9f8[slot].elapsed = 0;
+        gBtl->unk_9f8[slot].threshold = threshold;
+        gBtl->unk_a10 = NULL;
+        break;
+    case 1:
+        threshold = 2;
+        threshold += (u16)datCalcRand(1);
+        gBtl->unk_9f8[slot].elapsed = 0;
+        gBtl->unk_9f8[slot].threshold = threshold;
+        break;
+    case 2:
+        if (datGetFlag(0x140) != 0) {
+            threshold = 2;
+            threshold += (u16)datCalcRand(2);
+        } else if (datGetFlag(0x141) != 0) {
+            threshold = 3;
+            threshold += (u16)datCalcRand(2);
+        }
+        gBtl->unk_9f8[slot].elapsed = 0;
+        /* If neither flag is set, retail branches from 002db3c0 to 002db3e4 and
+         * stores the uninitialized threshold from $s0 at 002db400. */
+        gBtl->unk_9f8[slot].threshold = threshold;
+        break;
+    }
+}
+
+// FUN_002db420
+void FUN_002db420(u32 first)
+{
+    gBtl->unk_a04 &= (u16)~(1u << (first & 0xffff));
+}
+
+// FUN_002db450
+u32 FUN_002db450(u32 first)
+{
+    return ((u32)gBtl->unk_a04 &
+            (1u << (first & 0xffff))) != 0;
+}
+
+/* measured: FUN_002db480 nd 16 -> 0; scope the two scans and their reused slot index. */
+#pragma push
+#pragma opt_lifetimes on
+// FUN_002DB480
+u32 FUN_002db480(void)
+{
+    u16 slotIndex;
+    u16 disabledCount;
+    u16 activeCount;
+    u16 missingCount;
+
+    activeCount = 0;
+    disabledCount = 0;
+    missingCount = 0;
+
+    for (slotIndex = 0; slotIndex < 3U; slotIndex++)
+    {
+        Battle* battle = gBtl;
+
+        /* Retail forms the slot address base first, then reloads the battle after the call. */
+        BtlStartInfoExtraUnit* extra = &battle->startInfo.extraUnits[slotIndex];
+
+        if (extra->genus != NULL &&
+            func_002ff790(battle->startInfo.extraUnits[slotIndex].genus) == 0)
+        {
+            activeCount++;
+            extra = &gBtl->startInfo.extraUnits[slotIndex];
+            if ((((DatUnitPc*)extra->genus)->unk_0a & 1) != 0)
+            {
+                disabledCount++;
+            }
+            else
+            {
+                return 0;
+            }
+        }
+    }
+    if (activeCount != 0 && activeCount == disabledCount)
+    {
+        return 2;
+    }
+
+    for (slotIndex = 0; slotIndex < 4; slotIndex++)
+    {
+        s16 pcId = datGetPartyId(slotIndex);
+        if (pcId != 0)
+        {
+            BtlUnit* unit = gBtl->unitLists[UNIT_GENUS_PC].head;
+            while (unit != NULL)
+            {
+                if (unit->charId == pcId)
+                {
+                    break;
+                }
+                unit = unit->next;
+            }
+            if (unit == NULL)
+            {
+                DatUnit* datUnit = datGetUnit(pcId);
+                missingCount++;
+                if (datCalcIsDead(datUnit, 0) == 0)
+                {
+                    break;
+                }
+            }
+        }
+    }
+    if (missingCount > 0 && slotIndex == 4)
+    {
+        return 3;
+    }
+    return 1;
+}
+#pragma pop
+
+// FUN_002db650
+void FUN_002db650(u32 first)
+{
+    BtlUnit* unit;
+    gBtl->preloadTarget = first;
+    unit = btlUnitFindFromId((u16)first);
+    gBtl->preloadCharId = unit->charId;
+}
+
+// FUN_002db690
+u32 btlGetPreloadTarget(void)
+{
+    return gBtl->preloadTarget;
+}
+
+// FUN_002db6a0
+u32 FUN_002db6a0(void* workData)
+{
+    BtlTargetActionWork* work = (BtlTargetActionWork*)workData;
+    s32 result;
+    if (work->result == 0)
+    {
+        work->result = FUN_002daa20(work->action, work->command,
+                                    work->argument, work->argument2,
+                                    work->mode);
+    }
+    result = work->result;
+    if (result == 1 && (work->mode & 1) != 0 &&
+        ((gBtl->preloadFlags & 1) != 0 ||
+         gBtl->preloadResult != 0))
+    {
+        result = 0;
+    }
+    return result;
+}
+
+// FUN_002DB740
+BtlPacket* btlTargetCreateTargetPacket(BtlAction* action, u16 command, u32 argument,
+                        u32 extraArgument, u32 flags)
+{
+    BtlPacket* packet;
+    BtlTargetActionWork* work;
+
+    packet = btlPacketCreate(0x800, (s32)0x18);
+    packet->updateFunc = FUN_002db6a0;
+    work = (BtlTargetActionWork*)packet->workData;
+    work->action = action;
+    work->command = command;
+    work->argument = argument;
+    work->argument2 = extraArgument;
+    work->mode = flags;
+    work->result = 0;
+    return packet;
+}
+
+// FUN_002DB7D0
+u32 btlTargetSimpleCommand(void* data)
+{
+    BtlTargetSimpleWork* work = (BtlTargetSimpleWork*)data;
+    FUN_002db9f0(work->command, work->param);
+    return 1;
+}
+
+// FUN_002db800
+BtlPacket* FUN_002db800(u16 command, u32 param)
+{
+    BtlPacket* packet = btlPacketCreate(0x801, 8);
+    BtlTargetSimpleWork* work;
+
+    packet->updateFunc = btlTargetSimpleCommand;
+    work = (BtlTargetSimpleWork*)packet->workData;
+    work->command = command;
+    work->param = param;
+    return packet;
+}
+
+// FUN_002DB860
+u32 FUN_002db860(void* work)
+{
+    FUN_002dba80();
+    return 1;
+}
+
+// FUN_002db890
+BtlPacket* btlTargetCreateEmptyPacket(void)
+{
+    BtlPacket* packet = btlPacketCreate(0x802, 0);
+    packet->updateFunc = FUN_002db860;
+    return packet;
+}
+
+// FUN_002db8d0
+void btlMsg002db8d0(void)
+{
+    s32 empty;
+
+    memset(&gBtl->unk_9f8, 0, 0x40);
+    gBtl->soundBankCdvd = 0;
+    empty = -1;
+    gBtl->preloadSlots[0].id = empty;
+    gBtl->preloadSlots[0].slot = empty;
+    gBtl->preloadSlots[1].id = empty;
+    gBtl->preloadSlots[1].slot = empty;
+    gBtl->preloadSlots[2].id = empty;
+    gBtl->preloadSlots[2].slot = empty;
+    gBtl->preloadResult = 0;
+    gBtl->preloadFlags = 0;
+    gBtl->soundBank = 6;
+    gBtl->preloadSlots[2].unk_06 = 0;
+}
+
+// FUN_002db960
+void btlMsg002db960(void)
+{
+    FUN_002dad00();
+}
+
+// FUN_002db980
+void FUN_002db980(void)
+{
+    HCdvd* cdvd = gBtl->soundBankCdvd;
+    if (cdvd != NULL)
+    {
+        H_Cdvd_Destroy(cdvd);
+        gBtl->soundBankCdvd = NULL;
+        gBtl->flags &= 0xfeffffff;
+    }
+    gBtl->preloadFlags &= (u16)~1;
+    fclMiscSetDoneFlag();
+}
+
+// FUN_002DB9F0
+u32 FUN_002db9f0(u16 first, u32 second)
+{
+    u32 result;
+    Battle* btl = gBtl;
+    if ((btl->preloadFlags & 1) != 0)
+    {
+        if (btl->preloadSlots[0].id == second)
+        {
+            return 1;
+        }
+        if (btl->preloadSlots[1].id == second)
+        {
+            return 1;
+        }
+    }
+    btl->preloadSlots[1].slot = first;
+    btl = gBtl;
+    btl->preloadSlots[1].id = second;
+    result = 1;
+    gBtl->preloadResult = (u16)result;
+    return result;
+}
+
+// FUN_002dba60
+u32 FUN_002dba60(void)
+{
+    return (gBtl->preloadFlags & 1) != 0;
+}
+
+
+
+
+
+// FUN_002dba80
+void FUN_002dba80(void)
+{
+    func_003c8f40();
+    FUN_003c8f70();
+    gBtl->preloadResult = 0;
+    gBtl->preloadFlags &= (u16)~1;
+}
+
+// FUN_002dbac0
+void FUN_002dbac0(void)
+{
+    func_003c8f40();
+    fclMiscCloseActiveHandle();
+    gBtl->preloadResult = 0;
+    gBtl->preloadFlags &= (u16)~1;
+}
+#pragma opt_loop_invariants reset

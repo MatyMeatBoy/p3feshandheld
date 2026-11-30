@@ -1,0 +1,19 @@
+#ifndef SCRCOMUCOMMAND_H
+#define SCRCOMUCOMMAND_H
+
+#include "Utils.h"
+#include "Main/datSocialLink.h"
+#include "comuTable.h"
+
+// 24 bytes. Payload of adminiChangeSeq(ADMINI_SEQ_FIELD) when the field sequence starts a social link event.
+// adminiChangeSeq is asked to copy 0x1c bytes; the last word is never filled in by the comu code.
+typedef struct ScrComuEventReq
+{
+    u8 unk_00[0x0c]; // 0x00
+    u32 eventId;     // 0x0c
+    u32 unk_10;      // 0x10
+    u32 unk_14;      // 0x14
+} ScrComuEventReq;
+
+
+#endif

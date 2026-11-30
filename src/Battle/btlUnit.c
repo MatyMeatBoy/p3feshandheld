@@ -1,0 +1,5391 @@
+#include "rw/std/math.h"
+#include "include_asm.h"
+#include "rw/rwplcore.h"
+#include "Battle/btlUnit.h"
+#include "Battle/btlActorRecord.h"
+#include "Battle/btlTargetGeometry.h"
+#include "Battle/btlPacketCreators.h"
+#include "Battle/btlFormation.h"
+#include "Battle/btlPacket.h"
+#include "Battle/battle.h"
+#include "Battle/btlAction.h"
+#include "Battle/btlBoss.h"
+#include "Graphics/Model/mdlManager.h"
+#include "Main/Battle/Data/datUnit.h"
+#include "Main/Battle/Data/datCalc.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "Main/Battle/Data/datPersonaGetByPcId.h"
+#include "Scene/mt_scene.h"
+#include "Scene/resrcManager.h"
+#include "Graphics/Model/mdlFile.h"
+#include "h_cdvd.h"
+#include "Kernel/Kwln/kwln.h"
+#include "Battle/btlUnitTwinTypes.h"
+#include "Battle/btlUnitColorVu.h"
+#include "Kosaka/Field/k_sceneDraw.h"
+#include "Main/g_data.h"
+#include "Graphics/Model/mdlEffect.h"
+#include "Battle/btlBossElizabeth.h"
+#include "Battle/btlEffect.h"
+#include "Battle/btlMain.h"
+#include "Battle/btlOrder.h"
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+
+typedef struct BtlUnitPacket002843e0
+{
+    BtlUnit* unit; // 0x00
+    u16 frame;     // 0x04. Animation frame to start from
+    u8 unkData[0x02];
+} BtlUnitPacket002843e0;
+extern const u8 DAT_00693290[3][26];
+extern const u8 DAT_006932e0[];
+typedef struct BtlPlayerActorRecord // 0x128 bytes
+{
+    BtlActorGeometry geometry; // 0x00
+    BtlActorGeometry geometry9; // 0x0a. Sphere for animation 9
+    u16 scale;                // 0x14
+    u16 unk_16;
+    BtlUnitAnimPair anim[3];  // 0x18
+    BtlUnitAnimInfo table[26]; // 0x24
+} BtlPlayerActorRecord;
+
+
+extern const BtlPlayerActorRecord* gBtlPlayerActorRecords;
+/* Three s16 entries for ids 4..6: btlUnitAnimCategory returns -1 for every other id and func_00283c70 returns before the table read in that case,
+ * so 0x9830 is the first element that can be read. Small data, which is why retail reaches it with `addiu $v0,$gp,-0x67d8`. */
+extern s16 gp0xffff9830[3];
+extern f32 func_00318910(Model* mdl, u32 slot, s16 id);
+extern u32 func_0031ebe0(void* data);
+typedef struct BtlUnitPacketResource
+{
+    BtlUnit* unit;
+    u16 type;
+    u16 id;
+    u16 flags;
+    u8 unkData[2];
+    u32 state;
+} BtlUnitPacketResource;
+extern void func_002d3fe0(BtlUnit* unit);
+extern void mdl00319070(Model* mdl);
+extern void* func_003b54c0(void* value);
+extern void func_00358460(const RwRGBA* color, u32 mode);
+extern void func_00317a20(Model* mdl);
+typedef struct BtlUnitSortEntry
+{
+    u8 unk_0[0x128];
+    Model* mdl;
+} BtlUnitSortEntry;
+
+static void btlUnitUnlinkAndFree(BtlUnit* unit)
+{
+    BtlUnitList* list;
+
+    list = &gBtl->unitLists[unit->genus];
+    if (unit->prev != NULL)
+    {
+        unit->prev->next = unit->next;
+    }
+    else
+    {
+        list->head = unit->next;
+    }
+    if (unit->next != NULL)
+    {
+        unit->next->prev = unit->prev;
+    }
+    else
+    {
+        list->tail = unit->prev;
+    }
+    RwFree(unit);
+}
+
+
+
+/* Recovered battle-misc support prelude */
+typedef int (*code)(...);
+void btlAction00299e30(BtlAction* action);
+extern f32 gSflPanelGlowPulse;
+extern f32 gBtlUnitArcScaleLimit;
+
+static u32 sNextId = 1; // 007cc51c
+
+static f32 gUnk_007cad7c = 0.3f; // 007cad7c. No idea where to put this
+static f32 sBtlUnitLookAtBlend = 0.3f;    // 007cb080: the same 0.3 as above, pooled again by the look-at code
+static f32 sBtlUnitNullifyScale = 0.825f;   // 007cae10
+
+extern f32 gBtlUnitArcScaleLimit; // 007caea4. 0.99f: the arc packet counts as finished at this scale
+/* The float epsilon is stored in EE small data. */
+static f32 sBtlPathTurnEpsilon = 0.05f;
+static const RwV3d sPathUp = {0.0f, 1.0f, 0.0f};
+static const RwV3d sPathForward = {0.0f, 0.0f, 1.0f};
+
+extern void func_002ff890(DatUnit* unit, u32 param_2, u16 id);
+
+BtlPacket* btlUnitCreateResNullifiedAnimPacket(BtlUnit* unit, f32 value);
+BtlPacket* btlUnit00284900(BtlUnit* unit, s32 value);
+BtlPacket* btlUnitCreateEnmDodgeAnimPacket(BtlUnit* unit, s32 unused);
+void FUN_003b7090(u16 resTypeId);
+void btlUnitResourceClearFlag(void* param);
+
+typedef struct BtlUnitPacketBackstep
+{
+    RwV3d origin;          // 0x00
+    RwV3d displacement;    // 0x0c
+    BtlUnit* unit;         // 0x18
+    u16 blendFrameCount;   // 0x1c
+    u16 counter;           // 0x1e
+    f32 phase;             // 0x20
+} BtlUnitPacketBackstep;
+
+void btlPacketResetUnit(BtlUnit* unit);
+u32 func_002f8ea0(BtlUnit* unit, RwV3d* param_2);
+s16 func_002838d0(BtlUnit* unit, u16 id, f32 scale);
+s16 func_00283510(BtlUnit* unit, u16 id);
+f32 func_0052ea18(f32 x, f32 z);
+f32 effMiscRandFloat(s32 param_1);
+void btlUnitGetHudAnchor(BtlUnit* unit, RwV3d* outPosition);
+s16 func_002838d0(BtlUnit* unit, u16 id, f32 scale);
+f32 func_002fc5d0(const BtlUnit* actor, const BtlUnit* target, u16 mode);
+u32 func_00281f20(void* work);
+u32 func_00318620(Model* mdl, u16 slotIdx, s16 id);
+s16 btlUnit00282c30(BtlUnit* unit);
+u32 btlUnit00282c60(BtlUnit* unit);
+u32 btlUnit00282cd0(BtlUnit* unit);
+void btlUnit00283c00(BtlUnit* unit, s32 frame);
+
+// 12 bytes
+typedef struct BtlUnitPacketResNullifiedAnim
+{
+    BtlUnit* unit; // 0x00
+    f32 unk_4;     // 0x04
+    u32 counter;   // 0x08
+} BtlUnitPacketResNullifiedAnim;
+
+void btlUnitInitResNullifiedAnimPacket(void* work);
+u32 btlUnitUpdateResNullifiedAnimPacket(void* work);
+void btlUnitDestroyResNullifiedAnimPacket(void* work);
+
+// 24 bytes
+typedef struct BtlUnitPacket00284900
+{
+    RwV3d pos;     // 0x00
+    BtlUnit* unit; // 0x0c
+    u16 unk_10;    // 0x10
+    u16 unk_12;    // 0x12
+    f32 phase;     // 0x14
+} BtlUnitPacket00284900;
+
+void btlUnitInitArcMovePacket(void* work);
+u32 btlUnitUpdate00284900Packet(void* work);
+void btlUnitDestroyArcMovePacket(void* work);
+
+// 16 bytes
+typedef struct BtlUnitPacketEnmDodgeAnim
+{
+    BtlUnit* unit; // 0x00
+    s32 unk_4;     // 0x04
+    f32 phase;     // 0x08
+    f32 step;      // 0x0c
+} BtlUnitPacketEnmDodgeAnim;
+
+void btlUnitInitEnmDodgeAnimPacket(void* work);
+u32 btlUnitUpdateEnmDodgeAnimPacket(void* work);
+void btlUnitDestroyEnmDodgeAnimPacket(void* work);
+
+// 4 bytes
+typedef struct BtlUnitPacket00284c90
+{
+    BtlUnit* unit; // 0x00
+} BtlUnitPacket00284c90;
+
+void btlUnitInitStatusCountPacket(void* work);
+u32 btlUnitUpdate00284c90Packet(void* work);
+void btlUnitDestroyStatusCountPacket(void* work);
+
+// 8 bytes
+typedef struct BtlUnitPacket00284d80
+{
+    BtlUnit* unit; // 0x00
+    s16 frame;     // 0x04. Animation frame to start from
+    u8 unkData[0x02];
+} BtlUnitPacket00284d80;
+
+void btlUnitInitModelAnimPacket(void* work);
+u32 btlUnitUpdate00284d80Packet(void* work);
+void btlUnitDestroyModelAnimPacket(void* work);
+
+// 16 bytes
+typedef struct BtlUnitPacket00284f50
+{
+    BtlUnit* unit; // 0x00
+    u16 unk_4;     // 0x04
+    f32 unk_8;     // 0x08
+    u16 unk_c;     // 0x0c
+} BtlUnitPacket00284f50;
+
+void btlUnitInitAnimBlendPacket(void* work);
+u32 btlUnitUpdate00284f50Packet(void* work);
+void btlUnitDestroyAnimBlendPacket(void* work);
+
+// 16 bytes
+typedef struct BtlUnitPacketModel
+{
+    BtlUnit* unit; // 0x00
+    u16 type;      // 0x04. See enum 'ModelType'
+    u16 id;        // 0x06
+    u16 flags;     // 0x08
+    u8 unkData[0x02];
+    HCdvd* cdvd;   // 0x0c
+} BtlUnitPacketModel;
+
+void btlUnitInitModelPacket(void* work);
+u32 btlUnitUpdateModelPacket(void* work);
+void btlUnitDestroyModelPacket(void* work);
+
+// 4 bytes
+typedef struct BtlUnitPacket002857f0
+{
+    BtlUnit* unit; // 0x00
+} BtlUnitPacket002857f0;
+
+void btlUnitInitResReleasePacket(void* work);
+u32 btlUnitUpdate002857f0Packet(void* work);
+void btlUnitDestroyResReleasePacket(void* work);
+
+// 20 bytes
+typedef struct BtlUnitPacket00285d30
+{
+    BtlUnit* unit; // 0x00
+    u32 startCol;  // 0x04
+    u32 targetCol; // 0x08
+    s16 unk_c;     // 0x0c
+    s16 unk_e;     // 0x0e
+    u8 mode;       // 0x10
+    u8 flags;      // 0x11
+    s16 counter;   // 0x12
+} BtlUnitPacket00285d30;
+
+void btlUnitInitColorFadePacket(void* work);
+u32 btlUnitUpdate00285d30Packet(void* work);
+void btlUnitDestroyColorFadePacket(void* work);
+
+// 4 bytes
+typedef struct BtlUnitPacketUnitPtr
+{
+    BtlUnit* unit; // 0x00
+} BtlUnitPacketUnitPtr;
+
+void btlUnitInitShowPacket(void* work);
+u32 btlUnitUpdate00285e50Packet(void* work);
+void btlUnitDestroyShowPacket(void* work);
+
+void btlUnitInitHidePacket(void* work);
+u32 btlUnitUpdate00285f20Packet(void* work);
+void btlUnitDestroyHidePacket(void* work);
+
+void btlUnitInit002860b0Packet(void* work);
+u32 btlUnitUpdate00286240Packet(void* work);
+void btlUnitInit00286240Packet(void* work);
+void btlUnitDestroy00286240Packet(void* work);
+u32 btlUnitUpdate002860b0Packet(void* work);
+void btlUnitDestroy002860b0Packet(void* work);
+
+void btlUnit002862a0(void* work);
+u32 btlUnit002862c0(void* work);
+void btlUnit00286300(void* work);
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+BtlPacket* btlUnit00284f50(BtlUnit* unit, u16 value, f32 speed, u16 mode);
+
+// FUN_0027f650
+void btlUnitSetPos(BtlUnit* unit, const RwV3d* pos)
+{
+    unit->pos = *pos;
+    unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+}
+
+// FUN_0027f680
+void btlUnitSetRot(BtlUnit* unit, const RtQuat* rot)
+{
+    if (!(unit->flags3 & BTLUNIT_FLAG3_NOROT))
+    {
+        unit->rot = *rot;
+        unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+    }
+}
+
+// FUN_0027f6d0
+void btlUnitSetRotFromMat(BtlUnit* unit, const RwMatrix* mat)
+{
+    RtQuatConvertFromMatrix(&unit->rot, mat);
+    unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+}
+
+// FUN_0027f710
+void btlUnitSetScale(BtlUnit* unit, f32 scale)
+{
+    unit->scale = scale;
+    unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+}
+
+// FUN_0027f730
+void btlUnitSetColor(BtlUnit* unit, RwRGBA col)
+{
+    unit->cols[BTLUNIT_COL_MAIN] = col;
+    unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+}
+
+// FUN_0027f770
+void btlUnitSetFlags(BtlUnit* unit, u16 flags)
+{
+    unit->flags |= flags;
+    unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+}
+
+// FUN_0027f790
+void btlUnitClearFlags(BtlUnit* unit, u16 flags)
+{
+    unit->flags &= ~flags;
+    unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+}
+
+// FUN_0027f7c0
+void btlUnit0027f7c0(BtlUnit* unit, RwV3d* outGridPos, RtQuat* outFacing, RwV3d* outTargetPos)
+{
+    RwV3d base;
+    RwV3d target;
+    base.x = unit->unk_94 * 25 - 0x6d6;
+    base.y = unit->pos.y;
+    base.z = unit->unk_96 * 25 - 0x6d6;
+    if (outGridPos != NULL)
+    {
+        *outGridPos = base;
+    }
+    if (outTargetPos != NULL || outFacing != NULL)
+    {
+        switch (unit->genus)
+        {
+        case UNIT_GENUS_PC:
+            func_00280870(2, 1, &target, 0, 0, 1);
+            break;
+        case UNIT_GENUS_EC:
+            if (func_002f8ea0(unit, &target) != 1)
+            {
+                btlUnitGetGridSphereCenter(gBtl->actionList.head->unit, &target);
+            }
+            break;
+        }
+        if (outTargetPos != NULL)
+        {
+            *outTargetPos = target;
+        }
+        if (outFacing != NULL)
+        {
+            btlTargetBlendVectors(outFacing, &base, &target);
+        }
+    }
+}
+
+// FUN_0027f930
+RwRGBA* btlUnit0027f930(BtlUnit* unit)
+{
+    return &unit->drawColor;
+}
+
+/* Places UNIT relative to SOURCE: modes 0 and 1 offset it by the character record's placement row (scaled, rotated by the source's
+ * facing, from its sphere centre on the ground plane); mode 2 stands it in front of TARGET at the reach distance plus 50.
+ * Old-style definition: retail narrows tableIndex at its use (andi before func_002812d0) and mode before the compare, while the
+ * caller btlFormationPlaceStep passes its sign-extended s16 category unnarrowed - the promoted-int calling convention of a K&R
+ * definition with u16/u8 parameters (a u16 prototype adds the caller's mask; an s32 one drops the callee's). No float parameters. */
+// FUN_0027F940
+void btlUnitComputePlacement(unit, source, target, tableIndex, position, rotationOut, mode)
+    BtlUnit* unit;
+    BtlUnit* source;
+    BtlUnit* target;
+    s32 tableIndex;
+    RwV3d* position;
+    RtQuat* rotationOut;
+    u8 mode;
+{
+    u16 charId;
+    f32 distance;
+    f32 scale;
+    f32 offsetX;
+    f32 offsetZ;
+    RwV3d direction;
+    RwV3d point;
+    RwV3d scaled;
+    RwV3d center;
+    RtQuat rotation;
+
+    charId = unit->charId;
+
+    if (mode != 2)
+    {
+        if (rotationOut != NULL)
+        {
+            *rotationOut = source->rot;
+        }
+        if (position != NULL)
+        {
+            btlUnitGetSphereWorldCenter(source, &center);
+            center.y -= source->unk_8c * source->scale * 0.5f;
+            point.x = (f32)gBtlCharRecords[charId].placement[mode][0];
+            point.y = (f32)gBtlCharRecords[charId].placement[mode][1];
+            point.z = (f32)gBtlCharRecords[charId].placement[mode][2];
+            scaled.x = point.x * unit->scale;
+            scaled.y = point.y * unit->scale;
+            scaled.z = point.z * unit->scale;
+            RtQuatTransformVectors(&point, &scaled, 1, &source->rot);
+            position->x = point.x + center.x;
+            position->y = point.y + center.y;
+            position->z = point.z + center.z;
+        }
+    }
+    else
+    {
+        btlUnitGetSphereCenterTowardTarget(target, source, &center);
+        distance = func_002812d0(unit, target, tableIndex);
+        distance += 50.0f;
+        btlTargetBlendVectors(&rotation, &source->pos, &center);
+        RtQuatTransformVectors(&direction, &gBtlAxisNegZ, 1, &rotation);
+        offsetX = direction.x * distance;
+        offsetZ = direction.z * distance;
+        scale = (f32)gBtlCharRecords[charId].placement[0][0];
+        scale *= unit->scale;
+        RtQuatTransformVectors(&direction, &gBtlAxisX, 1, &rotation);
+        direction.x *= scale;
+        direction.y *= scale;
+        direction.z *= scale;
+        offsetX += direction.x;
+        offsetZ += direction.z;
+        point.x = center.x + offsetX;
+        point.z = center.z + offsetZ;
+        point.y = 0.0f;
+        if (position != NULL)
+        {
+            *position = point;
+        }
+        if (rotationOut != NULL)
+        {
+            btlTargetBlendVectors(rotationOut, &point, &center);
+        }
+    }
+}
+
+/* W389 measured: opt_propagation off (replacing prior loop-invariants scope) nd871->862, object 1176/1232 -> 1168/1232. */
+// FUN_0027FC80
+#pragma optimization_level 1
+#pragma tailcall on
+u32 func_0027fc80(BtlUnit* unit)
+{
+    BtlUnit* source;
+    u32 charId;
+    const BtlCharRecord* records;
+
+    source = unit;
+    if (unit->genus != UNIT_GENUS_PS)
+    {
+        return 0xffffffff;
+    }
+    charId = source->charId;
+    if (charId == 0xcf)
+    {
+        return 0xffffffff;
+    }
+
+    records = gBtlCharRecords;
+    return ((u32)records[charId].unk_56 << 24) | 0xffffff;
+}
+
+#pragma tailcall off
+#pragma optimization_level 2
+
+// FUN_0027FCF0
+void btlUnitFaceTarget(BtlUnit* unit, const RwV3d* target)
+{
+    RtQuat rotation;
+
+    btlTargetBlendVectors(&rotation, &unit->pos, target);
+    if ((unit->flags3 & BTLUNIT_FLAG3_NOROT) == 0)
+    {
+        unit->rot = rotation;
+        unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+    }
+    FUN_00288110(unit);
+}
+
+// FUN_0027fd70
+void btlUnitInitPosRotColPacket(void* work)
+{
+    BtlUnitPacketPosRotCol* packet;
+
+    packet = (BtlUnitPacketPosRotCol*)work;
+
+    packet->unit->packetCount++;
+}
+
+// FUN_0027fd90
+u32 btlUnitUpdatePosRotColPacket(void* work)
+{
+    BtlUnitPacketPosRotCol* packet;
+    BtlUnit* unit;
+
+    packet = (BtlUnitPacketPosRotCol*)work;
+
+    if (packet->flags & BTLUNIT_POSROTCOL_FLAG_SETPOS)
+    {
+        unit = packet->unit;
+
+        unit->pos = packet->pos;
+        unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+    }
+
+    if (packet->flags & BTLUNIT_POSROTCOL_FLAG_SETROT && 
+        !(packet->unit->flags3 & BTLUNIT_FLAG3_NOROT))
+    {
+        unit = packet->unit;
+
+        unit->rot = packet->rot;
+        unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+    }
+
+    if (packet->flags & BTLUNIT_POSROTCOL_FLAG_SETCOL)
+    {
+        BtlUnit* colUnit;
+
+        colUnit = packet->unit;
+
+        colUnit->cols[BTLUNIT_COL_MAIN] = packet->col;
+        colUnit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+    }
+
+    return 1;
+}
+/* W389 measured: opt_dead_assignments off nd246->245, object 528/528 -> 528/528. */
+// FUN_0027fe70
+void btlUnitDestroyPosRotColPacket(void* work)
+{
+    BtlUnitPacketPosRotCol* packet;
+
+    packet = (BtlUnitPacketPosRotCol*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_0027fe90
+BtlPacket* btlUnitCreatePosRotColPacket(BtlUnit* unit, const RwV3d* pos, const RtQuat* rot, const RwRGBA* col)
+{
+    BtlPacket* packet;
+    BtlUnitPacketPosRotCol* work;
+
+    packet = btlPacketCreate(BTLUNIT_PACKET_POSROTCOL, sizeof(BtlUnitPacketPosRotCol));
+
+    packet->initFunc = btlUnitInitPosRotColPacket;
+    packet->updateFunc = btlUnitUpdatePosRotColPacket;
+    packet->destroyFunc = btlUnitDestroyPosRotColPacket;
+
+    work = (BtlUnitPacketPosRotCol*)packet->workData;
+
+    work->unit = unit;
+    work->flags = 0;
+
+    if (pos != NULL)
+    {
+        work->pos = *pos;
+        work->flags |= BTLUNIT_POSROTCOL_FLAG_SETPOS;
+    }
+
+    if (rot != NULL)
+    {
+        work->rot = *rot;
+        work->flags |= BTLUNIT_POSROTCOL_FLAG_SETROT;
+    }
+
+    if (col != NULL)
+    {
+        work->col = *col;
+        work->flags |= BTLUNIT_POSROTCOL_FLAG_SETCOL;
+    }
+
+    return packet;
+}
+
+// FUN_0027ffb0
+void btlUnitGetSphereWorldCenter(BtlUnit* unit, RwV3d* dst)
+{
+    RwV3d scaledCenter;
+    RwV3d rotatedCenter;
+
+    scaledCenter.x = unit->sphereCenter.x * unit->scale;
+    scaledCenter.y = unit->sphereCenter.y * unit->scale;
+    scaledCenter.z = unit->sphereCenter.z * unit->scale;
+
+    RtQuatTransformVectors(&rotatedCenter, &scaledCenter, 1, &unit->rot);
+
+    dst->x = rotatedCenter.x + unit->pos.x;
+    dst->y = rotatedCenter.y + unit->pos.y;
+    dst->z = rotatedCenter.z + unit->pos.z;
+}
+
+// FUN_00280050
+void btlUnitGetGridSphereCenter(BtlUnit* unit, RwV3d* dst)
+{
+    RwV3d scaledCenter;
+    RwV3d rotatedCenter;
+
+    scaledCenter.x = unit->sphereCenter.x * unit->scale;
+    scaledCenter.y = unit->sphereCenter.y * unit->scale;
+    scaledCenter.z = unit->sphereCenter.z * unit->scale;
+
+    RtQuatTransformVectors(&rotatedCenter, &scaledCenter, 1, &unit->rot);
+
+    dst->x = rotatedCenter.x + (unit->unk_94 * 25 - 0x6d6);
+    dst->y = rotatedCenter.y + unit->pos.y;
+    dst->z = rotatedCenter.z + (unit->unk_96 * 25 - 0x6d6);
+}
+
+// FUN_00280130
+void btlUnitGetAnimBoundsWorldCenter(BtlUnit* unit, RwV3d* outPosition)
+{
+    const BtlActorGeometry* bounds;
+    RwV3d scaled;
+    RwV3d transformed;
+    f32 centerY;
+    f32 centerZ;
+    f32 centerX;
+
+    bounds = FUN_00288da0(unit, 0);
+    centerY = bounds->center[1];
+    centerZ = bounds->center[2];
+    centerX = bounds->center[0];
+    scaled.x = centerX * unit->scale;
+    scaled.y = centerY * unit->scale;
+    scaled.z = centerZ * unit->scale;
+    RtQuatTransformVectors(&transformed, &scaled, 1, &unit->rot);
+    outPosition->x = transformed.x + unit->pos.x;
+    outPosition->y = transformed.y + unit->pos.y;
+    outPosition->z = transformed.z + unit->pos.z;
+}
+
+// FUN_00280200
+void func_00280200(BtlUnit* unit, const s16* offset, RwV3d* out)
+{
+    RwV3d scaled;
+    RwV3d transformed;
+    f32 y;
+    f32 z;
+    f32 x;
+    y = offset[1];
+    z = offset[2];
+    x = offset[0];
+    scaled.x = x * unit->scale;
+    scaled.y = y * unit->scale;
+    scaled.z = z * unit->scale;
+    RtQuatTransformVectors(&transformed, &scaled, 1, &unit->rot);
+    out->x = transformed.x + unit->pos.x;
+    out->y = transformed.y + unit->pos.y;
+    out->z = transformed.z + unit->pos.z;
+}
+
+// FUN_002802D0
+void btlUnitGetSphereCenterTowardTarget(BtlUnit* unit, BtlUnit* target, RwV3d* outPosition)
+{
+    RtQuat rotation;
+    RwV3d scaled;
+    RwV3d transformed;
+
+    btlTargetBlendVectors(&rotation, &unit->pos, &target->pos);
+    scaled.x = unit->sphereCenter.x * unit->scale;
+    scaled.y = unit->sphereCenter.y * unit->scale;
+    scaled.z = unit->sphereCenter.z * unit->scale;
+    RtQuatTransformVectors(&transformed, &scaled, 1, &rotation);
+    outPosition->x = transformed.x + unit->pos.x;
+    outPosition->y = transformed.y + unit->pos.y;
+    outPosition->z = transformed.z + unit->pos.z;
+}
+
+// FUN_00280390
+void func_00280390(BtlUnit* unit, BtlUnit* target, RwV3d* out)
+{
+    const BtlActorGeometry* bounds;
+    RtQuat rotation;
+    RwV3d scaled;
+    RwV3d transformed;
+    f32 centerY;
+    f32 centerZ;
+    f32 centerX;
+    btlTargetBlendVectors(&rotation, &unit->pos, &target->pos);
+    bounds = FUN_00288da0(unit, 9);
+    centerY = bounds->center[1];
+    centerZ = bounds->center[2];
+    centerX = bounds->center[0];
+    scaled.x = centerX * unit->scale;
+    scaled.y = centerY * unit->scale;
+    scaled.z = centerZ * unit->scale;
+    RtQuatTransformVectors(&transformed, &scaled, 1, &rotation);
+    out->x = transformed.x + unit->pos.x;
+    out->y = transformed.y + unit->pos.y;
+    out->z = transformed.z + unit->pos.z;
+}
+
+// FUN_00280480
+void btlUnitGetGridSphereCenterTowardTarget(BtlUnit* unit, BtlUnit* target, RwV3d* outPosition)
+{
+    RtQuat rotation;
+    RwV3d scaled;
+    RwV3d transformed;
+
+    btlTargetBlendVectors(&rotation, &unit->pos, &target->pos);
+    scaled.x = unit->sphereCenter.x * unit->scale;
+    scaled.y = unit->sphereCenter.y * unit->scale;
+    scaled.z = unit->sphereCenter.z * unit->scale;
+    RtQuatTransformVectors(&transformed, &scaled, 1, &rotation);
+    outPosition->x = transformed.x + (unit->unk_94 * 25 - 0x6d6);
+    outPosition->y = transformed.y + unit->pos.y;
+    outPosition->z = transformed.z + (unit->unk_96 * 25 - 0x6d6);
+}
+
+// FUN_00280580
+void func_00280580(BtlUnit* unit, RwV3d* out)
+{
+    RwV3d inactiveScaled;
+    RwV3d inactiveTransformed;
+    RwV3d scaled;
+    RwV3d transformed;
+    if ((unit->flags2 & BTLUNIT_FLAG2_UPDATE) == 0)
+    {
+        inactiveScaled.x = unit->sphereCenter.x * unit->scale;
+        inactiveScaled.y = unit->sphereCenter.y * unit->scale;
+        inactiveScaled.z = unit->sphereCenter.z * unit->scale;
+        RtQuatTransformVectors(&inactiveTransformed, &inactiveScaled, 1, &unit->rot);
+        out->x = inactiveTransformed.x + unit->pos.x;
+        out->y = inactiveTransformed.y + unit->pos.y;
+        out->z = inactiveTransformed.z + unit->pos.z;
+        return;
+    }
+    if (func_00318ed0(unit->mdl, 0, out) != 0)
+    {
+        return;
+    }
+    scaled.x = unit->sphereCenter.x * unit->scale;
+    scaled.y = unit->sphereCenter.y * unit->scale;
+    scaled.z = unit->sphereCenter.z * unit->scale;
+    RtQuatTransformVectors(&transformed, &scaled, 1, &unit->rot);
+    out->x = transformed.x + unit->pos.x;
+    out->y = transformed.y + unit->pos.y;
+    out->z = transformed.z + unit->pos.z;
+}
+
+// FUN_002806D0
+void btlUnitGetHudAnchor(BtlUnit* unit, RwV3d* outPosition)
+{
+    RwV3d scaled;
+    RwV3d transformed;
+
+    scaled.x = unit->sphereCenter.x * unit->scale;
+    scaled.y = unit->sphereCenter.y * unit->scale;
+    scaled.z = unit->sphereCenter.z * unit->scale;
+    RtQuatTransformVectors(&transformed, &scaled, 1, (const RtQuat*)(&unit->rot));
+    outPosition->x = transformed.x + unit->pos.x;
+    outPosition->y = transformed.y + unit->pos.y;
+    outPosition->z = transformed.z + unit->pos.z;
+    outPosition->y += unit->unk_8c * unit->scale * 0.1f;
+}
+
+// FUN_002807A0
+void btlUnitGetStatusMarkerPoint(BtlUnit* unit, RwV3d* outPosition)
+{
+    RwV3d scaled;
+    RwV3d transformed;
+
+    scaled.x = unit->sphereCenter.x * unit->scale;
+    scaled.y = unit->sphereCenter.y * unit->scale;
+    scaled.z = unit->sphereCenter.z * unit->scale;
+    RtQuatTransformVectors(&transformed, &scaled, 1, &unit->rot);
+    outPosition->x = transformed.x + unit->pos.x;
+    outPosition->y = transformed.y + unit->pos.y;
+    outPosition->z = transformed.z + unit->pos.z;
+    outPosition->y += unit->unk_8c * unit->scale * 0.25f;
+}
+/* Loop-invariant hoisting preserves the group masks and projected center (nd 897 -> 0). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00280870
+f32 func_00280870(u32 groupFlags, u32 excludedFlags, RwV3d* outCenter, f32* outTop,
+                  f32* outBottom, u32 options)
+{
+    RwV3d center;
+    RwV3d sum;
+    RwV3d delta;
+    RwV3d firstScaled;
+    RwV3d firstRotated;
+    RwV3d secondScaled;
+    RwV3d secondRotated;
+    BtlUnit* unit;
+    BtlUnit* singleUnit;
+    u32 genus;
+    u32 count;
+    u16 mask;
+    u16 optionFlags;
+    u32 useGrid;
+    f32 radius;
+    f32 top;
+    f32 bottom;
+    f32 extent;
+
+    top = 0.0f;
+    bottom = (f32)100000000;
+    singleUnit = NULL;
+    count = 0;
+    sum = gZeroVector3;
+    genus = 0;
+    mask = groupFlags;
+    optionFlags = options;
+    useGrid = optionFlags & 1;
+    for (; genus < UNIT_GENUS_MAX; genus++) {
+        if (mask & (1u << genus)) {
+            for (unit = gBtl->unitLists[genus].head; unit != NULL; unit = unit->next) {
+                u32 flags = unit->flags3;
+                if ((flags & BTLUNIT_FLAG3_UNK08) && !(flags & excludedFlags)) {
+                    f32 x, y, z;
+                    if (!useGrid) {
+                        firstScaled.x = unit->sphereCenter.x * unit->scale;
+                        firstScaled.y = unit->sphereCenter.y * unit->scale;
+                        firstScaled.z = unit->sphereCenter.z * unit->scale;
+                        RtQuatTransformVectors(&firstRotated, &firstScaled, 1, &unit->rot);
+                        x = firstRotated.x + unit->pos.x;
+                        y = firstRotated.y + unit->pos.y;
+                        z = firstRotated.z + unit->pos.z;
+                    } else {
+                        x = (f32)(unit->unk_94 * 25 - 1750);
+                        y = unit->sphereCenter.y * unit->scale + unit->pos.y;
+                        z = (f32)(unit->unk_96 * 25 - 1750);
+                    }
+                    sum.x += x;
+                    sum.y += y;
+                    sum.z += z;
+                    extent = 0.5f * (unit->unk_8c * unit->scale) + y;
+                    if (top < extent) {
+                        top = extent;
+                    }
+                    if (!(bottom <= extent)) {
+                        bottom = extent;
+                    }
+                    singleUnit = unit;
+                    count++;
+                }
+            }
+        }
+    }
+    if (count == 0) {
+        return 0.0f;
+    }
+    if (count == 1) {
+        center = sum;
+        radius = singleUnit->sphereRadius * singleUnit->scale;
+        extent = 0.5f * (singleUnit->unk_8c * singleUnit->scale);
+        if (!(extent <= radius)) {
+            radius = extent;
+        }
+    } else {
+        f32 inverse = 1.0f / (f32)count;
+        f32 centerY;
+        f32 centerZ;
+        u32 secondGenus;
+        BtlUnit* candidate;
+
+        center.x = sum.x * inverse;
+        centerY = sum.y * inverse;
+        center.y = centerY;
+        centerZ = sum.z * inverse;
+        center.z = centerZ;
+        radius = 0.0f;
+        for (secondGenus = 0; secondGenus < UNIT_GENUS_MAX; secondGenus++) {
+            if (mask & (1u << secondGenus)) {
+                for (candidate = gBtl->unitLists[secondGenus].head; candidate != NULL; candidate = candidate->next) {
+                    u32 flags = candidate->flags3;
+                    if ((flags & BTLUNIT_FLAG3_UNK08) && !(flags & excludedFlags)) {
+                        f32 x, y, z;
+                        f32 horizontalDistance;
+                        if (!useGrid) {
+                            secondScaled.x = candidate->sphereCenter.x * candidate->scale;
+                            secondScaled.y = candidate->sphereCenter.y * candidate->scale;
+                            secondScaled.z = candidate->sphereCenter.z * candidate->scale;
+                            RtQuatTransformVectors(&secondRotated, &secondScaled, 1, &candidate->rot);
+                            x = secondRotated.x + candidate->pos.x;
+                            z = secondRotated.z + candidate->pos.z;
+                        } else {
+                            x = (f32)(candidate->unk_94 * 25 - 1750);
+                            z = (f32)(candidate->unk_96 * 25 - 1750);
+                        }
+                        y = center.y;
+                        delta.x = x - center.x;
+                        y -= centerY;
+                        delta.y = y;
+                        delta.z = z - centerZ;
+                        horizontalDistance = RwV3dLength(&delta);
+                        extent = candidate->sphereRadius * candidate->scale + horizontalDistance;
+                        if (!(extent <= radius)) {
+                            radius = extent;
+                        }
+                        /* The radius pass also tallies each accepted unit in retail. */
+                        count++;
+                    }
+                }
+            }
+        }
+    }
+    if (outCenter != NULL) {
+        *outCenter = center;
+    }
+    if (outTop != NULL) {
+        *outTop = top;
+    }
+    if (outBottom != NULL) {
+        *outBottom = bottom;
+    }
+    return radius;
+}
+#pragma pop
+
+/* Preserve the positive yaw wrap operand order (nd 2 -> 0). */
+#pragma push
+#pragma opt_arithtransformation off
+// FUN_00280DA0
+u32 func_00280da0(BtlUnit* unit)
+{
+    RwV3d position;
+    RwV3d facing;
+    RwV2d offset;
+    RwV2d direction;
+    RwV2d origin;
+    RtQuat rotation;
+    f32 turn;
+    u16 movement = unit->movementFlags;
+    if ((movement & BTLUNIT_MOVEMENTFLAGS_MOVE) && (movement & BTLUNIT_MOVEMENTFLAGS_PATH)) {
+        BtlTargetRoute* route = &unit->route;
+        s32 index = unit->route.cursor;
+        s32 count = unit->route.count;
+        f32 segmentLength = 0.0f;
+        f32 distance = unit->movementStep;
+
+        origin.x = unit->pos.x;
+        origin.y = unit->pos.z;
+        for (; index < count - 1; index++) {
+            RwV2d* current;
+            RwV2d* next;
+            distance -= segmentLength;
+            current = &route->points[index];
+            next = current + 1;
+            direction.x = current[1].x - origin.x;
+            direction.y = current[1].y - origin.y;
+            segmentLength = RwV2dNormalize(&direction, &direction);
+            if (!(segmentLength < distance)) {
+                break;
+            }
+            origin = *next;
+        }
+        if (unit->stateFlags & 1) {
+            index = count - 1;
+        }
+        if (index < count - 1) {
+            f32 x;
+            f32 z;
+            f32 left;
+            f32 stop;
+
+            offset.x = direction.x * distance;
+            offset.y = direction.y * distance;
+            x = origin.x + offset.x;
+            z = origin.y + offset.y;
+            /* Measure the stop distance from the start of this segment. */
+            offset.x = origin.x - (route->points + count)[-1].x;
+            offset.y = origin.y - (route->points + count)[-1].y;
+            left = RwV2dLength(&offset);
+            stop = unit->stoppingDistance;
+            if (left < stop) {
+                f32 travel = (left + distance) - stop;
+                offset.x = direction.x * travel;
+                offset.y = direction.y * travel;
+                x = origin.x + offset.x;
+                z = origin.y + offset.y;
+                unit->movementFlags &= ~BTLUNIT_MOVEMENTFLAGS_MOVE;
+                unit->movementFlags &= ~BTLUNIT_MOVEMENTFLAGS_PATH;
+            }
+            position.x = x;
+            position.y = unit->pos.y;
+            position.z = z;
+            origin.x = x + direction.x;
+            origin.y = z + direction.y;
+            facing.x = origin.x;
+            facing.y = position.y;
+            facing.z = origin.y;
+        } else {
+            RwV2d* destination = &route->points[index];
+            position.x = destination->x;
+            position.y = unit->pos.y;
+            position.z = destination->y;
+            facing = position;
+            unit->movementFlags &= ~BTLUNIT_MOVEMENTFLAGS_MOVE;
+            unit->movementFlags &= ~BTLUNIT_MOVEMENTFLAGS_PATH;
+        }
+        unit->pos = position;
+        unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+        route->cursor = index;
+        unit->targetRot = facing;
+        unit->movementFlags |= BTLUNIT_MOVEMENTFLAGS_ROTATE;
+    }
+    if (unit->movementFlags & BTLUNIT_MOVEMENTFLAGS_ROTATE) {
+        facing.x = unit->targetRot.x - unit->pos.x;
+        facing.z = unit->targetRot.z - unit->pos.z;
+        if ((facing.x != 0.0f || facing.z != 0.0f) && !(unit->flags3 & BTLUNIT_FLAG3_NOROT)) {
+            f32 targetAngle;
+            f32 currentAngle;
+            f32 magnitude;
+
+            targetAngle = gRadToDegFactor2 * func_0052ea18(facing.x, facing.z);
+            RtQuatTransformVectors(&facing, &sPathForward, 1, &unit->rot);
+            currentAngle = gRadToDegFactor2 * func_0052ea18(facing.x, facing.z);
+            turn = targetAngle - currentAngle;
+            magnitude = fabs(turn);
+            if (!(magnitude <= sBtlPathTurnEpsilon) && !(unit->stateFlags & 2)) {
+                f32 angleStep;
+                if (!(magnitude <= 180.0f)) {
+                    if (!(turn <= 0.0f)) {
+                        turn -= 360.0f;
+                    } else {
+                        turn = 360.0f + turn;
+                    }
+                }
+                angleStep = turn / unit->turnDivisor;
+                rotation = unit->rot;
+                RtQuatRotate(&rotation, &sPathUp, angleStep, rwCOMBINEPOSTCONCAT);
+            } else {
+                RtQuatRotate(&rotation, &sPathUp, targetAngle, rwCOMBINEREPLACE);
+                unit->movementFlags &= ~BTLUNIT_MOVEMENTFLAGS_ROTATE;
+            }
+            if (!(unit->flags3 & BTLUNIT_FLAG3_NOROT)) {
+                unit->rot = rotation;
+                unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+            }
+        } else {
+            unit->movementFlags &= ~BTLUNIT_MOVEMENTFLAGS_ROTATE;
+        }
+    }
+    return 0;
+}
+#pragma pop
+// FUN_00281270
+u32 btlUnitIsMoving(BtlUnit* unit)
+{
+    return (unit->movementFlags & BTLUNIT_MOVEMENTFLAGS_MOVE) != 0;
+}
+
+
+// FUN_00281290
+void btlUnitStopMoving(BtlUnit* unit)
+{
+    unit->movementFlags &= ~BTLUNIT_MOVEMENTFLAGS_MOVE;
+}
+
+// FUN_002812b0
+void btlUnitStopRotating(BtlUnit* unit)
+{
+    unit->movementFlags &= ~BTLUNIT_MOVEMENTFLAGS_ROTATE;
+}
+
+// FUN_002812D0
+f32 func_002812d0(BtlUnit* unit, BtlUnit* target, u16 id)
+{
+    const BtlUnitAnimInfo* animInfo;
+    s16 animId;
+    f32 offset;
+    f32 targetOffset;
+
+    animId = func_00283510(unit, id);
+    if (animId < unit->unk_9d8)
+    {
+        animInfo = unit->animations;
+        offset = unit->scale * animInfo[animId].unk_6;
+        targetOffset = func_002fc5d0(unit, target, id);
+        if (targetOffset >= 0.0f)
+        {
+            offset += targetOffset;
+        }
+        else
+        {
+            offset += target->sphereRadius * target->scale;
+        }
+        offset += unit->sphereCenter.z * unit->scale;
+    }
+    else
+    {
+        offset = 0.0f;
+    }
+
+    return offset;
+}
+
+// FUN_002813d0
+void btlUnitInitMovePacket(void* work)
+{
+    BtlUnitPacketMove* packet;
+
+    packet = (BtlUnitPacketMove*)work;
+
+    packet->unit->packetCount++;
+}
+
+u32 btlUnitUpdateMovePacket(void* work);
+enum BtlMovePacketFlags
+{
+    MOVE_PACKET_TELEPORT = 1,
+    MOVE_PACKET_DIRECT = 8,
+    MOVE_PACKET_USE_ANCHOR = 0x10
+};
+
+// FUN_002813F0
+u32 btlUnitUpdateMovePacket(void* work)
+{
+    BtlUnitPacketMove* packet = work;
+    BtlUnit* unit = packet->unit;
+    u32 flags = packet->flags;
+    RwV3d direction;
+    RwV3d flatTarget;
+    RwV3d position;
+    RwV2d start;
+    RwV2d end;
+    u16 movement;
+    u8 active;
+    s32 movementBit;
+    u16 pointCount;
+    u8 routeState;
+
+    if (flags & MOVE_PACKET_DIRECT) {
+        switch (packet->state) {
+        case 0:
+            if (flags & MOVE_PACKET_USE_ANCHOR) {
+                btlUnit0027f7c0(unit, &position, NULL, NULL);
+                packet->targetPos = position;
+            }
+            packet->state++;
+            /* fall through */
+        case 1:
+            btlTargetResetWork(&unit->route);
+            unit->stoppingDistance = packet->unk_1c;
+            unit->stateFlags = packet->flags;
+            unit->movementStep = 2.0f * (13.5f * packet->speed);
+            if (!(unit->stateFlags & MOVE_PACKET_TELEPORT)) {
+                unit->route.points[0].x = unit->pos.x;
+                unit->route.points[0].y = unit->pos.z;
+                unit->route.points[1].x = packet->targetPos.x;
+                unit->route.points[1].y = packet->targetPos.z;
+                unit->route.count = 2;
+                unit->movementFlags &= ~0x20;
+                unit->movementFlags |= BTLUNIT_MOVEMENTFLAGS_MOVE;
+                unit->movementFlags |= BTLUNIT_MOVEMENTFLAGS_PATH;
+            } else {
+                if (packet->unk_1c != 0.0f) {
+                    /* Compute the offset, then project it into the ground plane. */
+                    direction.x = unit->pos.x - packet->targetPos.x;
+                    direction.y = unit->pos.y - packet->targetPos.y;
+                    direction.z = unit->pos.z - packet->targetPos.z;
+                    direction.y = 0.0f;
+                    RwV3dNormalize(&direction, &direction);
+                    direction.x *= packet->unk_1c;
+                    direction.y *= packet->unk_1c;
+                    direction.z *= packet->unk_1c;
+                    position.x = packet->targetPos.x + direction.x;
+                    position.y = packet->targetPos.y + direction.y;
+                    position.z = packet->targetPos.z + direction.z;
+                } else {
+                    position = packet->targetPos;
+                }
+                position.y = unit->pos.y;
+                unit->pos = position;
+                unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+                unit->movementFlags &= ~0x20;
+                unit->movementFlags &= ~BTLUNIT_MOVEMENTFLAGS_MOVE;
+                unit->movementFlags &= ~BTLUNIT_MOVEMENTFLAGS_PATH;
+            }
+            unit->unk_dc = packet->targetPos;
+            packet->state++;
+            break;
+        case 2:
+            movement = unit->movementFlags;
+            movementBit = movement & BTLUNIT_MOVEMENTFLAGS_MOVE;
+            active = (movementBit != 0);
+            if (active == 0) {
+                movementBit = movement & BTLUNIT_MOVEMENTFLAGS_ROTATE;
+                active = (movementBit != 0);
+                if (active == 0) {
+                    return 1;
+                }
+            }
+            break;
+        }
+    } else {
+        switch (packet->state) {
+        case 0:
+            if (flags & MOVE_PACKET_USE_ANCHOR) {
+                btlUnit0027f7c0(unit, &position, NULL, NULL);
+                packet->targetPos = position;
+            }
+            packet->state++;
+            /* fall through */
+        case 1:
+            btlTargetResetWork(&unit->route);
+            unit->stoppingDistance = packet->unk_1c;
+            unit->stateFlags = packet->flags;
+            unit->movementStep = 2.0f * (13.5f * packet->speed);
+            start.x = unit->pos.x;
+            start.y = unit->pos.z;
+            end.x = packet->targetPos.x;
+            end.y = packet->targetPos.z;
+            FUN_002d48c0(&unit->route, &start, &end, 50.0f);
+            pointCount = unit->route.count;
+            if (pointCount == 0) {
+                unit->unk_dc = packet->targetPos;
+            } else {
+                /* The penultimate waypoint gives the approach direction.
+                 * Project both endpoints onto the ground before subtracting. */
+                direction.x = unit->route.points[pointCount - 2].x;
+                direction.y = 0.0f;
+                direction.z = unit->route.points[pointCount - 2].y;
+                flatTarget = packet->targetPos;
+                flatTarget.y = 0.0f;
+                direction.x -= flatTarget.x;
+                direction.y -= flatTarget.y;
+                direction.z -= flatTarget.z;
+                RwV3dNormalize(&direction, &direction);
+                direction.x *= packet->unk_1c;
+                direction.y *= packet->unk_1c;
+                direction.z *= packet->unk_1c;
+                flatTarget.x += direction.x;
+                flatTarget.y += direction.y;
+                flatTarget.z += direction.z;
+                unit->unk_dc = flatTarget;
+            }
+            packet->state++;
+            /* fall through */
+        case 2:
+            routeState = unit->route.status;
+            if (routeState == 2) {
+                unit->movementFlags &= ~0x20;
+                unit->movementFlags |= BTLUNIT_MOVEMENTFLAGS_MOVE;
+                unit->movementFlags |= BTLUNIT_MOVEMENTFLAGS_PATH;
+                packet->state++;
+            } else if (routeState == 3) {
+                unit->route.points[0].x = unit->pos.x;
+                unit->route.points[0].y = unit->pos.z;
+                unit->route.points[1].x = packet->targetPos.x;
+                unit->route.points[1].y = packet->targetPos.z;
+                unit->route.count = 2;
+                unit->movementFlags &= ~0x20;
+                unit->movementFlags |= BTLUNIT_MOVEMENTFLAGS_MOVE;
+                unit->movementFlags |= BTLUNIT_MOVEMENTFLAGS_PATH;
+                packet->state++;
+            }
+            break;
+        case 3:
+            movement = unit->movementFlags;
+            movementBit = movement & BTLUNIT_MOVEMENTFLAGS_MOVE;
+            active = (movementBit != 0);
+            if (active == 0) {
+                movementBit = movement & BTLUNIT_MOVEMENTFLAGS_ROTATE;
+                active = (movementBit != 0);
+                if (active == 0) {
+                    return 1;
+                }
+            }
+            break;
+        }
+    }
+    packet->timer++;
+    return 0;
+}
+
+// FUN_002819b0
+void btlUnitDestroyMovePacket(void* work)
+{
+    BtlUnitPacketMove* packet;
+
+    packet = (BtlUnitPacketMove*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_002819d0
+BtlPacket* btlUnitCreateMovePacket(BtlUnit* unit, const RwV3d* targetPos, f32 speed, u32 flags)
+{
+    BtlPacket* packet;
+    BtlUnitPacketMove* work;
+
+    packet = btlPacketCreate(BTLUNIT_PACKET_MOVE, sizeof(BtlUnitPacketMove));
+
+    packet->initFunc = btlUnitInitMovePacket;
+    packet->updateFunc = btlUnitUpdateMovePacket;
+    packet->destroyFunc = btlUnitDestroyMovePacket;
+
+    work = (BtlUnitPacketMove*)packet->workData;
+
+    work->unit = unit;
+    work->speed = speed;
+    work->flags = flags;
+
+    if (targetPos != NULL)
+    {
+        work->targetPos = *targetPos;
+    }
+    else
+    {
+        work->targetPos = gZeroVector3;
+    }
+
+    return packet;
+}
+
+// FUN_00281ab0
+void btlUnitInitMoveToUnitPacket(void* work)
+{
+    BtlUnitPacketMoveToUnit* packet;
+
+    packet = (BtlUnitPacketMoveToUnit*)work;
+
+    packet->targetUnit->packetCount++;
+}
+
+// FUN_00281AD0
+u32 btlUnitUpdateMoveToUnitPacket(void* work)
+{
+    BtlUnitPacketMoveToUnit* packet;
+    BtlUnit* targetUnit;
+    RwV3d targetPos;
+    RwV3d offset;
+    packet = (BtlUnitPacketMoveToUnit*)work;
+    if (packet->move.timer == 0)
+    {
+        targetUnit = packet->targetUnit;
+
+        if (!(targetUnit->flags3 & BTLUNIT_FLAG3_NOROT))
+        {
+            if (!(packet->move.flags & 0x40))
+            {
+                RtQuat targetRot;
+                RwV3d scaledCenter;
+                RwV3d rotatedCenter;
+
+                btlTargetBlendVectors(&targetRot, &targetUnit->pos, &packet->move.unit->pos);
+                scaledCenter.x = targetUnit->sphereCenter.x * targetUnit->scale;
+                scaledCenter.y = targetUnit->sphereCenter.y * targetUnit->scale;
+                scaledCenter.z = targetUnit->sphereCenter.z * targetUnit->scale;
+                RtQuatTransformVectors(&rotatedCenter, &scaledCenter, 1, &targetRot);
+                targetPos.x = rotatedCenter.x + targetUnit->pos.x;
+                targetPos.y = rotatedCenter.y + targetUnit->pos.y;
+                targetPos.z = rotatedCenter.z + targetUnit->pos.z;
+            }
+            else
+            {
+                RtQuat targetRot;
+                const BtlActorGeometry* bounds;
+                RwV3d center;
+                RwV3d scaledCenter;
+                RwV3d rotatedCenter;
+
+                btlTargetBlendVectors(&targetRot, &targetUnit->pos, &packet->move.unit->pos);
+                bounds = FUN_00288da0(targetUnit, 0);
+                center.x = bounds->center[0];
+                center.y = bounds->center[1];
+                center.z = bounds->center[2];
+                scaledCenter.x = center.x * targetUnit->scale;
+                scaledCenter.y = center.y * targetUnit->scale;
+                scaledCenter.z = center.z * targetUnit->scale;
+                RtQuatTransformVectors(&rotatedCenter, &scaledCenter, 1, &targetRot);
+                targetPos.x = rotatedCenter.x + targetUnit->pos.x;
+                targetPos.y = rotatedCenter.y + targetUnit->pos.y;
+                targetPos.z = rotatedCenter.z + targetUnit->pos.z;
+            }
+            packet->move.targetPos = targetPos;
+        }
+        else
+        {
+            if (!(packet->move.flags & 0x40))
+            {
+                RwV3d scaledCenter;
+                RwV3d rotatedCenter;
+
+                scaledCenter.x = targetUnit->sphereCenter.x * targetUnit->scale;
+                scaledCenter.y = targetUnit->sphereCenter.y * targetUnit->scale;
+                scaledCenter.z = targetUnit->sphereCenter.z * targetUnit->scale;
+                RtQuatTransformVectors(&rotatedCenter, &scaledCenter, 1, &targetUnit->rot);
+                targetPos.x = rotatedCenter.x + targetUnit->pos.x;
+                targetPos.y = rotatedCenter.y + targetUnit->pos.y;
+                targetPos.z = rotatedCenter.z + targetUnit->pos.z;
+            }
+            else
+            {
+                const BtlActorGeometry* bounds;
+                RwV3d center;
+                RwV3d scaledCenter;
+                RwV3d rotatedCenter;
+
+                bounds = FUN_00288da0(targetUnit, 0);
+                center.x = bounds->center[0];
+                center.y = bounds->center[1];
+                center.z = bounds->center[2];
+                scaledCenter.x = center.x * targetUnit->scale;
+                scaledCenter.y = center.y * targetUnit->scale;
+                scaledCenter.z = center.z * targetUnit->scale;
+                RtQuatTransformVectors(&rotatedCenter, &scaledCenter, 1, &targetUnit->rot);
+                targetPos.x = rotatedCenter.x + targetUnit->pos.x;
+                targetPos.y = rotatedCenter.y + targetUnit->pos.y;
+                targetPos.z = rotatedCenter.z + targetUnit->pos.z;
+            }
+
+            RtQuatTransformVectors(&offset, &gBtlAxisZ, 1, &packet->targetUnit->rot);
+            offset.x *= packet->move.unk_1c;
+            offset.y *= packet->move.unk_1c;
+            offset.z *= packet->move.unk_1c;
+            targetPos.x += offset.x;
+            targetPos.y += offset.y;
+            targetPos.z += offset.z;
+            packet->move.targetPos = targetPos;
+            packet->move.unk_1c = 0.0f;
+        }
+    }
+
+    return btlUnitUpdateMovePacket(&packet->move);
+}
+
+// FUN_00281e60
+void btlUnitDestroyMoveToUnitPacket(void* work)
+{
+    BtlUnitPacketMoveToUnit* packet;
+
+    packet = (BtlUnitPacketMoveToUnit*)work;
+
+    packet->targetUnit->packetCount--;
+}
+
+// FUN_00281e80
+BtlPacket* btlUnitCreateMoveToUnitPacket(BtlUnit* unit, BtlUnit* targetUnit, f32 distance, f32 speed, u32 flags)
+{
+    BtlPacket* packet;
+    BtlUnitPacketMoveToUnit* work;
+
+    packet = btlPacketCreate(BTLUNIT_PACKET_MOVETOUNIT, sizeof(BtlUnitPacketMoveToUnit));
+    
+    packet->initFunc = btlUnitInitMoveToUnitPacket;
+    packet->updateFunc = btlUnitUpdateMoveToUnitPacket;
+    packet->destroyFunc = btlUnitDestroyMoveToUnitPacket;
+
+    work = (BtlUnitPacketMoveToUnit*)packet->workData;
+
+    work->move.unit = unit;
+    work->move.unk_1c = distance;
+    work->move.speed = speed;
+    work->move.flags = flags;
+    work->targetUnit = targetUnit;
+
+    return packet;
+}
+
+// FUN_00281F20
+u32 func_00281f20(void* workData)
+{
+    BtlUnitPacketBackstep* work;
+    BtlUnit* unit;
+    RwV3d direction;
+    RwV3d displacement;
+    RwV3d position;
+    f32 phase;
+    f32 ease;
+    f32 step;
+    u32 done;
+
+    work = (BtlUnitPacketBackstep*)workData;
+    unit = work->unit;
+    if (work->counter == 0)
+    {
+        work->phase = 0.6f;
+        work->origin = unit->pos;
+        RtQuatTransformVectors(&direction, &gBtlAxisNegZ, 1, &unit->rot);
+        work->displacement.x = 400.0f * direction.x;
+        work->displacement.y = 400.0f * direction.y;
+        work->displacement.z = 400.0f * direction.z;
+    }
+
+    work->phase += 1.0f / (2.0f * (f32)(u32)work->blendFrameCount);
+    phase = work->phase;
+    ease = -1.0f + -2.0f * phase * phase + 4.0f * phase;
+    step = 2.0f * (ease - 0.5f);
+    if (step < gBtlUnitArcScaleLimit)
+    {
+        displacement.x = work->displacement.x * step;
+        displacement.y = work->displacement.y * step;
+        displacement.z = work->displacement.z * step;
+        done = 0;
+    }
+    else
+    {
+        displacement = work->displacement;
+        done = 1;
+    }
+
+    position.x = work->origin.x + displacement.x;
+    position.y = work->origin.y + displacement.y;
+    position.z = work->origin.z + displacement.z;
+    unit->pos = position;
+    unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+    work->counter++;
+    return done;
+}
+
+// FUN_00282130
+BtlPacket* func_00282130(BtlUnit* unit, u16 blendFrameCount)
+{
+    BtlPacket* packet;
+    BtlUnitPacketBackstep* work;
+
+    packet = btlPacketCreate(BTLPACKET_MAKE_ID(BTLPACKET_MODULE_UNIT, 12),
+                             sizeof(BtlUnitPacketBackstep));
+    packet->updateFunc = func_00281f20;
+    work = (BtlUnitPacketBackstep*)packet->workData;
+    work->unit = unit;
+    work->blendFrameCount = (s16)blendFrameCount;
+    work->counter = 0;
+    return packet;
+}
+
+// FUN_00282190
+void btlUnitInitRotatePacket(void* work)
+{
+    BtlUnitPacketRotate* packet;
+
+    packet = (BtlUnitPacketRotate*)work;
+
+    packet->unit->packetCount++;
+}
+
+// FUN_002821b0
+u32 btlUnitUpdateRotatePacket(void* work)
+{
+    BtlUnitPacketRotate* packet;
+    BtlUnit* unit;
+    RwV3d baseRot;
+    u32 flags;
+    u32 ret;
+
+    packet = (BtlUnitPacketRotate*)work;
+    unit = packet->unit;
+
+    if (packet->timer == 0)
+    {
+        if (packet->flags & (1 << 5))
+        {
+            btlUnit0027f7c0(unit, NULL, NULL, &baseRot);
+            packet->rot = baseRot;
+        }
+
+        flags = packet->flags;
+        
+        unit->targetRot = packet->rot;
+        unit->unk_4f8 = 0;
+        unit->unk_e8 = 0;
+        unit->stateFlags = flags;
+        unit->movementFlags |= BTLUNIT_MOVEMENTFLAGS_ROTATE;
+    }
+
+    // !(unit->movementFlags & BTLUNIT_MOVEMENTFLAGS_ROTATE)
+    if (!(unit->movementFlags & BTLUNIT_MOVEMENTFLAGS_ROTATE ? 1 : 0))
+    {
+        return 1;
+    }
+
+    packet->timer++;
+
+    return 0;
+}
+
+// FUN_00282290
+void btlUnitDestroyRotatePacket(void* work)
+{
+    BtlUnitPacketRotate* packet;
+
+    packet = (BtlUnitPacketRotate*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_002822b0
+BtlPacket* btlUnitCreateRotatePacket(BtlUnit* unit, const RwV3d* rot, u32 flags)
+{
+    BtlPacket* packet;
+    BtlUnitPacketRotate* work;
+
+    packet = btlPacketCreate(BTLUNIT_PACKET_ROTATE, sizeof(BtlUnitPacketRotate));
+
+    packet->initFunc = btlUnitInitRotatePacket;
+    packet->updateFunc = btlUnitUpdateRotatePacket;
+    packet->destroyFunc = btlUnitDestroyRotatePacket;
+
+    work = (BtlUnitPacketRotate*)packet->workData;
+
+    work->unit = unit;
+    work->flags = flags;
+
+    if (rot != NULL)
+    {
+        work->rot = *rot;
+    }
+    else
+    {
+        work->rot = gZeroVector3;
+    }
+
+    return packet;
+}
+
+// FUN_00282380
+void btlUnitInitRotateTowardUnitPacket(void* work)
+{
+    BtlUnitPacketRotateTowardUnit* packet;
+
+    packet = (BtlUnitPacketRotateTowardUnit*)work;
+
+    packet->unit->packetCount++;
+    packet->targetUnit->packetCount++;
+}
+
+// FUN_002823b0
+u32 btlUnitUpdateRotateTowardUnitPacket(void* work)
+{
+    BtlUnitPacketRotateTowardUnit* packet;
+    BtlUnit* unit;
+    BtlUnit* targetUnit;
+    RwV3d scaledCenter;
+    RwV3d rotatedCenter;
+    RwV3d targetRot;
+    RtQuat rot;
+    f32 x;
+    f32 z;
+    f32 angle;
+
+    packet = (BtlUnitPacketRotateTowardUnit*)work;
+    unit = packet->unit;
+
+    if (packet->timer == 0)
+    {
+        if (packet->flags & 2)
+        {
+            if (packet->flags & 0x20)
+            {
+                targetUnit = packet->targetUnit;
+                scaledCenter.x = targetUnit->sphereCenter.x * targetUnit->scale;
+                scaledCenter.y = targetUnit->sphereCenter.y * targetUnit->scale;
+                scaledCenter.z = targetUnit->sphereCenter.z * targetUnit->scale;
+                RtQuatTransformVectors(&rotatedCenter, &scaledCenter, 1, &targetUnit->rot);
+                x = rotatedCenter.x + (targetUnit->unk_94 * 25 - 0x6d6) - unit->pos.x;
+                z = rotatedCenter.z + (targetUnit->unk_96 * 25 - 0x6d6) - unit->pos.z;
+            }
+            else
+            {
+                x = packet->targetUnit->pos.x - unit->pos.x;
+                z = packet->targetUnit->pos.z - unit->pos.z;
+            }
+
+            if (x != 0.0f || z != 0.0f)
+            {
+                angle = func_0052ea18(x, z) * gRadToDegFactor2;
+                RtQuatRotate(&rot, &gBtlAxisY, angle, rwCOMBINEREPLACE);
+                if (!(unit->flags3 & BTLUNIT_FLAG3_NOROT))
+                {
+                    unit->rot = rot;
+                    unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+                }
+            }
+
+            unit->movementFlags &= ~BTLUNIT_MOVEMENTFLAGS_ROTATE;
+            FUN_00288110(unit);
+        }
+        else
+        {
+            if (packet->flags & 0x20)
+            {
+                btlUnit0027f7c0(packet->targetUnit, &unit->targetRot, NULL, NULL);
+            }
+            else
+            {
+                unit->targetRot = packet->targetUnit->pos;
+            }
+
+            unit->stateFlags |= packet->flags;
+            unit->movementFlags |= BTLUNIT_MOVEMENTFLAGS_ROTATE;
+        }
+    }
+
+    if (!(unit->movementFlags & BTLUNIT_MOVEMENTFLAGS_ROTATE ? 1 : 0))
+    {
+        return 1;
+    }
+
+    packet->timer++;
+    return 0;
+}
+
+// FUN_00282620
+void btlUnitDestroyRotateTowardUnitPacket(void* work)
+{
+    BtlUnitPacketRotateTowardUnit* packet;
+
+    packet = (BtlUnitPacketRotateTowardUnit*)work;
+
+    packet->unit->packetCount--;
+    packet->targetUnit->packetCount--;
+}
+
+// FUN_00282650
+BtlPacket* btlUnitCreateRotateTowardUnitPacket(BtlUnit* unit, BtlUnit* targetUnit, u32 flags)
+{
+    BtlPacket* packet;
+    BtlUnitPacketRotateTowardUnit* work;
+
+    packet = btlPacketCreate(BTLUNIT_PACKET_ROTATETOWARDUNIT, sizeof(BtlUnitPacketRotateTowardUnit));
+
+    packet->initFunc = btlUnitInitRotateTowardUnitPacket;
+    packet->updateFunc = btlUnitUpdateRotateTowardUnitPacket;
+    packet->destroyFunc = btlUnitDestroyRotateTowardUnitPacket;
+
+    work = (BtlUnitPacketRotateTowardUnit*)packet->workData;
+
+    work->unit = unit;
+    work->targetUnit = targetUnit;
+    work->flags = flags;
+
+    return packet;
+}
+
+// FUN_002826D0
+void func_002826d0(BtlUnit* unit)
+{
+    Model* model;
+    u16 animationFlags;
+
+    if (!(unit->flags2 & BTLUNIT_FLAG2_UPDATE)) {
+        return;
+    }
+    model = unit->mdl;
+    animationFlags = unit->unk_9cc;
+    if (animationFlags & 2) {
+        mdlAnimSetSpeed(model, 0, 0.0f);
+        return;
+    }
+    if ((animationFlags & 4) &&
+        btlUnitGetAnimFrame(unit) >= unit->unk_9da && unit->unk_9dc > 0) {
+        mdlAnimSetSpeed(model, 0, 0.0f);
+        unit->unk_9dc--;
+        return;
+    }
+
+    mdlAnimSetSpeed(unit->mdl, 0, unit->unk_9d4);
+
+    if (!(unit->unk_9cc & 8)) {
+        u16 movement = unit->movementFlags;
+        if ((movement & BTLUNIT_MOVEMENTFLAGS_MOVE) && !(movement & 4)) {
+            if (btlUnit00282cd0(unit) == 0) {
+                f32 speed = (unit->stateFlags & 4) ? 2.0f : 1.0f;
+                btlUnitAnimate(unit, 1, 4, speed, 1);
+            }
+        } else if (btlUnit00282cd0(unit) != 0 && btlUnit00282c60(unit) == 0) {
+            btlUnitAnimate(unit, unit->unk_9e0, 6, unit->unk_9e4, unit->unk_9e8);
+        }
+    }
+
+    switch (unit->unk_9d0) {
+    case 0:
+        if (model->animSlots[0].anim.isAnimEnd == 1) {
+            s16 next = unit->unk_9e0;
+            if (next != btlUnit00282c30(unit)) {
+                s16 override = func_002f9560(unit, &unit->unk_9cc);
+                u16 blend;
+                if (override != -1) {
+                    blend = override;
+                } else {
+                    s16 pendingBlend = unit->unk_9e2;
+                    if (pendingBlend > 0) {
+                        blend = pendingBlend;
+                    } else {
+                        s16 id = unit->unk_9e0;
+                        switch (id) {
+                        case 3:
+                        case 13:
+                        case 17: {
+                            u16 logicalId = id;
+                            u16 index = func_00283510(unit, logicalId);
+                            if (index < unit->unk_9d8) {
+                                blend = unit->animations[index].blendFrames;
+                            } else {
+                                blend = 6;
+                            }
+                            break;
+                        }
+                        default:
+                            blend = 0;
+                            break;
+                        }
+                    }
+                }
+                btlUnitAnimate(unit, unit->unk_9e0, blend, unit->unk_9e4, unit->unk_9e8);
+            }
+        }
+        break;
+    case 3:
+        if (!(model->animSlots[0].anim.blendFactor < 1.0f)) {
+            s16 animation = btlUnit00282c30(unit);
+            s16 frame = btlUnitGetAnimFrame(unit);
+            if (frame >= func_002835e0(unit, animation, 1.0f)) {
+                mdlAnimSetSpeed(model, 0, 0.0f);
+            }
+        }
+        break;
+    case 4:
+        if (model->animSlots[0].anim.isAnimEnd == 1 && btlUnit00282c30(unit) != 13) {
+            btlUnitAnimate(unit, 13, 0, 1.0f, 1);
+        }
+        break;
+    case 5:
+        if (model->animSlots[0].anim.isAnimEnd == 1 && btlUnit00282c30(unit) != 15) {
+            btlUnitAnimate(unit, 15, 0, 1.0f, 2);
+        }
+        break;
+    case 6:
+        if (model->animSlots[0].anim.isAnimEnd == 1 && btlUnit00282c30(unit) != 24) {
+            btlUnitAnimate(unit, 24, 0, 1.0f, 2);
+        }
+        break;
+    case 7:
+        if (model->animSlots[0].anim.isAnimEnd == 1 && btlUnit00282c30(unit) != 25) {
+            btlUnitAnimate(unit, 25, 0, 1.0f, 2);
+        }
+        break;
+    }
+
+    unit->unk_9cc &= ~8;
+}
+
+// FUN_00282BC0
+void btlUnitSetRandomAnimFrame(BtlUnit* unit)
+{
+    s16 animation;
+
+    animation = (s16)func_002838d0(
+        unit, (u16)(s32)btlUnit00282c30(unit), 1.0f);
+    animation = (s16)datCalcRand(animation);
+    btlUnit00283c00(unit, animation);
+}
+
+// FUN_00282c30
+s16 btlUnit00282c30(BtlUnit* unit)
+{
+    if ((unit->flags2 & 2) != 0)
+    {
+        return unit->currentAnimId;
+    }
+
+    return 0;
+}
+
+/* measured: retail inlines this check into func_002831c0 while keeping the standalone copy. */
+#pragma push
+#pragma auto_inline on
+// FUN_00282c60
+u32 btlUnit00282c60(BtlUnit* unit)
+{
+    s16 val;
+
+    switch (unit->genus)
+    {
+    case 0:
+    case 1:
+        if ((unit->flags2 & 2) != 0)
+        {
+            val = unit->currentAnimId;
+        }
+        else
+        {
+            val = 0;
+        }
+        return unit->unk_9e0 == val;
+    }
+
+    return 0;
+}
+#pragma pop
+
+// FUN_00282cd0
+u32 btlUnit00282cd0(BtlUnit* unit)
+{
+    s16 val;
+
+    switch (unit->genus)
+    {
+    case 0:
+    case 1:
+        if ((unit->flags2 & 2) != 0)
+        {
+            val = unit->currentAnimId;
+        }
+        else
+        {
+            val = 0;
+        }
+        return val == 1;
+    }
+
+    return 0;
+}
+
+// FUN_00282d40
+void btlUnitAnimate(BtlUnit* unit, s16 id, u16 blendFrameCount, f32 speed, u16 mode)
+{
+    u16 logicalId;
+    s32 animationId;
+    u16 loop;
+    u16 playbackFlags;
+    const BtlActorGeometry* bounds;
+    const BtlUnitAnimInfo* info;
+
+    unit->unk_9d0 = mode;
+    if ((unit->flags2 & BTLUNIT_FLAG2_UPDATE) == 0) {
+        return;
+    }
+    logicalId = id;
+    unit->currentAnimId = id;
+    animationId = (u16)func_00283510(unit, logicalId);
+    if (animationId < unit->unk_9d8) {
+        info = unit->animations;
+        unit->unk_9d4 = speed * (info[animationId].speedPercent / 100.0f);
+    } else {
+        unit->unk_9d4 = 1.0f;
+    }
+    switch (mode) {
+    case 0:
+    case 2:
+    case 3:
+    case 4:
+    case 5:
+    case 6:
+    case 7:
+        loop = 0;
+        break;
+    default:
+        loop = 1;
+        break;
+    }
+    playbackFlags = loop;
+    if (speed != 1.0f) {
+        switch (id) {
+        case 4:
+        case 5:
+        case 6:
+        case 11:
+            playbackFlags |= 0x60;
+            break;
+        }
+    }
+    mdlAnimSet(unit->mdl, 0, animationId, blendFrameCount, playbackFlags);
+    mdlAnimSetSpeed(unit->mdl, 0, unit->unk_9d4);
+    bounds = FUN_00288da0(unit, logicalId);
+    unit->sphereCenter.x = bounds->center[0];
+    unit->sphereCenter.y = bounds->center[1];
+    unit->sphereCenter.z = bounds->center[2];
+    unit->unk_8c = bounds->radius;
+    unit->sphereRadius = bounds->radius2;
+    {
+        switch (id) {
+        case 7:
+        case 15: {
+            if (animationId < unit->unk_9d8) {
+                u16 index = animationId;
+                info = &unit->animations[index];
+                if (info->unk_0 >= 0 && info->unk_4 > 0) {
+                    unit->unk_9cc |= 4;
+                    unit->unk_9da = unit->animations[index].unk_0;
+                    unit->unk_9dc = unit->animations[index].unk_4;
+                }
+            }
+            break;
+        }
+        default:
+            unit->unk_9cc &= ~4;
+            break;
+        }
+        if (mode == 0) {
+            switch (id) {
+            case 2:
+            case 7:
+            case 11:
+            case 8:
+            case 10:
+            case 21:
+            case 22:
+            case 19:
+                unit->unk_9e2 = 0;
+                return;
+            case 4:
+            case 5:
+            case 6:
+                if (unit->genus == UNIT_GENUS_PC) {
+                    DatUnit* data = unit->datUnit;
+                    if (data != NULL) {
+                        u8 weaponType = datCalcGetHeldWeaponType(data);
+                        if (weaponType == 6) {
+                            unit->unk_9e2 = 0;
+                            return;
+                        }
+                    }
+                }
+                unit->unk_9e2 = unit->genus == UNIT_GENUS_PC ? 5 : 0;
+                return;
+            default:
+                if (animationId < unit->unk_9d8) {
+                    const BtlUnitAnimInfo* table = unit->animations;
+                    u16 index = animationId;
+                    unit->unk_9e2 = table[index].blendFrames;
+                    return;
+                }
+                unit->unk_9e2 = 0;
+                break;
+            }
+        }
+    }
+}
+
+/* Whether the unit's animation `id` is still waiting to start; retail inlines this into func_002831c0 for both low-HP and dead. */
+static inline s32 btlUnitAnimPending(BtlUnit* unit, s32 id)
+{
+    s16 animation;
+
+    if ((unit->flags2 & BTLUNIT_FLAG2_UPDATE) != 0)
+    {
+        animation = (s16)(u16)func_00283510(unit, id);
+        if (func_00318620(unit->mdl, 0, animation) == 0)
+        {
+            return 0;
+        }
+        if (func_003186e0(unit->mdl, 0, animation) == 1)
+        {
+            return 0;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+// FUN_002831C0
+void func_002831c0(BtlUnit* unit, u16 blendFrameCount)
+{
+    s16 nextAnimation;
+    u16 mode;
+    f32 speed;
+    u16 blend;
+
+    nextAnimation = 0;
+    if (datCalcIsLowHp(unit->datUnit) != 0 && btlUnitAnimPending(unit, 0x11))
+    {
+        nextAnimation = 0x11;
+    }
+    if (datCalcChkBadStatus(unit->datUnit, 0xffeff) != 0)
+    {
+        nextAnimation = 3;
+    }
+    if (datCalcChkBadStatus(unit->datUnit, UNIT_BADSTATUS_DOWN) != 0)
+    {
+        nextAnimation = 9;
+    }
+    if (datCalcIsDead(unit->datUnit, 0) != 0 &&
+        (unit->flags3 & 0x20) != 0 &&
+        btlUnitAnimPending(unit, 0x12))
+    {
+        nextAnimation = 0x12;
+    }
+
+    if (nextAnimation != 0x12)
+    {
+        mode = 1;
+        blend = (u16)unit->unk_9e2;
+    }
+    else
+    {
+        mode = 2;
+        blend = 0;
+    }
+
+    switch (datCalcGetBadStatusNoDown(unit->datUnit))
+    {
+    case 0x20:
+        speed = 0.5f;
+        break;
+    case 0x100:
+        speed = datGetScenarioMode() != 0 ? 2.0f : 3.0f;
+        break;
+    default:
+        speed = 1.0f;
+        break;
+    }
+
+    if (btlUnit00282c60(unit) && unit->unk_9e0 != nextAnimation)
+    {
+        btlUnitAnimate(unit, nextAnimation, blendFrameCount, speed, mode);
+    }
+    unit->unk_9e0 = nextAnimation;
+    unit->unk_9e2 = blend;
+    unit->unk_9e4 = speed;
+    unit->unk_9e8 = (s8)mode;
+}
+
+/* measured: the four animation helpers below inline this resolver while its standalone copy stays. The id is a u16 all
+ * the way down (helpers, resolver, func_002fb860): retail hands the incoming register on unextended (jal at 0028362c
+ * with a1 untouched) and masks it where it indexes (andi at 00283674). */
+#pragma auto_inline on
+// FUN_00283510
+s16 func_00283510(BtlUnit* unit, u16 id)
+{
+    s16 result;
+    switch (unit->genus)
+    {
+    case UNIT_GENUS_EC:
+        result = func_002fb860(unit, id);
+        if (result != -1)
+        {
+            return result;
+        }
+    case UNIT_GENUS_PC:
+    case UNIT_GENUS_PS:
+        result = DAT_00693290[unit->genus][id];
+        break;
+    default:
+        return 0;
+    }
+    return result;
+}
+
+// FUN_002835E0
+s16 func_002835e0(BtlUnit* unit, u16 id, f32 scale)
+{
+    s16 animId;
+    animId = func_00283510(unit, id);
+    if (animId < unit->unk_9d8)
+    {
+        return (s16)((f32)unit->animations[animId].unk_0 /
+                     (scale * ((f32)unit->animations[animId].speedPercent / 100.0f)));
+    }
+    return 0;
+}
+
+// FUN_00283750
+s16 func_00283750(BtlUnit* unit, u16 id, f32 scale)
+{
+    s16 animId;
+    s16 frames;
+    animId = func_00283510(unit, id);
+    if (animId < unit->unk_9d8)
+    {
+        frames = unit->animations[animId].unk_4;
+        if (frames < 0)
+        {
+            return 0;
+        }
+        return (s16)((f32)frames /
+                     (scale * ((f32)unit->animations[animId].speedPercent / 100.0f)));
+    }
+    return 0;
+}
+
+// FUN_002838D0
+s16 func_002838d0(BtlUnit* unit, u16 id, f32 scale)
+{
+    s16 animId;
+    f32 duration;
+    if (!(unit->flags2 & BTLUNIT_FLAG2_UPDATE))
+    {
+        return 0;
+    }
+    animId = func_00283510(unit, id);
+    duration = func_00318910(unit->mdl, 0, animId);
+    if (animId < unit->unk_9d8)
+    {
+        duration /= scale * ((f32)unit->animations[animId].speedPercent / 100.0f);
+        return (s16)duration;
+    }
+    return (s16)duration;
+}
+
+// FUN_00283A70
+s16 func_00283a70(BtlUnit* unit, u16 id)
+{
+    s16 animId;
+    if (!(unit->flags2 & BTLUNIT_FLAG2_UPDATE))
+    {
+        return 6;
+    }
+    animId = func_00283510(unit, id);
+    if (animId < unit->unk_9d8)
+    {
+        return unit->animations[animId].blendFrames;
+    }
+    return 6;
+}
+#pragma auto_inline off
+
+// FUN_00283ba0
+s16 btlUnitGetAnimFrame(BtlUnit* unit)
+{
+    if (unit->flags2 & BTLUNIT_FLAG2_UPDATE)
+    {
+        return (s32)mdlAnimGetCurrentFrame(unit->mdl, 0);
+    }
+
+    return 0;
+}
+
+// 8 bytes
+
+// FUN_00283c00
+void btlUnit00283c00(BtlUnit* unit, s32 frame)
+{
+    if ((unit->flags2 & 2) != 0)
+    {
+        mdlAnim00318770(unit->mdl, 0, (f32)frame);
+    }
+}
+
+// FUN_00283C50
+void func_00283c50(f32 speed, BtlUnit* unit)
+{
+    if (unit->flags2 & BTLUNIT_FLAG2_UPDATE)
+    {
+        unit->unk_9d4 = speed;
+    }
+}
+
+/* Retail inlines this category lookup into both func_00283c70 and func_00283e40. */
+static inline s16 btlUnitAnimCategory(u8 genus, u16 id)
+{
+    if (genus == UNIT_GENUS_EC)
+    {
+        switch (id)
+        {
+        case 4:
+        case 5:
+        case 6:
+            return 0;
+        }
+    }
+    else
+    {
+        switch (id)
+        {
+        case 4:
+            return 0;
+        case 5:
+            return 1;
+        case 6:
+            return 2;
+        }
+    }
+
+    return -1;
+}
+
+// FUN_00283C70
+s16 func_00283c70(BtlUnit* unit, u16 id)
+{
+    s16 category;
+    u16 charId;
+    u8 genus = unit->genus;
+
+    category = btlUnitAnimCategory(genus, id);
+    if (category == -1)
+    {
+        return 1;
+    }
+
+    if (genus == UNIT_GENUS_EC)
+    {
+        return gBtlEnemyActorRecordTable[unit->charId].anim[category].first;
+    }
+
+    charId = unit->charId;
+    switch (charId)
+    {
+    case 1:
+    {
+        u8 weaponType = datCalcGetHeldWeaponType(unit->datUnit);
+
+        return gBtlPlayerActorRecords[weaponType].anim[category].first;
+    }
+    case 4:
+        return gp0xffff9830[id - 4];
+    default:
+        return gBtlPartyActorRecords[charId].anim[category].first;
+    }
+}
+
+// FUN_00283E40
+s16 func_00283e40(BtlUnit* unit, u16 id)
+{
+    s16 category;
+    u16 charId;
+    u8 genus = unit->genus;
+
+    category = btlUnitAnimCategory(genus, id);
+    if (category == -1)
+    {
+        return 0;
+    }
+
+    if (genus == UNIT_GENUS_EC)
+    {
+        return gBtlEnemyActorRecordTable[unit->charId].anim[category].second;
+    }
+
+    charId = unit->charId;
+    if (charId == 1)
+    {
+        u8 weaponType = datCalcGetHeldWeaponType(unit->datUnit);
+
+        return gBtlPlayerActorRecords[weaponType].anim[category].second;
+    }
+
+    return gBtlPartyActorRecords[charId].anim[category].second;
+}
+
+// FUN_00283FE0
+const void* func_00283fe0(BtlUnit* unit, u32 id)
+{
+    if (unit->genus == UNIT_GENUS_EC)
+    {
+        return NULL;
+    }
+
+    switch (unit->charId)
+    {
+        case 4:
+            return DAT_006932e0 + ((id & 0xffff) - 4) * 8;
+
+        default:
+            return NULL;
+    }
+}
+
+/* Where a command places its user: 1 stays in place, 2 a paired physical skill, 0 a skill flagged 0x200, 3 any other
+ * weapon attack. `commandId` is an s16 parameter: retail sign-extends it once for its own tests (00284064) and passes
+ * the incoming register on to FUN_002d6370 (00284090). */
+// FUN_00284040
+u32 btlCommandGetPlacementCategory(BtlUnit* persona, BtlUnit* unit, s16 commandId, s32 paired)
+{
+    s16 type;
+
+    if (commandId == -1 || commandId >= 0x1d0)
+    {
+        return 1;
+    }
+    if (FUN_002d6370(commandId) != 0)
+    {
+        if (!(gBtlCommandRecords[commandId].flags & 0x200))
+        {
+            if (paired == 0 || (gBtlCommandRecords[commandId].flags & 1) == 0)
+            {
+                return 1;
+            }
+            return 2;
+        }
+        return 0;
+    }
+    type = FUN_003082f0(unit->datUnit, commandId);
+    switch (type)
+    {
+        case 0x10:
+        case 0x11:
+            return 1;
+        default:
+            return 3;
+    }
+}
+
+// FUN_00284170
+void btlUnitInitAnimPacket(void* work)
+{
+    BtlUnitPacketAnim* packet;
+
+    packet = (BtlUnitPacketAnim*)work;
+
+    packet->unit->packetCount++;
+}
+
+// FUN_00284190
+u32 btlUnitUpdateAnimPacket(void* work)
+{
+    BtlUnitPacketAnim* packet;
+
+    packet = (BtlUnitPacketAnim*)work;
+
+    if (packet->id >= 0 && packet->id < BTLUNIT_ANIM_MAX)
+    {
+        btlUnitAnimate(packet->unit,
+                       packet->id,
+                       packet->blendFrameCount,
+                       packet->speed,
+                       packet->mode);
+    }
+
+    return 1;
+}
+
+// FUN_002841e0
+void btlUnitDestroyAnimPacket(void* work)
+{
+    BtlUnitPacketAnim* packet;
+
+    packet = (BtlUnitPacketAnim*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_00284200
+BtlPacket* btlUnitCreateAnimPacket(BtlUnit* unit, s16 id, u16 blendFrameCount, f32 speed, u16 mode)
+{
+    BtlPacket* packet;
+    BtlUnitPacketAnim* work;
+    s16 _id;
+
+    _id = id;
+    switch (_id)
+    {
+        case BTLUNIT_ANIM_RESNULLIFIED: return btlUnitCreateResNullifiedAnimPacket(unit, 32.0f);
+        case -3:                        return btlUnit00284900(unit, 6);
+        case BTLUNIT_ANIM_ENMDODGE:     return btlUnitCreateEnmDodgeAnimPacket(unit, 6);
+    }
+
+    packet = btlPacketCreate(BTLUNIT_PACKET_ANIM, sizeof(BtlUnitPacketAnim));
+
+    packet->initFunc = btlUnitInitAnimPacket;
+    packet->updateFunc = btlUnitUpdateAnimPacket;
+    packet->destroyFunc = btlUnitDestroyAnimPacket;
+
+    work = (BtlUnitPacketAnim*)packet->workData;
+
+    work->unit = unit;
+
+    switch (_id)
+    {
+        case -5:
+            _id = -1;
+    }
+
+    work->id = _id;
+    work->blendFrameCount = blendFrameCount;
+    work->speed = speed;
+    work->mode = mode;
+
+    return packet;
+}
+
+// FUN_00284330
+void btlUnitInitActiveAnimPacket(void* work)
+{
+    BtlUnitPacket002843e0* packet;
+
+    packet = (BtlUnitPacket002843e0*)work;
+
+    packet->unit->packetCount++;
+}
+
+/* W414: packet->unk_4 is an unsigned halfword (retail lhu at +0x04), and
+ * loading it only at the call keeps packet in v1 while unit stays in a0;
+ * this yields nd0 at 108/112.  The BtlUnit field at 0x9e8 is already s8,
+ * matching retail's signed lb; changing it was unnecessary. */
+// FUN_00284350
+u32 btlUnitUpdate002843e0Packet(void* work)
+{
+    BtlUnitPacket002843e0* packet;
+    u16 frame;
+    BtlUnit* unit;
+    s16 activeAnimation;
+
+    packet = (BtlUnitPacket002843e0*)work;
+    unit = packet->unit;
+
+    if (unit->flags2 & BTLUNIT_FLAG2_UPDATE)
+    {
+        activeAnimation = unit->currentAnimId;
+    }
+    else
+    {
+        activeAnimation = 0;
+    }
+
+    if (unit->unk_9e0 != activeAnimation)
+    {
+        frame = packet->frame;
+        btlUnitAnimate(unit, unit->unk_9e0, frame,
+                       unit->unk_9e4, unit->unk_9e8);
+    }
+
+    return 1;
+}
+
+// FUN_002843c0
+void btlUnitDestroyActiveAnimPacket(void* work)
+{
+    BtlUnitPacket002843e0* packet;
+
+    packet = (BtlUnitPacket002843e0*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_002843e0
+BtlPacket* btlUnit002843e0(BtlUnit* unit, s16 frame)
+{
+    BtlPacket* packet;
+    BtlUnitPacket002843e0* work;
+
+    packet = btlPacketCreate(0x104, sizeof(BtlUnitPacket002843e0));
+
+    packet->initFunc = btlUnitInitActiveAnimPacket;
+    packet->updateFunc = btlUnitUpdate002843e0Packet;
+    packet->destroyFunc = btlUnitDestroyActiveAnimPacket;
+
+    work = (BtlUnitPacket002843e0*)packet->workData;
+
+    work->unit = unit;
+    work->frame = frame;
+
+    return packet;
+}
+
+
+// FUN_00284450
+void btlUnitInitResNullifiedAnimPacket(void* work)
+{
+    BtlUnitPacketResNullifiedAnim* packet;
+
+    packet = (BtlUnitPacketResNullifiedAnim*)work;
+
+    packet->unit->packetCount++;
+}
+
+// FUN_00284470
+u32 btlUnitUpdateResNullifiedAnimPacket(void* work)
+{
+    BtlUnitPacketResNullifiedAnim* packet;
+    BtlUnit* unit;
+    RwV3d direction;
+    f32 magnitude;
+
+    packet = (BtlUnitPacketResNullifiedAnim*)work;
+    unit = packet->unit;
+    unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+
+    if (packet->unk_4 > 0.5f)
+    {
+        RtQuatTransformVectors(&direction, &gBtlAxisX, 1, &unit->rot);
+
+        if (packet->counter & 1)
+        {
+            magnitude = packet->unk_4 * (0.5f + 0.5f * effMiscRandFloat(0));
+        }
+        else
+        {
+            magnitude = -packet->unk_4 * (0.5f + 0.5f * effMiscRandFloat(0));
+        }
+
+        unit->posOffset.x = direction.x * magnitude;
+        unit->posOffset.y = direction.y * magnitude;
+        unit->posOffset.z = direction.z * magnitude;
+        packet->unk_4 *= sBtlUnitNullifyScale;
+        unit->unk_9cc |= 1;
+    }
+    else
+    {
+        unit->posOffset.x = 0.0f;
+        unit->posOffset.y = 0.0f;
+        unit->posOffset.z = 0.0f;
+        unit->unk_9cc &= ~1;
+        return 1;
+    }
+
+    packet->counter++;
+    return 0;
+}
+
+// FUN_002845e0
+void btlUnitDestroyResNullifiedAnimPacket(void* work)
+{
+    BtlUnitPacketResNullifiedAnim* packet;
+
+    packet = (BtlUnitPacketResNullifiedAnim*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_00284600
+BtlPacket* btlUnitCreateResNullifiedAnimPacket(BtlUnit* unit, f32 value)
+{
+    BtlPacket* packet;
+    BtlUnitPacketResNullifiedAnim* work;
+
+    packet = btlPacketCreate(0x107, sizeof(BtlUnitPacketResNullifiedAnim));
+    packet->initFunc = btlUnitInitResNullifiedAnimPacket;
+    packet->updateFunc = btlUnitUpdateResNullifiedAnimPacket;
+    packet->destroyFunc = btlUnitDestroyResNullifiedAnimPacket;
+    work = (BtlUnitPacketResNullifiedAnim*)packet->workData;
+    work->unit = unit;
+    work->unk_4 = value;
+
+    return packet;
+}
+
+// FUN_00284670
+void btlUnitInitArcMovePacket(void* work)
+{
+    BtlUnitPacket00284900* packet;
+
+    packet = (BtlUnitPacket00284900*)work;
+
+    packet->unit->packetCount++;
+}
+
+// FUN_00284690
+u32 btlUnitUpdate00284900Packet(void* work)
+{
+    BtlUnitPacket00284900* packet;
+    BtlUnit* unit;
+    RwV3d position;
+    RwV3d direction;
+    f32 phase;
+    f32 magnitude;
+    f32 arcScale;
+    u32 result;
+
+    packet = (BtlUnitPacket00284900*)work;
+    unit = packet->unit;
+    unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+
+    if (packet->unk_12 == 0)
+    {
+        packet->phase = 0.5f;
+        packet->pos = unit->pos;
+    }
+
+    phase = packet->phase + 1.0f / (2.0f * (f32)packet->unk_10);
+    packet->phase = phase;
+    arcScale = 2.0f * (((-1.0f + (-2.0f * phase * phase)) + (4.0f * phase)) - 0.5f);
+
+    RtQuatTransformVectors(&direction, &gBtlAxisX, 1, &unit->rot);
+    magnitude = unit->sphereRadius * unit->scale * 1.25f;
+    if (magnitude < 75.0f)
+    {
+        magnitude = 75.0f;
+    }
+
+    if (arcScale < gBtlUnitArcScaleLimit)
+    {
+        magnitude *= arcScale;
+        direction.x *= magnitude;
+        direction.y *= magnitude;
+        direction.z *= magnitude;
+        result = 0;
+    }
+    else
+    {
+        direction.x *= magnitude;
+        direction.y *= magnitude;
+        direction.z *= magnitude;
+        result = 1;
+    }
+
+    if (!(unit->flags3 & BTLUNIT_FLAG3_UNK400))
+    {
+        position.x = packet->pos.x + direction.x;
+        position.y = packet->pos.y + direction.y;
+        position.z = packet->pos.z + direction.z;
+        unit->pos = position;
+        unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+    }
+
+    packet->unk_12++;
+    return result;
+}
+
+// FUN_002848e0
+void btlUnitDestroyArcMovePacket(void* work)
+{
+    BtlUnitPacket00284900* packet;
+
+    packet = (BtlUnitPacket00284900*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_00284900
+BtlPacket* btlUnit00284900(BtlUnit* unit, s32 value)
+{
+    BtlPacket* packet;
+    BtlUnitMotionWork* work;
+
+    packet = btlPacketCreate(0x108, sizeof(BtlUnitMotionWork));
+    packet->initFunc = btlUnitInitArcMovePacket;
+    packet->updateFunc = btlUnitUpdate00284900Packet;
+    packet->destroyFunc = btlUnitDestroyArcMovePacket;
+    work = (BtlUnitMotionWork*)packet->workData;
+    work->unit = unit;
+    work->value = value;
+    work->counter = 0;
+
+    return packet;
+}
+
+// FUN_00284980
+void btlUnitInitEnmDodgeAnimPacket(void* work)
+{
+    BtlUnitPacketEnmDodgeAnim* packet;
+
+    packet = (BtlUnitPacketEnmDodgeAnim*)work;
+
+    packet->unit->packetCount++;
+}
+
+// FUN_002849A0
+u32 btlUnitUpdateEnmDodgeAnimPacket(void* work)
+{
+    static const f32 phaseLimit = 0.99f;
+    static const f32 baseScale = 0.8f;
+    static const f32 advanceStep = 0.02f;
+    static const f32 retreatStep = 0.01f;
+    static const f32 reverseStep = -0.18f;
+    BtlUnitPacketEnmDodgeAnim* packet;
+    BtlUnit* unit;
+    RwV3d direction;
+    f32 phase;
+    f32 baseMagnitude;
+    f32 magnitude;
+    f32 positiveDelta;
+    f32 negativeDelta;
+    packet = (BtlUnitPacketEnmDodgeAnim*)work;
+    unit = packet->unit;
+
+    baseMagnitude = unit->sphereRadius * unit->scale * baseScale;
+    if (baseMagnitude > 100.0f)
+    {
+        baseMagnitude = 100.0f;
+    }
+
+    if (packet->unk_4 == 0)
+    {
+        packet->phase = 0.0f;
+        packet->step = 0.3f;
+    }
+
+    if (packet->step >= 0.0f)
+    {
+        phase = packet->phase;
+        positiveDelta = (1.0f - phase) * packet->step;
+        packet->step += advanceStep;
+        magnitude = baseMagnitude * packet->phase;
+        phase = packet->phase + positiveDelta;
+        packet->phase = phase;
+        if (phase >= phaseLimit)
+        {
+            packet->step = reverseStep;
+        }
+    }
+    else
+    {
+        f32 negativeStepDelta;
+        negativeDelta = -packet->step;
+        phase = packet->phase;
+        negativeDelta = phase * (f32)negativeDelta;
+        negativeStepDelta = retreatStep;
+        packet->step -= negativeStepDelta;
+        magnitude = baseMagnitude * packet->phase;
+        phase = packet->phase - negativeDelta;
+        packet->phase = phase;
+        if (phase <= negativeStepDelta)
+        {
+            if (!(unit->flags3 & BTLUNIT_FLAG3_UNK400))
+            {
+                unit->posOffset.x = 0.0f;
+                unit->posOffset.y = 0.0f;
+                unit->posOffset.z = 0.0f;
+            }
+            return 1;
+        }
+    }
+
+    if (!(unit->flags3 & BTLUNIT_FLAG3_UNK400))
+    {
+        RtQuatTransformVectors(&direction, &gBtlAxisX, 1, &unit->rot);
+        unit->posOffset.x = direction.x * magnitude;
+        unit->posOffset.y = direction.y * magnitude;
+        unit->posOffset.z = direction.z * magnitude;
+    }
+
+    packet->unk_4++;
+    return 0;
+}
+
+// FUN_00284b50
+void btlUnitDestroyEnmDodgeAnimPacket(void* work)
+{
+    BtlUnitPacketEnmDodgeAnim* packet;
+
+    packet = (BtlUnitPacketEnmDodgeAnim*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_00284b70
+BtlPacket* btlUnitCreateEnmDodgeAnimPacket(BtlUnit* unit, s32 unused)
+{
+    BtlPacket* packet;
+    BtlUnitPacketEnmDodgeAnim* work;
+
+    packet = btlPacketCreate(0x109, sizeof(BtlUnitPacketEnmDodgeAnim));
+
+    packet->initFunc = btlUnitInitEnmDodgeAnimPacket;
+    packet->updateFunc = btlUnitUpdateEnmDodgeAnimPacket;
+    packet->destroyFunc = btlUnitDestroyEnmDodgeAnimPacket;
+
+    work = (BtlUnitPacketEnmDodgeAnim*)packet->workData;
+
+    work->unit = unit;
+    work->unk_4 = 0;
+
+    return packet;
+}
+
+// FUN_00284be0
+void btlUnitInitStatusCountPacket(void* work)
+{
+    BtlUnitPacket00284c90* packet;
+
+    packet = (BtlUnitPacket00284c90*)work;
+
+    packet->unit->packetCount++;
+}
+
+// FUN_00284c00
+u32 btlUnitUpdate00284c90Packet(void* work)
+{
+    BtlUnitPacket00284c90* packet;
+    BtlUnit* unit;
+    s16 current;
+
+    packet = (BtlUnitPacket00284c90*)work;
+
+    unit = packet->unit;
+
+    switch (unit->genus)
+    {
+        case UNIT_GENUS_PC:
+        case UNIT_GENUS_EC:
+            if (unit->flags2 & BTLUNIT_FLAG2_UPDATE)
+            {
+                current = unit->currentAnimId;
+            }
+            else
+            {
+                current = 0;
+            }
+
+            return unit->unk_9e0 == current;
+    }
+
+    return 0;
+}
+
+// FUN_00284c70
+void btlUnitDestroyStatusCountPacket(void* work)
+{
+    BtlUnitPacket00284c90* packet;
+
+    packet = (BtlUnitPacket00284c90*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_00284c90
+BtlPacket* btlUnit00284c90(BtlUnit* unit)
+{
+    BtlPacket* packet;
+    BtlUnitPacket00284c90* work;
+
+    packet = btlPacketCreate(0x105, sizeof(BtlUnitPacket00284c90));
+
+    packet->initFunc = btlUnitInitStatusCountPacket;
+    packet->updateFunc = btlUnitUpdate00284c90Packet;
+    packet->destroyFunc = btlUnitDestroyStatusCountPacket;
+
+    work = (BtlUnitPacket00284c90*)packet->workData;
+
+    work->unit = unit;
+
+    return packet;
+}
+
+// FUN_00284cf0
+void btlUnitInitModelAnimPacket(void* work)
+{
+    BtlUnitPacket00284d80* packet;
+
+    packet = (BtlUnitPacket00284d80*)work;
+
+    packet->unit->packetCount++;
+}
+
+// FUN_00284d10
+u32 btlUnitUpdate00284d80Packet(void* work)
+{
+    BtlUnitPacket00284d80* packet;
+    s16 frame;
+    BtlUnit* unit;
+
+    packet = (BtlUnitPacket00284d80*)work;
+
+    frame = packet->frame;
+    unit = packet->unit;
+
+    if (unit->flags2 & BTLUNIT_FLAG2_UPDATE)
+    {
+        mdlAnim00318770(unit->mdl, 0, frame);
+    }
+
+    return 1;
+}
+
+// FUN_00284d60
+void btlUnitDestroyModelAnimPacket(void* work)
+{
+    BtlUnitPacket00284d80* packet;
+
+    packet = (BtlUnitPacket00284d80*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_00284d80
+BtlPacket* btlUnit00284d80(BtlUnit* unit, s16 frame)
+{
+    BtlPacket* packet;
+    BtlUnitPacket00284d80* work;
+
+    packet = btlPacketCreate(0x102, sizeof(BtlUnitPacket00284d80));
+
+    packet->initFunc = btlUnitInitModelAnimPacket;
+    packet->updateFunc = btlUnitUpdate00284d80Packet;
+    packet->destroyFunc = btlUnitDestroyModelAnimPacket;
+
+    work = (BtlUnitPacket00284d80*)packet->workData;
+
+    work->unit = unit;
+    work->frame = frame;
+
+    return packet;
+}
+
+// FUN_00284df0
+void btlUnitInitAnimBlendPacket(void* work)
+{
+    BtlUnitPacket00284f50* packet;
+
+    packet = (BtlUnitPacket00284f50*)work;
+
+    packet->unit->packetCount++;
+}
+
+// FUN_00284e10
+u32 btlUnitUpdate00284f50Packet(void* work)
+{
+    BtlUnitPacket00284f50* packet;
+    BtlUnit* unit;
+    f32 speed;
+    u16 blendFrameCount;
+    u16 mode;
+    s16 frame;
+
+    packet = (BtlUnitPacket00284f50*)work;
+
+    mode = packet->unk_c;
+    speed = packet->unk_8;
+    blendFrameCount = packet->unk_4;
+    unit = packet->unit;
+
+    if (unit->flags2 & BTLUNIT_FLAG2_UPDATE)
+    {
+        FUN_00287cf0(unit, 4);
+
+        if (unit->flags2 & BTLUNIT_FLAG2_UPDATE)
+        {
+            frame = (s32)mdlAnimGetCurrentFrame(unit->mdl, 0);
+        }
+        else
+        {
+            frame = 0;
+        }
+
+        btlUnitAnimate(unit, unit->currentAnimId, blendFrameCount, speed, mode);
+
+        if (unit->flags2 & BTLUNIT_FLAG2_UPDATE)
+        {
+            mdlAnim00318770(unit->mdl, 0, frame);
+        }
+        FUN_00287b20(unit, 4);
+
+    }
+
+    return 1;
+}
+
+
+// FUN_00284f30
+void btlUnitDestroyAnimBlendPacket(void* work)
+{
+    BtlUnitPacket00284f50* packet;
+
+    packet = (BtlUnitPacket00284f50*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_00284F50
+BtlPacket* btlUnit00284f50(BtlUnit* unit, u16 value, f32 speed, u16 mode)
+{
+    BtlPacket* packet;
+    BtlUnitSpeedWork* work;
+
+    packet = btlPacketCreate(0x103, (s32)(sizeof(BtlUnitSpeedWork)));
+    packet->initFunc = btlUnitInitAnimBlendPacket;
+    packet->updateFunc = btlUnitUpdate00284f50Packet;
+    packet->destroyFunc = btlUnitDestroyAnimBlendPacket;
+    work = (BtlUnitSpeedWork*)packet->workData;
+    work->unit = unit;
+    work->value = value;
+    work->speed = speed;
+    work->mode = mode;
+
+    return packet;
+}
+
+// FUN_00284fe0
+void btlUnitInitModelPacket(void* work)
+{
+    BtlUnitPacketModel* packet;
+    BtlUnit* unit;
+    Model* mdl;
+    u32 flags;
+    char path[128];
+
+    packet = (BtlUnitPacketModel*)work;
+
+    unit = packet->unit;
+
+    unit->packetCount++;
+
+    if (unit->mdl != NULL)
+    {
+        if (packet->type == unit->mdl->type && packet->id == unit->mdl->id)
+        {
+            return;
+        }
+
+        mdlDestroy(unit->mdl);
+        unit->mdl = NULL;
+    }
+
+    mdl = mdlSearch(packet->type, packet->id, 0);
+
+    if (mdl != NULL)
+    {
+        unit->mdl = mdlClone(mdl);
+
+        flags = unit->flags2 | BTLUNIT_FLAG2_UPDATE;
+        unit->flags2 = flags;
+        unit->flags2 = flags | BTLUNIT_FLAG2_UNK01;
+    }
+    else
+    {
+        if (!(packet->flags & (1 << 4)))
+        {
+            mdlFileResolvePackPath(packet->type, packet->id, path);
+            packet->cdvd = H_Cdvd_Request(path, 0);
+            unit->flags2 |= BTLUNIT_FLAG2_UNK01;
+        }
+
+        unit->flags2 &= ~BTLUNIT_FLAG2_UPDATE;
+    }
+}
+
+/* Retail keeps the animation table resolver out of line at 00285534. */
+#pragma push
+#pragma dont_inline on
+// FUN_002850F0
+u32 btlUnitUpdateModelPacket(void* work)
+{
+    BtlUnitPacketModel* packet = work;
+    BtlUnit* unit = packet->unit;
+    Model* model;
+
+
+
+    if (!(unit->flags2 & BTLUNIT_FLAG2_UNK01)) {
+        const Model* source = mdlSearch(packet->type, packet->id, 0);
+        if (source != NULL) {
+            unit->mdl = mdlClone(source);
+        } else {
+            char path[128];
+
+            mdlFileResolvePackPath(packet->type, packet->id, path);
+            packet->cdvd = H_Cdvd_Request(path, 0);
+            unit->flags2 |= BTLUNIT_FLAG2_UNK01;
+        }
+    }
+
+    model = unit->mdl;
+    if (model == NULL) {
+        if (H_Cdvd_IsFileLoaded(packet->cdvd)) {
+            unit->mdl = func_00316c70(packet->type, packet->id, packet->cdvd, 0);
+            if (packet->type == MODEL_TYPE_BTLCHAR) {
+                func_0031c1d0(unit->mdl);
+            }
+        }
+    } else if (mdlStreamRead(model)) {
+
+        if (packet->flags & 4) {
+            switch (unit->genus) {
+            case UNIT_GENUS_PC:
+                unit->resTypeId = MT_Scene_003b6000(unit->charId, unit->mdl);
+                SceneDraw_SetDirectionalOnly(unit->resTypeId, 1);
+                if (FUN_002d5cf0(unit)) {
+                    unit->mdl->flags |= 0x400;
+                }
+                func_00319230(unit->mdl, 1);
+                break;
+            case UNIT_GENUS_EC: {
+                u16 setup;
+                unit->resTypeId = MT_Scene_003b6000(btlFindFreeCharResId(), unit->mdl);
+                SceneDraw_SetDirectionalOnly(unit->resTypeId, 1);
+                func_00319230(unit->mdl, 1);
+                setup = gBtlEnemyActorRecordTable[unit->charId].modelFlags;
+                if (setup & 2) {
+                    unit->mdl->flags |= 0x200;
+                }
+                if (setup & 8) {
+                    unit->mdl->flags |= 0x400;
+                }
+                if (setup & 0x10) {
+                    unit->mdl->flags |= 0x800;
+                }
+                break;
+            }
+            case UNIT_GENUS_PS: {
+                u16 setup;
+                unit->mdl->flags &= ~MDL_FLAG_FOG;
+                setup = FUN_0017c0e0(unit->charId);
+                if (setup & 2) {
+                    unit->mdl->flags |= 0x200;
+                } else if (setup & 4) {
+                    FUN_00287cf0(unit, 2);
+                    packet->flags &= ~1;
+                }
+                if (setup & 8) {
+                    unit->mdl->flags |= 0x400;
+                }
+                unit->resTypeId = FUN_003b6180(unit->charId, unit->mdl);
+                func_00319230(unit->mdl, 8);
+                break;
+            }
+            }
+        }
+
+
+        {
+            u32 flags = unit->flags2 & ~BTLUNIT_FLAG2_UNK01;
+            unit->flags2 = flags;
+            unit->flags2 = flags | BTLUNIT_FLAG2_UPDATE;
+        }
+        FUN_00287b20(unit, 4);
+        if (packet->flags & 8) {
+            unit->cols[0].a = 0;
+        }
+        if (packet->flags & 1) {
+            FUN_00287b20(unit, 2);
+        }
+        if (packet->flags & 2) {
+            FUN_00287b20(unit, 1);
+        }
+        if (packet->flags & 0x100) {
+            unit->mdl->unk_3a8 = 0;
+            unit->mdl->unk_3a9 = 0;
+            unit->mdl->unk_3aa = 0;
+        }
+        if (packet->flags & 0x40) {
+            FUN_002d3e00(unit, NULL);
+        }
+        if (packet->flags & 0x20) {
+            u32 updating;
+            u16 logicalId;
+            s16 duration;
+            s16 frame;
+
+            func_002831c0(unit, 0);
+            btlUnitAnimate(unit, unit->unk_9e0, 0, unit->unk_9e4, unit->unk_9e8);
+            updating = unit->flags2 & BTLUNIT_FLAG2_UPDATE;
+            /* Interpret the current ID as signed, then pass its halfword as a word index. */
+            logicalId = (u16)(updating ? (s16)unit->currentAnimId : 0);
+            if (!updating) {
+                duration = 0;
+            } else {
+                f32 speed = 1.0f;
+                s16 slot = func_00283510(unit, logicalId);
+                f32 currentDuration = mdlAnimGetDurationInFrameById(unit->mdl, 0, slot);
+                if (slot < unit->unk_9d8) {
+                    const BtlUnitAnimInfo* records = unit->animations;
+                    duration = (s32)(currentDuration / (speed * ((f32)records[slot].speedPercent / 100.0f)));
+                } else {
+                    duration = (s32)currentDuration;
+                }
+            }
+            frame = datCalcRand(duration);
+            if (unit->flags2 & BTLUNIT_FLAG2_UPDATE) {
+                mdlAnim00318770(unit->mdl, 0, (f32)frame);
+            }
+        }
+
+        if (packet->cdvd != NULL) {
+            H_Cdvd_Destroy(packet->cdvd);
+        }
+        return 1;
+    }
+    return 0;
+}
+#pragma pop
+
+// FUN_00285670
+void btlUnitDestroyModelPacket(void* work)
+{
+    BtlUnitPacketModel* packet;
+
+    packet = (BtlUnitPacketModel*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_00285690
+BtlPacket* btlUnitCreateModelPacket(BtlUnit* unit, u16 id, u16 flags)
+{
+    BtlPacket* packet;
+    BtlUnitPacketModel* work;
+
+    packet = btlPacketCreate(0x10f, sizeof(BtlUnitPacketModel));
+
+    packet->unk_47 &= ~(1 << 0);
+
+    packet->initFunc = btlUnitInitModelPacket;
+    packet->updateFunc = btlUnitUpdateModelPacket;
+    packet->destroyFunc = btlUnitDestroyModelPacket;
+
+    work = (BtlUnitPacketModel*)packet->workData;
+
+    work->unit = unit;
+    work->flags = flags;
+    work->type = unit->genus + 1;
+    work->id = id;
+
+    return packet;
+}
+
+// FUN_00285730
+void btlUnitInitResReleasePacket(void* work)
+{
+    BtlUnitPacket002857f0* packet;
+
+    packet = (BtlUnitPacket002857f0*)work;
+
+    packet->unit->packetCount++;
+}
+
+// FUN_00285750
+u32 btlUnitUpdate002857f0Packet(void* work)
+{
+    BtlUnitPacket002857f0* packet;
+    BtlUnit* unit;
+
+    packet = (BtlUnitPacket002857f0*)work;
+
+    unit = packet->unit;
+
+    if (unit->resTypeId != 0)
+    {
+        FUN_003b7090(unit->resTypeId);
+        unit->resTypeId = 0;
+    }
+    else
+    {
+        mdlDestroy(unit->mdl);
+    }
+
+    unit->mdl = NULL;
+
+    unit->flags2 &= ~BTLUNIT_FLAG2_UPDATE;
+
+    FUN_00287510(unit);
+
+    return 1;
+}
+
+// FUN_002857d0
+void btlUnitDestroyResReleasePacket(void* work)
+{
+    BtlUnitPacket002857f0* packet;
+
+    packet = (BtlUnitPacket002857f0*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_002857f0
+BtlPacket* btlUnit002857f0(BtlUnit* unit)
+{
+    BtlPacket* packet;
+    BtlUnitPacket002857f0* work;
+
+    packet = btlPacketCreate(0x110, sizeof(BtlUnitPacket002857f0));
+
+    packet->unk_47 &= ~(1 << 0);
+
+    packet->initFunc = btlUnitInitResReleasePacket;
+    packet->updateFunc = btlUnitUpdate002857f0Packet;
+    packet->destroyFunc = btlUnitDestroyResReleasePacket;
+
+    work = (BtlUnitPacket002857f0*)packet->workData;
+
+    work->unit = unit;
+
+    return packet;
+}
+
+// FUN_00285860
+void btlUnitInitColorFadePacket(void* work)
+{
+    BtlUnitPacket00285d30* packet;
+
+    packet = (BtlUnitPacket00285d30*)work;
+
+    packet->unit->packetCount++;
+}
+
+/* Retain the order of the mode-specific timeline loads and clears
+ * (measured: nd 13 -> 0 with dead-assignment elimination off). */
+#pragma push
+#pragma opt_dead_assignments off
+// FUN_00285880
+u32 btlUnitUpdate00285d30Packet(void* work)
+{
+    BtlUnitColorWork* packet = work;
+    BtlUnit* unit;
+    s32 end;
+    s32 alphaStart;
+    s32 rgbStart;
+    s32 frame;
+    s32 alphaDuration;
+    s32 rgbDuration;
+    u32 color;
+    RwRGBA rgba;
+    f32 fraction;
+
+    unit = packet->unit;
+    frame = packet->counter;
+    /* Modes 1..4 set the two timelines; 002858E8 leaves the timing
+       registers unchanged for other mode values. */
+    switch (packet->mode) {
+    case 1:
+        alphaDuration = packet->startFrame;
+        alphaStart = 0;
+        rgbDuration = packet->duration;
+        rgbStart = alphaDuration + 1;
+        end = rgbDuration + alphaDuration;
+        break;
+    case 2:
+        rgbDuration = packet->duration;
+        rgbStart = 0;
+        alphaDuration = packet->startFrame;
+        alphaStart = rgbDuration + 1;
+        end = rgbDuration + alphaDuration;
+        break;
+    case 3:
+    case 4:
+        alphaDuration = packet->startFrame;
+        alphaStart = 0;
+        rgbDuration = packet->duration;
+        rgbStart = 0;
+        if (rgbDuration < alphaDuration) {
+            end = alphaDuration;
+        } else {
+            end = rgbDuration;
+        }
+        break;
+    }
+
+    if (frame == 0) {
+        color = unit->cols[BTLUNIT_COL_MAIN].r |
+            ((u32)unit->cols[BTLUNIT_COL_MAIN].g << 8 |
+             ((u32)unit->cols[BTLUNIT_COL_MAIN].a << 24 |
+              (u32)unit->cols[BTLUNIT_COL_MAIN].b << 16));
+        packet->startColor = color;
+        if (packet->flags & 1) {
+            packet->startColor &= 0xffffff;
+        }
+        if (packet->flags & 2) {
+            packet->startColor = (packet->startColor & 0xffffff) | 0xff000000;
+        }
+        if (packet->flags & 4) {
+            packet->startColor = 0;
+        }
+        if (packet->flags & 8) {
+            packet->startColor = 0xffffffff;
+        }
+        FUN_00287490(unit);
+    }
+    color = packet->startColor;
+    if (frame >= rgbStart) {
+        if (rgbDuration > 0 && frame < rgbStart + rgbDuration) {
+            fraction = (f32)(frame - rgbStart) / (f32)rgbDuration;
+        } else {
+            fraction = 1.0f;
+        }
+        color = (color & 0xff000000) | (btlUnitBlendPacketColor(&packet->startColor, &packet->targetColor, fraction) & 0xffffff);
+    }
+    if (frame >= alphaStart) {
+        if (alphaDuration > 0 && frame < alphaStart + alphaDuration) {
+            fraction = (f32)(frame - alphaStart) / (f32)alphaDuration;
+        } else {
+            fraction = 1.0f;
+        }
+        color = (color & 0xffffff) | (btlUnitBlendPacketColor(&packet->startColor, &packet->targetColor, fraction) & 0xff000000);
+    }
+    rgba.r = color;
+    rgba.g = color >> 8;
+    rgba.b = color >> 16;
+    rgba.a = color >> 24;
+    unit->cols[BTLUNIT_COL_MAIN] = rgba;
+    unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+    if (end < frame) {
+        return 1;
+    }
+    packet->counter++;
+    return 0;
+}
+#pragma pop
+
+// FUN_00285d10
+void btlUnitDestroyColorFadePacket(void* work)
+{
+    BtlUnitPacket00285d30* packet;
+
+    packet = (BtlUnitPacket00285d30*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_00285D30
+BtlPacket* btlUnit00285d30(BtlUnit* unit, u32 targetColor, s16 startFrame, s16 duration, u8 mode, u8 flags)
+{
+    BtlPacket* packet;
+    BtlUnitColorWork* work;
+
+    packet = btlPacketCreate(0x112, sizeof(BtlUnitColorWork));
+    packet->initFunc = btlUnitInitColorFadePacket;
+    packet->updateFunc = btlUnitUpdate00285d30Packet;
+    packet->destroyFunc = btlUnitDestroyColorFadePacket;
+    work = (BtlUnitColorWork*)packet->workData;
+    work->unit = unit;
+    work->targetColor = targetColor;
+    work->startFrame = startFrame;
+    work->duration = duration;
+    work->mode = mode;
+    work->flags = flags;
+
+    return packet;
+}
+
+// FUN_00285de0
+void btlUnitInitShowPacket(void* work)
+{
+    BtlUnitPacketUnitPtr* packet;
+
+    packet = (BtlUnitPacketUnitPtr*)work;
+
+    packet->unit->packetCount++;
+}
+
+// FUN_00285e00
+u32 btlUnitUpdate00285e50Packet(void* work)
+{
+    BtlUnitPacketUnitPtr* packet;
+
+    packet = (BtlUnitPacketUnitPtr*)work;
+
+    FUN_00287490(packet->unit);
+
+    return 1;
+}
+
+// FUN_00285e30
+void btlUnitDestroyShowPacket(void* work)
+{
+    BtlUnitPacketUnitPtr* packet;
+
+    packet = (BtlUnitPacketUnitPtr*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_00285e50
+BtlPacket* btlUnit00285e50(BtlUnit* unit)
+{
+    BtlPacket* packet;
+    BtlUnitPacketUnitPtr* work;
+
+    packet = btlPacketCreate(0x113, sizeof(BtlUnitPacketUnitPtr));
+
+    packet->initFunc = btlUnitInitShowPacket;
+    packet->updateFunc = btlUnitUpdate00285e50Packet;
+    packet->destroyFunc = btlUnitDestroyShowPacket;
+
+    work = (BtlUnitPacketUnitPtr*)packet->workData;
+
+    work->unit = unit;
+
+    return packet;
+}
+
+// FUN_00285eb0
+void btlUnitInitHidePacket(void* work)
+{
+    BtlUnitPacketUnitPtr* packet;
+
+    packet = (BtlUnitPacketUnitPtr*)work;
+
+    packet->unit->packetCount++;
+}
+
+// FUN_00285ed0
+u32 btlUnitUpdate00285f20Packet(void* work)
+{
+    BtlUnitPacketUnitPtr* packet;
+
+    packet = (BtlUnitPacketUnitPtr*)work;
+
+    FUN_00287510(packet->unit);
+
+    return 1;
+}
+
+// FUN_00285f00
+void btlUnitDestroyHidePacket(void* work)
+{
+    BtlUnitPacketUnitPtr* packet;
+
+    packet = (BtlUnitPacketUnitPtr*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_00285f20
+BtlPacket* btlUnit00285f20(BtlUnit* unit)
+{
+    BtlPacket* packet;
+    BtlUnitPacketUnitPtr* work;
+
+    packet = btlPacketCreate(0x114, sizeof(BtlUnitPacketUnitPtr));
+
+    packet->initFunc = btlUnitInitHidePacket;
+    packet->updateFunc = btlUnitUpdate00285f20Packet;
+    packet->destroyFunc = btlUnitDestroyHidePacket;
+
+    work = (BtlUnitPacketUnitPtr*)packet->workData;
+
+    work->unit = unit;
+
+    return packet;
+}
+
+// FUN_00285f80
+void btlUnitInit002860b0Packet(void* work)
+{
+    BtlUnitPacketUnitPtr* packet;
+
+    packet = (BtlUnitPacketUnitPtr*)work;
+
+    packet->unit->packetCount++;
+}
+
+// FUN_00285fa0
+u32 btlUnitUpdate002860b0Packet(void* work)
+{
+    BtlUnitPacketUnitPtr* packet;
+    u16 i;
+    BtlUnit* unit;
+    Model* mdl;
+    Model* m;
+
+    packet = (BtlUnitPacketUnitPtr*)work;
+
+    unit = packet->unit;
+
+    if (!(unit->flags2 & BTLUNIT_FLAG2_UPDATE))
+    {
+        return 1;
+    }
+
+    if (unit->mdl == NULL)
+    {
+        return 1;
+    }
+
+    for (i = 0; i < 5; i++)
+    {
+        mdl = unit->mdl;
+
+        if ((m = mdl)->attachedWpns[i].flags & (1 << 0) &&
+            m->attachedWpns[i].wpnMdl != NULL)
+        {
+            if (mdl00319770(unit->mdl, i))
+            {
+                (m = unit->mdl)->attachedWpns[i].wpnMdl->flags &= ~(1 << 1);
+            }
+        }
+    }
+
+    return 1;
+}
+
+// FUN_00286090
+void btlUnitDestroy002860b0Packet(void* work)
+{
+    BtlUnitPacketUnitPtr* packet;
+
+    packet = (BtlUnitPacketUnitPtr*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_002860b0
+BtlPacket* btlUnit002860b0(BtlUnit* unit)
+{
+    BtlPacket* packet;
+    BtlUnitPacketUnitPtr* work;
+
+    packet = btlPacketCreate(0x115, sizeof(BtlUnitPacketUnitPtr));
+
+    packet->initFunc = btlUnitInit002860b0Packet;
+    packet->updateFunc = btlUnitUpdate002860b0Packet;
+    packet->destroyFunc = btlUnitDestroy002860b0Packet;
+
+    work = (BtlUnitPacketUnitPtr*)packet->workData;
+
+    work->unit = unit;
+
+    return packet;
+}
+
+// FUN_00286110
+void btlUnitInit00286240Packet(void* work)
+{
+    BtlUnitPacketUnitPtr* packet;
+
+    packet = (BtlUnitPacketUnitPtr*)work;
+
+    packet->unit->packetCount++;
+}
+
+// FUN_00286130
+u32 btlUnitUpdate00286240Packet(void* work)
+{
+    BtlUnitPacketUnitPtr* packet;
+    u16 i;
+    BtlUnit* unit;
+    Model* mdl;
+    Model* m;
+
+    packet = (BtlUnitPacketUnitPtr*)work;
+
+    unit = packet->unit;
+
+    if (!(unit->flags2 & BTLUNIT_FLAG2_UPDATE))
+    {
+        return 1;
+    }
+
+    if (unit->mdl == NULL)
+    {
+        return 1;
+    }
+
+    for (i = 0; i < 5; i++)
+    {
+        mdl = unit->mdl;
+
+        if ((m = mdl)->attachedWpns[i].flags & (1 << 0) &&
+            m->attachedWpns[i].wpnMdl != NULL)
+        {
+            if (mdl00319770(unit->mdl, i))
+            {
+                (m = unit->mdl)->attachedWpns[i].wpnMdl->flags |= (1 << 1);
+            }
+        }
+    }
+
+    return 1;
+}
+
+// FUN_00286220
+void btlUnitDestroy00286240Packet(void* work)
+{
+    BtlUnitPacketUnitPtr* packet;
+
+    packet = (BtlUnitPacketUnitPtr*)work;
+
+    packet->unit->packetCount--;
+}
+
+// FUN_00286240
+BtlPacket* btlUnit00286240(BtlUnit* unit)
+{
+    BtlPacket* packet;
+    BtlUnitPacketUnitPtr* work;
+
+    packet = btlPacketCreate(0x116, sizeof(BtlUnitPacketUnitPtr));
+
+    packet->initFunc = btlUnitInit00286240Packet;
+    packet->updateFunc = btlUnitUpdate00286240Packet;
+    packet->destroyFunc = btlUnitDestroy00286240Packet;
+
+    work = (BtlUnitPacketUnitPtr*)packet->workData;
+
+    work->unit = unit;
+
+    return packet;
+}
+
+// FUN_002862a0
+void btlUnit002862a0(void* work)
+{
+    BtlUnit* unit;
+
+    unit = *(BtlUnit**)work;
+
+    unit->packetCount++;
+}
+
+// FUN_002862c0
+u32 btlUnit002862c0(void* work)
+{
+    BtlUnit* unit;
+
+    unit = *(BtlUnit**)work;
+
+    if (unit->unk_9fc != NULL)
+    {
+        btlUnitResourceClearFlag(unit->unk_9fc);
+    }
+
+    return 1;
+}
+
+// FUN_00286300
+void btlUnit00286300(void* work)
+{
+    BtlUnit* unit;
+
+    unit = *(BtlUnit**)work;
+
+    unit->packetCount--;
+}
+
+// FUN_00286320
+BtlPacket* btlUnit00286320(BtlUnit* unit)
+{
+    BtlPacket* packet;
+    BtlUnit** work;
+
+    packet = btlPacketCreate(BTLPACKET_MAKE_ID(BTLPACKET_MODULE_UNIT, 0x1a), sizeof(BtlUnit*));
+
+    packet->initFunc = btlUnit002862a0;
+    packet->updateFunc = btlUnit002862c0;
+    packet->destroyFunc = btlUnit00286300;
+
+    work = (BtlUnit**)packet->workData;
+    *work = unit;
+
+    return packet;
+}
+
+// FUN_00286380
+void func_00286380(void* work)
+{
+    BtlUnitPacketResource* packet;
+    BtlUnit* unit;
+
+    packet = (BtlUnitPacketResource*)work;
+    unit = packet->unit;
+    unit->packetCount++;
+    if (!(packet->flags & 0x10))
+    {
+        if (unit->mdl->runtimeData.cueState.owner.cue == NULL)
+        {
+            func_0031c7e0(unit->mdl);
+        }
+        packet->state = 1;
+    }
+}
+
+// FUN_002863F0
+u32 func_002863f0(void* work)
+{
+    BtlUnitPacketResource* packet;
+    BtlUnit* unit;
+
+    packet = (BtlUnitPacketResource*)work;
+    unit = packet->unit;
+    if (packet->state == 0)
+    {
+        if (unit->mdl->runtimeData.cueState.owner.cue == NULL)
+        {
+            func_0031c7e0(unit->mdl);
+        }
+        packet->state = 1;
+    }
+    else if (func_0031ebe0(&unit->mdl->runtimeData.cueState.owner))
+    {
+        return 1;
+    }
+    return 0;
+}
+
+// FUN_00286480
+void btlUnitDestroyResourcePacket(void* work)
+{
+    BtlUnitPacketResource* packet;
+
+    packet = (BtlUnitPacketResource*)work;
+    packet->unit->packetCount--;
+}
+
+// FUN_002864A0
+BtlPacket* btlUnitCreateResourceLoadPacket(BtlUnit* unit, u16 id, u16 flags)
+{
+    BtlPacket* packet;
+    BtlUnitPacketResource* work;
+
+    packet = btlPacketCreate(0x111, sizeof(BtlUnitPacketResource));
+    packet->unk_47 &= ~(1 << 0);
+    packet->initFunc = func_00286380;
+    packet->updateFunc = func_002863f0;
+    packet->destroyFunc = btlUnitDestroyResourcePacket;
+
+    work = (BtlUnitPacketResource*)packet->workData;
+    work->unit = unit;
+    work->flags = flags;
+    work->type = unit->genus + 1;
+    work->id = id;
+    work->state = 0;
+    return packet;
+}
+
+u32 btlUnit00287580(BtlUnit* unit);
+static inline void btlUnitMultiplyColor(RwRGBA* color, const RwRGBA* factor)
+{
+    f32 r;
+    f32 g;
+    f32 b;
+    f32 a;
+
+    g = 0.003921569f * (f32)color->g * (0.003921569f * (f32)factor->g);
+    b = 0.003921569f * (f32)color->b * (0.003921569f * (f32)factor->b);
+    a = 0.003921569f * (f32)color->a * (0.003921569f * (f32)factor->a);
+    r = 0.003921569f * (f32)color->r * (0.003921569f * (f32)factor->r);
+    color->r = (u8)(s32)(r * 255.0f + 0.5f);
+    color->g = (u8)(s32)(g * 255.0f + 0.5f);
+    color->b = (u8)(s32)(b * 255.0f + 0.5f);
+    color->a = (u8)(s32)(a * 255.0f + 0.5f);
+}
+
+/* Residual: nd 1 of 944 words. The weapon loop adds the scaled index and the model pointer (addu $v0,$v1,$v0 in retail) in the other
+ * order: the compiler puts the scaled array index first, and neither the array, pointer-arithmetic nor local-pointer forms of the
+ * element access moved it. Everything else, including the register assignment of the persistent locals, equals retail.
+ * Measured (edits): `(&mdl->attachedWpns[i])->wpnMdl` and `(mdl->attachedWpns + i)->wpnMdl` 1; an element pointer `entry = &mdl->attachedWpns[i]`
+ * and a `mdlAttachedWpnAt(mdl, i)` accessor 4 (the mdl load moves behind the index shift, which retail does not do). */
+// FUN_00286540 NONMATCHING
+void btlUnit00286540(void)
+{
+    RwMatrix matrix;
+    RwV3d vector;
+    RwRGBA color;
+    BtlUnit* unit;
+    BtlUnitList* list;
+    Model* wpn;
+    f32 step;
+    u32 genus;
+    u32 i;
+    s32 mask;
+    s16 slot;
+    u32 gsTest;
+
+    for (genus = 0; genus < UNIT_GENUS_MAX; genus++)
+    {
+        list = &gBtl->unitLists[genus];
+        for (unit = list->tail; unit != NULL; unit = unit->prev)
+        {
+            func_00280da0(unit);
+            func_002826d0(unit);
+            switch (genus)
+            {
+            case 1:
+                FUN_002fd520(unit);
+                break;
+            case 2:
+                if (unit->flags2 & BTLUNIT_FLAG2_UPDATE)
+                {
+                    if (unit->resTypeId != 0)
+                    {
+                        SceneDraw_SetResPersona(unit->resTypeId, unit->childValue == 1);
+                    }
+                }
+                break;
+            }
+            if (unit->flags2 & BTLUNIT_FLAG2_UPDATE)
+            {
+                func_0029ee20(unit);
+                if ((unit->flags & 3) && !(unit->flags & 4))
+                {
+                    if (unit->cols[1].a > 0x1c)
+                    {
+                        unit->cols[1].a -= 0x1c;
+                    }
+                    else
+                    {
+                        unit->cols[1].a = 0;
+                    }
+                    unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+                }
+                else if (unit->cols[1].a < 0xff)
+                {
+                    if (unit->cols[1].a < 0xe3)
+                    {
+                        unit->cols[1].a += 0x1c;
+                    }
+                    else
+                    {
+                        unit->cols[1].a = 0xff;
+                    }
+                    unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+                }
+                if (unit->fadeFrames > 0)
+                {
+                    step = (f32)unit->fadeFrames / 8.0f;
+                    unit->cols[4].r = unit->fadeStart.r + (u32)(step * (f32)(unit->fadeTarget.r - unit->fadeStart.r));
+                    unit->cols[4].g = unit->fadeStart.g + (u32)(step * (f32)(unit->fadeTarget.g - unit->fadeStart.g));
+                    unit->cols[4].b = unit->fadeStart.b + (u32)(step * (f32)(unit->fadeTarget.b - unit->fadeStart.b));
+                    unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+                    unit->fadeFrames--;
+                }
+                if (unit->flags2 & BTLUNIT_FLAG2_DIRTY)
+                {
+                    RtQuatUnitConvertToMatrix(&unit->rot, &matrix);
+                    mdl00318a70(unit->mdl, &matrix, rwCOMBINEREPLACE);
+                    vector.x = vector.y = vector.z = unit->scale;
+                    mdlScale(unit->mdl, &vector, rwCOMBINEPOSTCONCAT);
+                    vector.x = unit->pos.x + unit->posOffset.x;
+                    vector.y = unit->pos.y + unit->posOffset.y;
+                    vector.z = unit->pos.z + unit->posOffset.z;
+                    mdlTranslate(unit->mdl, &vector, rwCOMBINEPOSTCONCAT);
+                    color = unit->cols[0];
+                    btlUnitMultiplyColor(&color, &unit->cols[1]);
+                    btlUnitMultiplyColor(&color, &unit->cols[3]);
+                    btlUnitMultiplyColor(&color, &unit->cols[4]);
+                    if (color.a >= 0xfe)
+                    {
+                        color.a = 0xff;
+                        gsTest = 0x737fb;
+                        FUN_00287cf0(unit, 2);
+                        FUN_00287cf0(unit, 5);
+                    }
+                    else if (genus != 2)
+                    {
+                        gsTest = 0x737fb;
+                        FUN_00287b20(unit, 2);
+                        FUN_00287b20(unit, 5);
+                    }
+                    if (unit->mdl->gsTest1Reg != gsTest)
+                    {
+                        unit->mdl->gsTest1Reg = gsTest;
+                        for (i = 0; i < 5; i++)
+                        {
+                            wpn = unit->mdl->attachedWpns[i].wpnMdl;
+                            if (wpn != NULL)
+                            {
+                                wpn->gsTest1Reg = gsTest;
+                            }
+                        }
+                    }
+                    unit->drawColor = color;
+                    mdlSetColor(unit->mdl, &color);
+                    FUN_002d4040(unit);
+                    unit->flags2 &= ~BTLUNIT_FLAG2_DIRTY;
+                }
+                if (unit->mdl->flags & 4)
+                {
+                    mdl00317730(unit->mdl);
+                }
+                if (unit->effectHandle != NULL && btlUnit00287580(unit) != 0)
+                {
+                    if (unit->datUnit != NULL)
+                    {
+                        mask = unit->datUnit->bad & 0xfffff;
+                        slot = func_002bbfa0(mask);
+                        if (slot != btlPacketGetValue(unit->effectHandle))
+                        {
+                            func_002bc0e0(mask, &unit->fadeStart);
+                            unit->fadeTarget = unit->cols[4];
+                            unit->fadeFrames = 8;
+                            btlPacketSetValue(unit->effectHandle, slot);
+                        }
+                    }
+                    btlPacketSetTag(unit->effectHandle, unit->drawColor);
+                    func_002bbe00(unit->effectHandle);
+                }
+            }
+        }
+    }
+}
+
+/* W389 measured: opt_propagation off nd742->707, object 988/992 -> 984/992. */
+// FUN_00287400
+void btlUnitDrawAll(void)
+{
+    u32 genus;
+    BtlUnit* unit;
+    BtlUnitList* list;
+    for (genus = 0; genus < UNIT_GENUS_MAX; genus++)
+    {
+        list = &gBtl->unitLists[genus];
+        unit = list->tail;
+        while (unit != NULL)
+        {
+            if (unit->flags2 & BTLUNIT_FLAG2_UPDATE)
+            {
+                FUN_00287ea0(unit);
+            }
+            unit = unit->prev;
+        }
+    }
+}
+
+// FUN_00287490
+void FUN_00287490(BtlUnit* unit)
+{
+    unit->flags3 &= ~BTLUNIT_FLAG3_UNK1000;
+    FUN_00287cf0(unit, 5);
+    if (unit->resTypeId != 0)
+    {
+        SceneDraw_SetResVisibleChecked(unit->resTypeId, 1);
+        unit->flags3 &= ~BTLUNIT_FLAG3_UNK02;
+    }
+    else
+    {
+        unit->flags3 |= BTLUNIT_FLAG3_UNK02;
+    }
+}
+
+// FUN_00287510
+void FUN_00287510(BtlUnit* unit)
+{
+    unit->flags3 |= BTLUNIT_FLAG3_UNK1000;
+    FUN_00287cf0(unit, 5);
+    if (unit->resTypeId != 0)
+    {
+        SceneDraw_SetResVisibleChecked(unit->resTypeId, 0);
+    }
+    unit->flags3 &= ~BTLUNIT_FLAG3_UNK02;
+}
+/* Data tables used by the retail animation and character helpers. */
+
+
+
+// FUN_00287580
+u32 btlUnit00287580(BtlUnit* unit)
+{
+    return !(unit->flags3 & BTLUNIT_FLAG3_UNK1000);
+}
+// FUN_002875a0
+BtlUnit* btlUnitCreate(u8 genus)
+{
+    BtlUnit* unit;
+    u32 id;
+    f32 moveScale;
+
+    unit = RwMalloc(sizeof(BtlUnit), rwMEMHINTDUR_GLOBAL);
+    memset(unit, 0, sizeof(BtlUnit));
+
+    unit->genus = genus;
+
+    if (sNextId >= 0x0fffffff)
+    {
+        sNextId = 1;
+    }
+    id = sNextId;
+    sNextId = id + 1;
+    unit->id = id;
+
+    btlPacketResetUnit(unit);
+
+    unit->unk_8c = 150.0f;
+    unit->sphereRadius = 50.0f;
+    unit->sphereCenter.x = 0.0f;
+    unit->sphereCenter.y = unit->unk_8c * 0.5f;
+    unit->sphereCenter.z = 0.0f;
+    unit->movementFlags = 0;
+    unit->movementStep = 27.0f;
+    if (unit->genus == UNIT_GENUS_PC)
+    {
+        moveScale = 8.0f;
+    }
+    else
+    {
+        moveScale = 14.0f;
+    }
+    unit->turnDivisor = 0.5f * moveScale;
+    unit->unk_9d4 = 1.0f;
+    unit->unk_9f0 = -1;
+    unit->effectHandle = func_002bbc00(unit);
+    unit->unk_9fc = func_002bb7d0();
+
+    unit->prev = NULL;
+    if (gBtl->unitLists[genus].head != NULL)
+    {
+        gBtl->unitLists[genus].head->prev = unit;
+        unit->next = gBtl->unitLists[genus].head;
+    }
+    else
+    {
+        gBtl->unitLists[genus].tail = unit;
+        unit->next = NULL;
+    }
+    gBtl->unitLists[genus].head = unit;
+
+    return unit;
+}
+
+// FUN_00287740
+void func_00287740(BtlUnit* unit)
+{
+    s32 category;
+
+    if (unit->resTypeId != 0)
+    {
+        category = (unit->resTypeId & 0xffc00) >> 10;
+        FUN_003b7090(unit->resTypeId);
+        if (unit->mdl != NULL)
+        {
+            FUN_00287cf0(unit, 4);
+            FUN_00287cf0(unit, 1);
+            FUN_00287cf0(unit, 2);
+            FUN_00287cf0(unit, 3);
+            mdlSetColor(unit->mdl, (const RwRGBA*)&gBtlWhite);
+            mdlAnimSetSpeed(unit->mdl, 0, 1.0f);
+            if (category == 1 && !(unit->flags2 & (1 << 3)))
+            {
+                mdlDestroy(unit->mdl);
+            }
+        }
+        unit->resTypeId = 0;
+    }
+    else
+    {
+        if (unit->mdl != NULL)
+        {
+            mdlDestroy(unit->mdl);
+        }
+    }
+    unit->mdl = NULL;
+    unit->flags2 &= ~BTLUNIT_FLAG2_UPDATE;
+}
+
+// FUN_00287860
+void func_00287860(BtlUnit* unit)
+{
+    func_00287740(unit);
+    if (unit->personaUnit != NULL)
+    {
+        FUN_002878d0(unit->personaUnit);
+    }
+    if (unit->effectHandle != NULL)
+    {
+        func_002bbd00(unit->effectHandle);
+        unit->effectHandle = NULL;
+    }
+    if (unit->unk_9fc != NULL)
+    {
+        func_002bb8f0(unit->unk_9fc);
+        unit->unk_9fc = NULL;
+    }
+}
+
+// FUN_002878D0
+void FUN_002878d0(BtlUnit* unit)
+{
+    u8 genus;
+
+    genus = unit->genus;
+    func_00287740(unit);
+    if (unit->personaUnit != NULL)
+    {
+        FUN_002878d0(unit->personaUnit);
+    }
+    if (unit->effectHandle != NULL)
+    {
+        func_002bbd00(unit->effectHandle);
+        unit->effectHandle = NULL;
+    }
+    if (unit->unk_9fc != NULL)
+    {
+        func_002bb8f0(unit->unk_9fc);
+        unit->unk_9fc = NULL;
+    }
+    func_002d3fe0(unit);
+    if (unit->unk_9f0 >= 0)
+    {
+        FUN_002b7000(unit, unit->unk_9f0, 0);
+    }
+    if (unit->next != NULL)
+    {
+        unit->next->prev = unit->prev;
+    }
+    else
+    {
+        gBtl->unitLists[genus].tail = unit->prev;
+    }
+    if (unit->prev != NULL)
+    {
+        unit->prev->next = unit->next;
+    }
+    else
+    {
+        gBtl->unitLists[genus].head = unit->next;
+    }
+    RwFree(unit);
+}
+
+// FUN_002879F0
+void func_002879f0(void)
+{
+    BtlUnit* unit;
+    BtlUnit* next;
+    u32 genus;
+    u8 unitGenus;
+    BtlUnitList* list;
+    for (genus = 0; genus < UNIT_GENUS_MAX; genus++)
+    {
+        list = &gBtl->unitLists[genus];
+        unit = list->head;
+        while (unit != NULL)
+        {
+            next = unit->next;
+            unitGenus = unit->genus;
+            func_00287860(unit);
+            func_002d3fe0(unit);
+            if (unit->unk_9f0 >= 0)
+            {
+                FUN_002b7000(unit, unit->unk_9f0, 0);
+            }
+            if (unit->next != NULL)
+            {
+                unit->next->prev = unit->prev;
+            }
+            else
+            {
+                {
+                    BtlUnitList* slot = &gBtl->unitLists[unitGenus]; /* element address as a value, matching-levers E.5 */
+                    slot->tail = unit->prev;
+                }
+            }
+            if (unit->prev != NULL)
+            {
+                unit->prev->next = unit->next;
+            }
+            else
+            {
+                {
+                    BtlUnitList* slot = &gBtl->unitLists[unitGenus];
+                    slot->head = unit->next;
+                }
+            }
+            RwFree(unit);
+            unit = next;
+        }
+    }
+}
+
+
+// FUN_00287B20
+void FUN_00287b20(BtlUnit* unit, u16 event)
+{
+    u16 lookAtFlags;
+    u32 flagsWide;
+    s16 state;
+    u32 updating;
+    updating = unit->flags2 & 2;
+    if (updating != 0)
+    {
+        switch (event)
+        {
+            case 5:
+                if ((unit->flags3 & 0x800) == 0 &&
+                    unit->resTypeId != 0 &&
+                    (unit->flags3 & 8) != 0)
+                {
+                    if (updating != 0)
+                        state = unit->currentAnimId;
+                    else
+                        state = 0;
+                    if (state != 0x12)
+                    {
+                        SceneDraw_SetResVisibleChecked(unit->resTypeId, 0);
+                        unit->flags3 |= 0x800;
+                    }
+                }
+                break;
+            case 1:
+                mdlEnableFullShadow(unit->mdl);
+                unit->mdl->unk_39c = gSflPanelGlowPulse;
+                unit->mdl->unk_3a0 = unit->mdl->unk_39c;
+                unit->mdl->unk_3a4 = 1.0f;
+                break;
+            case 2:
+                mdl00319050(unit->mdl);
+                break;
+            case 3:
+                lookAtFlags = mdlLookAtGetFlags(unit->mdl);
+                mdlLookAtSetFlags(unit->mdl, (u16)(lookAtFlags | 0x1000));
+                lookAtFlags = mdlLookAtGetFlags(unit->mdl);
+                mdlLookAtSetFlags(unit->mdl, (u16)(lookAtFlags | 0x2000));
+                flagsWide = (u16)mdlLookAtGetFlags(unit->mdl);
+                flagsWide &= -0x801;
+                mdlLookAtSetFlags(unit->mdl, (u16)flagsWide);
+                break;
+            case 4:
+                unit->mdl->runtimeData.cueState.owner.flags |= 0x10;
+                break;
+        }
+    }
+}
+
+// FUN_00287CF0
+
+
+void FUN_00287cf0(BtlUnit* unit, u16 mode)
+{
+    u16 flags;
+
+    if (!(unit->flags2 & BTLUNIT_FLAG2_UPDATE))
+    {
+        return;
+    }
+
+    switch (mode)
+    {
+        case 5:
+            if ((unit->flags3 & BTLUNIT_FLAG3_UNK800) && unit->resTypeId != 0)
+            {
+                SceneDraw_SetResVisibleChecked(unit->resTypeId, !(unit->flags3 & BTLUNIT_FLAG3_UNK1000));
+                unit->flags3 &= ~BTLUNIT_FLAG3_UNK800;
+            }
+            break;
+
+        case 1:
+            mdlDisableFullShadow(unit->mdl);
+            unit->mdl->unk_388 &= 0xe2;
+            break;
+
+        case 2:
+            mdl00319070(unit->mdl);
+            break;
+
+        case 3:
+            mdlLookAtSetBlendRotFactor(unit->mdl, 0.2f);
+            mdlLookAtSetMaxAngles(unit->mdl, 70.0f, 80.0f);
+            mdl003191b0(unit->mdl);
+            mdlLookAtDisableTarget(unit->mdl);
+            flags = mdlLookAtGetFlags(unit->mdl);
+            mdlLookAtSetFlags(unit->mdl, flags & ~0x2000);
+            flags = mdlLookAtGetFlags(unit->mdl);
+            mdlLookAtSetFlags(unit->mdl, flags & ~0x1000);
+            unit->lookAtMode = 0;
+            break;
+
+        case 4:
+            unit->mdl->runtimeData.cueState.owner.flags &= ~0x10;
+            break;
+    }
+}
+
+
+// FUN_00287EA0
+void FUN_00287ea0(BtlUnit* unit)
+{
+    BtlUnit* target;
+    RwV3d targetPos;
+    RwV3d scaledCenter;
+    RwV3d transformedCenter;
+    u32 updateFlag;
+    s16 state;
+    updateFlag = unit->flags2 & BTLUNIT_FLAG2_UPDATE;
+    if (updateFlag == 0)
+    {
+        return;
+    }
+    if (updateFlag != 0)
+    {
+        state = unit->currentAnimId;
+    }
+    else
+    {
+        state = 0;
+    }
+    switch (state)
+    {
+        case 0:
+            break;
+        case 16:
+            if (mdlLookAtIsActive(unit->mdl)) {
+                mdlLookAtDisableTarget(unit->mdl);
+            }
+            return;
+        default:
+            if (mdlLookAtIsActive(unit->mdl)) {
+                mdl003191b0(unit->mdl);
+                mdlLookAtDisableTarget(unit->mdl);
+            }
+            return;
+    }
+    if (unit->lookAtMode != 0 &&
+        unit->mdl->animSlots[0].anim.blendFactor >= 1.0f &&
+        !(mdlLookAtGetFlags(unit->mdl) & MDLLOOKAT_FLAG_UNK200))
+    {
+        switch (unit->lookAtMode)
+        {
+            case 1:
+                mdlLookAtSetTargetPosXYZ(unit->mdl, &unit->lookAtTargetPos);
+                break;
+            case 2:
+                if (unit->lookAtTargetId != 0)
+                {
+                    target = btlUnitFindFromId((u16)unit->lookAtTargetId);
+                    if (target != NULL && target != unit)
+                    {
+                        scaledCenter.x = target->sphereCenter.x * target->scale;
+                        scaledCenter.y = target->sphereCenter.y * target->scale;
+                        scaledCenter.z = target->sphereCenter.z * target->scale;
+                        RtQuatTransformVectors(&transformedCenter, &scaledCenter, 1, &target->rot);
+                        targetPos.x = transformedCenter.x + target->pos.x;
+                        targetPos.y = transformedCenter.y + target->pos.y;
+                        targetPos.z = transformedCenter.z + target->pos.z;
+                        targetPos.y = 0.1f * (target->unk_8c * target->scale) +
+                                      targetPos.y + 0.0f;
+                        mdlLookAtSetTargetPosXYZ(unit->mdl, &targetPos);
+                    }
+                    else
+                    {
+                        mdlLookAtDisableTarget(unit->mdl);
+                        unit->lookAtTargetId = 0;
+                    }
+                }
+                break;
+        }
+    }
+}
+
+// FUN_002880e0
+void btlUnit002880e0(BtlUnit* unit, u16 value)
+{
+    if (unit != NULL && unit->genus == UNIT_GENUS_PS)
+    {
+        unit->childValue = value;
+    }
+}
+
+
+// FUN_00288110
+
+
+void FUN_00288110(BtlUnit* unit)
+{
+    s32 result;
+
+    if ((unit->flags2 & BTLUNIT_FLAG2_UPDATE) != 0 &&
+        (result = mdlLookAtIsActive(unit->mdl)) != 0)
+    {
+        mdl003191b0(unit->mdl);
+        mdlLookAtDisableTarget(unit->mdl);
+    }
+}
+
+// FUN_00288170
+void btlUnitInitLookAtPacket(void* work)
+{
+    BtlUnitPacketLookAt* packet;
+
+    packet = (BtlUnitPacketLookAt*)work;
+
+    if (packet->unit != NULL)
+    {
+        packet->unit->packetCount++;
+    }
+}
+
+// FUN_00288190
+u32 btlUnitUpdateLookAtPacket(void* work)
+{
+    BtlUnitPacketLookAt* packet;
+    Battle* btl;
+    BtlUnit* curr;
+    BtlUnit* unit;
+    f32 maxPitchAngle1;
+    f32 maxYawAngle1;
+    f32 maxPitchAngle2;
+    f32 maxYawAngle2;
+    f32 maxPitchArg1;
+    f32 maxYawArg1;
+    f32 maxPitchArg2;
+    f32 maxYawArg2;
+
+    packet = (BtlUnitPacketLookAt*)work;
+
+    if (packet->flags & BTLUNIT_LOOKAT_FLAG_ALLPLAYER)
+    {
+        btl = gBtl;
+        curr = btl->unitLists[UNIT_GENUS_PC].tail;
+        while (curr != NULL)
+        {
+            if (curr->flags3 & BTLUNIT_FLAG3_UNK08)
+            {
+                if (&maxPitchAngle1 != NULL)
+                {
+                    maxPitchAngle1 = 70.0f;
+                }
+
+                if (&maxYawAngle1 != NULL)
+                {
+                    maxYawAngle1 = 75.0f;
+                }
+
+                maxYawArg1 = maxYawAngle1;
+                maxPitchArg1 = maxPitchAngle1;
+
+                if (curr->flags2 & BTLUNIT_FLAG2_UPDATE)
+                {
+                    mdlLookAtSetMaxAngles(curr->mdl, maxPitchArg1, maxYawArg1);
+                }
+
+                if (curr->flags2 & BTLUNIT_FLAG2_UPDATE)
+                {
+                    mdlLookAtSetBlendRotFactor(curr->mdl, sBtlUnitLookAtBlend);
+                }
+
+                curr->lookAtMode = BTLUNIT_LOOKAT_MODE_TARGETPOS;
+                curr->lookAtTargetPos = packet->targetPos;
+                FUN_00287b20(curr, 3);
+            }
+
+            curr = curr->prev;
+        }
+    }
+    else
+    {
+        unit = packet->unit;
+
+        if (&maxPitchAngle2 != NULL)
+        {
+            maxPitchAngle2 = 70.0f;
+        }
+
+        if (&maxYawAngle2 != NULL)
+        {
+            maxYawAngle2 = 75.0f;
+        }
+
+        maxYawArg2 = maxYawAngle2;
+        maxPitchArg2 = maxPitchAngle2;
+
+        if (unit->flags2 & BTLUNIT_FLAG2_UPDATE)
+        {
+            mdlLookAtSetMaxAngles(unit->mdl, maxPitchArg2, maxYawArg2);
+        }
+
+        if (unit->flags2 & BTLUNIT_FLAG2_UPDATE)
+        {
+            mdlLookAtSetBlendRotFactor(unit->mdl, sBtlUnitLookAtBlend);
+        }
+
+        unit->lookAtMode = BTLUNIT_LOOKAT_MODE_TARGETPOS;
+        unit->lookAtTargetPos = packet->targetPos;
+        FUN_00287b20(unit, 3);
+    }
+
+    return 1;
+}
+
+// FUN_00288340
+void btlUnitDestroyLookAtPacket(void* work)
+{
+    BtlUnitPacketLookAt* packet;
+
+    packet = (BtlUnitPacketLookAt*)work;
+
+    if (packet->unit != NULL)
+    {
+        packet->unit->packetCount--;
+    }
+}
+
+/* W389 measured: opt_propagation off nd2216->2197, object 3760/3776 -> 3672/3776. */
+// FUN_00288360
+BtlPacket* btlUnitCreateLookAtPacket(BtlUnit* unit, const RwV3d* targetPos, u16 flags)
+{
+    BtlPacket* packet;
+    BtlUnitPacketLookAt* work;
+
+    packet = btlPacketCreate(BTLUNIT_PACKET_LOOKAT, sizeof(BtlUnitPacketLookAt));
+    
+    packet->initFunc = btlUnitInitLookAtPacket;
+    packet->updateFunc = btlUnitUpdateLookAtPacket;
+    packet->destroyFunc = btlUnitDestroyLookAtPacket;
+
+    work = (BtlUnitPacketLookAt*)packet->workData;
+
+    work->unit = unit;
+    work->flags = flags;
+    work->targetPos = *targetPos;
+
+    return packet;
+}
+
+
+// FUN_00288400
+void btlUnitInitLookAtUnitPacket(void* work)
+{
+    BtlUnitPacketLookAtUnit* packet;
+
+    packet = (BtlUnitPacketLookAtUnit*)work;
+
+    if (packet->unit != NULL)
+    {
+        packet->unit->packetCount++;
+    }
+
+    packet->targetUnit->packetCount++;
+}
+
+// FUN_00288430
+u32 btlUnitUpdateLookAtUnitPacket(void* work)
+{
+    BtlUnitPacketLookAtUnit* packet;
+    f32 maxPitchAngle1;
+    f32 maxYawAngle1;
+    f32 maxPitchAngle2;
+    f32 maxYawAngle2;
+    f32 maxPitchAngle3;
+    f32 maxYawAngle3;
+    f32 maxPitchArg1;
+    f32 maxYawArg1;
+    f32 maxPitchArg2;
+    f32 maxYawArg2;
+    f32 maxPitchArg3;
+    f32 maxYawArg3;
+
+
+
+    packet = (BtlUnitPacketLookAtUnit*)work;
+
+    if ((packet->flags & (BTLUNIT_LOOKAT_FLAG_ALLPLAYER | BTLUNIT_LOOKAT_FLAG_ALLENEMY)) != 0)
+    {
+        if (packet->flags & BTLUNIT_LOOKAT_FLAG_ALLPLAYER)
+        {
+            Battle* btl;
+            BtlUnit* curr;
+            BtlUnit* targetUnit;
+            btl = gBtl;
+            curr = btl->unitLists[UNIT_GENUS_PC].tail;
+            while (curr != NULL)
+            {
+                if (curr->flags3 & BTLUNIT_FLAG3_UNK08)
+                {
+                    targetUnit = packet->targetUnit;
+                    if (&maxPitchAngle1 != NULL)
+                    {
+                        maxPitchAngle1 = 70.0f;
+                    }
+
+                    if (&maxYawAngle1 != NULL)
+                    {
+                        maxYawAngle1 = 75.0f;
+                    }
+
+                    maxYawArg1 = maxYawAngle1;
+                    maxPitchArg1 = maxPitchAngle1;
+
+                    if (curr->flags2 & BTLUNIT_FLAG2_UPDATE)
+                    {
+                        mdlLookAtSetMaxAngles(curr->mdl, maxPitchArg1, maxYawArg1);
+                    }
+
+                    if (curr->flags2 & BTLUNIT_FLAG2_UPDATE)
+                    {
+                        mdlLookAtSetBlendRotFactor(curr->mdl, sBtlUnitLookAtBlend);
+                    }
+
+                    curr->lookAtMode = BTLUNIT_LOOKAT_MODE_TARGETUNIT;
+                    curr->lookAtTargetId = targetUnit->id;
+                    FUN_00287b20(curr, 3);
+                }
+
+                curr = curr->prev;
+            }
+        }
+
+        if (packet->flags & BTLUNIT_LOOKAT_FLAG_ALLENEMY)
+        {
+            Battle* btl;
+            BtlUnit* curr;
+            BtlUnit* targetUnit;
+            btl = gBtl;
+            curr = btl->unitLists[UNIT_GENUS_EC].tail;
+            while (curr != NULL)
+            {
+                if (curr->flags3 & BTLUNIT_FLAG3_UNK08)
+                {
+                    targetUnit = packet->targetUnit;
+                    if (&maxPitchAngle2 != NULL)
+                    {
+                        maxPitchAngle2 = 70.0f;
+                    }
+
+                    if (&maxYawAngle2 != NULL)
+                    {
+                        maxYawAngle2 = 75.0f;
+                    }
+
+                    maxYawArg2 = maxYawAngle2;
+                    maxPitchArg2 = maxPitchAngle2;
+
+                    if (curr->flags2 & BTLUNIT_FLAG2_UPDATE)
+                    {
+                        mdlLookAtSetMaxAngles(curr->mdl, maxPitchArg2, maxYawArg2);
+                    }
+
+                    if (curr->flags2 & BTLUNIT_FLAG2_UPDATE)
+                    {
+                        mdlLookAtSetBlendRotFactor(curr->mdl, sBtlUnitLookAtBlend);
+                    }
+
+                    curr->lookAtMode = BTLUNIT_LOOKAT_MODE_TARGETUNIT;
+                    curr->lookAtTargetId = targetUnit->id;
+                    FUN_00287b20(curr, 3);
+                }
+
+                curr = curr->prev;
+            }
+        }
+    }
+    else
+    {
+        BtlUnit* targetUnit;
+        BtlUnit* unit;
+        targetUnit = packet->targetUnit;
+        unit = packet->unit;
+        if (&maxPitchAngle3 != NULL)
+        {
+            maxPitchAngle3 = 70.0f;
+        }
+
+        if (&maxYawAngle3 != NULL)
+        {
+            maxYawAngle3 = 75.0f;
+        }
+
+        maxYawArg3 = maxYawAngle3;
+        maxPitchArg3 = maxPitchAngle3;
+
+        if (unit->flags2 & BTLUNIT_FLAG2_UPDATE)
+        {
+            mdlLookAtSetMaxAngles(unit->mdl, maxPitchArg3, maxYawArg3);
+        }
+
+        if (unit->flags2 & BTLUNIT_FLAG2_UPDATE)
+        {
+            mdlLookAtSetBlendRotFactor(unit->mdl, sBtlUnitLookAtBlend);
+        }
+
+        unit->lookAtMode = BTLUNIT_LOOKAT_MODE_TARGETUNIT;
+        unit->lookAtTargetId = targetUnit->id;
+        FUN_00287b20(unit, 3);
+    }
+
+    return 1;
+}
+
+// FUN_002886b0
+void btlUnitDestroyLookAtUnitPacket(void* work)
+{
+    BtlUnitPacketLookAtUnit* packet;
+
+    packet = (BtlUnitPacketLookAtUnit*)work;
+
+    if (packet->unit != NULL)
+    {
+        packet->unit->packetCount--;
+    }
+
+    packet->targetUnit->packetCount--;
+}
+
+
+// FUN_002886e0
+BtlPacket* btlUnitCreateLookAtUnitPacket(BtlUnit* unit, BtlUnit* targetUnit, u16 flags)
+{
+    BtlPacket* packet;
+    BtlUnitPacketLookAtUnit* work;
+
+    packet = btlPacketCreate(BTLUNIT_PACKET_LOOKATUNIT, sizeof(BtlUnitPacketLookAtUnit));
+
+    packet->initFunc = btlUnitInitLookAtUnitPacket;
+    packet->updateFunc = btlUnitUpdateLookAtUnitPacket;
+    packet->destroyFunc = btlUnitDestroyLookAtUnitPacket;
+
+    work = (BtlUnitPacketLookAtUnit*)packet->workData;
+
+    work->unit = unit;
+    work->targetUnit = targetUnit;
+    work->flags = flags;
+
+    return packet;
+}
+
+// FUN_00288760
+void btlUnitInitLookAtDeactivatePacket(void* work)
+{
+    BtlUnitPacketLookAtDeactivate* packet;
+
+    packet = (BtlUnitPacketLookAtDeactivate*)work;
+
+    if (packet->unit != NULL)
+    {
+        packet->unit->packetCount++;
+    }
+}
+
+// FUN_00288780
+u32 btlUnitUpdateLookAtDeactivatePacket(void* work)
+{
+    BtlUnitPacketLookAtDeactivate* packet;
+    Battle* btl;
+    BtlUnit* curr;
+    BtlUnit* unit;
+
+    packet = (BtlUnitPacketLookAtDeactivate*)work;
+
+    if (packet->flags & (BTLUNIT_LOOKAT_FLAG_ALLPLAYER | BTLUNIT_LOOKAT_FLAG_ALLENEMY))
+    {
+        if (packet->flags & BTLUNIT_LOOKAT_FLAG_ALLPLAYER)
+        {
+            btl = gBtl;
+            curr = btl->unitLists[UNIT_GENUS_PC].tail;
+            while (curr != NULL)
+            {
+                if (curr->flags3 & BTLUNIT_FLAG3_UNK08 && 
+                    curr->flags2 & BTLUNIT_FLAG2_UPDATE)
+                {
+                    mdlLookAtSetBlendRotFactor(curr->mdl, gUnk_007cad7c);
+                    mdlLookAtSetMaxAngles(curr->mdl, 70.0f, 75.0f);
+                    mdlLookAtDisableTarget(curr->mdl);
+
+                    curr->lookAtMode = BTLUNIT_LOOKAT_MODE_NONE;
+                }
+
+                curr = curr->prev;
+            }
+        }
+
+        if (packet->flags & BTLUNIT_LOOKAT_FLAG_ALLENEMY)
+        {
+            btl = gBtl;
+            curr = btl->unitLists[UNIT_GENUS_EC].tail;
+            while (curr != NULL)
+            {
+                if (curr->flags3 & BTLUNIT_FLAG3_UNK08 && 
+                    curr->flags2 & BTLUNIT_FLAG2_UPDATE)
+                {
+                    mdlLookAtSetBlendRotFactor(curr->mdl, gUnk_007cad7c);
+                    mdlLookAtSetMaxAngles(curr->mdl, 70.0f, 75.0f);
+                    mdlLookAtDisableTarget(curr->mdl);
+
+                    curr->lookAtMode = BTLUNIT_LOOKAT_MODE_NONE;
+                }
+
+                curr = curr->prev;
+            }
+        }
+    }
+    else
+    {
+        unit = packet->unit;
+        if (unit->flags2 & BTLUNIT_FLAG2_UPDATE)
+        {
+            mdlLookAtSetBlendRotFactor(unit->mdl, gUnk_007cad7c);
+            mdlLookAtSetMaxAngles(unit->mdl, 70.0f, 75.0f);
+            mdlLookAtDisableTarget(unit->mdl);
+
+            unit->lookAtMode = BTLUNIT_LOOKAT_MODE_NONE;
+        }
+    }
+
+    return 1;
+}
+
+// FUN_00288930
+void btlUnitDestroyLookAtDeactivatePacket(void* work)
+{
+    BtlUnitPacketLookAtDeactivate* packet;
+
+    packet = (BtlUnitPacketLookAtDeactivate*)work;
+
+    if (packet->unit != NULL)
+    {
+        packet->unit->packetCount--;
+    }
+}
+/* Recovered battle-misc harvest: 0x00287EA0-0x00289650 */
+// FUN_00288950
+BtlPacket* btlUnitCreateLookAtDeactivatePacket(BtlUnit* unit, u16 flags)
+{
+    BtlPacket* packet;
+    BtlUnitPacketLookAtDeactivate* work;
+
+    packet = btlPacketCreate(BTLUNIT_PACKET_LOOKATDEACTIVATE, sizeof(BtlUnitPacketLookAtDeactivate));
+
+    packet->initFunc = btlUnitInitLookAtDeactivatePacket;
+    packet->updateFunc = btlUnitUpdateLookAtDeactivatePacket;
+    packet->destroyFunc = btlUnitDestroyLookAtDeactivatePacket;
+
+    work = (BtlUnitPacketLookAtDeactivate*)packet->workData;
+
+    work->unit = unit;
+    work->flags = flags;
+
+    return packet;
+}
+
+// FUN_002889C0
+void btlUnitInitFromCharId(BtlUnit* unit, u32 id)
+{
+    const BtlActorGeometry* geometry;
+    u8 weaponType;
+
+    unit->charId = id;
+    switch (unit->genus)
+    {
+    case UNIT_GENUS_PC:
+        unit->datUnit->id = id;
+        func_002ff890(unit->datUnit, 0, id);
+        if (unit->charId == 1)
+        {
+            const BtlPlayerActorRecord* record;
+
+            weaponType = datCalcGetHeldWeaponType(unit->datUnit);
+            unit->scale = (f32)gBtlPlayerActorRecords[weaponType].scale / 100.0f;
+            unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+            record = &gBtlPlayerActorRecords[weaponType];
+            unit->animations = record->table;
+            unit->unk_9d8 = 0x1a;
+            geometry = &record->geometry;
+        }
+        else
+        {
+            const BtlPartyActorRecord* record;
+
+            unit->scale = (f32)gBtlPartyActorRecords[id].scale / 100.0f;
+            unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+            record = &gBtlPartyActorRecords[id];
+            unit->animations = record->table;
+            unit->unk_9d8 = 0x17;
+            geometry = &record->geometry;
+        }
+        break;
+
+    case UNIT_GENUS_EC:
+    {
+        const BtlEnemyActorRecord* record;
+
+        unit->datUnit->id = id;
+        unit->scale = (f32)gBtlEnemyActorRecordTable[id].scale / 100.0f;
+        unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+        record = &gBtlEnemyActorRecordTable[id];
+        unit->animations = record->table;
+        unit->unk_9d8 = 0x13;
+        geometry = &record->geometry;
+        break;
+    }
+
+    case UNIT_GENUS_PS:
+    {
+        const BtlCharRecord* record;
+
+        unit->scale = (f32)gBtlCharRecords[id].scale / 100.0f;
+        unit->flags2 |= BTLUNIT_FLAG2_DIRTY;
+        record = &gBtlCharRecords[id];
+        geometry = &record->geometry;
+        unit->animations = record->table;
+        unit->unk_9d8 = 6;
+        break;
+    }
+
+    case 3: // no record table for this genus; retail's compare chain still tests it
+        break;
+    }
+
+    unit->sphereCenter.x = geometry->center[0];
+    unit->sphereCenter.y = geometry->center[1];
+    unit->sphereCenter.z = geometry->center[2];
+    unit->unk_8c = geometry->radius;
+    unit->sphereRadius = geometry->radius2;
+    func_002bcde0(unit, &unit->hpGauge);
+}
+
+// FUN_00288DA0
+const BtlActorGeometry* FUN_00288da0(BtlUnit* unit, u16 mode)
+{
+    const BtlActorGeometry* result;
+    const BtlActorGeometry* special;
+    u32 modeNine;
+    u32 charId;
+    u8 unitId;
+
+    charId = unit->charId;
+    switch (mode)
+    {
+    case 9:
+        modeNine = 1;
+        break;
+    default:
+        modeNine = 0;
+        break;
+    }
+
+    switch (unit->genus)
+    {
+    case UNIT_GENUS_PC:
+        if (charId == 1)
+        {
+            unitId = datCalcGetHeldWeaponType(unit->datUnit);
+            result = modeNine
+                ? &gBtlPlayerActorRecords[unitId].geometry9
+                : &gBtlPlayerActorRecords[unitId].geometry;
+        }
+        else
+        {
+            result = modeNine
+                ? &gBtlPartyActorRecords[charId].geometry9
+                : &gBtlPartyActorRecords[charId].geometry;
+        }
+        break;
+
+    case UNIT_GENUS_EC:
+        /* The enemy's own geometry when it has one. The lookup has its own variable and each arm assigns the result:
+         * retail keeps the arm of the copy as a `b` stub (beqz; b at 0x00288ED8 / 0x00288EE0), which a single
+         * `if (result == NULL)` on one variable folds into one bnez (nd 43). */
+        special = func_002fc410(unit);
+        if (special != NULL)
+        {
+            result = special;
+        }
+        else
+        {
+            result = modeNine
+                ? &gBtlEnemyActorRecordTable[charId].geometry9
+                : &gBtlEnemyActorRecordTable[charId].geometry;
+        }
+        break;
+
+    case UNIT_GENUS_PS:
+        result = &gBtlCharRecords[charId].geometry;
+        break;
+
+    default:
+        result = NULL;
+        break;
+    }
+
+    return result;
+}
+
+// FUN_00288f80
+void btlUnitInitPersona(BtlUnit* unit, u32 personaId)
+{
+    if (unit->personaUnit == NULL)
+    {
+        unit->personaUnit = btlUnitCreate(UNIT_GENUS_PS);
+    }
+
+    btlUnitInitFromCharId(unit->personaUnit, personaId);
+}
+
+
+// FUN_00288FE0
+
+
+BtlUnit* FUN_00288fe0(u16 genus, u16 charId)
+{
+    BtlUnit* unit;
+    u32 targetCharId;
+
+    unit = gBtl->unitLists[genus].tail;
+    targetCharId = charId;
+    while (unit != NULL)
+    {
+        if (unit->charId == targetCharId)
+        {
+            return unit;
+        }
+        unit = unit->prev;
+    }
+
+    return NULL;
+}
+
+/* W389 measured: opt_lifetimes on + opt_propagation off nd503->498, object 1136/1136 -> 1116/1136. */
+// FUN_00289030
+BtlUnit* btlUnitFindFromId(u16 id)
+{
+    u32 i;
+    Battle* btl;
+    u32 _id;
+    BtlUnitList* list;
+    BtlUnit* curr;
+
+    i = 0;
+    btl = gBtl;
+    _id = id;
+    for (; i < UNIT_GENUS_MAX; i++)
+    {
+        list = &btl->unitLists[i];
+        curr = list->tail;
+        while (curr != NULL)
+        {
+            if (curr->id == _id)
+            {
+                return curr;
+            }
+
+            curr = curr->prev;
+        }
+    }
+
+    return NULL;
+}
+
+// FUN_002890A0
+int FUN_002890a0(const void* entryA, const void* entryB)
+{
+    RwV3d firstDelta;
+    RwV3d secondDelta;
+    RwV3d cameraPos;
+    RwMatrix* matrix;
+    BtlUnitSortEntry* first;
+    BtlUnitSortEntry* second;
+    f32 firstDistance;
+    matrix = RwFrameGetLTM((RwFrame*)kwlnGetMainCamera()->object.object.parent);
+    cameraPos = matrix->pos;
+    first = *(BtlUnitSortEntry* const*)entryA;
+    second = *(BtlUnitSortEntry* const*)entryB;
+    firstDelta.x = mdlGetMatrix(first->mdl)->pos.x - cameraPos.x;
+    firstDelta.y = mdlGetMatrix(first->mdl)->pos.y - cameraPos.y;
+    firstDelta.z = mdlGetMatrix(first->mdl)->pos.z - cameraPos.z;
+    secondDelta.x = mdlGetMatrix(second->mdl)->pos.x - cameraPos.x;
+    secondDelta.y = mdlGetMatrix(second->mdl)->pos.y - cameraPos.y;
+    secondDelta.z = mdlGetMatrix(second->mdl)->pos.z - cameraPos.z;
+    firstDistance = RwV3dLength(&firstDelta);
+    return (int)(firstDistance - RwV3dLength(&secondDelta));
+}
+
+/* Draws the lit unit models (battle unit resources with a light colour) in camera-distance order, lighting each with its own colours
+ * and restoring the scene lights afterwards. */
+// FUN_002891E0
+void btlAction002891e0(void)
+{
+    ResrcModelChar* resources[15];
+    RwRGBAReal savedAmbientColor;
+    RwRGBAReal savedDirectionalColor;
+    RwRGBAReal savedExtraColor;
+    RwMatrix savedDirectionalMat;
+    RwMatrix savedExtraMat;
+    RwRGBA clearColor;
+    ResrcLightChar* lightRes;
+    BtlUnit* unit;
+    s32 count;
+    s32 list;
+    s32 i;
+    u32 first;
+    u16 wpnIdx;
+
+    count = 0;
+    for (list = 0; list < 2; list++)
+    {
+        BtlUnitList* unitList = &gBtl->unitLists[list];
+
+        for (unit = unitList->tail; unit != NULL; unit = unit->prev)
+        {
+            if ((unit->flags3 & BTLUNIT_FLAG3_UNK800) != 0 && unit->resTypeId != 0)
+            {
+                ResrcModelChar* resource = (ResrcModelChar*)resrcMngGetRes(gMtScene->resManager, unit->resTypeId);
+
+                if ((resource->base.flags & 2) == 0)
+                {
+                    resources[count] = resource;
+                    count++;
+                }
+            }
+        }
+    }
+
+    if (count != 0)
+    {
+        first = 1;
+        savedAmbientColor = kwlnGetAmbientLight()->color;
+        savedDirectionalColor = kwlnGetDirectionalLight()->color;
+        savedDirectionalMat = ((RwFrame*)kwlnGetDirectionalLight()->object.object.parent)->modelling;
+        savedExtraColor = func_00198580()->color;
+        savedExtraMat = ((RwFrame*)func_00198580()->object.object.parent)->modelling;
+
+        qsort(resources, count, 4, FUN_002890a0);
+        lightRes = (ResrcLightChar*)MT_Scene_GetResListHead(RESRC_TYPE_LIGHTCHAR);
+        RpLightSetColor(kwlnGetAmbientLight(), &lightRes->ambientColor);
+        RpLightSetColor(func_00198580(), &lightRes->directionalColor);
+        RwFrameTransform((RwFrame*)func_00198580()->object.object.parent, &lightRes->directionalMat, rwCOMBINEREPLACE);
+        for (i = count - 1; i >= 0; i--)
+        {
+            ResrcModelChar* resource = resources[i];
+
+            RpLightSetColor(kwlnGetDirectionalLight(), &resource->lightColor);
+            RwFrameTransform((RwFrame*)kwlnGetDirectionalLight()->object.object.parent, &resource->directionalMat, rwCOMBINEREPLACE);
+            if (RwCameraBeginUpdate(kwlnGetMainCamera()))
+            {
+                if (first)
+                {
+                    RpSkyRenderStateSet(2, (void*)0x44);
+                    RpSkyRenderStateSet(3, (void*)0x717fb);
+                    RwRenderStateSet(7, 2);
+                    RwRenderStateSet(0xe, 0);
+                    RwRenderStateSet(6, 0);
+                    RwRenderStateSet(8, 0);
+                    RwRenderStateSet(9, 2);
+                    RwRenderStateSet(0xc, 1);
+                    RwRenderStateSet(1, 0);
+                    mdlFileEmitMaskedFrame1Packet();
+                    clearColor.r = 0;
+                    clearColor.g = 0;
+                    clearColor.b = 0;
+                    clearColor.a = 0xff;
+                    func_00358460(&clearColor, 0);
+                    mdlFileRestoreFrame1Packet();
+                    first = 0;
+                }
+                wpnIdx = resource->mdl->runtimeData.cueState.mode;
+                func_00319230(resource->mdl, 3);
+                func_00317a20(resource->mdl);
+                func_00319230(resource->mdl, wpnIdx);
+                RwCameraEndUpdate(kwlnGetMainCamera());
+            }
+        }
+        RpLightSetColor(kwlnGetAmbientLight(), &savedAmbientColor);
+        RpLightSetColor(func_00198580(), &savedExtraColor);
+        RpLightSetColor(kwlnGetDirectionalLight(), &savedDirectionalColor);
+        RwFrameTransform((RwFrame*)func_00198580()->object.object.parent, &savedExtraMat, rwCOMBINEREPLACE);
+        RwFrameTransform((RwFrame*)kwlnGetDirectionalLight()->object.object.parent, &savedDirectionalMat, rwCOMBINEREPLACE);
+    }
+}
+
+// FUN_00289650
+
+
+BtlAction* FUN_00289650(u16 mode, u16 charId, void* data)
+{
+  BtlAction* action;
+  BtlUnit* unit;
+
+  action = NULL;
+  switch (mode) {
+  case 0:
+    unit = btlUnitCreate(0);
+    action = btlActionCreate();
+    btlActionSetUnit(action, unit);
+    btlOrderAddAction(action);
+    btlAction00299e30(action);
+    btlActionSetState(action, 1);
+    if (charId == 1) {
+      action->state = 5;
+      gBtl->actionList.head = action;
+    }
+    {
+      u16 pid;
+      pid = datPersonaGetByPcId(charId)->id;
+      btlUnitInitPersona(unit, pid);
+    }
+    action->unk_1a |= 0x10;
+    break;
+  case 1:
+    unit = btlUnitCreate(1);
+    action = btlActionCreate();
+    btlActionSetUnit(action, unit);
+    btlOrderAddAction(action);
+    btlAction00299e30(action);
+    btlActionSetState(action, 1);
+    break;
+  }
+
+  if (data != NULL) {
+    unit->datUnit = data;
+    btlUnitInitFromCharId(unit, charId);
+    if (datCalcIsDead(data, 0) != 0) {
+      unit->flags3 |= BTLUNIT_FLAG3_DEAD;
+    }
+  }
+  action->unit->flags3 |= BTLUNIT_FLAG3_UNK08;
+  action->unk_1a |= 8;
+  switch (mode) {
+  case 0:
+    unit->flags3 |= 0x20;
+    unit->flags3 |= 0x40;
+    unit->flags3 |= 0x80;
+    unit->flags3 |= 0x200;
+    break;
+  case 1:
+    break;
+  }
+  func_002f9c10(action);
+  return action;
+}

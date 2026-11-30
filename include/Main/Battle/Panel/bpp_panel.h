@@ -1,0 +1,206 @@
+#ifndef BPP_PANEL_H
+#define BPP_PANEL_H
+
+#include "Utils.h"
+#include "rw/rwplcore.h"
+
+/* One glyph sprite of a number display: four Im2D vertices (0x100 bytes). */
+typedef struct BppDigit {
+    RwIm2DVertex vertex[4];
+} BppDigit;
+
+typedef struct BppFrame
+{
+    u8 pad_00[0x0c];
+    s32 width;       /* 0x0c */
+    s32 height;      /* 0x10 */
+    u8 pad_14[8];
+    u8 color[4][4];  /* 0x1c: per-corner RGBA */
+} BppFrame;
+
+/* A 2D point or offset in panel space. */
+typedef struct BppVec2
+{
+    f32 x;
+    f32 y;
+} BppVec2;
+
+/* Two points (a spark path's corners or its Bezier handle offsets). */
+typedef struct BppVec2Pair
+{
+    BppVec2 a;
+    BppVec2 b;
+} BppVec2Pair;
+
+/* Three keys (0..1) of a blink ramp: rise start, rise end, fall start. */
+typedef struct BppRampKeys
+{
+    f32 riseStart;
+    f32 riseEnd;
+    f32 fallStart;
+} BppRampKeys;
+
+/* An RGBA colour handed to the quad colour setter. */
+typedef struct BppColor
+{
+    u8 rgba[4];
+} BppColor;
+
+/* A panel quad: four Im2D vertices, drawn as two triangles. */
+typedef struct BppGaugeQuad
+{
+    RwIm2DVertex vertex[4];
+} BppGaugeQuad;
+
+/* State of the parameter overlay (BppPanelWork.parameter). One variant per BppPanelWork.layout; every variant starts with its quads. */
+typedef struct BppParamLayout0
+{
+    BppGaugeQuad quads[3];
+    s32 offset[3];               /* 0x300 */
+    s32 timer;                   /* 0x30c */
+} BppParamLayout0;
+
+typedef struct BppParamLayout1
+{
+    BppGaugeQuad quads[6];
+    s32 offset[3];               /* 0x600 */
+    s32 timer;                   /* 0x60c */
+} BppParamLayout1;
+
+typedef struct BppParamLayout2
+{
+    BppGaugeQuad quads[3];
+    s32 offset[3];               /* 0x300 */
+    s8 kind[3];                  /* 0x30c */
+    s8 slot[3];                  /* 0x30f */
+    u8 reserved_0312[2];
+    s32 timer;                   /* 0x314 */
+} BppParamLayout2;
+
+typedef struct BppParamLayout3
+{
+    BppGaugeQuad quads[2];
+    s32 offset[2];               /* 0x200 */
+    s8 variant[2];               /* 0x208 */
+    s8 reserved_020a[2];
+    s32 timer;                   /* 0x20c */
+} BppParamLayout3;
+
+/* Layouts 4 and 10. */
+typedef struct BppParamLayout4
+{
+    BppGaugeQuad quads[2];
+    s32 offset[2];               /* 0x200 */
+    s8 kind[2];                  /* 0x208 */
+    s8 slot[2];                  /* 0x20a */
+    s32 timer;                   /* 0x20c */
+} BppParamLayout4;
+
+typedef struct BppParamLayout5
+{
+    BppGaugeQuad quads[5];
+    s32 offset[3];               /* 0x500 */
+    s8 slot[3];                  /* 0x50c */
+    u8 reserved_050f;
+    s32 timer;                   /* 0x510 */
+} BppParamLayout5;
+
+typedef struct BppParamLayout6
+{
+    BppGaugeQuad quads[3];
+    s32 phase;                   /* 0x300 */
+} BppParamLayout6;
+
+typedef struct BppParamLayout7
+{
+    BppGaugeQuad quads[4];
+    s32 offset[4];               /* 0x400 */
+    s8 kind[4];                  /* 0x410 */
+    s8 spin[4];                  /* 0x414 */
+    s8 flip[4];                  /* 0x418 */
+    s32 timer;                   /* 0x41c */
+} BppParamLayout7;
+
+typedef struct BppParamLayout8
+{
+    BppGaugeQuad quads[1];
+} BppParamLayout8;
+
+typedef struct BppParamLayout9
+{
+    BppGaugeQuad quads[1];
+} BppParamLayout9;
+
+/* The variant is selected by BppPanelWork.layout, the field bppPanelDrawParameterLayout and FUN_0022f3b0 switch on (0..10; 10 shares the layout 4 variant). */
+typedef union BppParameterLayout /* tagged: BppPanelWork.layout */
+{
+    BppParamLayout0 layout0;
+    BppParamLayout1 layout1;
+    BppParamLayout2 layout2;
+    BppParamLayout3 layout3;
+    BppParamLayout4 layout4;
+    BppParamLayout5 layout5;
+    BppParamLayout6 layout6;
+    BppParamLayout7 layout7;
+    BppParamLayout8 layout8;
+    BppParamLayout9 layout9;
+} BppParameterLayout;
+
+typedef struct BppPanelWork {
+    u32 flags;                     /* 0x000 */
+    u16 partyId;                   /* 0x004. Texture set of the party member */
+    u8 reserved_0006[0x0a];
+    BppGaugeQuad frameQuad[5];     /* 0x010 */
+    f32 originX;                   /* 0x510 */
+    f32 originY;                   /* 0x514 */
+    f32 slideX;                    /* 0x518. Detail slide offset */
+    f32 slideY;                    /* 0x51c */
+    f32 growX;                     /* 0x520. Appear offset */
+    f32 growY;                     /* 0x524 */
+    s32 commandId;                 /* 0x528 */
+    u8 reserved_052c[4];
+    BppGaugeQuad commandQuad;      /* 0x530 */
+    BppGaugeQuad meterQuad;        /* 0x630 */
+    BppGaugeQuad meterShadeQuad;   /* 0x730 */
+    s32 layout;
+    s32 firstValue;
+    s32 firstMax;
+    s32 secondValue;
+    s32 secondMax;
+    s32 transitionTimer;
+    s32 detailTimer;
+    s32 refreshTimer;
+    float primaryAnimation;
+    float secondaryAnimation;
+    u8 reserved_0858[8];
+    BppDigit firstDigits[3];     /* 0x860 */
+    BppDigit secondDigits[3];    /* 0xb60 */
+    BppGaugeQuad firstGauge;       /* 0xe60 */
+    BppGaugeQuad secondGauge;      /* 0xf60 */
+    BppParameterLayout parameter;  /* 0x1060. The variant is selected by `layout` */
+} BppPanelWork;
+
+enum {
+    BPP_PANEL_FLAG_DRAW_PARAMETER_LAYOUT = 0x4,
+    BPP_PANEL_FLAG_STATUS_REFRESH = 0x8,
+    BPP_PANEL_FLAG_VISIBLE = 0x10,
+    BPP_PANEL_FLAG_SECONDARY_LAYOUT = 0x20,
+    BPP_PANEL_FLAG_DETAIL_ACTIVE = 0x40,
+    BPP_PANEL_FLAG_DETAIL_CLOSING = 0x80,
+    BPP_PANEL_FLAG_STATUS_REFRESH_PENDING = 0x100,
+    BPP_PANEL_FLAG_ACTION_OVERLAY = 0x200,
+};
+
+void bppPanelDrawParameterLayout(BppPanelWork* work);
+void bppPanelRequestStatusRefresh(BppPanelWork* work);
+void bppPanelCancelStatusRefresh(BppPanelWork* work);
+void bppPanelActivateDetail(BppPanelWork* work);
+void bppPanelDeactivateDetail(BppPanelWork* work);
+void bppPanelShow(BppPanelWork* work);
+void bppPanelRequestHide(BppPanelWork* work);
+void bppPanelEnableActionOverlay(BppPanelWork* work);
+void bppPanelDisableActionOverlay(BppPanelWork* work);
+void bppPanelSetPrimaryAnimation(float value, BppPanelWork* work);
+void bppPanelSetSecondaryAnimation(float value, BppPanelWork* work);
+
+#endif

@@ -1,0 +1,126 @@
+#ifndef DATUNIT_H
+#define DATUNIT_H
+
+#include "Utils.h"
+
+#define UNIT_FLAG_ACTIVE (1 << 0) // 0x01. Not sure of this one
+#define UNIT_FLAG_ENEMY  (1 << 2) // 0x04
+
+#define UNIT_BADSTATUS_CHARM    (1 << 0)  // 0x01
+#define UNIT_BADSTATUS_DISTRESS (1 << 1)  // 0x02
+#define UNIT_BADSTATUS_DIZZY    (1 << 2)  // 0x04
+#define UNIT_BADSTATUS_FEAR     (1 << 3)  // 0x08
+#define UNIT_BADSTATUS_RAGE     (1 << 4)  // 0x10
+#define UNIT_BADSTATUS_FREEZE   (1 << 5)  // 0x20
+#define UNIT_BADSTATUS_SHOCK    (1 << 6)  // 0x40
+#define UNIT_BADSTATUS_POISON   (1 << 7)  // 0x80
+#define UNIT_BADSTATUS_ORGIA    (1 << 8)  // 0x100
+#define UNIT_BADSTATUS_OVERHEAT (1 << 9)  // 0x200
+#define UNIT_BADSTATUS_DEAD     (1 << 19) // 0x80000
+#define UNIT_BADSTATUS_DOWN     (1 << 20) // 0x100000
+
+typedef enum
+{
+    UNIT_GENUS_PC,
+    UNIT_GENUS_EC,
+    UNIT_GENUS_PS,
+
+    UNIT_GENUS_MAX = 4
+} UnitGenus;
+
+// 60 bytes
+typedef struct DatUnit
+{
+    u16 flags;         // 0x00. See 'UNIT_FLAG_'
+    u16 id;            // 0x02
+    u16 id2;           // 0x04
+    u8 level;          // 0x06
+    u16 hp;            // 0x08
+    u16 sp;            // 0x0a
+    u32 bad;           // 0x0c. See 'UNIT_BADSTATUS_*'
+    s8 aiTactic;       // 0x10. See enum 'AiTactic'
+    u8 unk_11[3];                // 0x11
+    u32 buffFlags;               // 0x14. Bit per buff index that is active
+    u32 buffClearFlags;          // 0x18. Buffs queued to be cleared (see FUN_00302c50)
+    u8 buffLevels[0xd];          // 0x1c. Signed 4-bit levels (-7..7), two per byte, low nibble first
+    u8 secondaryLevels[0xf];     // 0x29. Unsigned 4-bit levels, two per byte, low nibble first
+    u16 passiveTrigger;          // 0x38. 0x1000 | skill id of the passive that fired last (0x121f for the rage bonus of FUN_00303130)
+    u8 unk_3a[2];                // 0x3a
+} DatUnit;
+
+typedef char DatUnitSizeCheck[(sizeof(DatUnit) == 0x3c) ? 1 : -1];
+
+// One weighted entry of an enemy's spoils table (BtlEnemyData::entries)
+typedef struct DatCalcSlotEntry
+{
+    u16 id;     // 0x00
+    u8 weight;  // 0x02
+    u8 unk_03;  // 0x03
+} DatCalcSlotEntry;
+
+// 0x3e bytes. One record of the enemy data table at 0x007ce410: the initial stats of an enemy unit, its analyze flags, spoils and
+// attack skill (datUnit.c copies the stats into the unit, datCalc.c reads the rest). One type for every user of the table.
+typedef struct BtlEnemyData
+{
+    u16 flags;         // 0x00
+    u8 unk_02;         // 0x02
+    u8 level;          // 0x03
+    u16 hp;            // 0x04
+    u16 sp;            // 0x06
+    u8 stats[5];       // 0x08. Base stats, indexed like the persona stat ids (0-4)
+    u8 unk_0d;         // 0x0d
+    u16 skills[8];     // 0x0e
+    u16 analyzeFlags;  // 0x1e
+    u16 exp;           // 0x20
+    DatCalcSlotEntry entries[4]; // 0x22. Spoils: id, weight
+    u16 unk_32;        // 0x32. Flag the special spoil needs
+    u16 unk_34;        // 0x34. The special spoil id
+    u8 unk_36;         // 0x36. Its chance
+    u8 unk_37;         // 0x37
+    u8 unk_38;         // 0x38. Second value returned by FUN_00309080
+    u8 unk_39;         // 0x39
+    u16 unk_3a;        // 0x3a. First value returned by FUN_00309080
+    u16 skillId;       // 0x3c. Skill/weapon record the enemy attacks with
+} BtlEnemyData;
+
+typedef char BtlEnemyDataSizeCheck[(sizeof(BtlEnemyData) == 0x3e) ? 1 : -1];
+
+// The enemy data table: one BtlEnemyData per enemy id (0x150 records)
+extern BtlEnemyData* gBtlEnemyDataTable;
+
+// 8 bytes
+typedef struct DatUnitGenusBase
+{
+    u16 genus;     // 0x00. See enum 'UnitGenus'
+    u16 count;     // 0x02
+    DatUnit* unit; // 0x04
+} DatUnitGenusBase;
+
+// 12 bytes
+typedef struct DatUnitPc
+{
+    DatUnitGenusBase base; // 0x00
+    u16 unk_08;            // 0x08
+    u16 unk_0a;            // 0x0a. Bit 0 set on the extra units a battle start leaves disabled (FUN_002db480)
+} DatUnitPc;
+
+// 372 bytes
+typedef struct DatUnitEc
+{
+    DatUnitGenusBase base; // 0x00
+    u16 encountId;         // 0x08
+    s16 unk_0a;            // 0x0a
+    DatUnit units[6];      // 0x0c
+} DatUnitEc;
+
+DatUnitPc* datUnitCreatePc(u16 pcId);
+DatUnitEc* datUnitCreateEc(u16 encountId);
+DatUnit* datUnitEcAddEnemy(DatUnitEc* ec, u16 id);
+void datUnitEcRemoveEnemy(DatUnitEc* ec, DatUnit* unit);
+void datUnitDestroyGenus(DatUnitGenusBase* genusBase);
+u32 func_002ff790(DatUnitGenusBase* genusBase);
+u16 func_002ffb00(DatUnitGenusBase* genusBase);
+
+u32 datUnitInit(DatUnit* unit, u8 genus, u16 id);
+
+#endif

@@ -1,0 +1,240 @@
+#include "Main/g_data.h"
+#include "include_asm.h"
+#include "Battle/battle.h"
+#include "Kosaka/k_assert.h"
+#include "rw/rwplcore.h"
+#include "temporary.h"
+#include "Main/Battle/Data/datCalc.h"
+
+
+// FUN_002ff340
+DatUnitPc* datUnitCreatePc(u16 pcId)
+{
+    DatUnitPc* pc;
+
+    pc = RwMalloc(sizeof(DatUnitPc), rwMEMHINTDUR_GLOBAL);
+    memset(pc, 0, sizeof(DatUnitPc));
+
+    pc->base.genus = UNIT_GENUS_PC;
+    pc->base.count = 1;
+    pc->base.unit = datGetUnit(pcId);
+
+    datUnitInit(pc->base.unit, UNIT_GENUS_PC, pcId);
+
+    return pc;
+}
+
+/* measured: datUnitCreateEc nd 12 -> 0 with loop invariants and lifetimes enabled. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_002ff3e0
+DatUnitEc* datUnitCreateEc(u16 encountId)
+{
+    u16 slot;
+    u16 count;
+    DatUnitEc* ec;
+    u16 unitIndex;
+
+    count = 0;
+    slot = 0;
+    for (; slot < 5U; slot++)
+    {
+        if (gEncountTbl[encountId].enmIds[slot] != 0)
+        {
+            count++;
+        }
+    }
+
+    ec = RwMalloc(sizeof(DatUnitEc), rwMEMHINTDUR_GLOBAL);
+    memset(ec, 0, sizeof(DatUnitEc));
+
+    ec->base.genus = UNIT_GENUS_EC;
+    ec->base.count = count;
+    ec->encountId = encountId;
+    ec->base.unit = ec->units;
+
+    /* The populated count is saved; now count the slots scanned while filling units. */
+    unitIndex = 0;
+    for (count = 0; count < 5U; count++)
+    {
+        if (gEncountTbl[encountId].enmIds[count] != 0)
+        {
+            datUnitInit(&ec->base.unit[unitIndex], UNIT_GENUS_EC, gEncountTbl[encountId].enmIds[count]);
+
+            unitIndex++;
+        }
+    }
+
+    return ec;
+}
+#pragma pop
+
+// FUN_002ff540
+DatUnit* datUnitEcAddEnemy(DatUnitEc* ec, u16 id)
+{
+    u16 i;
+    DatUnit* curr;
+
+    K_ASSERT(ec->base.genus == UNIT_GENUS_EC, 100);
+    K_ASSERT(ec->base.count < 6, 101);
+
+    for (i = 0; i < 6; i++)
+    {
+        curr = &ec->base.unit[i];
+
+        if (curr->id == 0)
+        {
+            datUnitInit(curr, UNIT_GENUS_EC, id);
+            ec->base.count++;
+
+            break;
+        }
+    }
+
+    K_ASSERT(i < 6, 117);
+
+    return curr;
+}
+
+// FUN_002ff660
+void datUnitEcRemoveEnemy(DatUnitEc* ec, DatUnit* unit)
+{
+    u16 i;
+    DatUnit* curr;
+
+    K_ASSERT(ec->base.genus == UNIT_GENUS_EC, 134);
+    K_ASSERT(ec->base.count <= 6, 135);
+
+    for (i = 0; i < 6; i++)
+    {
+        curr = &ec->base.unit[i];
+
+        if (unit == curr)
+        {
+            curr->id = 0;
+            ec->base.count--;
+
+            break;
+        }
+    }
+
+    K_ASSERT(i < 6, 147);
+}
+
+// FUN_002ff760
+void datUnitDestroyGenus(DatUnitGenusBase* genusBase)
+{
+    RwFree(genusBase);
+}
+
+// FUN_002ff790
+u32 func_002ff790(DatUnitGenusBase* genusBase)
+{
+    u16 i;
+
+    if (genusBase->genus == UNIT_GENUS_EC)
+    {
+        for (i = 0; i < 6; i++)
+        {
+            DatUnit* unit = genusBase->unit;
+            unit += i;
+
+            if (unit->id != 0 && datCalcIsDead(unit, 0) == 0)
+            {
+                return 0;
+            }
+        }
+    }
+    else
+    {
+        K_ASSERT(genusBase->count == 1, 0xb9);
+
+        if (datCalcIsDead(genusBase->unit, 0) == 0)
+        {
+            return 0;
+        }
+    }
+
+    return 1;
+}
+
+
+/* Removing this loses FUN_002ff890 (MATCH nd0 -> MISMATCH nd56) - measured W161. */
+#pragma opt_loop_invariants on
+// FUN_002ff890
+u32 datUnitInit(DatUnit* unit, u8 genus, u16 id)
+{
+    u32 i;
+    u32 j;
+
+    switch (genus)
+    {
+    case UNIT_GENUS_PC:
+        if (id >= 0xB) K_Assert(__FILE__, 0xd3);
+        unit->flags &= ~UNIT_FLAG_ENEMY;
+        unit->flags &= ~0x10;
+        unit->flags &= ~0x20;
+        break;
+    case UNIT_GENUS_EC:
+        if (id >= 0x150) K_Assert(__FILE__, 0xd9);
+        unit->flags = UNIT_FLAG_ENEMY;
+        unit->level = gBtlEnemyDataTable[id].level;
+        unit->hp = gBtlEnemyDataTable[id].hp;
+        unit->sp = gBtlEnemyDataTable[id].sp;
+        unit->bad = 0;
+        if (gBtlEnemyDataTable[id].flags & 8) unit->flags |= 0x10;
+        if (gBtlEnemyDataTable[id].flags & 0x10) unit->flags |= 0x20;
+        if (gBtlEnemyDataTable[id].flags & 0x100) unit->flags |= 0x80;
+        if (gBtlEnemyDataTable[id].flags & 0x200) unit->flags |= 0x100;
+        for (i = 0; i < 8; i++)
+        {
+            u16 skill = gBtlEnemyDataTable[id].skills[i];
+            switch (skill)
+            {
+            case 0x220:
+            case 0x221:
+            case 0x222:
+                unit->flags |= 0x200;
+                break;
+            }
+        }
+        break;
+    default:
+        K_Assert(__FILE__, 0xfd);
+        break;
+    }
+    for (j = 0; j < 0x15; j++) FUN_00301540(unit, (u8)j);
+    unit->id = id;
+    unit->id2 = id;
+    unit->flags |= UNIT_FLAG_ACTIVE;
+    return true;
+}
+#pragma opt_loop_invariants reset
+
+// FUN_002ffb00
+u16 func_002ffb00(DatUnitGenusBase* genusBase)
+{
+    u16 pcId;
+    s32 condition;
+
+    if (genusBase->genus == UNIT_GENUS_PC)
+    {
+        pcId = genusBase->unit->id;
+        FUN_0016ca90(pcId, -1);
+
+        if (datGetFatigueCounter(pcId) == 0)
+        {
+            condition = datGetPhysicalCondition(pcId);
+            switch (condition) {
+            case 0:
+            case 1:
+            case 2:
+                datSetPhysicalCondition(pcId, 3);
+                break;
+            }
+        }
+        return datGetPhysicalCondition(pcId);
+    }
+    return 0;
+}

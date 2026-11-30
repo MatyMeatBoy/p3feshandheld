@@ -1,0 +1,162 @@
+#ifndef SFL_RESULT_H
+#define SFL_RESULT_H
+
+#include "Main/Battle/Cmd/gc_pose.h"
+#include "Main/g_data.h"
+#include "Utils.h"
+#include "rw/rtquat.h"
+#include "rw/rwplcore.h"
+
+/*
+ * Layout of the 0x600-byte panel embedded in each result entry
+ * (initialized by sflDataInitPanel / sflDataSetupLayoutPanel).
+ */
+typedef struct SflResultPanel
+{
+    u32 flags;                  // 0x000
+    u32 type;                   // 0x004
+    u32 pad_0x08[2];            // 0x008
+    RtQuat rotation;            // 0x010
+    RwV3d position;             // 0x020
+    RwV3d scale;                // 0x02c
+    void *model;                // 0x038
+    f32 elapsed;                // 0x03c
+    u8 color[4];                // 0x040
+    u8 pad_0x44[0x10];         // 0x044
+    u16 unk_54;                // 0x054. Result-entry persona/script id
+    u8 pad_0x56[0x5aa];        // 0x056
+} SflResultPanel;
+
+typedef char SflResultPanel_size_must_be_0x600[
+    sizeof(SflResultPanel) == 0x600 ? 1 : -1];
+
+typedef struct SflResultCardData
+{
+    u16 id;                     // 0x04
+    u16 pad_0x06;               // 0x06
+    u32 pad_0x08;               // 0x08
+} SflResultCardData;
+
+typedef struct SflResultBlankData
+{
+    u32 majorId;                // 0x04
+    u32 minorId;                // 0x08
+} SflResultBlankData;
+
+typedef union SflResultEntryPayload /* tagged: type */
+{
+    SflResultCardData card;
+    SflResultBlankData blank;
+} SflResultEntryPayload;
+
+typedef struct SflResultEntryHeader
+{
+    u32 type;                   // 0x00
+    SflResultEntryPayload data; // 0x04
+} SflResultEntryHeader;
+
+typedef char SflResultEntryHeader_size_must_be_0x0c[
+    sizeof(SflResultEntryHeader) == 0x0c ? 1 : -1];
+
+/*
+ * Layout recovered from sfl_result.c (stride 0x670).
+ */
+typedef struct SflResultEntry
+{
+    SflResultEntryHeader header;       // 0x000
+    SflResultPanel panel;              // 0x00c
+    GcPosePositionController pose;     // 0x60c
+} SflResultEntry;
+
+typedef char SflResultEntry_size_must_be_0x670[
+    sizeof(SflResultEntry) == 0x670 ? 1 : -1];
+
+typedef struct SflResultStatPair
+{
+    u32 stat;                   // 0x00
+    s32 amount;                 // 0x04
+} SflResultStatPair;
+
+/*
+ * Layout recovered from sfl_result.c and br_root.c (work + 0x1fd60..0x23280).
+ */
+typedef struct SflResultWork
+{
+    u32 flags;                          // 0x0000
+    u32 state;                          // 0x0004
+    u32 mode;                           // 0x0008
+    u32 unk_0x0c;                       // 0x000c
+    u32 unk_0x10;                       // 0x0010
+    u32 unk_0x14;                       // 0x0014
+    u32 bonusRate;                      // 0x0018
+    u32 nonPersonaIndices[8];           // 0x001c
+    u32 personaIndices[8];              // 0x003c
+    SflResultEntry entries[8];          // 0x005c
+    s32 entryCount;                     // 0x33dc
+    u16 unkIds1[8];                     // 0x33e0
+    u16 unkIds2[8];                     // 0x33f0
+    s32 unkCount1;                      // 0x3400
+    s32 unkCount2;                      // 0x3404
+    s32 nonPersonaCursor;               // 0x3408
+    s32 personaCursor;                  // 0x340c
+    s32 unkCursor1;                     // 0x3410
+    s32 unkCursor2;                     // 0x3414
+    s32 nonPersonaCount;                // 0x3418
+    s32 personaCount;                   // 0x341c
+    DatEquipment rewardEquipment[8];    // 0x3420. Equipment records granted by the reward script
+    s32 rewardEquipmentCount;           // 0x34c0
+    struct ScrData *script;             // 0x34c4
+    u32 fade1Dir;                       // 0x34c8
+    s32 fade1Alpha;                     // 0x34cc
+    s32 fade1Timer;                     // 0x34d0
+    u32 fade2Dir;                       // 0x34d4
+    s32 fade2Alpha;                     // 0x34d8
+    s32 fade2Timer;                     // 0x34dc
+    void *activeEffect;                 // 0x34e0
+    u32 subState;                       // 0x34e4
+    SflResultStatPair statPairs[5];     // 0x34e8
+    s32 statPairCursor;                 // 0x3510
+    s32 statPairCount;                  // 0x3514
+    u8 pad_0x3518[8];                   // 0x3518
+} SflResultWork;
+
+typedef char SflResultWork_size_must_be_0x3520[
+    sizeof(SflResultWork) == 0x3520 ? 1 : -1];
+
+/* Panel and pose helpers the result screens call (retail gc_model, sfl_data, gc_pose). */
+void sflDataSetupLayoutPanel(void* panel);
+void sflDataSetupFramePanel(void* panel);
+void func_0020c590(void* panel, u16 id);
+void func_0020c5f0(void* panel, u32 majorId, u32 minorId);
+void func_0024fd80(void* pose);
+void brRewardAdvanceState(void);
+u32 func_0021a120(void);
+u32 sflCard00259380(void);
+void pscPanelSetColor(void* panel, const void* color);
+void func_0020ac90(void* panel);
+void brRewardAnimateCurrentEntry(void);
+void sflResult001f98d0(void);
+u32 sflResult001f9680(const SflResultEntryHeader* request);
+void sflResult001f9c60(void);
+void func_001f6630(void);
+void func_001f7210(void);
+void func_001f5950(void);
+void func_001f59b0(void);
+void func_001f64c0(void);
+void func_001f7030(void);
+void func_001f70d0(void);
+void func_001f7170(void);
+void sflResult001f9100(void);
+void sflResult001f99f0(void);
+void sflResult001f9a80(void);
+void func_001f58f0(SflResultWork* work);
+void func_001f5b20(void);
+u32 func_001f65e0(void);
+void brRewardRegisterEntry(const SflResultEntryHeader *entry);
+u32 sflResult001f9170(u32 player);
+void sflResult001f9630(void);
+void sflResult001f9770(u16* ids, s32* count);
+void sflResult001f9800(u16* ids, s32* count);
+u32 sflResult001f9890(void);
+
+#endif

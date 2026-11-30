@@ -1,0 +1,5 @@
+# Reviewed exceptions to tools/pragma_scope.py (plausibility_audit.py --pragmas): file:line | kind | reason
+# `file:line` is the pragma line a finding is keyed to (the finding is printed with it); kind is leak, open or unbalanced.
+# A pragma setting must act on the functions it is written around: scope it with push/pop, close an on with its own reset, and
+# never `reset` a knob after a push/on/pop block (b210's pop does not restore the reset stacks). There is no baseline: a reviewed
+# exception needs the measurement in its reason (which function needs the setting, and how it moves without).

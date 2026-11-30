@@ -1,0 +1,105 @@
+#ifndef DATSOCIALLINK_H
+#define DATSOCIALLINK_H
+
+#include "Utils.h"
+#include "rw/std/stddef.h"
+
+void FUN_00171960(s32 socialLink, s32 points);
+#include "comuSasoiData.h"
+
+
+/* 12-byte records of the table the blob parser (FUN_0016c2f0) stores in gDatSocialLinkAvailability; zero `first` ends it. */
+typedef struct DatSocialLinkAvailability
+{
+    s16 first;         // 0x00
+    s16 second;        // 0x02
+    s32 flag;          // 0x04. Story flag that makes the link available, 0 for none
+    s16 type;          // 0x08
+    s16 reserved0a;    // 0x0a
+} DatSocialLinkAvailability;
+extern DatSocialLinkAvailability* gDatSocialLinkAvailability; // 007cdfb8
+
+// 0x24-byte table of the social links the hero can be caught two-timing by (evtCustomEventUpdateUwakiHakkakuTask reads it).
+typedef struct DatLinkPicks
+{
+    s32 links[6];          // 0x00
+    s32 count;             // 0x18
+    s32 secondLink;        // 0x1c
+    s32 daysSinceApr5;     // 0x20
+} DatLinkPicks;
+
+// The social link block of DatHeroStatus (DatHeroStatus.socialLink, 0x508 bytes starting at 0x14): save chunk 3 stores it whole,
+// datInitSocialLink clears it. datGetActiveSocialLinkPtr() returns its address.
+typedef struct DatSocialLinkBlock
+{
+    s16 activeSocialLink;          // 0x000
+    s8 socialLinkStat[30];         // 0x002
+    u32 socialLinkExp[30];         // 0x020. Current experience towards the next rank
+    s8 progress[30];               // 0x098. Clamped to 0..9
+    s16 lastMetDay[30];            // 0x0b6. Day count since Apr 5 when last met, 0 if never
+    s16 points[30];                // 0x0f2. Per social link
+    s16 dates[30];                 // 0x12e
+    u16 counters[30];              // 0x16a. Capped at 0x20
+    u16 status[30];                // 0x1a6
+    u8 unk_1e2[2];                 // 0x1e2
+    ComuSasoiCandidate event_1e4;  // 0x1e4. The pending event record: the comu timer sequence copies it as a whole, the scene boot decoder runs it
+    u8 eventFlag;                  // 0x21c. Set with eventPersonaId and eventDays when the event is armed
+    u8 unk_21d;                    // 0x21d
+    s16 eventPersonaId;            // 0x21e
+    s16 eventDays;                 // 0x220. Day count since Apr 5 the event was armed
+    u8 unk_222[2];                 // 0x222
+    DatLinkPicks linkPicks;        // 0x224
+    ComuSasoiCandidate event_248;  // 0x248. Second scene boot record
+    s32 eventFlags[0x80];          // 0x280. Per calendar day event slot: [slot] is 1 once it is registered, [slot + 0x40] is 1 once its reward was handed out
+    u8 eventProgress[0x40];        // 0x480. Per calendar day event: how many linked members are done
+    s8 meetMonth[30];              // 0x4c0. Month the link was last met on the calendar
+    s8 meetDay[30];                // 0x4de. Day of that meeting
+    u8 unk_4fc[3];                 // 0x4fc
+    u8 extraCounters[8];           // 0x4ff. Capped at 200
+    u8 unk_507;                    // 0x507
+} DatSocialLinkBlock;
+
+typedef char DatSocialLinkBlockSize[(sizeof(DatSocialLinkBlock) == 0x508) ? 1 : -1];
+typedef char DatSocialLinkBlock_event_1e4_at_0x1e4[(offsetof(DatSocialLinkBlock, event_1e4) == 0x1e4) ? 1 : -1];
+typedef char DatSocialLinkBlock_linkPicks_at_0x224[(offsetof(DatSocialLinkBlock, linkPicks) == 0x224) ? 1 : -1];
+typedef char DatSocialLinkBlock_event_248_at_0x248[(offsetof(DatSocialLinkBlock, event_248) == 0x248) ? 1 : -1];
+typedef char DatSocialLinkBlock_eventFlags_at_0x280[(offsetof(DatSocialLinkBlock, eventFlags) == 0x280) ? 1 : -1];
+typedef char DatSocialLinkBlock_eventProgress_at_0x480[(offsetof(DatSocialLinkBlock, eventProgress) == 0x480) ? 1 : -1];
+typedef char DatSocialLinkBlock_meetMonth_at_0x4c0[(offsetof(DatSocialLinkBlock, meetMonth) == 0x4c0) ? 1 : -1];
+typedef char DatSocialLinkBlock_extraCounters_at_0x4ff[(offsetof(DatSocialLinkBlock, extraCounters) == 0x4ff) ? 1 : -1];
+
+// Absolute view of the social-link dates stored in DatGlobal.
+typedef struct DatSocialLinkGlobalView
+{
+    u8 reserved00[0x12a]; // 0x000
+    s16 dates[30];        // 0x12a. Day count since Apr 5, 0 if never met
+} DatSocialLinkGlobalView;
+
+s32 FUN_00172160(s32 socialLink);
+
+// g_data.c: the block of the active social link, and the pending event record kept at 00836458
+DatSocialLinkBlock* datGetActiveSocialLinkPtr(void);
+ComuSasoiCandidate* FUN_00172990(void);
+s8 datGetSocialLinkLevel(s16 socialLink);
+s8 func_0016df30(s16 socialLink);
+s32 func_0016dbc0(s16 socialLink, u32* personaId);
+u32 func_0016dce0(s16 socialLink);
+void func_0016e410(s16 socialLink, s8 level);
+s32 FUN_00172f70(s32* outSlot);
+void FUN_00172e50(s32 slot, s32 owner, s32 amount);
+void func_0016dfb0(s16 socialLink);
+s32 func_0016e850(s16 socialLink);
+s32 FUN_001717c0(s32 socialLink);
+void FUN_00173040(s32 slot);
+void datSetActiveSocialLink(s16 activeSocialLink);
+s16 datGetActiveSocialLink(void);
+u32 datSocialLinkLevelIsNotZero(s16 socialLink);
+void FUN_001728d0(const ComuSasoiCandidate* values);
+s32 FUN_00172a30(void);
+s32 FUN_001729a0(void);
+s32 FUN_00172660(s32 socialLink);
+void FUN_00172cc0(s32 socialLink);
+s32 FUN_00172a50(s16 value);
+void FUN_00172b80(s32 month, s32 day, const ComuSasoiCandidate* record, s32 flag);
+
+#endif

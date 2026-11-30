@@ -1,0 +1,11 @@
+# Reviewed type-pun / byte-stride sites that tools/plausibility_audit.py --puns does not exempt by type
+# (it exempts the RwRGBA packed-word idiom, u_long128/long128 qword copies, array-size declarations and
+# element-typed arrays). One line per site:
+#
+#   file | FUN address (or inline:file:name) | snippet of the expression (whitespace ignored) | reason
+#
+# The list may only shrink: retype the object, then delete the line.
+src/Yajima/y_misc.c | 00433de0 | *0x10] | YPathNode path[0x100] is a flattened 16x16 grid (index y * 16 + x, see y_misc_internal.h): 0x10 is the row width in elements, not a byte stride; the scanner cannot tell the member from the other `path` fields
+src/Yajima/y_misc.c | 004343d0 | *0x10] | same flattened 16-wide path grid (element index nextX + nextY * 16)
+src/Yajima/y_stparts.c | 00453d90 | *0x10] | same flattened 16-wide path grid (element index nextX + nextY * 16)
+src/Yajima/y_stparts.c | 004534b0 | *0x10] | same flattened 16-wide path grid (the unit-chase twin of 00433de0: element index x + y * 16 of YPathNode path[0x100])

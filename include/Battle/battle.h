@@ -1,0 +1,402 @@
+#ifndef BATTLE_H
+#define BATTLE_H
+
+#include "Battle/btlMain.h"
+#include "Battle/btlStartInfo.h"
+#include "Battle/btlOrder.h"
+#include "Battle/btlPacket.h"
+#include "Battle/btlCamera.h"
+#include "Battle/btlTarget.h"
+#include "Battle/btlFormation.h"
+#include "Main/Battle/Data/datUnit.h"
+#include "rw/rwplcore.h"
+
+#define BTL_FLAG_ACTIVE     (1 << 0)  // 0x01. Currently in a battle. Destroy 'battle' task if not set
+#define BTL_FLAG_UNK04      (1 << 2)  // 0x04
+#define BTL_FLAG_UNK40      (1 << 6)  // 0x40
+#define BTL_FLAG_UNK8000    (1 << 15) // 0x8000
+#define BTL_FLAG_MULTIENEMY (1 << 16) // 0x10000. More than one enemy in the battle
+#define BTL_FLAG_EXIT       (1 << 27) // 0x8000000
+
+#define BTL_FLAG2_UNK04 (1 << 2) // 0x04
+#define BTL_FLAG2_UNK08 (1 << 3) // 0x08
+
+#define BTL_UIDMAX  0x3FFFFFFFFFFFFFFF
+
+#define BTL_MAXACTIONS 12
+
+typedef struct KwlnTask KwlnTask;
+typedef struct HCdvd HCdvd;
+typedef struct BtlAction BtlAction;
+typedef struct BtlUnit BtlUnit;
+typedef struct BtlPacket BtlPacket;
+
+// 8 bytes
+typedef struct BtlActionList
+{
+    BtlAction* head; // 0x00
+    BtlAction* tail; // 0x04
+} BtlActionList;
+
+// 8 bytes
+typedef struct BtlUnitList
+{
+    BtlUnit* head; // 0x00
+    BtlUnit* tail; // 0x04
+} BtlUnitList;
+
+// 8 bytes
+typedef struct BtlPacketList
+{
+    BtlPacket* tail; // 0x00
+    BtlPacket* head; // 0x04
+} BtlPacketList;
+
+// 48 bytes
+typedef struct BtlLightSet
+{
+    RwRGBAReal ambient;     // 0x00
+    RwRGBAReal directional; // 0x10
+    RtQuat direction;       // 0x20
+} BtlLightSet;
+
+// 8 bytes
+typedef struct BtlResultReward
+{
+    u16 personaId; // 0x00
+    u8 unkData[0x02];
+    u32 count;     // 0x04
+} BtlResultReward;
+
+// 68 bytes
+typedef struct BtlResult
+{
+    u32 flags;                  // 0x00
+    BtlResultReward rewards[3]; // 0x04
+    u32 rewardCount;            // 0x1c
+    u32 unk_20;                 // 0x20
+    u16 aliveIds[4];            // 0x24
+    u32 aliveCount;             // 0x2c
+    u32 unitCount;              // 0x30
+    u32 maxLevel;               // 0x34. Highest defeated enemy level
+    u32 levelSum;               // 0x38. Divided by the kill count at the end
+    u32 unk_3c;                 // 0x3c
+    u32 killCount;              // 0x40
+} BtlResult;
+
+// 4 bytes. Per-encounter boss state: a formation object for some encounters, a counter, flag or unit for others (which one is
+// selected by the encounter id, startInfo.enmUnits->encountId)
+typedef union BtlBossSlot /* tagged: startInfo */
+{
+    void* object;
+    u32 value;
+    s32 state;
+    u16 count;
+    s16 shortValue;
+    BtlUnit* unit; // Slot 1 in the boss voice scenes: the unit they follow
+} BtlBossSlot;
+
+// 8 bytes
+typedef struct BtlPreloadSlot
+{
+    u32 id;     // 0x00
+    s16 slot;   // 0x04
+    s16 unk_06; // 0x06
+} BtlPreloadSlot;
+
+// 4 bytes. Elapsed/limit pair of one of the three timer slots
+typedef struct BtlTimerSlot
+{
+    u16 elapsed;   // 0x00
+    u16 threshold; // 0x02
+} BtlTimerSlot;
+
+// 6 bytes. One queued battle sound request; both ids are -1 when the slot is free.
+typedef struct BtlSoundSlot
+{
+    s16 soundId; // 0x00
+    s16 param;   // 0x02
+    s8 age;      // 0x04. Frames since the request was queued, -1 when idle
+    u8 unk_05;   // 0x05
+} BtlSoundSlot;
+
+// 100 bytes
+typedef struct BtlSoundState
+{
+    u16 bank;             // 0x00
+    s8 age;               // 0x02. Frames since the last request, -1 when idle
+    u8 unk_03;            // 0x03
+    BtlSoundSlot slot[16]; // 0x04
+} BtlSoundState;
+
+// 52 bytes. Camera move between two look-at poses, played in frames at 30 fps.
+typedef struct BtlBossCameraKey
+{
+    s16 duration;     // 0x00
+    u8 unk_02[2];
+    RwV3d startPos;   // 0x04
+    RwV3d startAt;    // 0x10
+    RwV3d endPos;     // 0x1c
+    RwV3d endAt;      // 0x28
+} BtlBossCameraKey;
+
+// 24 bytes. Position and look-at vectors the boss voice overlay curves between.
+typedef struct BtlBossVoicePose
+{
+    RwV3d position; // 0x00
+    RwV3d lookAt;   // 0x0c
+} BtlBossVoicePose;
+
+// Boss voice script data. Only the camera tables are mapped.
+typedef struct BtlBossScript
+{
+    u8 unk_00[0x04];
+    BtlBossCameraKey cameraKeysParty[4][2]; // 0x04. Per party member (BtlUnit::unk_9f0), two variants
+    BtlBossCameraKey cameraKeysA[2]; // 0x1a4
+    BtlBossCameraKey cameraKeysB[2]; // 0x20c
+    BtlBossVoicePose voicePosesUnmarked[2]; // 0x274. Look-at poses when no unit carries the marked status
+    BtlBossVoicePose voicePosesMarked[2]; // 0x2a4. The same when one does
+    BtlBossVoicePose voicePosesUnit2[2]; // 0x2d4. Look-at poses picked by the voice variant
+    BtlBossVoicePose voicePosesUnit1[2]; // 0x304
+    BtlBossVoicePose voicePosesOther[2]; // 0x334. Every other unit
+    BtlBossVoicePose voicePosesExtra[3]; // 0x364
+    BtlBossCameraKey cameraKeyFixed; // 0x3ac
+    u8 unk_3e0[0x34];                // 0x3e0
+} BtlBossScript;
+typedef char BtlBossScript_size_must_be_0x414[sizeof(BtlBossScript) == 0x414 ? 1 : -1];
+
+// 4 bytes. Which unit currently owns a voice slot: unit genus and DatUnit id.
+typedef struct BtlVoiceCharSlot
+{
+    s8 genus;   // 0x00. -1 when free
+    u8 unk_01;
+    u16 id;     // 0x02
+} BtlVoiceCharSlot;
+
+// 20 bytes. Playback state of the action voice and of the ID-selected voice packet.
+typedef struct BtlVoicePlayback
+{
+    u16 unk_00;     // 0x00
+    u16 flags;      // 0x02. Bit 0: action voice is playing
+    u16 bank;       // 0x04. Initially 3
+    u8 unk_06[2];   // 0x06
+    void* buffer;   // 0x08. Heap block of the action voice buffer
+    u16 idFlags;    // 0x0c. Bit 0: the ID voice finished loading
+    u16 idBank;     // 0x0e. 4 or 5 depending on the voice ID
+    void* idBuffer; // 0x10. Heap block of the ID voice buffer
+} BtlVoicePlayback;
+
+// 3440 bytes
+typedef struct Battle
+{
+    u8 unkData1[0x0c];
+    u32 flags;                                     // 0x0c
+    u32 scriptFlags;                               // 0x10. Voice/boss script state bits
+    u32 flags2;                                    // 0x14
+    u16 unk_18;                                    // 0x18. Resets btlAction0028a780 still has to queue: 1 per-unit packet, 2 formation, 4 camera, 8 and 0x10 screen colour, 0x20 look-at
+    u16 unk_1a;                                    // 0x1a
+    u16 endMode;                                   // 0x1c. 1 won, 2 lost, 3 escaped
+    u8 unkData2b[0x02];
+    BtlCamera camera;                              // 0x20
+    BtlActionList actionList;                      // 0x148
+    BtlUnitList unitLists[UNIT_GENUS_MAX];         // 0x150
+    BtlPacketList packetLists[BTLPACKET_TYPE_MAX]; // 0x170
+    BtlEffectNode* effectList;                     // 0x190. Head of the live effect node list
+    BtlLightSet lightSets[3];                      // 0x194. Field lights, character lights, and the copy of the character lights
+    RwRGBAReal tints[2];                           // 0x224. Field tint, character tint
+    u16 fldMajorId;                                // 0x244
+    u16 fldMinorId;                                // 0x246
+    BtlOrder order;                                // 0x248
+    BtlStateWork stateWork;                        // 0x2b4
+    BtlTargetObstacle* obstacleList;               // 0x2cc
+    BtlTargetNode partyNodes[4];                   // 0x2d0
+    BtlTargetNode routeStart;                      // 0x790
+    BtlTargetNode routeGoal;                       // 0x8c0
+    BtlTargetNode* openList;                       // 0x9f0. Search list, linked through openNext
+    BtlTargetNode* closedList;                     // 0x9f4. Linked through closedNext
+    BtlTimerSlot unk_9f8[3];                       // 0x9f8
+    u16 unk_a04;                                   // 0xa04. Bit per timer slot that is running
+    u16 unk_a06;                                   // 0xa06
+    u32 preloadTarget;                             // 0xa08
+    u16 preloadCharId;                             // 0xa0c
+    u16 unk_a0e;                                   // 0xa0e
+    DatUnitPc* unk_a10;                            // 0xa10. Extra unit picked by FUN_002dae30, NULL when none
+    u16 soundBank;                                 // 0xa14. Sound bank slot of the loaded battle resource; 6 when idle
+    u16 preloadFlags;                              // 0xa16. Bit 0: a load is running
+    u16 preloadResult;                             // 0xa18
+    u8 unkData5c[0x02];
+    HCdvd* soundBankCdvd;                          // 0xa1c
+    BtlPreloadSlot preloadSlots[3];                // 0xa20
+    s16 formSelected;                              // 0xa38
+    s16 formResult;                                // 0xa3a
+    s32 formationOccupancy[9];                     // 0xa3c. Side windows start at 0 and 4.
+    BtlVoiceCharSlot voiceChars[12];               // 0xa60
+    BtlSoundState sound;                           // 0xa90
+    BtlVoicePlayback voicePlayback;                // 0xaf4
+    void (*voiceInitFunc)(BtlAction* action);      // 0xb08. Pending voice scene, set by func_002e4220: called once by func_002e4330
+    u32 (*voiceUpdateFunc)(BtlAction* action);     // 0xb0c. Called every frame by func_002e43a0 until it returns 0
+    BtlAction* voiceAction;                        // 0xb10. The action both are called with
+    HCdvd* bossPakCdvd;                            // 0xb14
+    union
+    {
+        u8* bossScript;                            // 0xb18. Boss voice script data selected by the boss id
+        BtlBossScript* bossScriptData;
+    };
+    u32 bossFile[3];                               // 0xb1c. Boss file ids, -1 when unused
+    KwlnTask* bossPakTask;                         // 0xb28
+    u32 bossVoiceActionId[3];                      // 0xb2c. Id of the action last spoken per boss voice kind
+    u32 bossVoiceActionTarget[3];                  // 0xb38. Its unk_20, which together with the id identifies the request
+    BtlBossSlot bossSlots[4];                      // 0xb44. The fourth slot's state is the voice fade-in flag: nonzero fades the voice overlay in, zero fades it out
+    union
+    {
+        u32 bossFlag;                              // 0xb54. Boss script flag word
+        struct
+        {
+            u16 voiceFadeDelay;                    // 0xb54. Frames to wait before the fade starts
+            u16 voiceFadeDuration;                 // 0xb56
+        };
+    };
+    union /* tagged: startInfo */
+    {
+        struct
+        {
+            union
+            {
+                u16 voiceFadeElapsed;              // 0xb58
+                u32 unk_b58;
+            };
+            union /* tagged: voiceUpdateFunc */
+            {
+                struct
+                {
+                    f32 voiceTimer;                // 0xb5c
+                    s16 unk_b60;                   // 0xb60
+                    s16 unk_b62;                   // 0xb62
+                    f32 unk_b64;                   // 0xb64
+                    u32 unk_b68;                   // 0xb68
+                    u32 unk_b6c;                   // 0xb6c
+                    u32 unk_b70;                   // 0xb70
+                };
+                struct
+                {
+                    u16 unk_b5c;                   // 0xb5c
+                    u16 unk_b5e;                   // 0xb5e
+                    u16 unk_b60u;                  // 0xb60
+                    u16 unk_b62u;                  // 0xb62
+                    u32 unk_b64w;                  // 0xb64
+                };
+                struct
+                {
+                    s32 encounter;                 // 0xb5c
+                    s32 unk_b60w;                  // 0xb60
+                };
+                u16 voiceUses[11];                 // 0xb5c. Times each character has been picked to speak (FUN_002f5030)
+                u32 unk_b5cw;
+            };
+        };
+        u32 bossFadeIn[2];                         // 0xb58. Encounter 0x1a8, one word per boss unit (charId 0x119, then 0x127): func_002ef5a0 clears them, func_002efb40 sets one while the unit has bad status 0x400 and the unit fades in; the voice code of other encounters uses these words as scalars
+    };
+    BtlAction* targetedAction;                     // 0xb74
+    u16 unk_b78;                                   // 0xb78
+    u8 unkData6c[0x02];
+    u32 unk_b7c;                                   // 0xb7c
+    u32 unk_b80;                                   // 0xb80
+    s16 unk_b84;                                   // 0xb84
+    u8 unkData6d[0x02];
+    BtlAction* roundUpActions[4];                  // 0xb88. Party actions that can join the all-out attack, filled by FUN_0028a200
+    u16 roundUpCount;                              // 0xb98. Entries used in roundUpActions
+    u16 killCount;                                 // 0xb9a. Enemies defeated
+    u16 weaknessKillCount;                         // 0xb9c. Enemies defeated through a weakness
+    u16 unk_b9e;                                   // 0xb9e. Bumped when the leader escapes
+    s32 mesHandleIdx;                              // 0xba0
+    u8 unk_ba4;
+    u8 hasNoStartInfo;                             // 0xba5
+    BtlStartInfo startInfo;                        // 0xba8
+    BtlResult result;                              // 0xbdc
+    u32 resultBonusFlags;                          // 0xc20. Bit per bonus condition reached
+    struct BtlFormationState* effectFormations[0x3c];                    // 0xc24. Formation handles of the effect banks
+    HCdvd* effectResource;                 // 0xd14. Loaded effect bank resource
+    KwlnTask* btlTask;                             // 0xd18
+    KwlnTask* menuTask;                            // 0xd1c. Battle command menu task
+    KwlnTask* voiceMovie;                          // 0xd20. Task of the voice movie/cut-in playing
+    KwlnTask* voiceMovie2;                         // 0xd24
+    void* resultHandle;                            // 0xd28
+    KwlnTask* btlPanelTask;                        // 0xd2c
+    u32 scriptVars[16];                            // 0xd30. Battle script variables
+} Battle;
+
+typedef char BtlSizeCheck[(sizeof(Battle) == 0xd70) ? 1 : -1];
+
+typedef enum
+{
+    BTLBATTLE_PACKET_SETFLAGS = BTLPACKET_MAKE_ID(BTLPACKET_MODULE_BATTLE, 2),
+    BTLBATTLE_PACKET_REMOVEFLAGS = BTLPACKET_MAKE_ID(BTLPACKET_MODULE_BATTLE, 3)
+} BtlBattlePacket;
+
+// 4 bytes
+typedef struct BtlBattleFlagPacket
+{
+    u32 flags; // 0x00
+} BtlBattleFlagPacket;
+
+typedef enum
+{
+    
+    BTLENCOUNT_REAPER = 506
+} BtlEncountId;
+
+typedef enum
+{
+    BTLENCOUNT_BGM_FULLMOON = 2,
+    BTLENCOUNT_BGM_STREGA,
+    BTLENCOUNT_BGM_NYX,
+    BTLENCOUNT_BGM_NYXAVATAR,
+    BTLENCOUNT_BGM_TARTARUSBOSS,
+    BTLENCOUNT_BGM_SEES,
+    BTLENCOUNT_BGM_EREBUS
+} BtlEncountBgm;
+
+// 28 bytes
+typedef struct BtlEncountTable
+{
+    u32 flags;         // 0x00. Bit 0: see btlEffect.c btlCond_ESCAPE. 2 skips the reward chance roll, 4 forces it
+    u16 rewardId;      // 0x04. Fixed first reward of the encounter (0029bd7c), 0 when none
+    u16 rewardCount;   // 0x06
+    u16 enmIds[5];     // 0x08
+    u16 fldMajorId;    // 0x12
+    u16 fldMinorId;    // 0x14
+    u16 bgm;           // 0x16. See enum 'BtlEncountBgm'
+    u32 rewardRank;    // 0x18. Row of the result card rank table (func_00209dc0), 0 is invalid
+} BtlEncountTable;
+
+extern BtlEncountTable* gEncountTbl;
+extern Battle* gBtl;
+
+u64 btlGetUID();
+u16 btlFindFreeCharResId(void);
+
+KwlnTask* btlStart(BtlStartInfo* startInfo);
+void btlStop();
+u32 btlScrCmd_CALL_BATTLE();
+u32 btlScrCmd_CHK_HERO_DIED_TARTAROS();
+u32 btlScrCommand_ENCOUNT_FADE();
+KwlnTask* btlGetTask();
+void btl0027d8b0();
+BtlPacket* btlCreateSetFlagsPacket(u32 flags);
+BtlPacket* btlCreateRemoveFlagsPacket(u32 flags);
+
+/* Unit axis vectors the battle camera, unit and action code rotate by quaternions (retail 0x00697870..0x006978a0). */
+extern RwV3d gBtlAxisX;
+extern RwV3d gBtlAxisY;
+extern RwV3d gBtlAxisZ;
+extern RwV3d gBtlAxisNegZ;
+u32 func_0027d380(void);
+/* The two battle-table reload tasks (scenario mode 0 and 1); h_fileSetup's step tables start them. */
+KwlnTask* func_0027e270(KwlnTask* parent);
+KwlnTask* func_0027e2c0(KwlnTask* parent);
+BtlPacket* func_0027e310(u64 uid, u64 mask);
+void func_0027ce50(void);
+
+extern RwRGBA gBtlWhite;
+
+#endif

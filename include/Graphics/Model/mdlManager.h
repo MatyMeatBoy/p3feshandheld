@@ -1,0 +1,396 @@
+#ifndef MDLMANAGER_H
+#define MDLMANAGER_H
+
+#include "Utils.h"
+#include "rw/rtquat.h"
+#include "Graphics/Model/mdlCueTypes.h"
+
+typedef struct RwFrame RwFrame;
+typedef struct RpClump RpClump;
+typedef struct RpHAnimHierarchy RpHAnimHierarchy;
+typedef struct RtAnimInterpolator RtAnimInterpolator;
+typedef struct RtAnimAnimation RtAnimAnimation;
+
+typedef struct HCdvd HCdvd;
+
+#define MDL_READASYNC 0x00
+#define MDL_READSYNC  0x01
+
+#define MDL_FLAG_FULLSHADOW  (1 << 0)  // 0x01
+#define MDL_FLAG_NODRAW      (1 << 1)  // 0x02.   Don't draw the model
+#define MDL_FLAG_ZTEST       (1 << 3)  // 0x08.   Depth testing
+#define MDL_FLAG_ZWRITE      (1 << 4)  // 0x10
+#define MDL_FLAG_UNK20       (1 << 5)  // 0x20
+#define MDL_FLAG_CULLFRONT   (1 << 6)  // 0x40.   Use 'rwCULLMODEFRONT', otherwise 'rwCULLMODEBACK'
+#define MDL_FLAG_FOG         (1 << 8)  // 0x100.  Enable fog for the model
+#define MDL_FLAG_STREAMDONE  (1 << 12) // 0x1000
+#define MDL_FLAG_STREAMUNK1  (1 << 13) // 0x2000
+#define MDL_FLAG_STREAMSYNC  (1 << 14) // 0x4000. Synchronous stream read
+
+#define MDLANIM_FLAG_LOOP (1 << 0) // 0x01
+#define MDLANIM_FLAG_FRAMESET (1 << 2) // 0x04. A caller set an explicit frame
+
+#define MDLLOOKAT_FLAG_XYZCS    (1 << 5)  // 0x20. Cutscenes
+#define MDLLOOKAT_FLAG_XYZ      (1 << 6)  // 0x40
+#define MDLLOOKAT_FLAG_XY       (1 << 7)  // 0x80
+#define MDLLOOKAT_FLAG_NOTARGET (1 << 8)  // 0x100
+#define MDLLOOKAT_FLAG_UNK200   (1 << 9)  // 0x200
+#define MDLLOOKAT_FLAG_UNK1000  (1 << 12) // 0x1000
+
+typedef enum
+{
+    MODEL_TYPE_BTLCHAR = 1, // BC*.RMD    - "MODEL/PACK/"    (in .pac)
+    MODEL_TYPE_ENEMY,       // EM*.RMD    - "MODEL/PACK/"    (in .pac)
+    MODEL_TYPE_PERSONA,     // PS*.RMD    - "MODEL/PERSONA/"
+    MODEL_TYPE_FLD,         // Every field models
+    MODEL_TYPE_NPC,         // N*.RMD     - "MODEL/NPC/"
+    MODEL_TYPE_WEAPON = 7,  // WP*.RMD    - "MODEL/WEAPON/"
+    MODEL_TYPE_ENEMYSYMBOL, // ES*.RMD    - "MODEL/SYMBOL/"
+    MODEL_TYPE_FLDCHAR,     // FC_*_*.RMD - "MODEL/FIELD/"
+    MODEL_TYPE_WEAPONH,     // WP*_H.RMD  - "MODEL/WEAPON/"
+    MODEL_TYPE_PERSONAFCL,  // FP*.RMD    - "MODEL/FACILITYP/"
+
+    MODEL_TYPE_MAX = 12
+} ModelType;
+
+typedef struct Model Model;
+
+// 80 bytes
+typedef struct MdlAnimEntry
+{
+    RwMatrix identityMat;    // 0x00
+    RtAnimAnimation* rtAnim; // 0x40
+    u32 flags;                // 0x44. Bit 0 marks a borrowed animation
+    u8 unkData[8];
+} MdlAnimEntry;
+
+// 16 bytes
+typedef struct MdlAnimEntryTable
+{
+    MdlAnimEntry* entries; // 0x00
+    u16 count;             // 0x04
+    u16 unk_06;            // 0x06
+    u8 unkData[0x08];
+} MdlAnimEntryTable;
+
+typedef struct MdlAnimResourceSet MdlAnimResourceSet;
+
+// 76 bytes
+typedef struct MdlAnim
+{
+    u16 flags;                      // 0x00
+    u8 isAnimEnd;                   // 0x02
+    s16 id;                         // 0x04
+    f32 speed;                      // 0x08. How fast the animation is playing
+    f32 currTime;                   // 0x0c
+    s16 oldId;                      // 0x10
+    f32 oldTime;                    // 0x14
+    u16 blendFrameCount;            // 0x18
+    f32 blendFactor;                // 0x1c
+    RpHAnimHierarchy* hierarchy;    // 0x20
+    RtAnimInterpolator* oldInterp;  // 0x24. Old animation data
+    RtAnimInterpolator* nextInterp; // 0x28. Animation data of the next animation to play
+    MdlAnimEntryTable* table;       // 0x2c
+    MdlAnimResourceSet* resources;  // 0x30. Per-animation cloned resources
+    u32 keyframeIdx;                // 0x34. Unknown purpose
+    RwV3d keyframeVec;              // 0x38. Unknown purpose. Used in a RtAnimKeyFrameApplyCallBack func
+    f32 unk_44;                     // 0x44
+    f32 unk_48;                     // 0x48
+} MdlAnim;
+// Variable-sized resource tables retained by an animation slot, plus its pending effect list
+// and attachment (swapped in by func_00311480 once the slot's delay has expired).
+struct MdlAnimResourceSet
+{
+    u32 count;              // 0x00
+    RwRGBA color;           // 0x04. Model colour pushed to the effect list and the attachment
+    RwV3d scale;            // 0x08. Uniform scale pushed to the effect list
+    void** primary;         // 0x14
+    void* effects;          // 0x18. Active effect list
+    void* pendingEffects;   // 0x1c
+    void** secondary;       // 0x20
+    void* attachment;       // 0x24. Active attachment
+    void* pendingAttachment; // 0x28
+    s32 attachmentDirty;    // 0x2c
+    u16 delay;              // 0x30. Frames to wait before applying the above
+};
+
+
+// RpHAnimNodeInfo.nodeID of the hierarchy node the look-at controller drives (the head)
+#define MDL_HANIM_NODE_ID_LOOKAT 0x1389
+
+// 80 bytes
+typedef struct MdlLookAt
+{
+    u16 flags;          // 0x00. See 'MDL_LOOKAT_FLAG_*'
+    f32 blendRotFactor; // 0x04. ]0.0f;1.0f[ = smooth rot, 0.0f = no rot, 1.0f = instant rot
+    f32 maxPitchAngle;  // 0x08. Max X rot angle (degrees)
+    f32 maxYawAngle;    // 0x0c. Max Y rot angle (degrees)
+    RtQuat rot;         // 0x10. Current rotation
+    RtQuat targetRot;   // 0x20
+    RwV3d targetScale;  // 0x30
+    RwV3d targetPos;    // 0x3c
+    void (*loopCallback)(s32 arg); // 0x48. Called by the slot's animation loop callback (func_00313090)
+    s32 loopCallbackArg; // 0x4c
+} MdlLookAt;
+
+// 156 bytes. Maybe temp name
+typedef struct MdlAnimSlot
+{
+    MdlAnim anim;      // 0x00
+    MdlLookAt lookAt;  // 0x4c
+} MdlAnimSlot;
+
+// 12 bytes
+typedef struct MdlAttachedWpn
+{
+    u8 flags;      // 0x00
+    Model* wpnMdl; // 0x04
+    s32 unk_08;    // 0x08. Always 500, 501 (-1 is base init value)
+} MdlAttachedWpn;
+
+// 8 bytes
+typedef struct MdlRmdFileMemory
+{
+    u8* memory;   // 0x00. Loaded .RMD file in memory
+    u32 size;     // 0x04. Size of .RMD file in bytes
+} MdlRmdFileMemory;
+
+struct HSfdAsyncEntry;
+
+// 16 bytes. A material animation chunk read from the model file, waiting for its clump to exist.
+typedef struct MdlStreamMaterial
+{
+    u32 kind;                       // 0x00. Chunk tag
+    u16 slot;                       // 0x04. Index of the track table entry that receives it
+    RwStream* stream;               // 0x08. Memory stream over the chunk, closed once it is applied
+    struct MdlStreamMaterial* next; // 0x0c
+} MdlStreamMaterial;
+
+// 80 bytes
+typedef struct MdlStream
+{
+    RwStream* rws;                              // 0x00
+    struct HSfdAsyncEntry* textureRequest;      // 0x04. Texture dictionary, its textures are registered in sceneList
+    struct HSfdAsyncEntry* blendRequest;        // 0x08. Dictionary of the blend animations
+    struct HSfdAsyncEntry** trackRequests;      // 0x0c. One request per animation index, capacities[0] of them
+    struct HSfdAsyncEntry* clumpRequest;        // 0x10
+    RwStream* clumpSource;                      // 0x14. Memory stream to hand to the loader as clumpRequest
+    MdlStreamMaterial* materials;               // 0x18
+    u16 layer;                                  // 0x1c. Animation slot the chunks currently fill
+    u16 index;                                  // 0x1e. Entry of that slot
+    u16 capacities[4];                          // 0x20. Animation count of each slot
+    s16* cloneSlots[4];                         // 0x28. Per slot: animation index each entry copies, -1 for none
+    MdlRmdFileMemory rmd; // 0x38
+    struct KSceneListNode* sceneList; // 0x40. Resources registered during the stream read
+    HCdvd* cdvd;          // 0x44
+    u8 state;             // 0x48. Load state 0..5, see func_0031b220
+    u32 isInPacFile;      // 0x4c
+} MdlStream;
+// 8 bytes. Shared by a model and its clones; `memory` is released with the last reference.
+typedef struct MdlRuntimeBlock
+{
+    u16 count;      // 0x00
+    u16 references; // 0x02
+    void* memory;   // 0x04
+} MdlRuntimeBlock;
+
+// 48 bytes. Resources shared by model animation and attachment state.
+typedef struct MdlRuntimeData
+{
+    MdlRuntimeBlock* refCountedData; // 0x00
+    void* motionData;     // 0x04
+    // The cue state occupies the whole 0x28 bytes; the boss voice scenes address its tint alpha and the
+    // cue owner's flag halfword directly.
+    struct
+    {
+        MdlCueOwner owner;  // 0x00
+        u16 mode;           // 0x20. Set to 2 by mdlInit, read by the per-frame update
+        RwRGBA tint;        // 0x22. Copy of Model.color taken at init
+        u8 pad26[2];
+    } cueState;
+} MdlRuntimeData;
+
+
+// 8 bytes. One keyed track of the track table; keys are sampled by mdlSampleTrack*.
+typedef struct MdlTrackEntry
+{
+    void* track;  // 0x00
+    u8 flags;     // 0x04. Bit 0 marks an entry borrowed from another animation index
+    u8 pad05[3];
+} MdlTrackEntry;
+
+// Table of tracks shared (and reference counted at +0x06) between a model and its clones.
+typedef struct MdlTrackTable
+{
+    MdlTrackEntry* entries; // 0x00
+    u16 count;              // 0x04
+    u16 references;         // 0x06
+} MdlTrackTable;
+
+// 8 bytes. Playback state of a track table: the table and the track currently driving the pose.
+typedef struct MdlTrackPlayer
+{
+    MdlTrackTable* tracks; // 0x00
+    void* current;         // 0x04
+} MdlTrackPlayer;
+
+// 16 bytes + entries. Blend track attached to the track animation, shared (reference counted) between a model and
+// its clones; `sequence` is a container of interpolators.
+typedef struct MdlBlendTrack
+{
+    MdlTrackEntry* entries; // 0x00. Laid out right after the header, one per animation
+    void* dictionary;    // 0x04. Texture dictionary the blend animations came from
+    u32 sequence;        // 0x08
+    u16 count;           // 0x0c
+    u16 references;      // 0x0e
+} MdlBlendTrack;
+
+// 36 bytes. Animation state driven by the track table, laid out like the head of MdlAnim.
+typedef struct MdlTrackAnim
+{
+    u16 flags;         // 0x00
+    u8 isAnimEnd;      // 0x02
+    u8 pad03;
+    s16 id;            // 0x04
+    u8 pad06[2];
+    f32 speed;         // 0x08
+    f32 currTime;      // 0x0c
+    f32 timeCopy;      // 0x10
+    u8 pad14[4];
+    MdlBlendTrack* blendTrack; // 0x18
+    u16 unk_1c;        // 0x1c
+    u8 unk_1e;         // 0x1e. Set to 1 by mdlInit
+    u8 pad1f;
+    f32 unk_20;        // 0x20. Set to 1.0f by mdlInit
+} MdlTrackAnim;
+
+// 1072 bytes
+struct Model
+{
+    RwMatrix mat;                   // 0x00
+    RwMatrix identityMat;           // 0x40
+    RwV3d scale;                    // 0x80
+    u8 pad8c[4];
+    RwMatrix attachMat;             // 0x90. Parent matrix pushed to attached weapon models
+    RwRGBA color;                   // 0xd0
+    u16 type;                       // 0xd4. See enum 'ModelType'
+    u16 id;                         // 0xd6. Usually, ids are linear. For 'MODEL_TYPE_FLDCHAR', id is composite (see 'MDL_FLDCHAR_*' macros)
+    u16 flags;                      // 0xd8. See 'MDL_FLAG_*'
+    RpClump* clump;                 // 0xdc
+    void* unk_e0;                   // 0xe0
+    u32 gsAlpha1Reg;                // 0xe4. ALPHA_1 GS register value to set
+    u32 gsTest1Reg;                 // 0xe8. TEST_1 GS register value to set
+    MdlAnimSlot animSlots[4];       // 0xec
+    union
+    {
+        void* unk_35c;              // 0x35c
+        MdlTrackTable* trackTable;  // 0x35c
+    };
+    u32 unk_360;                    // 0x360
+    MdlTrackAnim trackAnim;         // 0x364
+    u8 unk_388;                     // 0x388
+    u8 pad389[3];                   // 0x389
+    RtQuat lookAtRotation;          // 0x38c. Target of RtQuatConvertFromMatrix in the battle effect look-at pass
+    f32 unk_39c;                    // 0x39c
+    f32 unk_3a0;                    // 0x3a0
+    f32 unk_3a4;                    // 0x3a4
+    u8 unk_3a8;                     // 0x3a8
+    u8 unk_3a9;                     // 0x3a9
+    u8 unk_3aa;                     // 0x3aa
+    u8 pad3ab;                      // 0x3ab
+    f32 lookAtParamA;               // 0x3ac. Set by the battle effect look-at pass
+    f32 lookAtParamB;               // 0x3b0
+    MdlAttachedWpn attachedWpns[5]; // 0x3b4. Only for 'MODEL_TYPE_BTLCHAR'
+    MdlRuntimeData runtimeData;      // 0x3f0
+    Model* next;                    // 0x420
+    Model* prev;                    // 0x424
+    MdlStream* stream;              // 0x428
+    u8 unkData4[0x04];
+};
+
+extern f32 gFrameDuration;
+
+/* Placeholder clip an animation table entry holds when its animation is loaded but empty. */
+extern RtAnimAnimation DAT_009571d0;
+
+/* Clip of animation `id` of `table`. The id is held wide and narrowed to s16 at every use: retail sign-extends it
+ * (dsll32/dsra32 16) before each compare and subscript of these tests (func_00313090, func_00313490). */
+#define MDL_ANIM_CLIP(table, id) ((table)->entries[(s16)(id)].rtAnim)
+
+/* Animation `id` lies inside `table`. */
+#define MDL_ANIM_IN_RANGE(table, id) ((s16)(id) < (table)->count && (s16)(id) >= 0)
+
+/* Animation `id` of `table` exists and holds a real clip. */
+#define MDL_ANIM_HAS_CLIP(table, id)                                                      \
+    ((table) != NULL && (table)->count > (s16)(id) && MDL_ANIM_CLIP(table, id) != NULL && \
+     MDL_ANIM_CLIP(table, id) != &DAT_009571d0)
+
+/* Animation `id` of `table` exists and holds the placeholder clip. */
+#define MDL_ANIM_IS_PLACEHOLDER(table, id) \
+    ((table) != NULL && (table)->count > (s16)(id) && MDL_ANIM_CLIP(table, id) == &DAT_009571d0)
+
+Model* mdlInit(u16 type, u16 id);
+Model* mdlSearch(u16 type, u16 id, u16 flags);
+Model* func_00316c70(u16 type, u16 id, HCdvd* archive, u32 readMode);
+Model* mdlCreateFromPath(u16 type, u16 id, const char* path, u32 readMode);
+Model* mdlCreateFromRmdMemory(u16 type, u16 id, void* rmdMemory, u32 rmdSize, u32 readMode);
+Model* mdlCreateAndResolvePath(u16 type, u16 id, u32 readMode);
+u32 mdlStreamRead(Model* mdl);
+u32 func_0031be80(Model* mdl);
+void mdlCopy(const Model* src, Model* dst);
+Model* mdlClone(const Model* mdl);
+void mdlDestroy(Model* mdl);
+void mdl00317730(Model* mdl);
+void mdl00318a70(Model* mdl, RwMatrix* matrix, RwOpCombineType combineOp);
+void func_00319230(Model* mdl, u16 mode);
+u32 mdl00319770(Model* mdl, u16 wpnIdx);
+
+u32 mdlAnimSet(Model* mdl, u16 slotIdx, s16 id, u16 blendFrameCount, u16 flags);
+s16 mdlAnimGetId(Model* mdl, u16 slotIdx);
+u32 mdlAnim003185b0(const Model* mdl, u16 slotIdx);
+u32 func_00318620(Model* mdl, u16 slotIdx, s16 id);
+void mdlAnim00318770(Model* mdl, u16 slotIdx, f32 frame);
+f32 mdlAnimGetDurationInFrame(Model* mdl, u16 slotIdx);
+f32 mdlAnimGetDurationInFrameById(Model* mdl, u16 slotIdx, s16 animId);
+f32 mdlAnimGetCurrentFrame(Model* mdl, u16 slotIdx);
+void mdlAnimSetSpeed(Model* mdl, u16 slotIdx, f32 speed);
+
+void mdlTranslate(Model* mdl, const RwV3d* translation, RwOpCombineType combineOp);
+void mdlRotate(Model* mdl, const RwV3d* axis, f32 angle, RwOpCombineType combineOp);
+void mdlScale(Model* mdl, const RwV3d* scale, RwOpCombineType combineOp);
+void mdlSetColor(Model* mdl, const RwRGBA* color);
+RwRGBA* mdlGetColor(Model* mdl);
+RwMatrix* mdlGetMatrix(Model* mdl);
+u32 func_00318d10(Model* mdl, u32 key, RwMatrix* outMatrix);
+s32 func_00318ed0(Model* mdl, u32 attachId, RwV3d* out);
+RwFrame* mdlGetClumpFrame(Model* mdl);
+RpClump* mdlGetClump(Model* mdl);
+void mdlEnableFullShadow(Model* mdl);
+void mdlDisableFullShadow(Model* mdl);
+void mdl00319050(Model* mdl);
+void mdl00319070(Model* mdl);
+void FUN_0031f6d0(MdlCueOwner* owner, u16 a, u16 b, u16 c);
+
+void mdlLookAtSetBlendRotFactor(Model* mdl, f32 blendRotFactor);
+void mdlLookAtSetMaxAngles(Model* mdl, f32 maxPitchAngle, f32 maxYawAngle);
+void mdlLookAtSetTargetPosXYZ(Model* mdl, const RwV3d* target);
+void mdlLookAtSetTargetPosXYZCS(Model* mdl, const RwV3d* target);
+void mdlLookAtSetTargetPosXY(Model* mdl, f32 xTarget, f32 yTarget);
+void mdlLookAtDisableTarget(Model* mdl);
+u32 mdlLookAtIsActive(Model* mdl);
+void mdlLookAtSetFlags(Model* mdl, u16 flags);
+u16 mdlLookAtGetFlags(Model* mdl);
+void mdl003191b0(Model* mdl);
+void mdlLookAtSetTargetScale(Model* mdl, const RwV3d* scale);
+void func_00319390(Model* mdl, u16 wpnIdx, u16 type, u16 id, void* rmdMemory, u32 rmdSize, u32 readMode);
+void func_003192a0(Model* parent, u16 slotIdx, u16 type, u16 id, const char* path, u32 readMode);
+// Assembly-only. Retail callers: a0 the model, a1/a2/a3 the narrowed slot, type and id, t0 the read mode.
+void func_00319490(Model* mdl, u16 wpnIdx, u16 type, u16 id, u32 readMode);
+void mdl003196d0(Model* mdl, u16 wpnIdx, s32 value);
+void func_003195f0(Model* mdl, u16 wpnIdx, Model* src);
+void func_003196f0(Model* mdl, u16 wpnIdx);
+void mdlUpdateModelMatrix(Model* model);
+u32 func_003186e0(Model* mdl, u16 slotIdx, s16 id);
+void FUN_00317a20(Model* mdl);
+
+#endif

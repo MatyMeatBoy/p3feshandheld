@@ -1,0 +1,392 @@
+#include "Main/Battle/Panel/bp_tex.h"
+#include "Main/Battle/Cmd/bpd_main.h"
+#include "Main/Battle/Cmd/bp_res.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "include_asm.h"
+#include "Kosaka/k_assert.h"
+#include "Main/Battle/Panel/bp_panelWork.h"
+#include "rw/rwplcore.h"
+
+#include "Battle/btlUnit.h"
+#include "rw/rwcore.h"
+#include "Main/Battle/Cmd/bpo_main.h"
+#include "h_snd.h"
+#include "libm.h"
+#include "Kernel/Kwln/kwln.h"
+#include "Main/Battle/Data/datCalc.h"
+typedef int (*code)(...);
+extern int gBtl;
+static u32* sBpd664;
+extern u32 btlTargetFindInRange(const RwV3d *projected, RwV2d *screen);
+
+
+
+
+
+/* Recovered battle-misc support prelude */
+typedef int (*code)(...);
+void FUN_00251f40(s32 param_1);
+void func_00252340(void);
+
+
+/* Work area of the battle-order voice prompt (gBpoMainWork). */
+typedef struct BpoVoiceWork
+{
+    u32 flags;              // 0x000
+    s32 timer;              // 0x004
+    s32 mode;               // 0x008
+    u32 unk_00c;            // 0x00c
+    RwIm2DVertex quads[3][4];  // 0x010
+} BpoVoiceWork;
+
+void func_00252340(void);
+
+static inline f32 bpoMul(f32 left, f32 right)
+{
+    return left * right;
+}
+
+
+
+// FUN_00251F40
+
+
+void FUN_00251f40(s32 mode)
+{
+    u32 flags;
+    u32 *work;
+    void*texture;
+    void*frame;
+
+    K_ASSERT(gBpoMainWork != NULL, 0x36);
+    work = gBpoMainWork;
+    texture = func_0021c3f0(1);
+    *work = 0;
+    work[2] = mode;
+    switch (mode) {
+    case 0:
+        frame = func_0021cca0(texture, 0x39);
+        break;
+    case 1:
+        frame = func_0021cca0(texture, 0x3a);
+        break;
+    }
+    func_0021d3b0(work + 4, frame);
+    func_0021d3b0(work + 0x44, frame);
+    func_0021d3b0(work + 0x84, frame);
+    sdkSndStartStream(1, 0xf, 2, 0xf);
+    work[1] = 0;
+    flags = *work | 1;
+    *work = flags;
+    *work = flags | 2;
+}
+
+/* Recovered battle-misc harvest: 0x00251F40-0x00252340 */
+// FUN_00252060
+void bpo00252060(void)
+{
+    u32* p;
+
+    K_ASSERT(gBpoMainWork != NULL, 0x36);
+    p = gBpoMainWork;
+    if ((~p[0] & 1) == 0)
+    {
+        if ((int)p[1] < 0x1e)
+        {
+            p[1] = p[1] + 1;
+        }
+        else
+        {
+            p[0] &= 0xfffffffe;
+        }
+        func_00252340();
+    }
+}
+
+// FUN_002520F0
+void FUN_002520f0(void)
+{
+    BpoVoiceWork* work;
+    u32 flags;
+    void* texture;
+    void* frame;
+
+    K_ASSERT(gBpoMainWork != NULL, 0x36);
+    work = (BpoVoiceWork*)gBpoMainWork;
+    texture = func_0021c3f0(1);
+    flags = work->flags;
+    if ((~flags & 1) == 0) {
+        if ((flags & 2) != 0) {
+            func_00252340();
+        }
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, 2);
+        RwRenderStateSet(rwRENDERSTATECULLMODE, 2);
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, NULL);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, NULL);
+        // The only activation path (0x0028ac20) passes the 0/1 result of a genus test.
+        switch (work->mode) {
+        case 0:
+            frame = func_0021cca0(texture, 0x39);
+            break;
+        case 1:
+            frame = func_0021cca0(texture, 0x3a);
+            break;
+        }
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, func_0021cce0(frame));
+        RpSkyRenderStateSet(3, (void*)0x71801);
+        RpSkyRenderStateSet(2, (void*)0x48);
+        RwIm2DRenderTriangle(work->quads[0], 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->quads[0], 4, 0, 2, 3);
+        RwIm2DRenderTriangle(work->quads[1], 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->quads[1], 4, 0, 2, 3);
+        RwIm2DRenderTriangle(work->quads[2], 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->quads[2], 4, 0, 2, 3);
+    }
+}
+
+/* Draws the voice cut-in panels: the name plate, the rotated band behind it and the portrait that pops in.
+ * measured: func_00252340 nd 220 -> 129 -> 0 with opt_loop_invariants on: retail hoists the 127/61 and 133/146 corner offsets out of
+ * the four call-free corner loops. What closed the rest (43 edits):
+ * - the timer ratio of the three eased scales is held in `t` before the sum, so the constant factor is loaded ahead of `1.0 - t`
+ *   (0x00252624, 0x00252C0C, 0x00252C80); one `t` for all three (a ratio local with a single definition is sunk back into its use);
+ * - `k = 0` precedes the angle conversion (0x0025287C), the loop itself starts at its test;
+ * - the rotated y is `x * sin + y * cos`: retail calls sinf before cosf for both coordinates (0x002528F0). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_00252340
+void func_00252340(void)
+{
+    BpoVoiceWork* work;
+    void* texture;
+    BpTexFrameData* frame;
+    f32 scale;
+    f32 angle;
+    f32 alpha;
+    f32 radians;
+    f32 popScale;
+    f32 t;
+    f32 corners[4][2];
+    u8 color[4];
+    s32 i;
+    s32 j;
+    s32 k;
+    s32 l;
+    s32 m;
+    s32 n;
+
+    K_ASSERT(gBpoMainWork != NULL, 0x36);
+    work = (BpoVoiceWork*)gBpoMainWork;
+    texture = func_0021c3f0(1);
+    switch (work->mode) {
+    case 0:
+        frame = func_0021cca0(texture, 0x39);
+        break;
+    case 1:
+        frame = func_0021cca0(texture, 0x3a);
+        break;
+    }
+    if (work->timer < 3) {
+        alpha = (f32)work->timer / 3.0f;
+    } else if (work->timer < 20) {
+        alpha = 1.0f;
+    } else if (work->timer < 30) {
+        alpha = 1.0f - (f32)(work->timer - 20) / 10.0f;
+    } else {
+        alpha = 0.0f;
+    }
+    scale = 1.5f;
+    corners[0][0] = 133.0f + (frame->width * -(scale - 1.0f)) / 2.0f;
+    corners[0][1] = 146.0f + (frame->height * -(scale - 1.0f)) / 2.0f;
+    corners[1][0] = frame->width * scale;
+    corners[1][1] = frame->height * scale;
+    func_0021d8e0(work->quads[0], corners[0]);
+    switch (work->mode) {
+    case 0:
+        color[0] = 0x66;
+        color[1] = 0x99;
+        color[2] = 0xff;
+        break;
+    case 1:
+        color[0] = frame->corners[0].red;
+        color[1] = frame->corners[0].green;
+        color[2] = frame->corners[0].blue;
+        break;
+    }
+    color[3] = 255.0f * alpha;
+    func_0021d950(work->quads[0], color);
+    switch (work->mode) {
+    case 0:
+        t = (f32)work->timer / 30.0f;
+        scale = 1.8f + 1.2f * (1.0f - t);
+        break;
+    case 1:
+        scale = 1.8f + 1.2f * ((f32)work->timer / 30.0f);
+        break;
+    }
+    switch (work->mode) {
+    case 0:
+        angle = 20.0f * ((f32)work->timer / 30.0f) - 10.0f;
+        break;
+    case 1:
+        angle = 10.0f + -20.0f * ((f32)work->timer / 30.0f);
+        break;
+    }
+    if (work->timer < 3) {
+        alpha = (f32)work->timer / 3.0f;
+    } else if (work->timer < 20) {
+        alpha = 1.0f;
+    } else if (work->timer < 30) {
+        alpha = 1.0f - (f32)(work->timer - 20) / 10.0f;
+    } else {
+        alpha = 0.0f;
+    }
+    corners[0][0] = 0.0f;
+    corners[0][1] = 0.0f;
+    corners[1][0] = frame->width;
+    corners[1][1] = 0.0f;
+    corners[2][0] = frame->width;
+    corners[2][1] = frame->height;
+    corners[3][0] = 0.0f;
+    corners[3][1] = frame->height;
+    for (i = 0; i < 4; i++) {
+        corners[i][0] -= 127.0f;
+        corners[i][1] -= 61.0f;
+    }
+    for (j = 0; j < 4; j++) {
+        corners[j][0] *= scale;
+        corners[j][1] *= scale;
+    }
+    k = 0;
+    radians = gPI2 * (2.0f * (angle / 360.0f));
+    for (; k < 4; k++) {
+        f32 x = corners[k][0] * cosf(radians) - corners[k][1] * sinf(radians);
+        f32 y = corners[k][0] * sinf(radians) + corners[k][1] * cosf(radians);
+        corners[k][0] = x;
+        corners[k][1] = y;
+    }
+    for (l = 0; l < 4; l++) {
+        corners[l][0] += 127.0f;
+        corners[l][1] += 61.0f;
+    }
+    for (m = 0; m < 4; m++) {
+        corners[m][0] += 133.0f;
+        corners[m][1] += 146.0f;
+    }
+    func_0021d890(work->quads[1], corners[0]);
+    switch (work->mode) {
+    case 0:
+        color[0] = 0;
+        color[1] = 0;
+        color[2] = 0xcc;
+        break;
+    case 1:
+        color[0] = 0x99;
+        color[1] = 0;
+        color[2] = 0;
+        break;
+    }
+    color[3] = 0.5f * (255.0f * alpha);
+    func_0021d950(work->quads[1], color);
+    switch (work->mode) {
+    case 0:
+        frame = func_0021cca0(texture, 0x39);
+        break;
+    case 1:
+        frame = func_0021cca0(texture, 0x3a);
+        break;
+    }
+    if (work->timer < 0) {
+        alpha = 0.0f;
+    } else if (work->timer < 4) {
+        alpha = (f32)work->timer / 4.0f;
+    } else if (work->timer < 20) {
+        alpha = 1.0f;
+    } else if (work->timer < 30) {
+        alpha = 1.0f - (f32)(work->timer - 20) / 10.0f;
+    } else {
+        alpha = 0.0f;
+    }
+    popScale = 0.0f;
+    switch (work->mode) {
+    case 0:
+        if (work->timer < 0) {
+            popScale = 1.0f;
+        } else if (work->timer < 4) {
+            t = (f32)work->timer / 4.0f;
+            popScale = 1.5f + (1.0f - t);
+        } else {
+            popScale = 1.5f;
+        }
+        break;
+    case 1:
+        if (work->timer < 0) {
+            popScale = 1.0f;
+        } else if (work->timer < 4) {
+            t = (f32)work->timer / 4.0f;
+            popScale = 1.5f + -1.0f * (1.0f - t);
+        } else {
+            popScale = 1.5f;
+        }
+        break;
+    }
+    corners[0][0] = 133.0f + (frame->width * -(popScale - 1.0f)) / 2.0f;
+    corners[0][1] = 146.0f + (frame->height * -(popScale - 1.0f)) / 2.0f;
+    corners[1][0] = frame->width * popScale;
+    corners[1][1] = frame->height * popScale;
+    func_0021d8e0(work->quads[2], corners[0]);
+    switch (work->mode) {
+    case 0:
+        color[0] = 0x66;
+        color[1] = 0x99;
+        color[2] = 0xff;
+        break;
+    case 1:
+        color[0] = frame->corners[0].red;
+        color[1] = frame->corners[0].green;
+        color[2] = frame->corners[0].blue;
+        break;
+    }
+    color[3] = 255.0f * alpha;
+    func_0021d950(work->quads[2], color);
+    work->flags &= ~2;
+}
+#pragma pop
+
+
+
+
+/* Recovered battle-misc support prelude */
+
+
+// FUN_00252e60
+void bpd00252e60(u32* work)
+{
+    *work = 0;
+    work[0x2d5] = 0;
+    gBpdMainWork = work;
+}
+
+
+
+
+/* Recovered battle-misc harvest: 0x00252E80-0x002534D0 */
+// FUN_00252E80
+
+
+void FUN_00252e80(void)
+
+
+
+{
+
+  gBpdMainWork = 0;
+
+  return;
+
+}
+
+
+
+/* Removing this loses FUN_002534d0 (MATCH nd0 -> MISMATCH nd16) - measured W161. */
+#pragma opt_loop_invariants off
+#pragma opt_loop_invariants on

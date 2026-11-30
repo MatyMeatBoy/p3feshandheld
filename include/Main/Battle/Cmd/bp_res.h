@@ -1,0 +1,51 @@
+#ifndef BP_RES_H
+#define BP_RES_H
+
+#include "Utils.h"
+#include "h_cdvd.h"
+
+typedef struct RwRaster RwRaster;
+
+// 0x88 bytes
+typedef struct BpResWork
+{
+    u32 requestFlags;       // 0x00
+    u32 destroyFlags;       // 0x04
+    HCdvd* bpAllCdvd;       // 0x08
+    u32 unk_0c;             // 0x0c
+    void* textures[7];      // 0x10
+    s32 unk_2c[3];          // 0x2c
+    void* partyTextures[3]; // 0x38
+    s32 partyIdx;           // 0x44
+    s32 partyIds[3];        // 0x48
+    void* buffers[6];       // 0x54
+    u32 unk_6c;             // 0x6c
+    HCdvd* tmxCdvd;         // 0x70
+    RwRaster* tmxRaster;    // 0x74
+    void* subBuffers[3];    // 0x78
+    HCdvd* subCdvd;         // 0x84
+} BpResWork;
+
+typedef char BpResWork_size_must_be_0x88[sizeof(BpResWork) == 0x88 ? 1 : -1];
+
+void func_0021b940(void);
+u32 bpRes0021bab0(void);
+void bpRes0021bb00(u32 value);
+u32 func_0021bb50(void);
+void bpRes0021bb60(void);
+void func_0021bcb0(void);
+void* func_0021c3f0(s32 index);
+void* func_0021c450(u32 partyId);
+void* func_0021c550(s32 index);
+void* func_0021c5d0(void);
+void* func_0021c640(void);
+void* func_0021c6b0(void);
+void* func_0021c720(void);
+RwRaster* func_0021c790(u32 id);
+void func_0021c7e0(void);
+void func_0021c7f0(void);
+u32 bpRes0021c860(void);
+void* func_0021c8b0(s32 index);
+void bpRes0021c930(void);
+
+#endif

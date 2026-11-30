@@ -1,0 +1,67 @@
+#ifndef NMLIST_H
+#define NMLIST_H
+
+#include "nmSequence.h"
+
+// nm list library (comuData.c 0x3c4430-0x3c5220): nodes allocated with the game allocator, linked into an NmList
+// owned by an NmContext. The context argument of the list operations is only checked, never read.
+u32 FUN_003c4400(void);
+u32 FUN_003c4410(void);
+u32 FUN_003c4420(void);
+NmNode* FUN_003c4430(u32 workSize);
+NmContext* FUN_003c44d0(u32 workSize, NmCallback onCreate, NmCallback onDestroy, NmCallback onCheck);
+void FUN_003c45f0(NmContext* ctx);
+NmNode* FUN_003c4650(NmContext* ctx, u32 id, u32 workSize);
+void FUN_003c4710(NmList* list, NmNode* after, NmNode* node);
+NmNode* FUN_003c4820(NmList* list, NmNode* node);
+NmNode* FUN_003c4910(NmContext* ctx, u32 id, u32 workSize);
+NmNode* comuDataRemoveAndReleaseNode(NmContext* ctx, NmList* list, NmNode* node);
+void comuDataClearList(NmContext* ctx, NmList* list);
+NmNode* FUN_003c4b50(NmContext* ctx, NmList* list, u32 id);
+NmNode* FUN_003c4bf0(NmContext* ctx, NmList* list, s32 key);
+NmNode* FUN_003c4c80(NmContext* ctx, NmList* list);
+NmNode* FUN_003c4d20(NmContext* ctx, NmList* list);
+void FUN_003c4dc0(NmContext* ctx, NmList* list);
+u32 FUN_003c4de0(NmContext* ctx, NmList* list, NmNode* cursor);
+NmNode* FUN_003c4df0(NmContext* ctx, NmList* list, s32 index);
+NmNode* FUN_003c4e50(NmContext* ctx, NmList* list);
+NmNode* FUN_003c4e60(NmContext* ctx, NmList* list);
+u32 FUN_003c4e70(NmContext* ctx);
+void FUN_003c4f30(NmNode* node);
+s32 FUN_003c4f80(const char* name);
+s32 FUN_003c50b0(NmContext* ctx, NmNode** nodes, s32 count);
+void FUN_003c5180(NmCallback handler, s32 extraSize);
+s32 FUN_003c5210(void);
+void FUN_003c5220(NmContext* ctx);
+
+// nmSequence.c: default callbacks of a sequence context
+u32 FUN_003c57e0(NmContext* ctx, NmNode* node);
+u32 FUN_003c5810(NmContext* ctx, NmNode* node);
+void* FUN_003c5840(NmContext* ctx, NmNode* node);
+
+// nmSequence.c (0x3c5240-0x3c5d40): sequence nodes and the list screen helpers
+NmNode* FUN_003c5240(NmContext* ctx, u32 id, const NmNodeDesc* desc, u16 argA, u16 argB);
+void FUN_003c53e0(NmList* list, u32 id, NmNode* node);
+void* FUN_003c5460(NmContext* ctx);
+void* FUN_003c5470(NmNode* node);
+void** FUN_003c5480(NmNode* node);
+u32 FUN_003c5490(NmContext* ctx);
+u32 FUN_003c5760(NmContext* ctx);
+u32 FUN_003c57e0(NmContext* ctx, NmNode* node);
+u32 FUN_003c5810(NmContext* ctx, NmNode* node);
+void* FUN_003c5840(NmContext* ctx, NmNode* node);
+u32 FUN_003c5870(NmContext* ctx, NmNode* node);
+void FUN_003c58a0(void);
+void FUN_003c58b0(void);
+void FUN_003c58c0(void);
+void FUN_003c58d0(void);
+void FUN_003c58e0(void);
+NmContext* FUN_003c58f0(u32 flags, u32 extraSize, s32 itemCount, s32 itemSpacing);
+void FUN_003c5a20(NmContext* ctx);
+NmNode* FUN_003c5a40(NmContext* ctx, u32 id, u32 workSize, const char* text);
+NmNode* FUN_003c5af0(NmContext* ctx);
+NmNode* FUN_003c5bb0(NmContext* ctx);
+NmNode* FUN_003c5c50(NmContext* ctx);
+void FUN_003c5d40(NmContext* ctx, NmNode* node, s32 offset);
+
+#endif

@@ -1,0 +1,62 @@
+#ifndef BTLMAIN_H
+#define BTLMAIN_H
+
+#include "Utils.h"
+#include "Battle/btlCamera.h"
+
+typedef enum
+{
+    BTL_STATE_NULL,
+    BTL_STATE_NON,
+    BTL_STATE_INIT,
+    BTL_STATE_SCENESET,
+    BTL_STATE_UNITCREATE,
+    BTL_STATE_UNITLOAD,
+    BTL_STATE_START,
+    BTL_STATE_ACTION,
+    BTL_STATE_REVIVALMES,
+    BTL_STATE_REVIVAL,
+    BTL_STATE_WIN,
+    BTL_STATE_ENEMYDEAD,
+    BTL_STATE_CONDITION,
+    BTL_STATE_LOSE,
+    BTL_STATE_FADEOUT,
+    BTL_STATE_END,
+    BTL_STATE_RESULT,
+    BTL_STATE_EXIT,
+    BTL_STATE_TEST,
+    BTL_STATE_MC
+} BtlState;
+
+// 24 bytes
+typedef struct BtlStateWork
+{
+    u32 currState;       // 0x0. See enum 'BtlState'
+    u32 stateToSet;      // 0x4. See enum 'BtlState'
+    s32 stateTimer;      // 0x8. Reset on state change
+    u16 winPacketFrame;  // 0xc. Frame at which the victory packets begin
+    u16 winWaitFrames;   // 0xe. Victory animation wait duration
+    u16 winAnimFrame;    // 0x10. Animation-frame gate for input advance
+    u16 unk_12;          // 0x12
+    s32 winInputSeen;    // 0x14. Set after player input advances victory
+} BtlStateWork;
+
+void btlMainCurveReset(BtlCameraCurve* curve, BtlCameraKeyFrame* pose);
+void func_0029ee20(BtlUnit* unit);
+
+void btlMainSetState(u32 state);
+void btlMainUpdateState();
+void btlMainSetStateNon();
+
+void btlMainDrawColorOverlay(void);
+void btlMainLoadScene();
+u32 btlMainTryLoadFinishScene();
+struct BtlLightSet* FUN_0029ea20(void);
+struct BtlLightSet* FUN_0029ea30(void);
+struct BtlLightSet* FUN_0029ea40(void);
+struct RwRGBAReal* FUN_0029ea50(void);
+void btlMain0029e420(void);
+BtlPacket* btlCreateTimingPacket(u32 value);
+BtlPacket* btlMainCreateColorFadePacket(s32 duration);
+
+#endif

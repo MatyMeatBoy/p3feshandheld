@@ -1,0 +1,3 @@
+# Strings a compiled unit defines that retail's image does not hold, reviewed one by one (tools/literal_audit.py --unmarked).
+# `ninja literals` fails on any other string; a line that no longer matches a string fails it too, so the list only shrinks.
+# One string per line: unit | the string as the audit prints it (escaped) | reason

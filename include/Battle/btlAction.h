@@ -1,0 +1,204 @@
+#ifndef BTLACTION_H
+#define BTLACTION_H
+
+#include "Battle/btlTarget.h"
+
+typedef struct BtlUnit BtlUnit;
+
+// 28 bytes
+typedef struct BtlCommandRecord
+{
+    u8 pad_00[2];
+    u16 flags;       // 0x02
+    u32 tint;        // 0x04. Packed RGBA; alpha in the high byte, zero when unused
+    u32 fieldColorA; // 0x08. Replaces the field ambient color while set
+    u32 fieldColorB; // 0x0c
+    u32 charColorA;  // 0x10
+    u32 charColorB;  // 0x14
+    s32 unk_18;      // 0x18
+} BtlCommandRecord;
+
+/* How long one hit of an attack animation lasts and how long the next waits (two entries per row: first and later hits). */
+typedef struct BtlAttackTiming
+{
+    s16 duration; // 0x00. -1 when the animation's own length is used
+    s8 delay;     // 0x02. Frames before the next hit's animation, -1 for the default
+    u8 unk_03;
+} BtlAttackTiming;
+/* Attack timing rows per held-weapon type (0x007ce4c4) and per party member, indexed by charId - 2 (0x007ce4c8). */
+extern BtlAttackTiming (*gBtlWeaponAttackTimings)[2];
+extern BtlAttackTiming (*gBtlPartyAttackTimings)[2];
+
+u32 btlCommandGetPlacementCategory(BtlUnit* persona, BtlUnit* unit, s16 commandId, s32 paired);
+u32 btlCommandIsMovement(BtlUnit* unit, s16 commandId, s32 allowMove);
+
+typedef enum
+{
+    BTLACTION_STATE_NON,
+    BTLACTION_STATE_STANDBY,
+    BTLACTION_STATE_START,
+    BTLACTION_STATE_STARTHOME,
+    BTLACTION_STATE_CHANGEFORMA,
+    BTLACTION_STATE_COMMAND,
+    BTLACTION_STATE_TARGET,
+    BTLACTION_STATE_ANALYZE,
+    BTLACTION_STATE_AI,
+    BTLACTION_STATE_AUTO,
+    BTLACTION_STATE_SUPPORT,
+    BTLACTION_STATE_BAD,
+    BTLACTION_STATE_READY,
+    BTLACTION_STATE_MOVETARGET,
+    BTLACTION_STATE_MOVEHOME,
+    BTLACTION_STATE_ATTACK,
+    BTLACTION_STATE_SKILL,
+    BTLACTION_STATE_REINFORCE,
+    BTLACTION_STATE_SUMMON,
+    BTLACTION_STATE_ASSIST,
+    BTLACTION_STATE_EVENT,
+    BTLACTION_STATE_ERROR,
+    BTLACTION_STATE_ENDURE,
+    BTLACTION_STATE_WAIT,
+    BTLACTION_STATE_PERSONA,
+    BTLACTION_STATE_BADDMG,
+    BTLACTION_STATE_ESCAPEMES,
+    BTLACTION_STATE_ESCAPE,
+    BTLACTION_STATE_ROUNDUPMES,
+    BTLACTION_STATE_ROUNDUP,
+    BTLACTION_STATE_PACKET,
+    BTLACTION_STATE_END,
+    BTLACTION_STATE_ENDHOME,
+    BTLACTION_STATE_DEAD,
+    BTLACTION_STATE_EXIT,
+    BTLACTION_STATE_TEST
+} BtlActionState;
+
+typedef struct BtlAction BtlAction;
+struct KwlnTask;
+
+// Current action of the running AI script (P4: scrGetAiState). The twins and the hand-written callers all treat the result as a pointer.
+
+// First action in the list (newest first) of the unit with this character id on one of `sideMask`'s sides whose status
+// `statusMask` leaves usable; bit 0x80000 of `statusMask` also requires the unit alive.
+BtlAction* func_002c0e30(u16 charId, u32 sideMask, u32 statusMask);
+
+// 64 bytes. Candidate actions a target selection gathered (lives at BtlAction+0x88)
+typedef struct BtlTargetSelection
+{
+    BtlAction* entries[12]; // 0x00
+    u64 targetUid;          // 0x30. Uid of the selected action, 0 when none
+    u16 count;              // 0x38
+    u16 selected;           // 0x3a. Index of the entry whose uid is targetUid
+    u8 flags;               // 0x3c
+    u8 unkData1[0x03];
+} BtlTargetSelection;
+
+// 1200 bytes
+struct BtlAction
+{
+    u64 uid;                 // 0x00
+    u32 id;                  // 0x08
+    u16 currState;           // 0x0c. See enum 'BtlActionState'
+    u16 pendingState;        // 0x0e. See enum 'BtlActionState'
+    u16 oldState;            // 0x10
+    u16 pendingStateTimer;   // 0x12
+    u16 state;              // 0x14
+    s16 unk_16;              // 0x16
+    u16 flags;              // 0x18
+    u16 unk_1a;              // 0x1a
+    u32 stateTimer;          // 0x1c
+    u32 unk_20;              // 0x20
+    s32 idleWeaponAnimTimer; // 0x24
+    u8 unk_28;               // 0x28
+    u8 unk_29;               // 0x29
+    s32 unk_2c;              // 0x2c
+    BtlUnit* unit;           // 0x30
+    u16 idleTurnCount;      // 0x34. Alternates the idle sidestep direction
+    u16 rand;                // 0x36
+    BtlTarget target;        // 0x38
+    BtlTargetSelection selection; // 0x88
+    u8 resultCount;          // 0xc8
+    u8 unk_c9;               // 0xc9
+    u8 unk_ca;               // 0xca
+    u8 unkData3b[0x01];
+    u16 unk_cc;              // 0xcc
+    u16 unk_ce;              // 0xce
+    u32 unk_d0;              // 0xd0. Nonzero while the action still has a live target
+    s32 unk_d4;              // 0xd4
+    u32 unk_d8;              // 0xd8
+    s16 messageId;           // 0xdc. Cast message id; low 12 bits of a 0x2000-class action command
+    s16 unk_de;              // 0xde
+    BtlTargetResult results[32]; // 0xe0
+    u16 skillId;             // 0x460
+    u8 badStatusTurns[0x18]; // 0x462. Turns each bad status has lasted, saturating at 0xff
+    u8 unkData3f[0x0a];
+    union /* tagged: state */
+    {
+        BtlAction* roundUpLead;  // Selected party action for the all-out attack.
+        u32 movedAwayFromHome;  // 0x484
+        u32 analyzeStep;        // 0x484. Analyze state substep
+        u32 passiveSkillsFlags; // 0x484. See 'PASSIVESKILL_FLAG_*'
+        u16 commandTimer;       // 0x484. Frames left in the command state
+    };
+    u32 unk_488;             // 0x488
+    union
+    {
+        u32 unk_48c;         // 0x48c
+        s16 escapeTimer;     // 0x48c. Frames before the escape message advances, -1 once it fired
+    };
+    s16 roundUpTimer;        // 0x490
+    u8 unkData4[0x02];
+    BtlAction* roundUpTarget; // 0x494. Party action handed to the all-out attack.
+    u32 unk_498;             // 0x498. Nonzero when no selected target is still active
+    u16 stateAfterEvt;       // 0x49c
+    u32 (*evtFunc)();        // 0x4a0
+    BtlAction* next;         // 0x4a4
+    BtlAction* prev;         // 0x4a8
+    s32 unk_4ac;             // 0x4ac
+};
+
+/* Conditions occupy the high byte; the low 24 bits are their argument. */
+// 20 bytes
+typedef struct BtlAiConditionRow
+{
+    u32 conditions[3]; // 0x00
+    u8 actions[8];     // 0x0c
+} BtlAiConditionRow;
+
+/* Five weighted commands per table, eight bytes each. */
+// 8 bytes
+typedef struct BtlAiWeightedCommand
+{
+    u8 weight;          // 0x00
+    u8 unk_01;
+    u16 command;        // 0x02
+    u32 targetCondition; // 0x04
+} BtlAiWeightedCommand;
+
+/* One AI record per character: a four-byte header, two condition rows, then three
+ * weighted command tables (record stride 0xA4). */
+// 164 bytes
+typedef struct BtlAiRecord
+{
+    u16 unk_00;
+    u16 procedure;                          // 0x02
+    BtlAiConditionRow conditionRows[2];     // 0x04
+    BtlAiWeightedCommand commands[3][5];    // 0x2c
+} BtlAiRecord;
+
+u16 btlAICommandPickTableAction(BtlAction* action);
+BtlAiWeightedCommand* btlAISelectWeightedEntry(BtlAction* action, u16 group);
+
+u32 btlActionIdleWeaponAnim(BtlAction* action);
+void btlAction0028a780(BtlAction* action);
+BtlAction* btlActionCreate();
+void btlActionSetState(BtlAction* action, u16 btlState);
+void btlActionSetStateWithDelay(BtlAction* action, u16 btlState, u16 delay);
+void btlActionSetUnit(BtlAction* action, BtlUnit* unit);
+void btlActionUpdateAll();
+void btlActionDestroyAll();
+BtlAction* btlActionFindByUnit(BtlUnit* unit);
+BtlAction* btlActionFindById(u32 id);
+
+extern BtlCommandRecord* gBtlCommandRecords;
+
+#endif

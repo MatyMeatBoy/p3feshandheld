@@ -1,0 +1,32 @@
+#ifndef K_SHADOW_H
+#define K_SHADOW_H
+
+#include "Utils.h"
+
+typedef struct KwlnTask KwlnTask;
+typedef struct RwRGBA RwRGBA;
+
+typedef enum FldShadowMapState
+{
+    FLDSHADOWMAP_STATE_INIT,
+    FLDSHADOWMAP_STATE_DRAW,
+    FLDSHADOWMAP_STATE_STOP
+} FldShadowMapState;
+
+// 8 bytes
+typedef struct FldShadowMap
+{
+    FldShadowMapState state; // 0x00
+    u8 unk_04[0x04];
+} FldShadowMap;
+
+KwlnTask* K_FldShadow_CreateRenderTexTask(KwlnTask* parent, u16 resTypeId, u8 shadowParam);
+void* K_FldShadow_UpdateShadowMapTask(KwlnTask* fldShadowMapTask);
+void K_FldShadow_DestroyShadowMapTask(KwlnTask* fldShadowMapTask);
+KwlnTask* K_FldShadow_CreateShadowMapTask(KwlnTask* fldSceneDrawTask);
+/* Draws one vertical colour band of the shadow map. The colours come before the two depth values: retail
+ * evaluates them in that order (they land in $a0/$a1, the floats in $f12..$f17 whatever their position). */
+u32 K_FldShadow_Draw(f32 xLeft, f32 yTop, f32 xRight, f32 yBot, const RwRGBA* topColor, const RwRGBA* botColor,
+                     f32 zBufferNear, f32 recipZ);
+
+#endif

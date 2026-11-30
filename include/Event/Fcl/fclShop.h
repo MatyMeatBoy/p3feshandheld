@@ -1,0 +1,213 @@
+#ifndef EVENT_FCL_FCLSHOP_H
+#define EVENT_FCL_FCLSHOP_H
+
+#include "Utils.h"
+#include "nmSequence.h"
+#include "Event/Fcl/fclMiscTypes.h"
+#include "Event/Fcl/fclShopTypes.h"
+
+typedef struct HCdvd HCdvd;
+
+typedef struct FclCdvdRequest {
+    HCdvd *handle;      // 0x00
+    void *data;         // 0x04. Cached file data
+} FclCdvdRequest;
+
+// Shop main state. It is the user data of the shop's nm sequence manager and owns one node per sub screen.
+typedef struct FclShopMain
+{
+    s32 mode;          // 0x00. Selects which sub screens run (4, 8, ...)
+    s32 state;         // 0x04. Shop phase; selects which item list to show
+    u32 flags;         // 0x08
+    u32 unk_0c;        // 0x0c
+    NmNode* nodes[16]; // 0x10. Node of each sub screen, indexed by node kind - 1
+    u8 unk_50[8];      // 0x50
+    HCdvd *cdvdHandle; // 0x58
+    void *package;     // 0x5c. Loaded data of cdvdHandle
+    FclCdvdRequest requests[2]; // 0x60
+    u8 unk_70[0x10];   // 0x70
+    KwlnTask* task;    // 0x80. Main shop task
+    KwlnTask* effect;  // 0x84. Task the effect nodes drive
+    u16 unk_88;        // 0x88
+    s16 selectedLink;  // 0x8a
+    s16 links[4];     // 0x8c
+    KwlnTask *rankUp;  // 0x94
+    FclResultStream* result; // 0x98
+} FclShopMain;
+
+typedef char FclShopMainSizeCheck[(sizeof(FclShopMain) == 0x9c) ? 1 : -1];
+
+// First two words of every shop node's work area: the value the node reports when it ends and its
+// state flags. The node kinds that need more have their own struct below, with the same prefix.
+typedef struct FclShopWork
+{
+    s32 result;   // 0x00. Value the node reports when it ends
+    u32 flags;    // 0x04. Bit 0: finished, bit 1: waiting, bit 3: report 1 instead of result
+} FclShopWork;
+
+// Kind 1 (the shop's own list screen): its handles and the list task it started.
+typedef struct FclShopRootWork
+{
+    s32 result;                 // 0x00
+    u32 flags;                  // 0x04
+    s32 phase;                  // 0x08. 0 until the handles are up, 1 once running
+    FclShopHandles* handles;    // 0x0c. Handles of the list the node drives
+    FclShopResultTask* task;    // 0x10. Result stream and task pair it started
+    u32 unk_14;                 // 0x14
+} FclShopRootWork;
+
+// Work of a shop node that owns a sub sequence: the sequence and one optional second context.
+typedef struct FclShopSeqWork
+{
+    s32 result;           // 0x00
+    u32 flags;            // 0x04
+    s32 phase;            // 0x08. 1 once the sequence exists
+    NmContext* seq;       // 0x0c. The node's sub sequence
+    NmContext* extra;     // 0x10. Second sequence, 0 when unused
+    u32 unk_14;           // 0x14
+} FclShopSeqWork;
+
+typedef struct FclShopQuantitySeqWork {
+    s32 result;
+    u32 flags;
+    s32 phase;
+    NmContext *seq;
+    NmContext *extra;
+    FclShopQuantityPanel picker; // 0x14, after the five-word sequence prefix
+} FclShopQuantitySeqWork;
+
+/* Item trade's two menus, selected row, and item inspection data. */
+typedef struct FclShopItemTradeWork {
+    s32 result;
+    u32 flags;
+    s32 phase;
+    NmContext *seq;
+    NmContext *extra;
+    NmNode *selection;
+    FclShopItemSource source;
+    FclShopItem item;
+} FclShopItemTradeWork;
+
+// Work of the money display (kind 14): the amount drawn, the amount it is counting to and the
+// fade phases of the two digits.
+typedef struct FclShopMoneyWork
+{
+    u32 command;        // 0x00
+    u32 flags;          // 0x04. Bit 0/1: fading the first digit, 2/3: the second
+    s32 displayedMoney; // 0x08
+    s32 targetMoney;    // 0x0c
+    s32 moneyTimer;     // 0x10
+    u32 price;          // 0x14. Total price shown beneath the balance
+    s16 alpha0;         // 0x18
+    s16 alpha1;         // 0x1a
+    s16 alphaTimer0;    // 0x1c
+    s16 alphaTimer1;    // 0x1e
+} FclShopMoneyWork;
+
+// Work area of the nodes that keep an item list (kinds 2 and 3)
+typedef struct FclShopListNodeWork
+{
+    s32 result;        // 0x00
+    u32 flags;         // 0x04
+    u32 phase;         // 0x08
+    u32 purchaseId;        // 0x0c
+    NmContext* list;   // 0x10
+    NmNode *selection; // 0x14
+    FclShopQuantityPanel picker; // 0x18
+    FclShopComparison comparison; // 0x4c
+    FclShopPartyList *party; // 0xe4
+} FclShopListNodeWork;
+
+// Work area of the effect node that holds its sub sequence at 0x10
+typedef struct FclShopEffectWork
+{
+    s32 result;     // 0x00
+    u32 flags;      // 0x04
+    u32 unk_08;     // 0x08
+    u32 unk_0c;     // 0x0c
+    NmContext* sub; // 0x10
+} FclShopEffectWork;
+
+// Work area of the effect node that holds its sub sequence at 0x0c
+typedef struct FclShopEffectWorkB
+{
+    s32 result;     // 0x00
+    u32 flags;      // 0x04
+    u32 unk_08;     // 0x08
+    NmContext* sub; // 0x0c
+} FclShopEffectWorkB;
+
+// Row record the list nodes keep as their user data (NmObject.params[1]). Not the item
+// record of fclShopTypes.h: this one starts with the row flags word.
+typedef struct FclShopListRow
+{
+    u32 flags;       // 0x00. Bit 4: not for sale, bit 6: locked
+    s16 id;          // 0x04
+    u8 unk_06[2];    // 0x06
+    u32 flags2;      // 0x08. Bit 12: sold in stacks
+    u8 unk_0c[2];    // 0x0c
+    s16 count;       // 0x0e. Number owned
+    u8 unk_10[4];    // 0x10
+    s16 unk_14;      // 0x14
+    s16 unk_16;      // 0x16
+    s16 unk_18;      // 0x18
+    s16 unk_1a;      // 0x1a
+} FclShopListRow;
+
+// Work area of the shop kinds that run a list and a trade (kinds 6, 8 and 9)
+typedef struct FclShopTradeWork
+{
+    s32 result;         // 0x00
+    u32 flags;          // 0x04
+    u32 phase;          // 0x08
+    NmContext* resource; // 0x0c. List screen
+    NmNode* selection;   // 0x10. Chosen list entry
+} FclShopTradeWork;
+
+// Work area of the buy list node
+typedef struct FclShopBuyWork
+{
+    s32 result;         // 0x00
+    u32 flags;          // 0x04
+    u32 phase;          // 0x08
+    NmContext* resource; // 0x0c. List screen
+    NmNode* selection;   // 0x10. Chosen list entry
+    FclShopQuantityPanel picker; // 0x14. Quantity picker and animated placement
+} FclShopBuyWork;
+
+// Work area of the node that lets the player pick between two choices (kind 10)
+typedef struct FclShopChoiceWork
+{
+    s32 result;     // 0x00
+    u32 flags;      // 0x04
+    u32 phase;      // 0x08
+    u32 cursor;     // 0x0c. Currently highlighted choice
+    NmContext* resource; // 0x10. Choice screen
+    u32 selection;  // 0x14. Entry the player picked
+} FclShopChoiceWork;
+
+typedef struct FclShopLoadStep {
+    s16 asset;
+    s8 major;
+    s8 minor;
+    const char *path;
+} FclShopLoadStep;
+
+typedef struct FclShopLoadSchedule {
+    const FclShopLoadStep *steps;
+    s32 count;
+} FclShopLoadSchedule;
+
+// Work area of the node that walks the shop table (kind 16)
+typedef struct FclShopTableWork
+{
+    s32 result;      // 0x00
+    s32 mode;        // 0x04. Shop mode the table row belongs to
+    s32 phase;       // 0x08. 0 starts loading a step, 1 polls it
+    u8 unk_0c[0x40]; // 0x0c
+    u32 unk_4c;      // 0x4c
+    const FclShopLoadSchedule *schedule; // 0x50
+    s32 step;        // 0x54. Current entry in the load schedule
+} FclShopTableWork;
+
+#endif

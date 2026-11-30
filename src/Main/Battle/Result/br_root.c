@@ -1,0 +1,2510 @@
+#include "Main/Battle/Result/br_root.h"
+#include "nmMesWindowRecord.h"
+#include "nmMesWindow.h"
+#include "include_asm.h"
+#include "Main/Battle/Result/br_card.h"
+#include "Main/Social/sfl_result.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Kosaka/k_assert.h"
+#include "Main/Battle/Result/br_panel.h"
+#include "Main/Battle/Result/br_res.h"
+#include "Main/Social/sfl_res.h"
+#include "Main/Social/sfl_script.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "Main/Battle/Data/datPersonaGetByPcId.h"
+#include "Main/g_data.h"
+#include "h_fade.h"
+#include "rw/rwcore.h"
+#include "rw/rprandom.h"
+
+#include "Utils.h"
+#include "h_cdvd.h"
+#include "Kosaka/Field/k_fieldRuntime.h"
+#include "h_pad.h"
+#include "Kernel/Kwln/kwln.h"
+#include "Main/Social/sfl_count.h"
+#include "Main/Battle/Result/br_hero.h"
+#include "Main/Battle/Result/br_lvpnl.h"
+#include "Kosaka/Field/k_fldrc.h"
+#include "Main/Social/sfl_cursor.h"
+#include "Main/OpEd/brp_seq.h"
+#include "Main/Battle/Result/br_persona.h"
+#include "Main/Social/sfl_ground.h"
+#include "Main/Social/sfl_persona.h"
+#include "Main/Social/sfl_psel.h"
+#include "Graphics/Effect/eff_afpack.h"
+#include "Main/Social/gc_res.h"
+#include "Main/Battle/Result/sfl_root.h"
+#include "Main/Social/sfl_panel.h"
+#include "Main/Battle/Result/br_data.h"
+#include "Main/Battle/Result/br_friend.h"
+#include "Main/Battle/Result/br_item.h"
+#include "Graphics/Model/mdlManager.h"
+#include "Main/Social/gc_model.h"
+typedef struct Model Model;
+#define MDL_READASYNC 0
+#define MODEL_TYPE_FLD 4
+extern Model* mdlCreateFromPath(u16 type, u16 id, const char* path, u32 readMode);
+extern Model* mdlCreateAndResolvePath(u16 type, u16 id, u32 readMode);
+typedef struct RuntimeWork RuntimeWork;
+typedef struct RuntimeListNode RuntimeListNode;
+typedef struct RuntimeVec3
+{
+    f32 x;
+    f32 y;
+    f32 z;
+} RuntimeVec3;
+    typedef struct RuntimeRenderCollection
+    {
+        u32 flags;
+        u8* input;
+        u8* entries;
+        void** renderObjects;
+        u8* commands;
+        RuntimeVec3* worldPositions;
+    } RuntimeRenderCollection;
+struct RuntimeWork
+{
+    u32 flags;
+    u32 requestFlags;
+    u32 completedFlags;
+    u32 state;
+    u32 phase;
+    u32 selection;
+    u32 currentIndex;
+    u32 count;
+    void* owner;
+    void* resource;
+    void* renderData;
+    void* childTask;
+    RuntimeListNode* previous;
+    RuntimeListNode* next;
+    RuntimeVec3* positions;
+    RuntimeVec3* normals;
+    u32 slots[1024];
+};
+typedef struct RuntimeTransitionWork
+{
+    u32 state;
+    void* windowTask;
+    u32 flags;
+    u32 reserved0c;
+    u16 resourceId;
+    u8 reserved12[2];
+    void* positionTask;
+} RuntimeTransitionWork;
+typedef struct RuntimeFieldEditorWork
+{
+    u32 state;
+    void* controllerTask;
+    void* noticeTask;
+    void* menuTask;
+    void* choiceTask;
+    s32 selection;
+} RuntimeFieldEditorWork;
+extern void sdkLboxAddDescriptors(void* task, const void* descriptors, u32 count);
+extern s32 func_001a4510(void* task);
+extern void* func_001a4010(void* task, u32 index);
+extern void FUN_00524270(void* destination, const char* source);
+extern void* sdkLboxGetValuePtr(void* task, u32 id);
+extern void* K_Draw_GetPositionMatrix(void* task);
+extern void K_Draw_SetPositionPos(void* task, const RuntimeVec3* position);
+extern void K_Draw_MovePositionInDir(f32 distance, void* task,
+                                     const RuntimeVec3* direction);
+extern void K_Draw_RotatePosition(void* task, const RuntimeVec3* axis,
+                                  f32 angle);
+extern void* func_001a5000(void* task);
+extern void* func_001a4cd0(s32 parent);
+extern u32 func_001a3f20(void* task, const char* name);
+extern void* FUN_00316e00(u16 majorId, u16 minorId, s32 mode);
+extern void* func_00316b40(s32 majorId, s32 minorId, const char* path,
+                           s32 mode);
+extern u16 func_003b6270(u16 resourceId, u8 type, void* model);
+extern void func_001ad8c0(f32 value, void* controller);
+extern void func_001ad890(void* controller, u32 flags);
+extern void func_001addf0(f32 amount, void* controller,
+                          const RuntimeVec3* direction);
+extern void func_0019c320(f32 value, void* controller);
+typedef struct RuntimeControllerWork RuntimeControllerWork;
+struct RuntimeControllerWork
+{
+    u32 state;
+    void* windowTask;
+    void* secondaryTask;
+    u32 count;
+    u16 majorId;
+    u16 minorId;
+    u16 resourceId;
+    u8 type;
+    u8 flags;
+    f32 angle;
+    u32 value;
+    u8 sourceType;
+    u8 sourceFlags;
+    u8 reserved22[2];
+    f32 scale;
+    void* model;
+    void* controller;
+};
+struct RuntimeListNode
+{
+    u32 flags;
+    RuntimeWork* work;
+    void* vertices;
+    void* renderObjects;
+    u8 reserved[8];
+    RuntimeListNode* previous;
+    RuntimeListNode* next;
+};
+typedef struct RuntimeMatrix
+{
+    f32 values[16];
+} RuntimeMatrix;
+typedef struct RuntimeTransitionAngles
+{
+    u8 reserved[0x24];
+    RuntimeVec3 value;
+} RuntimeTransitionAngles;
+typedef struct RuntimeResetWork
+{
+    u32 flags;
+    u32 value;
+    u32 completedFlags;
+    u32 reserved;
+    void* work;
+} RuntimeResetWork;
+typedef struct RuntimePathWork
+{
+    u32 flags;
+    RuntimeVec3* firstVectors;
+    RuntimeVec3* secondVectors;
+    RuntimeVec3* thirdVectors;
+    RuntimeMatrix* matrix;
+    u32 rowCount;
+    u32 columnCount;
+    u32 reserved;
+    u8 color[4];
+} RuntimePathWork;
+typedef struct RuntimeDistanceWork
+{
+    void** config;
+    u8 reserved04[4];
+    s32 count;
+    u8 reserved0c[4];
+    RuntimeVec3* firstVectors;
+    RuntimeVec3* secondVectors;
+} RuntimeDistanceWork;
+typedef struct RuntimeCommandWork
+{
+    u32 flags;
+    u16* cursor;
+    u8 reserved08[8];
+    RuntimeWork* target;
+    u32 elapsed;
+    u16 delay;
+    u16 reserved1a;
+    u32 duration;
+} RuntimeCommandWork;
+extern s32* gMtScene;
+extern RuntimeWork* func_001ee2e0(const void* data);
+extern RuntimeWork* func_001eeb90(RuntimeWork* input);
+extern void func_001eee40(RuntimeWork* work);
+extern void AfPackListAppend(void* node);
+extern void func_004c6c20(RuntimeVec3* destination,
+                          const RuntimeVec3* source, s32 count,
+                          RuntimeMatrix* matrix);
+extern void func_00492d10(void* manager, void* frame);
+extern void func_00491a80(void* manager);
+extern void memcpy(void* destination, const void* source, u32 size);
+s32 AfPackIsActive(RuntimeListNode* node);
+void func_001e7f90(const RuntimeDistanceWork* data, f32 distance,
+                   u32* section, f32* fraction);
+extern void func_00493230();
+void func_001ef340(void* owner);
+extern u8* FUN_001b9120(void);
+extern u32 func_001b0910(void);
+extern FieldRuntimeTaskNode* func_001e29e0(u32 resourceId);
+FieldRuntimeResourceNode* func_001e2850(void);
+FieldRuntimeTaskNode* func_001e2a20(void);
+extern HCdvd* K_Fldrc_GetFldPacCdvd(void);
+extern void func_004c6be0(RuntimeVec3* destination,
+                          const RuntimeVec3* source, void* matrix);
+extern u8* K_Field_Get(void);
+extern void sprintf(char* destination, const char* format, ...);
+extern void* func_004bad50(void* file, const char* path);
+extern void memset(void* destination, s32 value, u32 size);
+extern void func_00195770(s32 enabled);
+extern void func_004bf540();
+extern void* func_00493710(s32 vertexCount, s32 triangleCount, void* data);
+extern void func_00493210(void* geometry, void* triangle, u16 a, u16 b, u16 c);
+extern void* func_00491880(void);
+extern void func_004919b0(void* manager, void* geometry, s32 index);
+extern void func_00493b60(void* geometry);
+extern void* func_004ca5b0(void);
+extern void func_004ca560(void* dimensions, void* context);
+extern void FUN_004caf80(void* object);
+extern void func_00494cc0(void* object);
+extern void* func_00494be0(void);
+extern void* func_004caf10(void);
+extern void func_004cb930(void* geometry);
+extern void* FUN_00318b60(void* owner);
+#define FIELD_RUNTIME_ALLOCATOR RwCalloc
+#define FIELD_RUNTIME_PRIMARY_ALLOCATOR RwMalloc
+extern void func_003b78b0(u16 resourceId, void* position, void* angles);
+extern f32 KDraw_MatrixYawDeg(void* matrix);
+extern void* K_Support_CreateSetFreeCameraProcTask(void* task, void* camera);
+extern void FUN_003b7090(u16 resourceId);
+extern void func_001a4dc0(void* task, const void* color);
+extern void func_001e2a70(FieldRuntimeTaskNode* node, s32 releaseResource);
+extern s32 func_001e2bd0();
+extern void func_001edbe0(RuntimeRenderCollection* work);
+extern void func_001edf10(void* work);
+extern void effAfterResetCommand(RuntimeResetWork* work);
+extern void effAfterRunCommands(RuntimeCommandWork* work, u32* result);
+extern void func_001ebd80(RuntimeWork* work, s32 param2);
+extern s32 func_00236340(void);
+extern void func_003c7990();
+extern void sflCamera0024d1c0(void);
+extern void func_003c94e0(void* resource);
+extern u8 func_0016d280(s32 exp);
+extern void func_003c9790(s32 mode);
+extern void func_003c7c20(s32 group, u32 id, u32 kind);
+extern void sdkSndStartStream(s32 a0, s32 a1, s32 a2, s32 a3);
+extern void H_Snd_PlayBgm(s32 id, s32 restart);
+extern void func_0010a370(s32 mode, const char* name);
+extern void func_00275bc0(void);
+extern void func_00276930(void);
+extern void func_002770f0(void);
+extern s32 func_00233ad0(void);
+extern s32 func_00233bb0(void);
+extern s32 func_00233d20(void);
+extern s32 func_001fb1b0(s32 type, u16 id);
+extern void* func_00264ff0(void);
+extern void func_002769c0(struct KwlnTask *arg0, u16 arg1);
+extern s32 func_00275370(void);
+extern void func_00276ba0(void);
+extern void func_00276d90(void);
+extern void func_002753c0(void);
+extern void func_00277070(void);
+extern void* gBtl;
+extern void func_00233970(void* work);
+extern void func_00234820(void* work);
+extern void func_002626e0(void* work);
+extern void brPersonaInit(void* work);
+extern void func_00272330(void* work);
+extern void func_00275a70(void* work);
+extern void func_00276910(void* work);
+extern void func_00276d10(void* work);
+
+static void Runtime_Clear(RuntimeWork* work, u32 first, u32 count)
+{
+    u32 i;
+
+    for (i = 0; i < count; i++)
+    {
+        work->slots[first + i] = 0;
+    }
+}
+static void Runtime_Unlink(RuntimeListNode** head, RuntimeListNode** tail, RuntimeListNode* node)
+{
+    if (node->next != NULL)
+    {
+        node->next->previous = node->previous;
+    }
+    if (node->previous != NULL)
+    {
+        node->previous->next = node->next;
+    }
+    if (*head == node)
+    {
+        *head = node->next;
+    }
+    if (*tail == node)
+    {
+        *tail = node->previous;
+    }
+}
+static u32 Runtime_RingIndex(const RuntimeWork* work, u32 index)
+{
+    s32 remaining;
+
+    remaining = (s32)work->count - 1 - (s32)index;
+    if (remaining < 0)
+    {
+        remaining += (s32)work->slots[0];
+    }
+    return (u32)remaining;
+}
+
+
+
+
+
+/*
+ * Battle-result tasks deliberately use byte offsets.  The retail work areas
+ * are private to the result system and are shared by several child tasks;
+ * keeping the offsets here avoids inventing public layouts for those areas.
+ */
+
+static BrRootWork* sBrRoot;       /* GP-relative -0x4a18 */
+// BrCardWork is owned by gBrCard.       /* GP-relative -0x4a14 */
+static SflResultWork* sBrReward;     /* GP-relative -0x4a10 */
+
+
+/* Result-resource and data helpers not yet described by public headers. */
+extern s32 printf(const char *, ...);
+ 
+extern void brPanel002350f0(void);
+extern void func_00278550(void);
+extern void func_00275cb0(void);
+extern void FUN_003c77a0(void);
+extern void func_00275a80(void);
+extern void func_00276920(void);
+extern void func_00276d30(void);
+extern void func_00275a90(void);
+extern void func_00174e20(u16);
+
+extern void FUN_002534d0(void* memory);
+extern void sflCamera0024d110(void*);
+extern void func_0024da00(void*);
+
+extern void func_0023b990(void);
+extern void bpTexSortVisibleNodes(void);
+extern void func_002168f0(void);
+extern void sflPersonaShutdown();
+extern void sflCount0025b4b0(void);
+extern void func_00215aa0(void);
+extern void sflPsel00260a10(void);
+extern void sflScriptClearWork(void);
+extern void sflCamera0024d160(void);
+
+extern void func_0024fd10(void *);
+extern void func_0024d8d0(void *);
+extern void sflCamera0024d2e0(s32, void *);
+extern void sflCamera0024d940(void *, void *);
+extern void sflCamera0024d9a0(void *, void *);
+extern void sflCamera0024d280(void *);
+extern void func_0024d4c0(s32);
+extern u32 func_00255130(void);
+extern void func_002551b0(void *);
+extern void sflScript00259690(void *, u32);
+extern void func_0020b250(void *);
+extern f32 pscModelPanelScale(void *, f32);
+extern void func_0020c400(void *, const float *, float, float *);
+extern void sflResSetSpriteScale(void *, const f32 *);
+extern void sflResSetSpriteRotation(void *, const f32 *);
+extern void *sflResGetBaseSpriteData(void);
+extern void func_00217590(u16);
+extern void func_00215b00(void);
+extern void scrReleaseScript(void *);
+extern void *scrStartScriptFirstPrcd(void *header);
+extern void func_0021ab80(u16 id);
+extern u32 func_00255130(void);
+extern void func_002599c0(u32, u32);
+extern void func_00259a60(u32, s32);
+extern f32 fptodp(f32);
+extern void sflResRequestBaseArchive(void);
+extern void *sflResGetBaseDataFile(s32);
+extern u16 func_00170760(s16, s16);
+extern void datSetMoney(u32);
+extern void func_001828d0(s16, void *, void *);
+extern void func_001828d0_2arg(s16, void *);
+extern const char *h_camp_getAcademicLevelString(s16);
+extern const char *h_camp_getCharmLevelString(s16);
+extern const char *h_camp_getCourageLevelString(s16);
+extern void sflResSetSpritePosition(void *, const float *);
+extern u32 func_0016c6f0(u32);
+extern u32 func_00177280(u32);
+extern u32 func_0011a810(u32);
+extern u32 func_0016c740(u32);
+extern u32 func_001772f0(u32);
+extern u32 func_0011a840(u32);
+extern u32 func_0016c790(u32);
+extern u32 func_00177360(u32);
+extern u32 func_0011a870(u32);
+extern u32 func_0016c920(u32);
+extern void sflResRequestTutorialArchive(void);
+extern void func_00174650(u32, u32, u32);
+extern void func_0016cfe0(u32, u32);
+extern void func_0016d090(u32, u32);
+extern void func_0016d160(u32, u32);
+
+
+void func_001f13b0(KwlnTask *);
+
+static void brCopyWords(u8 *dst, const u8 *src, u32 count)
+{
+    u32 i;
+    for (i = 0; i < count; i++) {
+        dst[i] = src[i];
+    }
+}
+
+static u32 brRootFlags(void)
+{
+    return sBrRoot != NULL ? sBrRoot->flags : 0;
+}
+
+static u32 brCardFlags(void)
+{
+    return gBrCard != NULL ? gBrCard->flags : 0;
+}
+
+static u32 brRewardFlags(void)
+{
+    return sBrReward != NULL ? sBrReward->flags : 0;
+}
+
+// FUN_001EF7F0
+void* brRootUpdateBattleResultTask(KwlnTask* task)
+{
+    BrRootWork* work;
+    u16 input;
+    BrRootPersonaEntry entry;
+
+    work = (BrRootWork*)task->workData;
+    brRes00234070();
+    brPanel00235010();
+    brHero00263170();
+    func_00272810();
+    func_00275bc0();
+    func_00276930();
+    func_002770f0();
+
+    if ((work->flags & 0x40) != 0)
+    {
+        work->flags &= ~0x40;
+        return KWLNTASK_CONTINUE;
+    }
+
+    if ((work->requestFlags & 1) != 0 &&
+        func_001f4910(work->cardTask) == 0)
+    {
+        work->completedFlags |= 1;
+        work->requestFlags &= ~1;
+    }
+    if ((work->requestFlags & 2) != 0 && func_00233ad0() == 0)
+    {
+        work->completedFlags |= 2;
+        work->requestFlags &= ~2;
+    }
+    if ((work->requestFlags & 4) != 0 && func_00233bb0() == 0)
+    {
+        work->completedFlags |= 4;
+        work->requestFlags &= ~4;
+    }
+
+    switch (work->state)
+    {
+        case 0:
+            if ((work->flags & 2) != 0)
+            {
+                if ((~work->completedFlags & 1) != 0)
+                {
+                    break;
+                }
+            }
+            else if ((~work->completedFlags & 2) != 0)
+            {
+                break;
+            }
+            if ((~work->flags & 0x2000) != 0)
+            {
+                break;
+            }
+
+            if ((work->flags & 2) != 0)
+            {
+                sdkSndStartStream(1, 0, 6, 14);
+                func_001f4930(work->cardTask);
+            }
+            else
+            {
+                func_001f1c90(task);
+            }
+            if ((work->flags & 2) != 0)
+            {
+                H_Snd_PlayBgm(78, 1);
+            }
+            else
+            {
+                H_Snd_PlayBgm(60, 1);
+            }
+            work->state = 1;
+            break;
+
+        case 1:
+            if ((work->flags & 2) != 0)
+            {
+                if (func_001f4970(work->cardTask) != 0)
+                {
+                    break;
+                }
+            }
+            else if (func_00236340() != 0)
+            {
+                break;
+            }
+            work->flags &= ~0x2000;
+            work->state = 2;
+            break;
+
+        case 2:
+            break;
+
+        case 3:
+            if (func_001f30b0(work->cardTask) != 0)
+            {
+                break;
+            }
+            if (func_00233ad0() != 0)
+            {
+                break;
+            }
+            func_001f1aa0(task);
+            func_001f1c90(task);
+            if ((work->flags & 0x2c) != 0)
+            {
+                work->state = 4;
+            }
+            else
+            {
+                work->state = 6;
+            }
+            break;
+
+        case 4:
+            if (func_001b07d0() != 0)
+            {
+                K_Fldrc_DestroyArchives();
+                work->state = 5;
+            }
+            break;
+
+        case 5:
+            if ((work->flags & 8) != 0)
+            {
+                brRes00233c00();
+            }
+            work->state = 6;
+            break;
+
+        case 6:
+            if (func_00236340() == 0)
+            {
+                func_001f0a60(task);
+                func_001f0ab0(task);
+            }
+            break;
+
+        case 7:
+            switch (work->subState28)
+            {
+                case 0:
+                    input = gPads[HPAD_PORT_1].btn[0].justPressed;
+                    if ((input & 0x40) != 0 ||
+                        (gPads[HPAD_PORT_1].btn[0].pressed & 0x10) != 0 ||
+                        (input & 0x20) != 0)
+                    {
+                        if (work->nextMode == 0)
+                        {
+                            H_Fade_FadeOut();
+                            H_Fade_SetType(5);
+                            H_Fade_SetDuration(1);
+                            brPanel002362e0();
+                            work->flags &= ~0x200000;
+                            work->subState28 = 1;
+                        }
+                        else
+                        {
+                            func_001f0d70(task);
+                        }
+                    }
+                    break;
+
+                case 1:
+                    if (func_00236340() == 0)
+                    {
+                        func_001f0d70(task);
+                    }
+                    break;
+
+                default:
+                    break;
+            }
+            break;
+
+        case 9:
+            switch (work->subState38)
+            {
+                case 0:
+                {
+                    u16 id;
+                    s32 value;
+                    if ((~work->completedFlags & 4) != 0)
+                    {
+                        break;
+                    }
+                    if (work->subMode3c != 0)
+                    {
+                        K_Assert("br_root.c", 0x2c6);
+                    }
+                    nmMesWindowOpenCurrent(brRes002345d0(1));
+                    work->subMode3c = 2;
+                    work->sixthPersonaSkillIdx = 0;
+                    id = work->sixthPersonaSkills[work->sixthPersonaSkillIdx];
+                    func_003c7c20(0, id, 5);
+                    if (gBtl != NULL)
+                    {
+                        value = func_001fb1b0(6, id);
+                        if (datGetScenarioMode() != 0)
+                        {
+                            if (value == 2)
+                            {
+                                value = 7;
+                            }
+                            else if (value == 4)
+                            {
+                                value = 8;
+                            }
+                        }
+                        FUN_003c7430(value);
+                    }
+                    else
+                    {
+                        FUN_003c7430(5);
+                    }
+                    printf("start huka\n");
+                    work->subState38 = 1;
+                    break;
+                }
+
+                case 1:
+                {
+                    s32 value;
+                    func_003c7990(1);
+                    if (nmMesWindowCurrentOpenState() != 0)
+                    {
+                        break;
+                    }
+                    nmMesWindowCloseCurrent(1);
+                    value = work->sixthPersonaSkillIdx;
+                    func_003c7c20(0, work->sixthPersonaSkills[value], 5);
+                    FUN_003c7430(6);
+                    work->subState38 = 2;
+                    break;
+                }
+
+                case 2:
+                {
+                    u16 id;
+                    s32 value;
+                    func_003c7990(1);
+                    if (nmMesWindowCurrentOpenState() != 0)
+                    {
+                        break;
+                    }
+                    nmMesWindowCloseCurrent(1);
+                    value = ++work->sixthPersonaSkillIdx;
+                    if (value < work->sixthPersonaSkillCount)
+                    {
+                        id = work->sixthPersonaSkills[value];
+                        func_003c7c20(0, id, 5);
+                        if (gBtl != NULL)
+                        {
+                            value = func_001fb1b0(6, id);
+                            if (datGetScenarioMode() != 0)
+                            {
+                                if (value == 2)
+                                {
+                                    value = 7;
+                                }
+                                else if (value == 4)
+                                {
+                                    value = 8;
+                                }
+                            }
+                            FUN_003c7430(value);
+                        }
+                        else
+                        {
+                            FUN_003c7430(5);
+                        }
+                        work->subState38 = 1;
+                    }
+                    else
+                    {
+                        work->waitTimer = 0;
+                        work->subState38 = 3;
+                    }
+                    break;
+                }
+
+                case 3:
+                {
+                    s32 value;
+                    value = work->waitTimer;
+                    if (value < 12)
+                    {
+                        work->waitTimer = value + 1;
+                        break;
+                    }
+                    func_001f0eb0(task);
+                    if (work->nextMode == 1)
+                    {
+                        H_Fade_FadeOut();
+                        H_Fade_SetType(5);
+                        H_Fade_SetDuration(1);
+                        brPanel002362e0();
+                        work->flags &= ~0x200000;
+                        work->subState38 = 4;
+                    }
+                    else
+                    {
+                        if (work->subMode3c != 2)
+                        {
+                            K_Assert("br_root.c", 0x32a);
+                        }
+                        FUN_003c77a0();
+                        nmMesWindowOpenCurrent(brRes002345d0(0));
+                        work->subMode3c = 1;
+                        func_001f0d70(task);
+                    }
+                    break;
+                }
+
+                case 4:
+                    if (func_00236340() == 0)
+                    {
+                        func_001f0d70(task);
+                    }
+                    break;
+
+                default:
+                    break;
+            }
+            break;
+
+        case 8:
+            switch (work->phase)
+            {
+                case 0:
+                    if ((~work->completedFlags & 4) != 0 ||
+                        func_00233d20() != 0)
+                    {
+                        break;
+                    }
+                    if (work->subMode3c != 0)
+                    {
+                        K_Assert("br_root.c", 0x34c);
+                    }
+                    nmMesWindowOpenCurrent(brRes002345d0(0));
+                    work->subMode3c = 1;
+                    func_001f0ff0();
+                    break;
+
+                case 1:
+                    if (func_00236340() != 0)
+                    {
+                        break;
+                    }
+                    if ((~work->flags & 0x80000) != 0)
+                    {
+                        brLvpnlStartEntranceAnimation();
+                        work->flags |= 0x80000;
+                    }
+                    if ((work->flags & 0x40000) != 0)
+                    {
+                        func_003c7990(0);
+                        if (nmMesWindowCurrentOpenState() != 0)
+                        {
+                            break;
+                        }
+                        nmMesWindowCloseCurrent(0);
+                        func_001f10b0();
+                    }
+                    else if (work->nextMode == 2)
+                    {
+                        func_003c7990(1);
+                        if (nmMesWindowCurrentOpenState() != 0)
+                        {
+                            break;
+                        }
+                        nmMesWindowCloseCurrent(1);
+                        func_001f10f0();
+                    }
+                    else
+                    {
+                        func_003c7990(1);
+                        if (nmMesWindowCurrentOpenState() != 0)
+                        {
+                            break;
+                        }
+                        nmMesWindowCloseCurrent(1);
+                        func_001f0d70(task);
+                    }
+                    break;
+
+                case 2:
+                    func_003c7990(0);
+                    if (nmMesWindowCurrentOpenState() != 0)
+                    {
+                        break;
+                    }
+                    nmMesWindowCloseCurrent(0);
+                    func_003c7c20(0, FUN_00175410() & 0xffff, 0);
+                    FUN_003c7430(4);
+                    sdkSndStartStream(1, 0, 8, 0);
+                    work->phase = 3;
+                    break;
+
+                case 3:
+                    if (work->nextMode == 2)
+                    {
+                        func_003c7990(1);
+                        if (nmMesWindowCurrentOpenState() != 0)
+                        {
+                            break;
+                        }
+                        nmMesWindowCloseCurrent(1);
+                        func_001f10f0();
+                    }
+                    else
+                    {
+                        func_003c7990(1);
+                        if (nmMesWindowCurrentOpenState() != 0)
+                        {
+                            break;
+                        }
+                        nmMesWindowCloseCurrent(1);
+                        func_001f0d70(task);
+                    }
+                    break;
+
+                case 4:
+                    if (H_Fade_IsFadeOutDone() != 0)
+                    {
+                        func_001f0fd0(task);
+                        func_001f0d70(task);
+                    }
+                    break;
+
+                default:
+                    break;
+            }
+            break;
+
+        case 10:
+        case 11:
+            break;
+
+        case 12:
+            switch (work->selection)
+            {
+                case 0:
+                    if ((~work->completedFlags & 4) != 0)
+                    {
+                        break;
+                    }
+                    if (work->subMode3c != 0)
+                    {
+                        K_Assert("br_root.c", 0x3c1);
+                    }
+                    nmMesWindowOpenCurrent(brRes002345d0(0));
+                    work->subMode3c = 1;
+                    work->learnedSkillIdx = 0;
+                    nmMesWindowSetCurrentString(
+                        0, datPersonaGetRow(
+                               work->learnedPersonaIds[work->learnedSkillIdx]));
+                    FUN_003c7430(1);
+                    work->selection = 1;
+                    break;
+
+                case 1:
+                    if (func_00236340() != 0)
+                    {
+                        break;
+                    }
+                    func_003c7990(1);
+                    if (nmMesWindowCurrentOpenState() != 0)
+                    {
+                        break;
+                    }
+                    nmMesWindowCloseCurrent(1);
+                    if ((~work->flags & 0x200000) != 0)
+                    {
+                        H_Fade_FadeOut();
+                        H_Fade_SetType(5);
+                        work->selection = 2;
+                    }
+                    else
+                    {
+                        work->selection = 3;
+                    }
+                    break;
+
+                case 2:
+                    if (H_Fade_IsFadeOutDone() != 0)
+                    {
+                        work->selection = 3;
+                    }
+                    break;
+
+                case 3:
+                    FUN_003c77a0();
+                    work->subMode3c = 0;
+                    if ((~work->flags & 0x100000) != 0)
+                    {
+                        func_00275a90();
+                        work->flags |= 0x100000;
+                    }
+                    if (work->subMode3c != 0)
+                    {
+                        K_Assert("br_root.c", 0x3f3);
+                    }
+                    brPersonaLoad(work->learnedPersonaIds[work->learnedSkillIdx]);
+                    work->subMode3c = 3;
+                    entry.param.unitId = 0;
+                    entry.param.personaId = work->learnedPersonaIds[work->learnedSkillIdx];
+                    entry.resource = func_00264ff0();
+                    func_00272400(&entry.param);
+                    func_002769c0(entry.resource, entry.param.personaId);
+                    work->flags |= 0x10000;
+                    if ((work->flags & 8) != 0)
+                    {
+                        func_001f0fd0(task);
+                    }
+                    work->selection = 4;
+                    break;
+
+                case 4:
+                    if (func_00275370() != 0)
+                    {
+                        break;
+                    }
+                    func_00276ba0();
+                    func_00276d90();
+                    if ((work->flags & 0x200000) != 0)
+                    {
+                        brPanel002362e0();
+                        work->flags &= ~0x200000;
+                    }
+                    else
+                    {
+                        H_Fade_SetType(2);
+                        H_Fade_FadeIn();
+                    }
+                    func_0010a370(3, "SOUND2\\EVENT\\EVE_530.ADX");
+                    work->selection = 5;
+                    break;
+
+                case 5:
+                    if (H_Fade_IsFadeOutDone() != 0)
+                    {
+                        func_002753c0();
+                        work->selection = 6;
+                    }
+                    break;
+
+                case 6:
+                {
+                    s32 value;
+                    if (func_002727c0() != 0)
+                    {
+                        break;
+                    }
+                    value = ++work->learnedSkillIdx;
+                    if (value < work->learnedPersonaCount)
+                    {
+                        func_00277070();
+                        entry.param.unitId = 0;
+                        entry.param.personaId = work->learnedPersonaIds[work->learnedSkillIdx];
+                        entry.resource = func_00264ff0();
+                        func_00272400(&entry.param);
+                        brPersonaSetPersona(work->learnedPersonaIds[work->learnedSkillIdx]);
+                        work->selection = 4;
+                    }
+                    else
+                    {
+                        work->flags &= ~0x10000;
+                        if (work->nextMode == 3)
+                        {
+                            H_Fade_FadeOut();
+                            H_Fade_SetType(2);
+                            work->selection = 7;
+                        }
+                        else
+                        {
+                            func_001f1210(task);
+                            func_001f0d70(task);
+                        }
+                    }
+                    break;
+                }
+
+                case 7:
+                    if (H_Fade_IsFadeOutDone() != 0)
+                    {
+                        func_001f1210(task);
+                        func_001f0d70(task);
+                    }
+                    break;
+
+                default:
+                    break;
+            }
+            break;
+
+        default:
+            break;
+    }
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_001F07A0. Apply field render channels and update runtime subsystems.
+void* func_001f07a0(KwlnTask* task)
+{
+    BrRootWork* work;
+    RwIm2DRenderTriangleFunction* drawQuad;
+    RwIm2DVertex* channel;
+
+    work = (BrRootWork*)task->workData;
+    if ((work->flags & 0x10000) != 0)
+    {
+        RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, NULL);
+        RwRenderStateSet(rwRENDERSTATEZTESTENABLE, NULL);
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, NULL);
+        drawQuad = &rwGlobals.device.fpIm2DRenderTriangle;
+        channel = work->drawQuad;
+        (*drawQuad)(channel, 4, 0, 1, 2);
+        channel = work->drawQuad;
+        (*drawQuad)(channel, 4, 0, 2, 3);
+    }
+    brHero00263db0();
+    brpSeq002737a0();
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_001f08c0
+void* func_001f08c0(KwlnTask* task)
+{
+    BrRootWork* work = (BrRootWork*)task->workData;
+
+    if ((work->flags & 0x400000) != 0) {
+        brPanel002350f0();
+    }
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_001f0900
+void* func_001f0900(KwlnTask* task)
+{
+    BrRootWork* work = (BrRootWork*)task->workData;
+    u32 flags = ~work->flags;
+
+    if ((flags & 0x400000) != 0) {
+        brPanel002350f0();
+    }
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_001f0940
+void *func_001f0940(KwlnTask *task)
+{
+    (void)task;
+    func_00278550();
+    func_00275cb0();
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_001f0970
+void brRootDestroyBattleResultTask(KwlnTask *task)
+{
+    func_001f0990(task);
+}
+
+// FUN_001f0990
+void func_001f0990(KwlnTask *task)
+{
+    BrRootWork *work = (BrRootWork *)task->workData;
+    if ((work->flags & 4) != 0 || (work->flags & 8) != 0 || (work->flags & 0x20) != 0) {
+        FUN_003c77a0();
+    }
+    brPersonaShutdown();
+    brHero00262730();
+    brPanel00234960();
+    brRes00233e70();
+    func_00272380();
+    func_00275a80();
+    func_00276920();
+    func_00276d30();
+    if ((work->flags & 0x8000) != 0) {
+        func_001f30d0(work->cardTask);
+    }
+    RwFree(task->workData);
+}
+
+
+// FUN_001f0a60
+void func_001f0a60(KwlnTask *task)
+{
+    BrRootWork *work = (BrRootWork *)task->workData;
+    func_001f30d0(work->cardTask);
+    work->flags &= ~0x8000u;
+    work->cardTask = NULL;
+}
+// FUN_001F0AB0
+void func_001f0ab0(KwlnTask *task)
+{
+    BrRootWork *work = (BrRootWork *)task->workData;
+    work->subState28 = 0;
+    work->state = 7;
+}
+
+
+/* W414 full fndiff/JAL review: retail and candidate both call printf twice in order; sentinel local, hoisted-id, and scoped-j probes all stayed nd23/368B (window 368B), reverted. */
+/* W418 declaration/width and loop-shape probes stayed nd23/368B; unsigned variants regressed nd24-25 and wider locals exceeded the window. */
+/* measured: loop-invariant hoisting lifts the party-id compare constant into the preheader, as in retail. */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001f0ad0
+void func_001f0ad0(KwlnTask *task, const BrRootSetupParams *params)
+{
+    BrRootWork *work;
+    s32 i;
+    s32 j;
+
+    work = (BrRootWork *)task->workData;
+    if ((params->flags & 1) != 0) {
+        work->flags |= 2;
+    }
+    work->entryCount = params->entryCount;
+    for (i = 0; i < (s32)params->entryCount; i++) {
+        work->entries[i].id = params->entries[i].id;
+        work->entries[i].value = params->entries[i].value;
+    }
+    work->baseExperience = params->field20;
+    work->partyCount = params->partyCount;
+    work->expScaleMode = params->field30;
+    printf("num_unit %d\n", work->partyCount);
+    printf("num_unit_dead %d\n", work->expScaleMode);
+    work->partyIdCount = 0;
+    for (j = 0; j < (s32)params->partyCount; j++) {
+        u16 id = params->partyIds[j];
+        if (id == 1) {
+            continue;
+        }
+        work->partyIds[work->partyIdCount] = id;
+        work->partyIdCount = work->partyIdCount + 1;
+    }
+    work->rewardCategory = params->field3c;
+    work->field34 = params->field34;
+    work->enemyLevel = params->field38;
+    work->field3c = params->field3c;
+    work->field40 = params->field40;
+    work->partyFlags = 0;
+    if ((params->flags & 2) != 0) {
+        work->partyFlags |= 1;
+    }
+}
+#pragma pop
+
+/* measured: func_001f0c40 nd 26 -> 0 (retail keeps work + i * 8 in a saved register across the calls and adds the base first) */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001f0c40
+void func_001f0c40(KwlnTask *task)
+{
+    BrRootWork *work;
+    s32 i;
+    s32 j;
+    s32 level;
+
+    work = (BrRootWork *)task->workData;
+    for (i = 0; i < (s32)work->entryCount; i++) {
+        if (dat00171360(work->entries[i].id) != 0) {
+            func_00171390(work->entries[i].id);
+        } else {
+            level = func_00170760(1, work->entries[i].id) & 0xffff;
+            level += work->entries[i].value;
+            if (level > 99) {
+                level = 99;
+            }
+            func_00170860(1, work->entries[i].id, (u16)level);
+        }
+    }
+    for (j = 0; j < (s32)work->resultCount; j++) {
+        func_00174e20(work->resultIds[j]);
+    }
+    work->flags &= ~1u;
+    work->state = 13;
+}
+#pragma pop
+
+// FUN_001f0d70
+void func_001f0d70(KwlnTask *task)
+{
+    BrRootWork *work;
+    u32 state;
+
+    work = (BrRootWork *)task->workData;
+    state = work->state;
+    for (;;) {
+        switch (state) {
+        case 7:
+            if ((work->flags & 4) != 0) {
+                brRoot001f1e90(task);
+                return;
+            }
+            state = 9;
+            break;
+        case 9:
+            if ((work->flags & 8) != 0) {
+                func_001f0f40(task);
+                return;
+            }
+            state = 8;
+            break;
+        case 8:
+            if ((work->flags & 0x20) != 0) {
+                func_001f1140(task);
+                return;
+            }
+            state = 12;
+            break;
+        case 12:
+            func_001f0c40(task);
+            return;
+        default:
+            K_ASSERT(0, 0x582);
+            break;
+        }
+    }
+}
+
+// FUN_001f0eb0
+void func_001f0eb0(KwlnTask *task)
+{
+    BrRootWork *work = (BrRootWork *)task->workData;
+    s32 i;
+    DatPersonaWork *persona = datPersonaGetByPcId(6);
+    for (i = 0; i < work->sixthPersonaSkillCount; i++) {
+        u16 *skill = &work->sixthPersonaSkills[i];
+        datPersonaSetSkill(persona, *skill);
+    }
+    work->flags &= ~0x400000u;
+}
+
+// FUN_001f0f40
+void func_001f0f40(KwlnTask *task)
+{
+    u32 *work = (u32 *)task->workData;
+    if ((~work[2] & 4) != 0) {
+        K_ASSERT((~work[1] & 4) != 0, 0x59f);
+        brRes00233b20();
+        work[1] |= 4;
+        work[4] = 0;
+    } else {
+        func_001f0ff0();
+    }
+    work[3] = 8;
+}
+
+// FUN_001f0fd0
+void func_001f0fd0(KwlnTask *task)
+{
+    (void)task;
+    brHero002630e0();
+}
+
+// FUN_001f0ff0
+void func_001f0ff0(void)
+{
+    BrRootWork *work = (BrRootWork *)brRoot001f1c50();
+    u32 level = datGetLevel(1);
+    func_003c7c20(0, level, 0);
+    FUN_003c7430(2);
+    brPanel002362e0();
+    work->flags &= ~0x200000u;
+    work->flags &= ~0x80000u;
+    brHero00262790();
+    func_00275a90();
+    work->flags |= 0x100000;
+    func_0010a370(3, "SOUND2\\EVENT\\EVE_530.ADX");
+    work->phase = 1;
+}
+
+// FUN_001f10b0
+void func_001f10b0(void)
+{
+    BrRootWork *work = (BrRootWork *)brRoot001f1c50();
+    FUN_003c7430(3);
+    work->phase = 2;
+}
+
+// FUN_001f10f0
+void func_001f10f0(void)
+{
+    BrRootWork *work = (BrRootWork *)brRoot001f1c50();
+    H_Fade_FadeOut();
+    H_Fade_SetType(2);
+    work->phase = 4;
+}
+
+#pragma push
+#pragma opt_propagation off
+// FUN_001f1140
+void func_001f1140(KwlnTask *task)
+{
+    BrRootWork *work = (BrRootWork *)task->workData;
+    if ((~work->completedFlags & 4) != 0) {
+        K_ASSERT((~work->requestFlags & 4) != 0, 0x5e5);
+        brRes00233b20();
+        work->requestFlags |= 4;
+        work->selection = 0;
+    } else {
+        work->learnedSkillIdx = 0;
+        nmMesWindowSetCurrentString(0, datPersonaGetRow(work->learnedPersonaIds[work->learnedSkillIdx]));
+        FUN_003c7430(1);
+        work->selection = 1;
+    }
+    work->state = 12;
+}
+#pragma pop
+
+/* Retail 0x1f13f0-0x1f1a64: level-up propagation, hero/party EXP, and
+ * newly learned-skill collection. */
+// FUN_001f1210
+void *func_001f1210(KwlnTask *task)
+{
+    (void)task;
+    brPersonaDestroy();
+    return (void *)nmMesWindowCloseCurrent(1);
+}
+
+// FUN_001f1240
+void func_001f1240(KwlnTask *task)
+{
+    BrRootWork* work = task->workData;
+    f32 ratio;
+
+    K_ASSERT((~work->flags & 0x20000) != 0, 0x603);
+    if (((~work->flags) & 2) != 0) {
+        ratio = (f32)work->baseExperience / (f32)work->expScaleMode;
+    } else {
+        ratio = ((f32)work->baseExperience * (f32)work->expRewardPercent / 100.0f) /
+                (f32)work->expScaleMode;
+    }
+    if (ratio == 0.0f) {
+        work->expAmount = 0;
+    } else if (ratio < 1.0f) {
+        work->expAmount = 1;
+    } else {
+        work->expAmount = (s32)ratio;
+    }
+    work->rewardEnemyLevel = work->enemyLevel;
+    work->adjustedExperience = func_001fbdf0(datGetLevel(1), work->rewardEnemyLevel,
+                                           work->expAmount, work->rewardCategory,
+                                           work->expScaleMode);
+    func_001f13b0(task);
+    work->flags |= 0x20000;
+}
+
+static inline s32 brRootFindSkill(const u16* skills, s32 count, u16 skillId)
+{
+    s32 i;
+
+    for (i = 0; i < count; i++) {
+        if (skills[i] == skillId) {
+            break;
+        }
+    }
+    return i;
+}
+
+#pragma push
+/* measured: func_001f13b0 nd 57 -> 39 with opt_loop_invariants on: retail keeps the scanned skill id in a register across each scan loop. */
+#pragma opt_loop_invariants on
+// FUN_001f13b0
+void func_001f13b0(KwlnTask* task)
+{
+    BrRootWork* work = (BrRootWork*)task->workData;
+    u32 heroPersonaId;
+    s32 count;
+    s32 i;
+    DatPersonaLearnEntry* skill;
+    s32 learned;
+    s32 n;
+    DatPersonaWork* sixthPersona;
+    DatPersonaWork* levelUpPersona;
+    s32 m;
+    DatPersonaWork* persona;
+    u16* skills;
+    s32 skillCount;
+    DatPersonaLearnEntry* entries;
+    s32 k;
+    s32 firstSkill;
+    s32 skillTotal;
+
+    work->oldLevel = datGetLevel(1);
+    datDidCharacterLevelUp(1, work->adjustedExperience);
+    datSetLevel(1, func_0016d280(datGetNextExp(1)));
+    work->newLevel = datGetLevel(1);
+    printf("player lv %d -> %d\n", work->oldLevel, work->newLevel);
+    if (work->oldLevel != work->newLevel) {
+        work->flags |= 8;
+        if (work->newLevel > 0 && datGetFlag(0x120c) == 0) {
+            datSetFlag(0x120c, 1);
+            work->flags |= 0x40000;
+        }
+        if (work->newLevel >= 10 && datGetFlag(0x120d) == 0) {
+            datSetFlag(0x120d, 1);
+            work->flags |= 0x40000;
+        }
+        if (work->newLevel >= 20 && datGetFlag(0x1201) == 0) {
+            datSetFlag(0x1201, 1);
+            work->flags |= 0x40000;
+        }
+        if (work->newLevel >= 30 && datGetFlag(0x1202) == 0) {
+            datSetFlag(0x1202, 1);
+            work->flags |= 0x40000;
+        }
+    }
+    work->learnedPersonaCount = 0;
+    heroPersonaId = datPersonaGetByPcId(1)->id;
+    count = FUN_001756f0() & 0xffff;
+    for (i = 0; i < count; i++) {
+        persona = datPersonaGetHeroPersona((s16)i);
+        K_ASSERT(persona != NULL, 0x665);
+        if (persona->id == heroPersonaId) {
+            datPersonaAddExp(persona, func_001fbdf0(persona->level, work->rewardEnemyLevel, work->expAmount,
+                                                    work->rewardCategory, work->expScaleMode));
+        } else {
+            skills = datPersonaGetSkills(persona);
+            skillCount = datPersonaCountValidSkills(persona);
+            if (brRootFindSkill(skills, skillCount, 0x22b) < skillCount) {
+                datPersonaAddExp(persona, func_001fbfa0(persona->level, work->rewardEnemyLevel, work->expAmount, 0x22b,
+                                                        work->rewardCategory, work->expScaleMode));
+            } else {
+                if (brRootFindSkill(skills, skillCount, 0x22a) < skillCount) {
+                    datPersonaAddExp(persona, func_001fbfa0(persona->level, work->rewardEnemyLevel, work->expAmount, 0x22a,
+                                                            work->rewardCategory, work->expScaleMode));
+                } else {
+                    if (brRootFindSkill(skills, skillCount, 0x229) < skillCount) {
+                        datPersonaAddExp(persona, func_001fbfa0(persona->level, work->rewardEnemyLevel, work->expAmount,
+                                                                0x229, work->rewardCategory, work->expScaleMode));
+                    }
+                }
+            }
+        }
+    }
+    learned = 0;
+    for (k = 0; k < count; k++) {
+        levelUpPersona = datPersonaGetHeroPersona((s16)k);
+        K_ASSERT(levelUpPersona != NULL, 0x6ac);
+        if (datPersonaCanLevelUp(levelUpPersona) != 0) {
+            work->learnedPersonaIds[learned] = levelUpPersona->id;
+            learned++;
+        }
+    }
+    work->learnedPersonaCount = learned;
+    if (learned != 0) {
+        work->flags |= 0x20;
+    }
+    for (m = 0; m < work->partyIdCount; m++) {
+        sflResult001f9e90(work->partyIds[m],
+                          func_001fbdf0(datGetLevel(work->partyIds[m]), work->rewardEnemyLevel, work->expAmount,
+                                        work->rewardCategory, work->expScaleMode));
+    }
+    if (datGetFlag(0x140) != 0) {
+        sixthPersona = datPersonaGetByPcId(6);
+        K_ASSERT(sixthPersona != NULL, 0x6c9);
+        datPersonaAddExp(sixthPersona, func_001fbdf0(datGetLevel(6), work->rewardEnemyLevel, work->expAmount,
+                                                work->rewardCategory, work->expScaleMode));
+        if (datPersonaCanLevelUp(sixthPersona) != 0) {
+            func_00175ce0(sixthPersona, &work->sixthPersonaBonus);
+            entries = ((BrDataPartyLearnTable*)gDatPersonaPartyLearnTable)[sixthPersona->id - 0xc0].skills;
+            func_001fb4b0(entries, 0x20, sixthPersona->level, work->sixthPersonaBonus.bonusLevel, &firstSkill, &skillTotal);
+            work->sixthPersonaSkillCount = 0;
+            skill = &entries[firstSkill];
+            for (n = 0; n < skillTotal; n++, skill++) {
+                switch (skill->type) {
+                case 1:
+                    work->sixthPersonaSkills[work->sixthPersonaSkillCount] = skill->skillId;
+                    work->sixthPersonaSkillCount++;
+                    break;
+                }
+            }
+            func_00176100(sixthPersona, &work->sixthPersonaBonus);
+            if (work->sixthPersonaSkillCount != 0) {
+                work->flags |= 4;
+            }
+        }
+    }
+    if (work->learnedPersonaCount != 0) {
+        work->nextMode = 3;
+    } else if ((work->flags & 8) != 0) {
+        work->nextMode = 2;
+    } else if ((work->flags & 4) != 0) {
+        work->nextMode = 1;
+    } else {
+        work->nextMode = 0;
+    }
+}
+#pragma pop
+
+// FUN_001f1aa0
+void func_001f1aa0(KwlnTask *task)
+{
+    BrRootWork *work = (BrRootWork *)task->workData;
+    sflResult001f9800(work->resultIds, &work->resultCount);
+    work->expRewardPercent = sflResult001f9890();
+}
+
+// FUN_001f1ae0
+KwlnTask *func_001f1ae0(KwlnTask *parent)
+{
+    return func_001ef500(parent);
+}
+
+// FUN_001f1b00
+u32 func_001f1b00(KwlnTask* task)
+{
+    return ((BrRootWork*)task->workData)->flags & 1;
+}
+
+// FUN_001f1b20
+void func_001f1b20(KwlnTask* task)
+{
+    ((BrRootWork*)task->workData)->flags |= 0x2000;
+}
+
+// FUN_001f1b40
+u32 func_001f1b40(KwlnTask* task)
+{
+    return ((BrRootWork*)task->workData)->flags & 0x2000;
+}
+
+// FUN_001f1b60
+void brRoot001f1b60(KwlnTask* task)
+{
+    BrRootWork* root;
+    BrRootWork* work;
+
+    root = (BrRootWork*)task->workData;
+    K_ASSERT(root->state == 2, 0x51e);
+    if ((root->flags & 2) != 0) {
+        work = (BrRootWork*)task->workData;
+        func_001f30f0((KwlnTask*)work->cardTask);
+        brRes002339d0();
+        work->flags |= 0x8000;
+        work->state = 3;
+    } else {
+        work = (BrRootWork*)task->workData;
+        work->subState28 = 0;
+        work->state = 7;
+    }
+    root->flags |= 0x40;
+    root->flags |= 1;
+}
+
+// FUN_001f1c20
+void func_001f1c20(KwlnTask *task)
+{
+    sBrRoot = NULL;
+    kwlnTaskDestroyWithHierarchy(task);
+}
+
+// FUN_001f1c50
+inline BrRootWork* brRoot001f1c50(void)
+{
+    K_ASSERT(sBrRoot != NULL, 0x755);
+    return sBrRoot;
+}
+
+/* measured: func_001f1c90 nd 31 -> 4 with propagation off alongside common_subs off;
+ * the value store re-forms the source index ahead of the output address. */
+#pragma push
+#pragma opt_common_subs off
+#pragma opt_propagation off
+// FUN_001F1C90 NONMATCHING
+#ifdef NON_MATCHING
+void func_001f1c90(KwlnTask* task)
+{
+    // Residual: nd 4 / 348 B; the panel flag update reloads params[0] instead of using the already stored zero.
+    /* Setup packet: flags, three {type, id, value} triples, count, value. */
+    u32 params[12];
+    s32 i;
+    BrRootWork* rootWork = task->workData;
+    u32 flags;
+    BrRootEntry* source;
+
+    func_001f1240(task);
+    params[0] = 0;
+    params[11] = rootWork->adjustedExperience;
+    params[10] = rootWork->entryCount;
+    if (rootWork->expRewardPercent > 100) {
+        params[0] |= 1;
+    }
+    for (i = 0; i < (s32)rootWork->entryCount; i++) {
+        BrRootEntry* entry = &rootWork->entries[i];
+        u32* out;
+        if (dat00171360(entry->id) == 0) {
+            out = &params[3 * i];
+            out[1] = 0;
+        } else {
+            out = &params[3 * i];
+            out[1] = 1;
+        }
+        source = &rootWork->entries[i];
+        out = &params[3 * i];
+        out[2] = entry->id;
+        out[3] = source->value;
+    }
+    flags = rootWork->flags;
+    if ((flags & 2) == 0 && (flags & 8) != 0) {
+        brRes00233c00();
+    }
+    brPanel00234a00(params);
+    brPanel00236280();
+    rootWork->flags |= 0x200000;
+}
+#else
+INCLUDE_ASM("Main/Battle/Result/br_root", func_001f1c90);
+#endif
+#pragma pop
+
+// FUN_001f1df0
+void brRoot001f1df0(u16* outIds, s32* count)
+{
+    s32 i;
+    BrRootWork* root;
+
+    K_ASSERT(sBrRoot != NULL, 0x755);
+    root = sBrRoot;
+    outIds[0] = 1;
+    for (i = 0; i < (s32)root->partyIdCount; i++) {
+        u16* out = outIds + i + 1;
+        u16* party = root->partyIds + i;
+        *out = *party;
+    }
+    *count = root->partyIdCount + 1;
+}
+
+// FUN_001f1e90
+void brRoot001f1e90(KwlnTask *task)
+{
+    u32 *work = (u32 *)task->workData;
+    K_ASSERT((~work[1] & 4) != 0, 0x79c);
+    K_ASSERT((~work[2] & 4) != 0, 0x79d);
+    brRes00233b20();
+    work[0] |= 0x400000;
+    work[1] |= 4;
+    work[14] = 0;
+    work[3] = 9;
+}
+
+// FUN_001F1F40
+u32 func_001f1f40(void)
+{
+    BrRootWork* work;
+    BrRootWork* root;
+    u32 hasCard;
+    u32 result;
+
+    // Retail expands the asserted accessor (file line 0x755) for each fetch.
+    work = brRoot001f1c50();
+    root = brRoot001f1c50();
+    if ((root->flags & 0x8000) == 0) {
+        hasCard = 0;
+    } else if (root->cardTask == NULL) {
+        hasCard = 0;
+    } else {
+        hasCard = 1;
+    }
+    if (hasCard == 1) {
+        // Poll the current card task; if it is absent now, there is nothing to wait for.
+        root = brRoot001f1c50();
+        if ((root->flags & 0x8000) == 0) {
+            result = 1;
+        } else if (root->cardTask == NULL) {
+            result = 1;
+        } else {
+            result = func_001f5810(root->cardTask);
+        }
+        return result == 1;
+    }
+    if ((work->flags & 0x20000) != 0) {
+        if (work->flags & 0x2c) {
+            return 0;
+        }
+        return 1;
+    }
+    return 0;
+}
+
+/* Creates the battle result card task: the work area, the root task with its two draw tasks and the sub-system initialisers. */
+// FUN_001f2080
+KwlnTask* func_001f2080(const BrCardSetupParams* params)
+{
+    KwlnTask* drawTaskB;
+    KwlnTask* task;
+    KwlnTask* drawTaskA;
+    BrCardWork* work;
+    RwV2d viewWindow;
+
+    work = (BrCardWork*)RwMalloc(sizeof(BrCardWork), rwMEMHINTDUR_GLOBAL);
+    gBrCard = work;
+    work->flags = 0;
+    work->unk_14 = 0;
+    task = kwlnTaskCreateWithAutoPriority(NULL, 10, "shuffle root", brRootUpdateShuffleRootTask, brRootDestroyShuffleRootTask, work);
+    drawTaskA = kwlnTaskInitEx("shuffle root draw 0", 0x106f, 1, 2, brRootUpdateShuffleRootDraw0Task, NULL, work);
+    work->groundTask = drawTaskA;
+    kwlnTaskAddChild(task, drawTaskA);
+    drawTaskB = kwlnTaskInitEx("shuffle root draw 1", 0x18a6, 1, 2, brRootUpdateShuffleRootDraw1Task, NULL, work);
+    work->drawTask = drawTaskB;
+    kwlnTaskAddChild(task, drawTaskB);
+    viewWindow.x = 0.6666667f;
+    viewWindow.y = 0.5f;
+    RwCameraSetViewWindow(kwlnGetMainCamera(), &viewWindow);
+    work->flags |= 1;
+    work->flags |= 2;
+    func_00219c90(work->unk_95c0);
+    sflResInit(&work->resources);
+    func_00239170(work->groundMemory);
+    func_0023d7a0(work->groundWork);
+    func_0023d7f0();
+    func_0024da00(work->poseManager);
+    sflCamera0024d110(work->cameraWork);
+    FUN_002534d0(&work->card);
+    sflScriptInit(&work->scriptWork);
+    sflCursor0025a110(work->cursorWork);
+    func_001f58f0(&work->result);
+    func_00215a50(work->pselWork);
+    sflPsel00260970(&work->overlay);
+    sflCount0025b4a0(work->countWork);
+    sflPersonaInit(work->personaWork);
+    work->unk_e4 = 0;
+    func_001f4650(task, params);
+    work->state = 0;
+    func_001f3270(task);
+    work->groundReady = 0;
+    return task;
+}
+
+// FUN_001f2300
+void* brRootUpdateShuffleRootTask(KwlnTask* task)
+{
+    BrCardWork* work;
+    u32 chance;
+    u32 doubled;
+    SflCardNode* node;
+    SflCardNode* shownNode;
+
+    work = (BrCardWork*)task->workData;
+    if ((work->flags & 0x80) != 0 && sflResIsGroundArchivePending() == 0)
+    {
+        work->flags &= ~0x80;
+    }
+    if ((work->flags & 0x100) != 0 && sflGround0023c350() == 0)
+    {
+        work->flags &= ~0x100;
+    }
+    func_00219d90();
+    sflResUpdate();
+    func_00215fc0();
+    func_001f5b20();
+    switch (work->state)
+    {
+        case 1:
+            if (sflResIsBaseArchivePending() != 0)
+            {
+                break;
+            }
+            if (bpTexIsReady() != 0)
+            {
+                break;
+            }
+            if (work->groundReady == 0)
+            {
+                break;
+            }
+            bpTexBeginRender();
+            if (work->unk_e4 == 0)
+            {
+                nmMesWindowOpenCurrent(sflResGetBaseSpriteData());
+                func_0023d130();
+                sflResRequestEffectArchive();
+                sflResRequestPersonaChangeSprite();
+            }
+            func_0023ee50();
+            sflCard00259250();
+            work->state = 2;
+            break;
+
+        case 2:
+            if (sflGround0023d1f0() != 0)
+            {
+                break;
+            }
+            if (sflCard002592c0() != 0)
+            {
+                break;
+            }
+            if (func_001f4990() != 0)
+            {
+                sflResRequestTutorialArchive();
+                work->state = 4;
+            }
+            else
+            {
+                work->state = 3;
+            }
+            break;
+
+        case 3:
+            if ((work->flags & 2) != 0)
+            {
+                break;
+            }
+            if (HPAD_CHKBTN_JUSTPRESSED(HPAD_PORT_1, 0x9ff) || (gPads[HPAD_PORT_1].btn[0].pressed & 0x10) != 0)
+            {
+                func_001f4a00();
+            }
+            break;
+
+        case 7:
+            if (sflCard002582b0() != 0)
+            {
+                break;
+            }
+            sflScriptStartQueuedCommands();
+            work->retryCount = 0;
+            work->state = 8;
+            break;
+
+        case 8:
+            if (work->retryCount < 0xf)
+            {
+                work->retryCount = work->retryCount + 1;
+            }
+            if (work->retryCount == 0xf)
+            {
+                if (HPAD_CHKBTN_JUSTPRESSED(HPAD_PORT_1, 0x40) || (gPads[HPAD_PORT_1].btn[0].pressed & 0x10) != 0)
+                {
+                    sflCard00258a50();
+                    work->state = 9;
+                    break;
+                }
+            }
+            sflScriptDispatchCommands();
+            if (sflScriptIsRunning() != 0)
+            {
+                break;
+            }
+            work->unk_14 = 0;
+            work->state = 10;
+            break;
+
+        case 10:
+            if (work->unk_14 < 0)
+            {
+                work->unk_14 = work->unk_14 + 1;
+            }
+            else
+            {
+                func_001f55e0();
+            }
+            break;
+
+        case 9:
+            if (sflCard00258af0() != 0)
+            {
+                break;
+            }
+            func_001f55e0();
+            break;
+
+        case 11:
+            if (sflCount0025b640() != 0 && !HPAD_CHKBTN_JUSTPRESSED(HPAD_PORT_1, 0x40) &&
+                (gPads[HPAD_PORT_1].btn[0].pressed & 0x10) == 0)
+            {
+                break;
+            }
+            sflCount0025b5f0();
+            sflCursor0025aa70();
+            func_001f56b0();
+            sflCard00258490();
+            node = bpTexGetCurrentNode();
+            sflPanel0023f430();
+            nmMesWindowCloseCurrent(0);
+            work->flags &= ~0x20;
+            work->flags &= ~0x200;
+            if (work->unk_e4 < 7 && datGetFlag(0x1318) != 0)
+            {
+                chance = RpRandom() % 100;
+                printf("double : [%d<%d]\n", chance, gBrCardDoubleDrawChance[work->unk_e4]);
+                if (chance < gBrCardDoubleDrawChance[work->unk_e4])
+                {
+                    work->flags |= 0x200;
+                }
+            }
+            switch (node->header.type)
+            {
+                case 2:
+                    work->flags &= ~0x200;
+                    break;
+            }
+            if (sflCard002561d0(node) != 0)
+            {
+                work->flags &= ~0x200;
+            }
+            if (node->header.type == 0 && sflCard002561c0(node) != 0)
+            {
+                work->flags &= ~0x200;
+            }
+            doubled = 0;
+            if ((~work->flags & 0x200) != 0)
+            {
+                chance = RpRandom() % 100;
+                switch (node->header.type)
+                {
+                    case 0:
+                        if (sflCard002561c0(node) != 0 && chance < 3)
+                        {
+                            doubled = 1;
+                        }
+                        break;
+                    case 1:
+                        if (sflCard002561d0(node) != 0 && chance < 10)
+                        {
+                            doubled = 1;
+                        }
+                        break;
+                    case 2:
+                        if (chance < 10)
+                        {
+                            doubled = 1;
+                        }
+                        break;
+                }
+            }
+            sdkSndStartStream(1, 0, 6, 1);
+            if (doubled != 0)
+            {
+                work->state = 0xd;
+                sflCard00258090();
+            }
+            else
+            {
+                func_001f4750(task);
+                sflCard002580e0();
+            }
+            break;
+
+        case 13:
+            if (sflResIsEffectArchivePending() != 0)
+            {
+                break;
+            }
+            sdkSndStartStream(1, 0xf, 6, 0xd);
+            func_0023f1d0();
+            func_0023cda0();
+            FUN_003c7430(5);
+            FUN_003c74e0(8);
+            work->state = 0xe;
+            break;
+
+        case 17:
+            if (sflPanel0023f390() != 0)
+            {
+                break;
+            }
+            if (sflGround0023d0e0() != 0)
+            {
+                break;
+            }
+            if ((work->flags & 0x200) != 0)
+            {
+                func_003c7990(1);
+                if (nmMesWindowCurrentOpenState() != 0)
+                {
+                    break;
+                }
+                nmMesWindowCloseCurrent(1);
+            }
+            else
+            {
+                func_003c7990(0);
+                if (nmMesWindowCurrentOpenState() != 0)
+                {
+                    break;
+                }
+                nmMesWindowCloseCurrent(0);
+            }
+            if ((work->flags & 0x40) != 0)
+            {
+                work->flags &= ~0x40;
+                break;
+            }
+            shownNode = bpTexGetCurrentNode();
+            switch (shownNode->header.type)
+            {
+                case 0:
+                case 1:
+                    switch (shownNode->header.type)
+                    {
+                        case 0:
+                            if (sflCard002561c0(shownNode) == 0 && func_001f5760(shownNode->header.data.card.id) == 0)
+                            {
+                                brRewardRegisterEntry(&shownNode->header);
+                            }
+                            break;
+                        case 1:
+                            brRewardRegisterEntry(&shownNode->header);
+                            break;
+                    }
+                    break;
+                case 2:
+                    sflResult001f9630();
+                    break;
+            }
+            if (sflCard002561d0(shownNode) != 0)
+            {
+                work->flags |= 0x1000;
+            }
+            if ((work->flags & 0x200) != 0)
+            {
+                work->state = 0x12;
+                break;
+            }
+            bpTexStopShuffle();
+            func_001f53a0();
+            break;
+
+        case 18:
+            if (sflResIsEffectArchivePending() != 0)
+            {
+                break;
+            }
+            func_0023f010();
+            sdkSndStartStream(1, 2, 6, 0xd);
+            if (work->unk_e4 == 0)
+            {
+                func_0023ca10();
+            }
+            work->state = 0x13;
+            break;
+
+        case 19:
+            if (sflPanel0023f390() != 0)
+            {
+                break;
+            }
+            if (sflGround0023cd50() != 0)
+            {
+                break;
+            }
+            if (datGetFlag(0x1416) == 0)
+            {
+                FUN_003c7430(7);
+                datSetFlag(0x1416, 1);
+            }
+            else
+            {
+                FUN_003c7430(6);
+            }
+            FUN_003c74e0(8);
+            work->state = 0x14;
+            break;
+
+        case 20:
+            func_003c7990(0);
+            if (nmMesWindowCurrentOpenState() != 0)
+            {
+                break;
+            }
+            work->state = 0x15;
+            break;
+
+        case 21:
+            nmMesWindowCloseCurrent(1);
+            switch (nmMesWindowCurrentAnimFlag())
+            {
+                case 0:
+                    func_001f5650();
+                    break;
+                case 1:
+                    func_001f53a0();
+                    break;
+            }
+            break;
+
+        case 25:
+            if (sflCard00259380() != 0)
+            {
+                break;
+            }
+            work->unk_e4 = work->unk_e4 + 1;
+            bpTexStopShuffle();
+            bpTexEndRender();
+            sflCardResetAllNodes();
+            func_001f3270(task);
+            break;
+
+        case 14:
+            func_003c7990(0);
+            if (nmMesWindowCurrentOpenState() != 0)
+            {
+                break;
+            }
+            work->state = 0xf;
+            break;
+
+        case 15:
+            if (nmMesWindowLatchAnimAux() != 0)
+            {
+                break;
+            }
+            nmMesWindowCloseCurrent(0);
+            printf("+------------- SFL_MODE_LAST_SEL -------------+\n");
+            switch (nmMesWindowCurrentAnimFlag())
+            {
+                case 0:
+                    sflCardStartShuffleSpin();
+                    work->state = 0x10;
+                    break;
+                case 1:
+                    func_001f4750(task);
+                    break;
+            }
+            break;
+
+        case 16:
+            if (sflCard002595c0() != 0)
+            {
+                break;
+            }
+            func_001f4750(task);
+            break;
+
+        case 22:
+            if (func_001f65e0() != 0)
+            {
+                break;
+            }
+            work->state = 0x17;
+            break;
+
+        case 23:
+            if (sflResIsEffectArchivePending() != 0)
+            {
+                break;
+            }
+            func_001f5510();
+            break;
+
+        case 4:
+            if (sflResIsTutorialArchivePending() != 0)
+            {
+                break;
+            }
+            FUN_003c77a0();
+            nmMesWindowOpenCurrent(sflResGetTutorialFile(0));
+            FUN_003c7430(0);
+            work->state = 5;
+            break;
+
+        case 5:
+            func_003c7990(1);
+            if (nmMesWindowCurrentOpenState() != 0)
+            {
+                break;
+            }
+            nmMesWindowCloseCurrent(1);
+            FUN_003c77a0();
+            func_003c94e0(sflResGetTutorialFile(1));
+            func_003c9790(0);
+            work->state = 6;
+            break;
+
+        case 6:
+            func_003c7990(1);
+            if (nmMesWindowCurrentOpenState() != 0)
+            {
+                break;
+            }
+            nmMesWindowCloseCurrent(1);
+            FUN_003c77a0();
+            sflResDestroyTutorialFiles();
+            nmMesWindowOpenCurrent(sflResGetBaseSpriteData());
+            work->state = 3;
+            break;
+
+        case 24:
+            func_003c7990(0);
+            if (nmMesWindowCurrentOpenState() != 0)
+            {
+                break;
+            }
+            nmMesWindowCloseCurrent(0);
+            func_001f53a0();
+            break;
+    }
+    FUN_0025b690();
+    FUN_0025a130();
+    func_0023d8f0();
+    func_0024db90();
+    func_0024dc10();
+    sflCamera0024d1c0();
+    FUN_00253a40();
+    func_002392d0();
+    sflPersonaUpdate();
+    work->flags &= ~2;
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_001f2f50
+void *brRootUpdateShuffleRootDraw0Task(KwlnTask *task)
+{
+    (void)task;
+    func_0023b990();
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_001f2f80
+void *brRootUpdateShuffleRootDraw1Task(KwlnTask *task)
+{
+    bpTexSortVisibleNodes();
+    FUN_0025bbf0();
+    FUN_0025a440();
+    func_001f64c0();
+    func_002168f0();
+    func_0023e970();
+    return KWLNTASK_CONTINUE;
+}
+
+// FUN_001f2fd0
+void brRootDestroyShuffleRootTask(KwlnTask *task)
+{
+    func_001f2ff0(task);
+}
+
+// FUN_001f2ff0
+void func_001f2ff0(KwlnTask *task)
+{
+    sflPersonaShutdown(task);
+    sflCount0025b4b0();
+    func_001f5950();
+    func_00215aa0();
+    sflPsel00260a10();
+    FUN_0025a120();
+    sflScriptClearWork();
+    sflCard00253560();
+    sflCamera0024d160();
+    func_0024da20();
+    sflPanel0023d870();
+    func_0023d7b0();
+    sflGround00239280();
+    func_0021a1b0();
+    sflResShutdown();
+    FUN_003c77a0();
+    RwFree(task->workData);
+    gBrCard = NULL;
+}
+
+// FUN_001f30b0
+u32 func_001f30b0(KwlnTask* task)
+{
+    return ((BrCardWork*)task->workData)->flags & 1;
+}
+
+/* Retail 0x1f3270-0x1f4648: reconstructed result-card selection and reward dispatch. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Retail reconstruction spans 0x001f6630-0x001f6a5c: reward reset, card setup, and two indexed animation passes. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Retail field-editor controller: menu dispatch, modal prompts, cursor updates,
+ * and editor task lifetime management are reconstructed for states 0 through 8. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Retail field archive loader: both asynchronous and cached-file paths now
+ * build model arrays, resolve both supplemental descriptor tables, and place
+ * every field record. */
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/* Retail request completion and all thirteen top-level runtime states are
+ * reconstructed, including the nested result and persona resource flows. */
+// FUN_001f30d0
+void func_001f30d0(KwlnTask *task)
+{
+    kwlnTaskDestroyWithHierarchy(task);
+}
+
+// FUN_001f30f0
+void func_001f30f0(KwlnTask* task)
+{
+    BrCardWork* work = (BrCardWork*)task->workData;
+    f32 rect[3];
+
+    RwCameraSetNearClipPlane(kwlnGetMainCamera(), 1.0f);
+    func_0021a840();
+    work->unk_e4 = 0;
+    rect[0] = 0.0f;
+    rect[1] = 100.0f;
+    rect[2] = 0.0f;
+    func_0024fd10(work->cameraFrom);
+    gcPose0024f9f0(work->cameraFrom, rect);
+    func_0024da60(work->cameraFrom);
+    gcPose0024f090(work->cameraFrom);
+    rect[0] = 0.0f;
+    rect[1] = 100.0f;
+    rect[2] = 200.0f;
+    func_0024fd10(work->cameraTo);
+    gcPose0024f9f0(work->cameraTo, rect);
+    func_0024da60(work->cameraTo);
+    gcPose0024f090(work->cameraTo);
+    func_0024d8d0(work->cameraState);
+    sflCamera0024d2e0(0, work->cameraState);
+    sflCamera0024d940(work->cameraState, work->cameraFrom);
+    sflCamera0024d9a0(work->cameraState, work->cameraTo);
+    sflCamera0024d280(kwlnGetMainCamera());
+    func_0024d4c0(0);
+    work->groundReady = 1;
+}

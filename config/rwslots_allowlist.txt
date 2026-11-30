@@ -1,0 +1,45 @@
+# Sites that tools/plausibility_audit.py --rwslots --gate accepts. One line per (file, function, name):
+#
+#   file | FUN address (or `file scope`) | local or alias name | measured: ... / pending: ...
+#
+# measured: the macro form (RwRenderStateSet, RwIm2DRenderTriangle, RwIm2DGetNearScreenZ, ...) moves the MATCH function
+#   off nd 0 by the nd given, so retail kept the slot in a register there; see docs/notes/rwglobals-device-slot-pointer-locals.md.
+# pending: the site is waiting for the batch that owns the file; convert it with the SDK macro and delete the line.
+#
+# The list may only shrink: a line whose site is gone fails the gate until it is deleted.
+src/Event/Fcl/fclShopBGManager.c | 00411ee0 | setState | pending: other (setRenderState)
+src/Event/Fcl/fclShopMisc.c | 0040dcc0 | setState | pending: other (setRenderState)
+src/Event/mt_evtMisc.c | 00386e50 | setState | pending: yajima-handlers (setRenderState)
+src/Event/mt_evtMisc.c | 00386f70 | setState | pending: yajima-handlers (setRenderState)
+src/Event/mt_evtMisc.c | 003877c0 | setState | pending: yajima-handlers (setRenderState)
+src/Event/mt_evtMisc.c | 00388000 | setState | pending: yajima-handlers (setRenderState)
+src/Event/mt_evtMisc.c | 00388a40 | setState | pending: yajima-handlers (setRenderState)
+src/Event/mt_evtMisc.c | 003890e0 | allocate | pending: yajima-handlers (RwCalloc)
+src/Event/mt_evtMisc.c | 0038ab00 | allocate | pending: yajima-handlers (RwCalloc)
+src/Main/Battle/Cmd/bsa_main.c | 00213e80 | drawBadges | measured: macro form nd 19 (fpIm2DRenderTriangle)
+src/Main/Battle/Cmd/bsa_main.c | 00213e80 | setBadges | measured: macro form nd 28 (setRenderState)
+src/Main/Battle/Cmd/bsa_main.c | 00213e80 | setFrame | measured: macro form nd 11 (setRenderState)
+src/Main/Battle/Cmd/bsa_main.c | 00213e80 | setSkills | measured: macro form nd 11 (setRenderState)
+src/Main/Battle/Panel/bcm_panel.c | 00224150 | setState | measured: macro form nd 11 (setRenderState)
+src/Main/Battle/Panel/bcm_panel.c | 00225040 | setRecordState | measured: macro form nd 11 (setRenderState)
+src/Main/Battle/Panel/bcm_panel.c | 00225040 | setState | measured: macro form nd 24 (setRenderState)
+src/Main/Battle/Panel/bcm_panel.c | 00226040 | setState | measured: macro form nd 11 (setRenderState)
+src/Main/Battle/Panel/bcm_panel.c | 002289b0 | setState2 | measured: macro form nd 11 (setRenderState)
+src/Main/Battle/Panel/bcm_panel.c | 00229b40 | setBackdrop | measured: macro form nd 12 (setRenderState)
+src/Main/Battle/Panel/bcm_panel.c | 0022ae80 | setBackdropTexture | measured: macro form nd 11 (setRenderState)
+src/Main/Battle/Panel/bcm_panel.c | 0022ae80 | setDetailTexture | measured: macro form nd 11 (setRenderState)
+src/Main/Battle/Panel/bcm_panel.c | 0022ae80 | setRowTexture | measured: the local is also copied (setNumberTexture = setRowTexture), not only called through (setRenderState)
+src/Main/Battle/Result/br_hero.c | 00263db0 | setAtlasState | measured: macro form nd 55 (setRenderState)
+src/Main/Battle/Result/br_root.c | 001f07a0 | drawQuad | measured: macro form nd 12 (fpIm2DRenderTriangle)
+src/Main/Social/bi_main.c | 00241910 | setOverlayState | measured: macro form nd 11 (setRenderState)
+src/Main/Social/sfl_ground.c | 0023c8c0 | DAT_0096009c | measured: the table read stays with setState (see setState; rwGlobals.device.fpIm2DRenderTriangle)
+src/Main/Social/sfl_ground.c | 0023c8c0 | setState | measured: macro form nd 233 (draws as macros 106, both 223) (setRenderState)
+src/Main/Social/sfl_ground.c | file scope | DAT_0096009c | measured: declaration of the table func_0023c8c0 reads (rwGlobals.device.fpIm2DRenderTriangle)
+src/datCalendar.c | 00183410 | setState | pending: yajima-handlers (setRenderState)
+src/datCalendar.c | 001842c0 | setState | pending: yajima-handlers (setRenderState)
+src/datCalendar.c | 00184db0 | allocator | pending: yajima-handlers (RwCalloc)
+src/datCalendar.c | 00187be0 | setState | pending: yajima-handlers (setRenderState)
+src/datCalendar.c | 00188250 | setState | pending: yajima-handlers (setRenderState)
+src/h_cutin.c | 00114450 | nearZ | measured: macro form nd 899 (zBufferNear)
+src/h_dbprt.c | 001058a0 | setRenderState | pending: yajima-handlers (setRenderState)
+src/h_dbprt.c | file scope | D_009600A0 | pending: yajima-handlers (rwGlobals.device.fpIm2DRenderPrimitive)

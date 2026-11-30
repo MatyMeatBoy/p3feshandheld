@@ -1,0 +1,575 @@
+#include "Main/Social/sfl_res.h"
+#include "include_asm.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Kosaka/k_assert.h"
+#include "rw/rwplcore.h"
+#include "rw/rwcore.h"
+
+#include "h_cdvd.h"
+#include "Graphics/Model/mdlEffect.h"
+#include "Kernel/Kwln/kwln.h"
+#include "h_fade.h"
+#include "Main/Social/sfl_ground.h"
+#include "Main/Battle/Result/brp_birth.h"
+#include "Main/Battle/Result/brp_res.h"
+#include "rw/rtquat.h"
+#include "Main/Social/sfl_result.h"
+#include "Main/g_data.h"
+#include "Main/Battle/Data/datPersona.h"
+#include "libm.h"
+#include "nmCmdList.h"
+#include "h_snd.h"
+#include "Main/Social/gc_res.h"
+#include "Main/Social/gc_model.h"
+#include "Main/Battle/Panel/sfl_data.h"
+extern void* memcpy(void* destination, const void* source, u32 size);
+static const char sBrpBirthArchivePath[] = "battle/result/brp_birth.bin";
+static const char sBrpCombineMessagePath[] = "facility/msg/msg_combine.bmd";
+#define BRP_RES_ALLOC(size, flags) \
+    RwMalloc((size), (flags))
+#include "Utils.h"
+/* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
+static u32* sBpEffect;
+typedef void (*BpEffectSetRenderState)(s32 state, u32 value);
+typedef void (*BpEffectRenderQuad)(void* quad, s32 layer, s32 group, s32 pass, s32 blend);
+
+
+
+
+
+
+
+static const BrpBirthVec sBrpBirthTranslation = {0.0f, 100.0f, 200.0f};
+static const BrpBirthVec sBrpBirthCameraAxis = {0.0f, 1.0f, 0.0f}; // 0068e908
+static const BrpBirthVec sBrpBirthTiltAxis = {0.0f, 1.0f, 0.0f};   // 0068e918
+static const BrpBirthVec sBrpBirthRotation = {1.0f, 0.0f, 0.0f};
+extern void func_0023b990(void);
+extern void sflDataSetupFramePanel(void* frame);
+extern void sflDataSetupLayoutPanel(void* frame);
+extern void func_0020c590(void* frame, u16 value);
+extern void func_0020b250(void* frame);
+extern void func_0021ab80(s32 value);
+extern void FUN_0034fcf0(void* resource);
+extern void FUN_0034fd70(void* resource, s32 layer);
+extern KwlnTask* FUN_003cda60(KwlnTask* parent, s32 unused);
+extern u32 func_003cdba0(KwlnTask* task, u16 effectId);
+extern void func_0024be40(void);
+extern void func_0024ba50(void);
+
+#define BRP_BIRTH_ALLOC(size, flags) \
+    RwMalloc((size), (flags))
+
+
+// FUN_0024A870
+void func_0024a870(void)
+{
+    BrpBirthWork* work;
+    RwCamera* camera;
+    RwFrame* cameraFrame;
+    BrpBirthFrame* frame;
+    void* resource;
+    BrpBirthColor color;
+    BrpBirthVec translation;
+    BrpBirthVec axis;
+
+    K_ASSERT(gBrpBirthWork != NULL, 0x7f);
+    work = gBrpBirthWork;
+    translation = sBrpBirthTranslation;
+    axis = sBrpBirthCameraAxis;
+    camera = kwlnGetMainCamera();
+    RwCameraSetNearClipPlane(camera, 100.0f);
+    RwCameraSetFarClipPlane(camera, 1000.0f);
+    cameraFrame = camera->object.object.parent;
+    RwFrameRotate(cameraFrame, &axis, 180.0f, rwCOMBINEREPLACE);
+    RwFrameTranslate(cameraFrame, &translation, 2);
+
+    switch (work->mode)
+    {
+    case 0:
+        sflDataSetupLayoutPanel(&work->frame);
+        frame = &work->frame;
+        func_0020c590(frame, work->date);
+        break;
+    case 1:
+        sflDataSetupFramePanel(&work->frame);
+        frame = &work->frame;
+        func_0020c5f0(frame, 0, 0xE);
+        break;
+    }
+    func_0020cd50(frame, work->unk_61c);
+
+    work->cameraPos[0] = 500.0f;
+    work->cameraPos[1] = 100.0f;
+    work->cameraPos[2] = 500.0f;
+    frame->position.x = 0.0f;
+    frame->position.y = 100.0f;
+    frame->position.z = 0.0f;
+    frame->rotation.real = 1.0f;
+    frame->rotation.imag.x = 0.0f;
+    frame->rotation.imag.y = 0.0f;
+    frame->rotation.imag.z = 0.0f;
+    frame->axisScale.x = 10.0f;
+    frame->axisScale.y = 10.0f;
+    frame->axisScale.z = 10.0f;
+
+    H_Fade_FadeIn();
+    sflGround0023d240();
+    work->orbitClock = 0;
+    resource = brpRes0024bf20(0);
+    work->objects[2] = FUN_0034fcd0(resource);
+    work->flags |= 0x40;
+    color.r = 0xFF;
+    color.g = 0xFF;
+    color.b = 0xFF;
+    color.a = 0xFF;
+    mdlEffectSetPackedColor(work->objects[2], (s32*)&color);
+    work->flags |= 1;
+    work->state = 1;
+}
+
+// FUN_0024aa90
+void brpBirth0024aa90(void)
+{
+    BrpBirthWork* work;
+
+    K_ASSERT(gBrpBirthWork != NULL, 0x7f);
+    work = gBrpBirthWork;
+    H_Fade_FadeOut();
+    H_Fade_SetType(2);
+    H_Fade_FadeIn();
+    work->flags |= 1;
+    work->state = 8;
+}
+
+// FUN_0024AB10
+void func_0024ab10(s32 date)
+{
+    BrpBirthWork* work;
+
+    K_ASSERT(gBrpBirthWork != NULL, 0x7f);
+    work = gBrpBirthWork;
+    work->date = (u16)date;
+    work->message = FUN_003cda60(NULL, 1);
+    work->flags |= 0x80;
+    func_003cdba0(work->message, work->date);
+    func_0024be40();
+    func_0021ab80(date);
+    work->mode = 0;
+    work->flags |= 2;
+}
+
+// FUN_0024abd0
+void brpBirth0024abd0(void)
+{
+    BrpBirthWork* work;
+
+    K_ASSERT(gBrpBirthWork != NULL, 0x7f);
+    work = gBrpBirthWork;
+    func_0024be40();
+    func_0021a920(0, 0xe);
+    work->mode = 1;
+    work->flags |= 2;
+}
+
+// FUN_0024ac40
+u32 brpBirth0024ac40(void)
+{
+    K_ASSERT(gBrpBirthWork != NULL, 0x7f);
+    return gBrpBirthWork->flags & 2;
+}
+
+// FUN_0024AC90
+void func_0024ac90(void)
+{
+    BrpBirthWork* work;
+
+    K_ASSERT(gBrpBirthWork != NULL, 0x7f);
+    work = gBrpBirthWork;
+    K_ASSERT((~work->flags & 2) != 0, 0x103);
+    sflGround00239280();
+    sflResShutdown();
+    func_0024ba50();
+    func_0021a1b0();
+    if ((work->flags & 0x10) != 0)
+    {
+        FUN_0034fcf0(work->objects[0]);
+    }
+    if ((work->flags & 0x20) != 0)
+    {
+        FUN_0034fcf0(work->objects[1]);
+    }
+    if ((work->flags & 0x40) != 0)
+    {
+        FUN_0034fcf0(work->objects[2]);
+    }
+    if ((work->flags & 0x100) != 0)
+    {
+        FUN_0034fcf0(work->objects[3]);
+    }
+    if ((work->flags & 4) != 0)
+    {
+        kwlnTaskDestroyWithHierarchy(work->message);
+    }
+    if ((work->flags & 8) != 0)
+    {
+        func_0020ac80(&work->frame);
+    }
+    RwFree(work);
+    gBrpBirthWork = NULL;
+}
+
+extern void func_0024bb30(void);
+extern u32 func_003cdc80(KwlnTask* task);
+extern u32 FUN_003cdcd0(KwlnTask* task, u32 phase, u32 duration, u32 flags);
+extern void FUN_003cde00(KwlnTask* task, s32 flags);
+extern void func_0024bf80(void);
+
+// FUN_0024ADF0
+void func_0024adf0(void)
+{
+    BrpBirthWork* work;
+    BrpBirthFrame* frame;
+    f32 opacity;
+    f32 angle;
+    f32 orbitAngle;
+    RwV3d axis;
+    RwV3d origin;
+    BrpBirthColor color;
+    u32 flags;
+
+    K_ASSERT(gBrpBirthWork != NULL, 0x7f);
+    work = gBrpBirthWork;
+    axis = sBrpBirthTiltAxis;
+    func_0024bb30();
+    sflResUpdate();
+    func_00219d90();
+    flags = work->flags;
+    if (flags & 2) {
+        switch (work->mode) {
+        case 0:
+            if (~flags & 4) {
+                if (func_003cdc80(work->message) != 0)
+                    break;
+                FUN_003cdcd0(work->message, 0, 0, 1);
+                work->flags |= 4;
+            }
+            if ((~work->flags & 8) && func_0021a120() == 0)
+                work->flags |= 8;
+            flags = work->flags;
+            if ((flags & 4) && (flags & 8) && brpRes0024bed0() == 0)
+                work->flags &= ~2u;
+            break;
+        case 1:
+            if ((~flags & 8) && func_0021a120() == 0)
+                work->flags |= 8;
+            if ((work->flags & 8) && brpRes0024bed0() == 0)
+                work->flags &= ~2u;
+            break;
+        }
+    }
+    if (work->state != 0) {
+        func_002392d0();
+        switch (work->state) {
+        case 1:
+            if (H_Fade_IsFadeOutDone() != 0) {
+                work->timer = 0;
+                work->state = 2;
+            }
+            break;
+        case 2:
+            if (work->timer < 30) {
+                work->timer++;
+            } else {
+                work->timer = 0;
+                work->state = 3;
+            }
+            break;
+        case 3:
+            if (work->timer < 40) {
+                work->timer++;
+            } else {
+                sdkSndStartStream(1, 0, 8, 5);
+                work->timer = 0;
+                work->state = 4;
+            }
+            break;
+        case 4:
+            if (work->timer < 20) {
+                work->timer++;
+                color.r = 255;
+                color.g = 0;
+                color.b = 0;
+                color.a = 255.0f - (255.0f * (f32)work->timer / 20.0f);
+                mdlEffectSetPackedColor(work->objects[2], (s32*)&color);
+            } else {
+                switch (work->mode) {
+                case 0:
+                    work->timer = 0;
+                    work->state = 5;
+                    break;
+                case 1:
+                    work->objects[1] = FUN_0034fcd0(brpRes0024bf20(1));
+                    work->flags |= 0x20;
+                    origin.x = 0.0f;
+                    origin.y = 100.0f;
+                    origin.z = 0.0f;
+                    mdlEffectSetChildPositionVec(work->objects[1], &origin.x);
+                    sdkSndStartStream(1, 0, 8, 6);
+                    work->flags &= ~1u;
+                    work->state = 7;
+                    break;
+                }
+                color.r = 0;
+                color.g = 0;
+                color.b = 0;
+                color.a = 0;
+                mdlEffectSetPackedColor(work->objects[2], (s32*)&color);
+            }
+            break;
+        case 5:
+            if (work->timer < 30) {
+                work->timer++;
+            } else {
+                K_ASSERT(~work->flags & 0x10, 0x1bf);
+                work->objects[0] = FUN_0034fcd0(brpRes0024bf20(2));
+                work->flags |= 0x10;
+                origin.x = 0.0f;
+                origin.y = 100.0f;
+                origin.z = -500.0f;
+                mdlEffectSetChildPositionVec(work->objects[0], &origin.x);
+                sdkSndStartStream(1, 0, 8, 6);
+                work->timer = 0;
+                work->state = 6;
+            }
+            break;
+        case 6:
+            if (work->timer == 30) {
+                FUN_003cde00(work->message, 1);
+                K_ASSERT(~work->flags & 0x100, 0x1d6);
+                work->objects[3] = FUN_0034fcd0(brpRes0024bf20(3));
+                work->flags |= 0x100;
+                origin.x = 0.0f;
+                origin.y = -60.0f;
+                origin.z = -50.0f;
+                mdlEffectSetChildPositionVec(work->objects[3], &origin.x);
+            }
+            if (work->timer < 60) {
+                work->timer++;
+            } else {
+                work->timer = 0;
+                func_0024bf80();
+                work->state = 10;
+            }
+            break;
+        case 10:
+            if (brpRes0024c040() == 0) {
+                nmMesWindowOpenCurrent(brpRes0024c090());
+                nmMesWindowSetCurrentString(1, datPersonaGetRow(work->date));
+                FUN_003c7430(dat0017d790(work->date));
+                work->state = 11;
+            }
+            break;
+        case 11:
+            func_003c7990(1);
+            if (nmMesWindowCurrentOpenState() == 0) {
+                nmMesWindowCloseCurrent(1);
+                FUN_003c77a0();
+                work->state = 7;
+                work->flags &= ~1u;
+            }
+            break;
+        case 8:
+            if (H_Fade_IsFadeOutDone() != 0) {
+                if (work->flags & 0x10) {
+                    FUN_0034fcf0(work->objects[0]);
+                    work->flags &= ~0x10u;
+                }
+                if (work->flags & 0x100) {
+                    FUN_0034fcf0(work->objects[3]);
+                    work->flags &= ~0x100u;
+                }
+                if (work->flags & 0x20) {
+                    FUN_0034fcf0(work->objects[1]);
+                    work->flags &= ~0x20u;
+                }
+                if (work->flags & 0x40) {
+                    FUN_0034fcf0(work->objects[2]);
+                    work->flags &= ~0x40u;
+                }
+                work->flags &= ~1u;
+                work->state = 0;
+            }
+            break;
+        }
+        frame = &work->frame;
+        /* Only the animation states refresh the opacity and tilt. */
+        switch (work->state) {
+        case 1:
+        case 2:
+            opacity = 0.0f;
+            break;
+        case 3:
+            opacity = (f32)work->timer / 40.0f;
+            break;
+        case 4:
+        case 5:
+            opacity = 1.0f;
+            break;
+        case 6:
+            opacity = 1.0f - (f32)work->timer / 60.0f;
+            break;
+        case 7:
+            switch (work->mode) {
+            case 0:
+                opacity = 0.0f;
+                break;
+            case 1:
+                opacity = 1.0f;
+                break;
+            }
+            break;
+        case 8:
+            switch (work->mode) {
+            case 0:
+                opacity = 0.0f;
+                break;
+            case 1:
+                opacity = 1.0f;
+                break;
+            }
+            break;
+        }
+        work->orbitClock++;
+        orbitAngle = 3.1415927f * (2.0f * -((f32)work->orbitClock / 50.0f));
+        work->cameraPos[0] = -300.0f * sinf(orbitAngle);
+        work->cameraPos[2] = -300.0f * cosf(orbitAngle);
+        work->cameraPos[1] = 400.0f * cosf(3.1415927f * (2.0f * ((f32)work->orbitClock / 30.0f))) + 100.0f;
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = 255.0f * opacity;
+        pscPanelSetColor(frame, &color.r);
+        switch (work->state) {
+        case 1:
+        case 2:
+        case 3:
+            angle = 180.0f;
+            break;
+        case 4: {
+            f32 fraction = (f32)work->timer / 20.0f;
+            angle = 180.0f;
+            fraction = 1.0f - fraction;
+            angle *= fraction;
+            break;
+        }
+        case 5:
+        case 6:
+        case 7:
+        case 8:
+            angle = 0.0f;
+            break;
+        }
+        RtQuatRotate(&frame->rotation, &axis, angle, rwCOMBINEREPLACE);
+        if (work->flags & 0x80)
+            func_003cdba0(work->message, work->date);
+    }
+}
+
+static void brpBirthSetColor(void* resource, u8 r, u8 g, u8 b, u8 a)
+{
+    BrpBirthColor color;
+
+    color.r = r;
+    color.g = g;
+    color.b = b;
+    color.a = a;
+    mdlEffectSetPackedColor(resource, (s32*)&color);
+}
+
+static void brpBirthSetOrigin(void* resource, f32 x, f32 y, f32 z)
+{
+    BrpBirthVec origin;
+
+    origin.x = x;
+    origin.y = y;
+    origin.z = z;
+    mdlEffectSetChildPositionVec(resource, &origin.x);
+}
+
+// FUN_0024B8A0
+void func_0024b8a0(void)
+{
+    BrpBirthWork* work;
+
+    K_ASSERT(gBrpBirthWork != NULL, 0x7f);
+    work = gBrpBirthWork;
+    if (work->state != 0)
+    {
+        func_0023b990();
+        if ((work->flags & 8) != 0)
+        {
+            func_0020ac90(&work->frame);
+            func_0020b250(&work->frame);
+        }
+        if ((work->flags & 0x10) != 0)
+        {
+            FUN_0034fd30(work->objects[0]);
+            FUN_0034fd70(work->objects[0], 5);
+        }
+        if ((work->flags & 0x100) != 0)
+        {
+            FUN_0034ff70(work->objects[3], 0.4f);
+            FUN_0034fd30(work->objects[3]);
+            FUN_0034fd70(work->objects[3], 5);
+        }
+        if ((work->flags & 0x20) != 0)
+        {
+            FUN_0034fd30(work->objects[1]);
+            FUN_0034fd70(work->objects[1], 5);
+        }
+        if ((work->flags & 0x40) != 0)
+        {
+            FUN_0034fd30(work->objects[2]);
+            FUN_0034fd70(work->objects[2], 5);
+        }
+    }
+}
+
+// FUN_0024b9e0
+u32 brpBirth0024b9e0(void)
+{
+    K_ASSERT(gBrpBirthWork != NULL, 0x7f);
+    return gBrpBirthWork->flags & 1;
+}
+
+
+
+
+
+
+
+
+extern BrpResWork* D_007ce334;
+
+// FUN_0024BA30
+void brpRes0024ba30(BrpResWork* work)
+{
+    work->flags = 0;
+    work->loaded = 0;
+    D_007ce334 = work;
+}
+
+
+
+
+
+
+
+
+
+
+
+
+/* DAT_007CE348: panel effect work installed by FUN_0024C100. */
+
+

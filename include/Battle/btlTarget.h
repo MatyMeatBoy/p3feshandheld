@@ -1,0 +1,151 @@
+#ifndef BTLTARGET_H
+#define BTLTARGET_H
+
+#include "Utils.h"
+#include "rw/rwplcore.h"
+
+typedef struct BtlAction BtlAction;
+struct BtlUnit;
+
+// 80 bytes
+typedef struct BtlTarget
+{
+    BtlAction* targetedActions[12]; // 0x00
+    u8 procedureActive;             // 0x30. Set while the action procedure task runs
+    u8 unk_31;
+    u16 targetedCount;              // 0x32
+    u16 commandId;                  // 0x34. Current command in target mode (attack, skills, ...)
+    u16 specificId;                 // 0x36. Id depending of the current command. Ex: if the cmd is item, then it will be the item id
+    u16 unk_38;
+    u16 originalSpecificId;          // 0x3a
+    u16 unk_3c;                     // 0x3c. Persona id for the persona command
+    u16 unk_3e[3];                  // 0x3e
+    u16 oldCommandId;               // 0x44
+    u16 oldSpecificId;              // 0x46
+    u16 rewardPersonaId;            // 0x48
+    u8 rewardPersonaChance;         // 0x4a
+    u8 unk_4b;
+    void* procedureTask;            // 0x4c. Task of the running action procedure
+} BtlTarget;
+
+typedef struct BtlTargetResult
+{
+    s32 hpDelta;
+    s32 spDelta;
+    u32 statusFlags;
+    u32 otherStatusFlags;
+    u32 baseValue;
+    s16 unk_14;            /* 0x14. HP the user drains with this hit (abs(hpDelta) for effect kinds 0xc/0xd). s16: retail reads it with lh (0x00293dac, 0x00293e00) */
+    s16 unk_16;            /* 0x16. SP the user drains (0x00293dbc, 0x00293e08) */
+    s8 callbackResult;
+    s8 damageType;
+    u16 flags;
+} BtlTargetResult;
+
+/* Pathfinding node. Obstacle corners, the four fixed party nodes and the route start/goal all share
+ * this 0x130-byte layout; the search state and neighbor lists live in the tail.
+ *
+ * BtlTargetObstacle.corners[] starts eight bytes into the group, so a raw record pointer taken as
+ * `group + i * 0x130` sees every field shifted by +0x08: its +0x18 is nextCorner (0x10 here) and
+ * its +0x1c is active (0x14 here). Read the array, not the raw record. */
+// 304 bytes
+typedef struct BtlTargetNode
+{
+    RwV2d corner;                         // 0x00. Obstacle polygon corner
+    RwV2d pos;                            // 0x08. Path point
+    struct BtlTargetNode* nextCorner;     // 0x10. Next corner of the same obstacle
+    f32 active;                           // 0x14. Node is usable when positive
+    f32 clearance;                        // 0x18
+    f32 g;                                // 0x1c. Search cost so far
+    f32 f;                                // 0x20. Cost plus heuristic
+    struct BtlTargetNode* openNext;       // 0x24
+    struct BtlTargetNode* closedNext;     // 0x28
+    struct BtlTargetNode* parent;         // 0x2c
+    struct BtlTargetNode* neighbors[32];  // 0x30
+    f32 distances[32];                    // 0xb0. Planar distances to the neighbors
+} BtlTargetNode;
+
+/* Obstacle group: an 8-byte header, a quad of corner nodes and the link to the next group. */
+// 1232 bytes
+typedef struct BtlTargetObstacle
+{
+    s16 tileX;                            // 0x00
+    s16 tileZ;                            // 0x02
+    f32 radius;                           // 0x04
+    BtlTargetNode corners[4];             // 0x08
+    struct BtlTargetObstacle* prev;       // 0x4c8
+    struct BtlTargetObstacle* next;       // 0x4cc
+} BtlTargetObstacle;
+
+// 1032 bytes
+typedef struct BtlTargetRoute
+{
+    RwV2d points[128];  // 0x000
+    u16 count;          // 0x400
+    u16 cursor;         // 0x402
+    u8 status;          // 0x404. 1 searching, 2 route found, 3 failed
+} BtlTargetRoute;
+typedef char BtlTargetRouteSizeCheck[(sizeof(BtlTargetRoute) == 0x408) ? 1 : -1];
+
+void btlTargetResetWork(BtlTargetRoute* route);
+u32 FUN_002d48c0(BtlTargetRoute* route, const RwV2d* start, const RwV2d* end, f32 radius);
+void btlTargetInit(BtlTarget* target);
+void btlTargetReset(BtlTarget* target);
+void FUN_002d1660(BtlAction* action, BtlTarget* target, u32 statusMask);
+void btl002d1ac0(void);
+void btlTarget002d3d70(void);
+void FUN_002d3e00(struct BtlUnit* unit, RwV3d* outPos);
+u32 FUN_002d4040(struct BtlUnit* unit);
+u32 FUN_002d5cf0(struct BtlUnit* unit);
+u16 FUN_002d4cf0(u16 mask, u32 badStatus);
+u16 FUN_002d50c0(void);
+
+f32 btlTargetVectorDistance(const RwV3d* from, const RwV3d* to);
+u32 FUN_002d6370(s16 commandId);
+u32 btlActionHasNoTargetClass(BtlAction* action);
+void func_002d6620(BtlAction* action);
+f32 btlTargetAngleBetween(f32* a, f32* b, f32* point, f32* projected);
+u16 FUN_002d4e10(u16 mask, u32 badStatus);
+u32 FUN_002d4cc0(u16 index);
+u32 FUN_002d5c70(struct BtlUnit* unit);
+u32 FUN_002d5eb0(BtlAction* action);
+u32 FUN_002d5f50(BtlAction* action);
+s32 FUN_002d5fb0(BtlAction* action);
+u32 FUN_002d6090(BtlAction* action);
+s32 FUN_002d6130(BtlAction* action);
+u32 FUN_002d6210(BtlAction* action);
+void btlTargetClearWork(void* work);
+void FUN_002d1a10(void);
+s32 FUN_002d1a70(void);
+u32 func_002d0b90(void);
+u32 func_002d0bd0(void);
+u32 func_002d0c10(void);
+u32 func_002d0c50(void);
+u32 func_002d0c80(void);
+u32 func_002d0cb0(void);
+u32 func_002d0d00(void);
+u32 func_002d0d70(void);
+u32 func_002d0de0(void);
+u32 func_002d0ef0(void);
+u32 func_002d0f90(void);
+u32 func_002d1030(void);
+u32 btlTargetScriptEnqueue(void);
+u32 btlTargetScriptEnqueueS32(void);
+u32 func_002d11d0(void);
+u32 func_002d1210(void);
+u32 func_002d1260(void);
+u32 func_002d12a0(void);
+s32 func_002d12e0(void);
+u32 btlTargetAIPickAction(void);
+s32 func_002d1490(void);
+u32 func_002d14d0(void);
+u32 func_002d1510(void);
+void FUN_002d5dc0(void* first);
+s32 btlTargetNearSegment(const f32* a, const f32* b, const f32* point, f32 tolerance);
+u32 FUN_002d5e10(BtlAction* action);
+u32 FUN_002d62d0(BtlAction* action);
+f32 btlTargetSmoothStep(f32 value, f32* motion);
+u32 btlGetEncountId(void);
+s32 FUN_002d5bc0(void);
+
+#endif

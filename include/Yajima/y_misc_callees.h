@@ -1,0 +1,176 @@
+#ifndef Y_MISC_CALLEES_H
+#define Y_MISC_CALLEES_H
+
+#include "Utils.h"
+#include "Yajima/y_misc_internal.h"
+#include "Event/mt_misc.h"
+
+/* True prototypes of engine routines y_misc.c calls. */
+
+/* FldEvent_HasLineOfSight (k_event.c, never includes this header) is defined with a `const RwV3d*` second parameter: retail's 0x1c6450 is a
+ * 400-byte function that reads it through the incoming pointer, whereas a by-value definition copies the parameter into the callee frame
+ * (416 bytes, measured).  The Yajima callers, however, pass a K_FldFrame_CtlGetPos() / mdlGetMatrix()->pos result straight in: an unnamed
+ * call-result temp among the other temps, with the matrix pointer spilled (sq/lq) across the position call (e.g. FUN_00458cb0 at 0x458cb0:
+ * matrix spilled at 0xE0..0xA0($sp), position temps 0x150..0xF0).  A named `RwV3d` local instead gives a different frame and a sw/lw spill.
+ * A by-value RwV3d is passed by address on this ABI, so declaring it by value for the callers reproduces retail with the same symbol name. */
+u32 FldEvent_HasLineOfSight(const RwMatrix* viewerMat, RwV3d targetPos, f32 fov, f32 maxDist);
+
+/* Releases a sprite/effect node handle. */
+
+/* Sets or clears a script event flag. */
+
+/* Message window routines of nmCmdList.c. */
+struct BmdHeader;
+u8 nmMesWindowOpenCurrent(struct BmdHeader* message);
+u32 FUN_003c74e0(s32 string);
+void nmMesWindowSetCurrentFlag(u8 flag);
+u32 nmMesWindowCurrentAnim(void);
+s32 nmMesWindowCurrentOpenState(void);
+u32 FUN_003c77a0(void);
+u32 nmMesWindowLatchAnimAux(void);
+void FUN_003c7b90(void);
+
+/* Engine routines called by y_misc.c, y_timeLimit.c (prototypes recovered from call sites). */
+u32 FUN_00112370(const char *path);
+RwV3d FUN_0042fd80(KwlnTask *task);
+f32 func_001a5aa0(const void *matrix);
+void func_001a9390(void *task, s32 index, u16 value);
+void func_001a9760(void *task, u32 value, void *position, u32 sound, u32 flags);
+void func_001aaac0(void *task, u32 value);
+void func_001adc20(void *collisCtlTask, const void *position);
+KwlnTask* K_FldFrame_CreateCollisMoverTask(KwlnTask* parent, ResrcModelChar* resource);
+u32 func_001aff70(void *task, s32 duration);
+/* func_001b0020 (k_fldFrame.c, never includes this header) reads `position` through the incoming pointer; retail's Yajima callers pass a
+ * K_FldFrame_CtlGetPos() result straight in (an unnamed call-result temp, e.g. FUN_0044d600 at 0x44d600 keeps it in the 0x60($sp) temp slot).
+ * Declared by value here for the same reason as FldEvent_HasLineOfSight above; the definition keeps the pointer (a by-value one copies). */
+u32 func_001b0020(KwlnTask *task, RwV3d position, s32 duration);
+void func_001b01d0(void *task, s32 index, const void *point);
+void func_001b0230(void *task, s32 pointCount);
+void func_001b0260(KwlnTask* task, s32 mode);
+s32 func_001b0220(KwlnTask* task);
+
+KwlnTask* func_001d8d80(struct FldUnit* unit);
+/* func_001afa20 (k_fldFrame.c) is likewise declared by value for its Yajima callers: they pass K_FldFrame_CtlGetPos() results as unnamed
+ * call-result temps (e.g. FUN_0044beb0 at 0x44beb0), the definition keeps the pointer.  See FldEvent_HasLineOfSight above. */
+u32 func_001afa20(KwlnTask* task, RwV3d position, f32 duration);
+f32 func_00269c80(f32 value);
+f32 func_00269ca0(f32 value);
+void FUN_002699d0(void *);
+void FUN_00269a10(void *, void *);
+void FUN_003b7090(u16 resTypeId);
+int FUN_00524670(u64, u8 (*)[16], u32);
+void FUN_00524828(void *, void *, int);
+f32 FUN_0052ea18(f32 x, f32 y);
+
+/* Screen mapping: eases a position pair between two endpoints (mode 0 linear, 1 sine, 2 cosine). */
+void FUN_004222d0(YajimaVec2 *position, char mode, s16 fromX, s16 toX, s16 fromY, s16 toY, s16 frame, s16 duration);
+/* The lmap model task (y_misc.c): the model index it shows, its state and the move task slot. */
+KwlnTask* Y_Misc_CreateLmapModelProcTask(KwlnTask* parent, s8 modelIdx);
+void FUN_00425d10(KwlnTask* task, s8 modelIdx);
+void FUN_00425d30(KwlnTask* task, s8 modelIdx, s8 unk);
+void FUN_00426040(KwlnTask* task, s8 value);
+void FUN_00426050(KwlnTask* task);
+s8 FUN_00426070(KwlnTask* task);
+KwlnTask** FUN_00426090(void);
+
+/* Screen mapping offset of a pair of halfword extents (mode 0 half of the first pair, 1 centre between the pairs, 2 difference of the halves). */
+YajimaVec2 func_00423fe0(s8 mode, s16 a, s16 b, s16 c, s16 d);
+
+/* Eases `from` towards `to` after `time` of `duration` frames (mode 0 linear, 1 sine, 2 cosine); the callee narrows the
+ * mode. Retail's callers evaluate the mode before the position operands, i.e. it is the first parameter. */
+f32 fclEaseInterpolate(char mode, f32 from, f32 to, f32 time, f32 duration);
+
+/* Distance test of two positions against a radius (retail evaluates the radius last), and the effect cue task of a party unit. */
+s16 FUN_0043bda0(char slotA, char slotB);
+void FUN_004501b0(char slot);
+void FUN_00450b30(char slot);
+u32 FUN_00452a70(char slot, char pcSlot);
+void FUN_00454f50(char slot, char target);
+
+/* Field controls and character helpers shared by the party and enemy unit tasks. */
+void func_003bb010(u16 resTypeId, u8 value);
+void func_001e1360(KwlnTask *task, s32 controlFlags);
+
+/* Chase trigger helpers of the field unit control tasks (y_misc.c, y_stparts.c). */
+u32 FUN_0043c910(char slot);
+
+/* Map cell helpers (y_misc.c): the dungeon cell anchor index of a cell, and the tile sprite of a party slot. */
+void FUN_0042a550(KwlnTask *task, s32 slot, s8 column, s8 row);
+
+/* Encounter start between a player unit and an enemy row (func_001d8b00 creates the task, func_001d8e60 joins an existing one). */
+KwlnTask *func_001d8b00(KwlnTask *parent, struct FldUnit *pc, struct FldUnit *ec);
+u32 func_001d8e60(KwlnTask *owner, struct FldUnit *pc, struct FldUnit *ec);
+
+/* Field unit work (defined in y_misc.c and y_stparts.c). The slot is a K&R `char` parameter in the definitions, so
+ * callers pass it as an int; FUN_0044e530 stores its value byte signed. */
+u32 FUN_00435260(int slot);
+s32 FUN_0043c730(int slot);
+void FUN_00456450(int slot);
+void FUN_00456490(int slot);
+void FUN_004564e0(int slot);
+void FUN_00456530(int slot);
+void FUN_00456580(int slot);
+void FUN_004565d0(int slot);
+
+/* Screen sprite tasks (y_misc.c, fclCombineEffect.c players). */
+KwlnTask *Y_Misc_CreateTmxDispProcTask(KwlnTask *parent, RwTexture *texture, s8 variant, s8 flag, f32 u, f32 v);
+KwlnTask *FUN_00427830(KwlnTask *parent, RwTexture *texture, YajimaVec2 position, RwRGBA color, f32 depth,
+                       YSpriteRect *size, YSpriteRect *rect, s32 blend);
+KwlnTask *FUN_00427a10(KwlnTask *parent, RwTexture *texture, YajimaVec2 position, RwRGBA color, f32 depth,
+                       YSpriteRect *size, YSpriteRect *rect, s32 blend);
+KwlnTask *FUN_00427bf0(KwlnTask *parent, RwTexture *texture, YajimaVec2 position, RwRGBA color, f32 depth, f32 unk184,
+                       f32 unk188, f32 unk174, f32 unk178, YSpriteRect *rect);
+void FUN_00427db0(KwlnTask *task, YajimaVec2 position);
+void FUN_00427de0(KwlnTask *task, u8 r, u8 g, u8 b, u8 a);
+void FUN_00427e20(f32 width, f32 height, KwlnTask *task);
+void FUN_00427e50(KwlnTask *task, u8 value);
+void FUN_00427e60(KwlnTask *task, u8 value);
+void FUN_00427e70(f32 depth, u32 color, f32 x, f32 y, s32 width, s32 height, RwTexture *texture);
+
+/* Sets the enable byte of every active field unit row. */
+
+/* Minimap cursor and sprite refresh. */
+void FUN_0042adb0(KwlnTask *task);
+
+void FUN_00108fd0(u32 value, ...);
+
+s16 FUN_0016c920(u16 id);
+
+
+u32 FUN_001acc30(void *, void *);
+
+u32 func_001a02c0(void);
+
+void *FUN_002ff340(u16 pcId);
+
+void FUN_002ff760(u32);
+
+u32 FUN_00316e00(u16 type, u16 id, u32 readMode);
+
+s16 FUN_00318540(void *mdl, u16 slotIdx);
+
+u32 FUN_0035bc00(int,u32,u32,int);
+
+
+
+
+void FUN_003c7b90(void);
+
+/* nm list library (comuData.c) called through the Yajima NmlistManager view of its context. */
+NmlistManager *FUN_003c44d0(s32 payloadSize, s32 (*onInsert)(), s32 (*onRemove)(), s32 (*onUpdate)());
+NmlistNode *FUN_003c4910(NmlistManager *manager, s32 owner, s32 payloadSize);
+NmlistNode *FUN_003c4b50(NmlistManager *manager, NmlistList *list, s32 owner);
+void FUN_003c45f0(NmlistManager *manager);
+NmlistNode *comuDataRemoveAndReleaseNode(NmlistManager *manager, NmlistList *list, NmlistNode *node);
+void comuDataClearList(NmlistManager *manager, NmlistList *list);
+
+void FUN_00521250(void *destination, const void *source, u32 size);
+
+u32 FUN_00524388(const char *);
+
+f32 FUN_0052e878(f32 angle);
+
+s32 func_001a91b0(KwlnTask *task, void *position);
+
+
+#endif

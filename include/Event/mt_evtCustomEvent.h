@@ -1,0 +1,392 @@
+#ifndef MT_EVT_CUSTOM_EVENT_H
+#define MT_EVT_CUSTOM_EVENT_H
+
+#include "type.h"
+#include "Event/mt_evtMessage.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "comuSasoiData.h"
+
+// 0x20-byte entry referenced by the event data entry table.
+typedef struct MtEvtCustomEntry
+{
+    u8 unk_00[0x10];  // 0x00
+    s32 unk_10;       // 0x10
+    union /* tagged: type */
+    {
+        u32 unk_14;   // 0x14: whole word
+        struct
+        {
+            s8 kind;  // 0x14
+            u8 unk_15;
+            u16 value;// 0x16
+        };
+    };
+    s32 type;         // 0x18
+    u8 unk_1c[0x04];  // 0x1c
+} MtEvtCustomEntry;
+
+// Partial event data layout containing the fields used by custom-event entry scans.
+typedef struct
+{
+    u8 unk_00[0x10];
+    s32 unk_10;                    // 0x10
+    u8 unk_14[0x20];
+    MtEvtCustomEntry* entries;     // 0x34
+    s32 entryCount;                // 0x38
+} MtEvtCustomData;
+
+// Resource list filled from the type-1 custom entries (10 slots, ids start at 30000).
+typedef struct
+{
+    s32 count;          // 0x00
+    void* resources[10]; // 0x04. Address of the .RMD data inside the event file
+    u16 ids[10];        // 0x2c
+    u32 values[10];     // 0x40. Size of that data
+} MtEvtCustomList10;
+
+// Resource list filled from the type-2 custom entries (5 slots, ids start at 31000).
+typedef struct
+{
+    s32 count;          // 0x00
+    s32 resources[5];   // 0x04
+    s16 ids[5];         // 0x18
+    u8 unk_22[2];       // 0x22
+    s32 values[5];      // 0x24
+} MtEvtCustomList5;
+
+// Partial event work layout: the custom event data pointer and the two entry lists.
+typedef struct
+{
+    u8 unk_000[8];
+    MtEvtCustomData* customData;    // 0x008
+    u8 unk_00c[0x780];
+    MtEvtCustomList10 list1;        // 0x78c
+    MtEvtCustomList5 list2;         // 0x7f4
+} MtEvtCustomWork;
+
+typedef struct HCdvd HCdvd;
+
+// Work blocks of the custom-event tasks, recovered from their destroy callbacks
+// (cdvd handle, message window and the freed allocation size); other fields unknown.
+typedef struct EvtCustomWork9BE0
+{
+    u8 unk_00[0xc];
+    HCdvd* cdvd;                 // 0xc
+    EvtMessageWindow window;     // 0x10
+    u8 unk_30[0xc];
+} EvtCustomWork9BE0;
+
+// Parameter-up event (evtCustomEventUpdateParamUdTask): rolls the amount, applies it and shows the old and new level.
+typedef struct EvtCustomWorkA560
+{
+    s32 phase;                   // 0x00
+    u32* config;                 // 0x04: config[1] bit 3 = the event applies the change itself
+    struct EvtChildNode* command; // 0x08
+    HCdvd* cdvd;                 // 0x0c
+    EvtMessageWindow window;     // 0x10
+    void* messageData;           // 0x30
+    s32 stat;                    // 0x34: payload stat, 0 academics .. 7
+    s32 mode;                    // 0x38: payload mode
+    s32 roll;                    // 0x3c: amount chosen from the payload by the roll
+    s32 amount;                  // 0x40
+    s32 levelBefore;             // 0x44
+    s32 levelAfter;              // 0x48
+    u16 resourceId;              // 0x4c
+    u8 pad_4e[2];                // 0x4e
+    const char* statName;        // 0x50
+    const char* levelBeforeName; // 0x54
+    const char* levelAfterName;  // 0x58
+} EvtCustomWorkA560;
+typedef char EvtCustomWorkA560SizeCheck[(sizeof(EvtCustomWorkA560) == 0x5c) ? 1 : -1];
+
+typedef struct EvtCustomWorkA840
+{
+    u8 unk_00[0xc];
+    HCdvd* cdvd;                 // 0xc
+    EvtMessageWindow window;     // 0x10
+    u8 unk_30[0x8];
+} EvtCustomWorkA840;
+
+// Two-timing event (evtCustomEventUpdateUwakiHakkakuTask): walks the social links the hero can be caught with, one model and
+// message set per link.
+typedef struct EvtCustomWorkC090
+{
+    s32 phase;                   // 0x00
+    u32* config;                 // 0x04: config[1] bit 3 = the picks come from the global table
+    struct EvtChildNode* command; // 0x08
+    HCdvd* cdvd;                 // 0x0c
+    EvtMessageWindow window;     // 0x10
+    void* messageData;           // 0x30
+    s32 index;                   // 0x34: next link to show
+    s32 count;                   // 0x38
+    s32 links[6];                // 0x3c
+    s32 secondLink;              // 0x54
+    s32 daysSinceApr5;           // 0x58
+    s32 link;                    // 0x5c: link being shown
+    Model* model;                // 0x60: model stream of that link's character
+    u16 npc;                     // 0x64: scene resource of the character
+    u16 resourceId;              // 0x66
+    struct KwlnTask* messageTask; // 0x68
+} EvtCustomWorkC090;
+typedef char EvtCustomWorkC090SizeCheck[(sizeof(EvtCustomWorkC090) == 0x6c) ? 1 : -1];
+
+typedef struct EvtCustomGiveRecord EvtCustomGiveRecord;
+struct EvtEventWork;
+struct EvtChildNode;
+
+typedef struct EvtCustomItemChoices
+{
+    u8 unk_00[0x14];
+    u16 ids[5];                        // 0x14
+} EvtCustomItemChoices;
+
+// Selects an item and displays its name before granting it.
+typedef struct EvtCustomWorkC3E0
+{
+    s32 phase;                         // 0x00
+    struct EvtEventWork* event;        // 0x04
+    struct EvtChildNode* command;      // 0x08
+    HCdvd* cdvd;                       // 0x0c
+    EvtMessageWindow window;           // 0x10
+    void* messageData;                 // 0x30
+    s32 slot;                          // 0x34
+    u16 itemId;                        // 0x38
+    s32 page;                          // 0x3c
+    EvtCustomItemChoices* choices;     // 0x40
+} EvtCustomWorkC3E0;
+typedef char EvtCustomWorkC3E0SizeCheck[(sizeof(EvtCustomWorkC3E0) == 0x44) ? 1 : -1];
+
+// Gift event (evtCustomEventUpdateAgeruPresentTask): the hero offers one of the gifts he carries to the active social link and
+// the link's reaction depends on how many gift points the gift is worth.
+typedef struct EvtCustomWorkCD60
+{
+    s32 phase;                   // 0x00
+    struct EvtEventWork* event;  // 0x04
+    struct EvtChildNode* command; // 0x08
+    HCdvd* cdvd;                 // 0x0c
+    EvtMessageWindow window;     // 0x10
+    void* messageData;           // 0x30
+    s32 choice;                  // 0x34: menu result
+    u8 pad_38[4];                // 0x38
+    u16 items[4];                // 0x3c: gift item ids on offer
+    s32 slots[4];                // 0x44: their positions in the 4 x 4 gift table
+    s32 points;                  // 0x54: gift points of the chosen gift
+    u8 pad_58[4];                // 0x58
+    s32 link;                    // 0x5c: active social link
+    s32 outcome;                 // 0x60: 0 none, 1..3 by the points
+    s32 count;                   // 0x64: gifts on offer
+    u16 resourceId;              // 0x68
+    u8 pad_6a[2];                // 0x6a
+} EvtCustomWorkCD60;
+typedef char EvtCustomWorkCD60SizeCheck[(sizeof(EvtCustomWorkCD60) == 0x6c) ? 1 : -1];
+
+typedef struct EvtCustomWorkCFB0
+{
+    u8 unk_00[0xc];
+    HCdvd* cdvd;                 // 0xc
+    EvtMessageWindow window;     // 0x10
+    u8 unk_30[0x8];
+} EvtCustomWorkCFB0;
+
+typedef struct EvtCustomWorkD880
+{
+    u8 unk_00[0xc];
+    HCdvd* cdvd;                 // 0xc
+    u8 unk_10[0x10];
+    EvtMessageWindow window;     // 0x20
+} EvtCustomWorkD880;
+
+typedef struct EvtCustomWorkDB00
+{
+    u8 unk_00[0x10];
+    HCdvd* cdvd;                 // 0x10
+    EvtMessageWindow window;     // 0x14
+    u8 unk_34[0x4];
+} EvtCustomWorkDB00;
+
+typedef struct EvtCustomWorkDD30
+{
+    u8 unk_00[0x10];
+    HCdvd* cdvd;                 // 0x10
+    EvtMessageWindow window;     // 0x14
+} EvtCustomWorkDD30;
+
+// Work for the custom-event persona announcement and its completion message.
+typedef struct EvtCustomWorkE130
+{
+    s32 phase;                         // 0x00
+    struct EvtEventWork* event;         // 0x04
+    struct EvtChildNode* command;      // 0x08
+    s32 socialLink;                    // 0x0c
+    HCdvd* cdvd;                       // 0x10
+    EvtMessageWindow window;           // 0x14
+    s32 count;                         // 0x34
+    s32 index;                         // 0x38
+    u16* personas;                     // 0x3c
+    s32 pending;                       // 0x40
+} EvtCustomWorkE130;
+typedef char EvtCustomWorkE130SizeCheck[(sizeof(EvtCustomWorkE130) == 0x44) ? 1 : -1];
+
+// Work block of the message-box custom event (0x8dc bytes, created by evtCustomEventCreateHanDenwaTask): walks the social links the hero can
+// be caught with and shows each one's invitation lines (FUN_0039a8a0).
+typedef struct EvtCustomWorkB830
+{
+    s32 phase;                   // 0x000
+    u16 resourceId;              // 0x004
+    u8 unk_006[2];
+    s32 linkCount;               // 0x008
+    s32 linkIndex;               // 0x00c
+    s32 links[30];               // 0x010
+    s32 unk_088;                 // 0x088
+    u8 unk_08c[0x800];           // 0x08c
+    s16 activeLink;              // 0x88c
+    u8 unk_88e[2];
+    EvtPMCounter timer;          // 0x890: frame wait (count so far, limit)
+    HCdvd* cdvd;                 // 0x898
+    EvtMessageWindow window;     // 0x89c
+    void* messageData;           // 0x8bc
+    s32 socialLink;              // 0x8c0
+    u8 unk_8c4[4];
+    s32 choice;                  // 0x8c8
+    s32 skillCount;              // 0x8cc
+    s32 skillIndex;              // 0x8d0
+    u16* skills;                 // 0x8d4
+    s32 pending;                 // 0x8d8: nonzero while FUN_003c77a0 must run on teardown
+} EvtCustomWorkB830;
+typedef char EvtCustomWorkB830SizeCheck[(sizeof(EvtCustomWorkB830) == 0x8dc) ? 1 : -1];
+
+// Work of the noon invitation task (evtCustomEventUpdateHiruSasoiTask, "CustomEvent HiruSasoi"): walks the candidate
+// links, shows each one walking in along the event path with its invitation lines, takes the
+// hero's answer and registers the accepted link event.
+typedef struct EvtCustomWork9830
+{
+    s32 phase;                   // 0x00
+    s32 index;                   // 0x04: candidate being shown
+    u16 heroResourceId;          // 0x08: the hero's scene resource (from the command)
+    u8 unk_0a[2];
+    s32 followUp;                // 0x0c: 1 when the link offers its extra line
+    ComuSasoiCandidate record;   // 0x10: copy of the candidate being shown
+    struct EvtEventWork* event;  // 0x48
+    struct EvtChildNode* command; // 0x4c
+    struct ComuSasoiCandidates* candidates; // 0x50
+    HCdvd* cdvd;                 // 0x54
+    EvtMessageWindow window;     // 0x58
+    void* messageData;           // 0x78
+    s32 answer;                  // 0x7c: 0 accept, 1 decline, 2 other
+    s32 accepted;                // 0x80
+    ComuSasoiRule* rule;         // 0x84
+    EvtPMCounter timer;          // 0x88: frame wait (count so far, limit)
+    f32 pathLength;              // 0x90: where the walk-in settles
+    u16 resourceId;              // 0x94: the link's scene resource
+    u8 unk_96[2];
+    struct Model* model;         // 0x98
+} EvtCustomWork9830;
+typedef char EvtCustomWork9830SizeCheck[(sizeof(EvtCustomWork9830) == 0x9c) ? 1 : -1];
+
+// Work of the message-box custom-event tasks driven by evtCustomEventUpdateHavePeruTask and evtCustomEventUpdateLvupMesHavePeruTask.
+typedef struct EvtCustomMessageTaskWork
+{
+    s32 phase;               // 0x00
+    u32* config;             // 0x04: config[1] bit 3 = the event has no intro lines
+    u8 unk_08[4];            // 0x08
+    s32 characterId;         // 0x0c: s16 character id in the low half
+    s32 textHandle;          // 0x10
+    EvtMessageWindow window; // 0x14
+    s32 row;                 // 0x34
+} EvtCustomMessageTaskWork;
+
+// The item record a give task hands out; its item id is the halfword at 0x14.
+struct EvtCustomGiveRecord
+{
+    u8 unk_00[0x14];
+    u16 itemId;  // 0x14
+};
+
+// Work of the custom-event item-give tasks: phase, the event config, the record being given, the archive and its message
+// window. evtCustomEventUpdateHolyHogoTask keeps the page's item id in the word at 0x34, evtCustomEventUpdateBasho2SasoiTask
+// the selection result: two work blocks of their own, with the same layout otherwise.
+typedef struct EvtCustomHolyHogoWork
+{
+    s32 phase;               // 0x00
+    u32* config;             // 0x04: config[1] bit 3 = the event has no intro lines
+    EvtCustomGiveRecord* record; // 0x08: the record being given
+    s32 archive;             // 0x0c: archive handle from FUN_00100d80
+    EvtMessageWindow window; // 0x10
+    s32 stream;              // 0x30: message stream handle from func_0010c1a0
+    s16 itemId;              // 0x34: the page's item id
+    u8 pad_36[2];
+    s32 itemIndex;           // 0x38: item table index, -1 until chosen
+} EvtCustomHolyHogoWork;
+
+typedef struct EvtCustomBasho2SasoiWork
+{
+    s32 phase;               // 0x00
+    u32* config;             // 0x04: config[1] bit 3 = the event has no intro lines
+    EvtCustomGiveRecord* record; // 0x08: the record being given
+    s32 archive;             // 0x0c: archive handle from FUN_00100d80
+    EvtMessageWindow window; // 0x10
+    s32 stream;              // 0x30: message stream handle from func_0010c1a0
+    s32 choice;              // 0x34: the selection result
+    s32 itemIndex;           // 0x38: item table index, -1 until chosen
+} EvtCustomBasho2SasoiWork;
+
+// Work of the custom-event message-box movie task (evtCustomEventUpdateGameOverTask): it loads the event
+// archive and the message stream, fades the box in, waits for a button and fades out.
+typedef struct EvtCustomMovieTaskWork
+{
+    s32 phase;               // 0x00
+    u32* config;             // 0x04: config[1] bit 3 = the event has no intro lines
+    u8 unk_08[4];            // 0x08
+    s32 archive;             // 0x0c: archive handle from FUN_00100d80
+    struct HSfdAsyncEntry* stream; // 0x10: async message stream request from func_0010c1a0
+    void* texture;           // 0x14: texture returned by func_0010c3a0, drawn by FUN_0039d1c0
+    s32 fade;                // 0x18: 0..0xff, 8 per frame
+    u32 toggle;              // 0x1c: flipped by confirm, selects the sound
+    EvtMessageWindow window; // 0x20
+} EvtCustomMovieTaskWork;
+
+// One model slot record of the custom-event work (0xc bytes, five slots). The renderer
+// in mdlManager.c walks the same table and dereferences model->0xd8 / model->0xdc.
+typedef struct EvtModelSlot
+{
+    u8 flags;        // 0x00: bit 0 = slot has been started
+    u8 unk_01[3];    // 0x01
+    s32 model;       // 0x04: model handle
+    u8 unk_08[4];    // 0x08
+} EvtModelSlot;
+
+// Partial custom-event work layout with the model slot table (FUN_0039e880).
+typedef struct EvtCustomModelWork
+{
+    u8 unk_000[0x3b4];
+    EvtModelSlot slots[5];    // 0x3b4
+} EvtCustomModelWork;
+
+// Work of the custom-event setup task (evtCustomEventUpdateCardEffectTask): it spawns the message task.
+typedef struct EvtCustomSetupTaskWork
+{
+    s32 phase;                     // 0x00
+    u32* config;                   // 0x04
+    MtEvtCustomEntry* entry;       // 0x08: the entry being started
+    KwlnTask* messageTask;         // 0x0c
+} EvtCustomSetupTaskWork;
+
+// Work of the custom-event dialog task (evtCustomEventUpdateHidukeMessageTask).
+typedef struct EvtCustomDialogTaskWork
+{
+    s32 phase;               // 0x00
+    s32 eventNo;             // 0x04
+    u8 unk_08[4];            // 0x08
+    s32 textHandle;          // 0x0c
+    EvtMessageWindow window; // 0x10
+    s32* data;               // 0x30
+    s32 dialogId;            // 0x34
+    u8 unk_38[4];            // 0x38
+} EvtCustomDialogTaskWork;
+
+// Closes the message window (mt_evtMessage.c).
+u32 FUN_0039e6f0(void);
+void evtCustomEventReleaseRes(void);
+s32 evtCustomEventResId(s32 object);
+
+#endif // MT_EVT_CUSTOM_EVENT_H

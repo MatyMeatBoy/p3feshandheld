@@ -1,0 +1,1639 @@
+#include "rw/rwplcore.h"
+#include "Main/Social/sfl_panel.h"
+#include "include_asm.h"
+#include "Main/Social/sfl_res.h"
+#include "Kernel/Kwln/kwlnTask.h"
+#include "Kosaka/k_assert.h"
+#include "rw/rwcore.h"
+#include "rw/rprandom.h"
+#include "Main/Social/sfl_ground.h"
+typedef struct SflGroundRwObject
+{
+    u8 type;
+    u8 subType;
+    u8 flags;
+    u8 privateFlags;
+    void* parent;
+} SflGroundRwObject;
+typedef struct SflGroundRwObjectHasFrame
+{
+    SflGroundRwObject object;
+} SflGroundRwObjectHasFrame;
+typedef struct SflGroundRwCamera
+{
+    SflGroundRwObjectHasFrame object;
+    u8 pad_08[0x78];
+    f32 nearPlane;      /* 0x80 */
+} SflGroundRwCamera;
+extern SflGroundRwCamera* kwlnGetMainCamera();
+
+
+
+
+typedef struct SflGroundVec2
+{
+    f32 x;
+    f32 y;
+} SflGroundVec2;
+
+typedef struct SflGroundColor
+{
+    u8 r;
+    u8 g;
+    u8 b;
+    u8 a;
+} SflGroundColor;
+typedef struct SflGroundViewport
+{
+    s32 unk0;
+    s32 unk4;
+    s32 unk8;
+    s32 width;
+    s32 height;
+} SflGroundViewport;
+/* The screen vertex (0x40 bytes) is the RenderWare 2D vertex; a sprite is four of them. */
+typedef RwIm2DVertex SflGroundVertex;
+
+typedef struct SflGroundQuad
+{
+    SflGroundVertex vertex[4];
+} SflGroundQuad;
+
+typedef struct SflGroundBanner
+{
+    SflGroundQuad quad[2];
+} SflGroundBanner;
+
+typedef struct SflGroundParticle
+{
+    u32 flags;          /* 0x000 */
+    u32 kind;           /* 0x004 */
+    u8 pad_008[8];
+    SflGroundQuad quad; /* 0x010 */
+    s32 age;            /* 0x110 */
+    s32 life;           /* 0x114 */
+    SflGroundVec2 start;    /* 0x118 */
+    SflGroundVec2 end;      /* 0x120 */
+    u8 pad_128[8];
+} SflGroundParticle;
+
+typedef struct SflGroundRibbon
+{
+    u8 reserved_000[0x10];
+    SflGroundQuad quad[4];  /* 0x010 */
+    f32 phase;          /* 0x410 */
+    u32 counter;        /* 0x414 */
+    u32 seed;           /* 0x418 */
+    u8 pad_41c[4];
+} SflGroundRibbon;
+
+/* The Ground task work area (0x8780 bytes); the Bpe icon work follows it. */
+typedef struct SflGroundWork
+{
+    u32 flags;                      /* 0x0000 */
+    s32 timer;                      /* 0x0004 */
+    s32 stage;                      /* 0x0008 */
+    u32 mode;                       /* 0x000c */
+    SflGroundQuad background;       /* 0x0010 */
+    SflGroundBanner banner[6];      /* 0x0110 */
+    SflGroundParticle particle[48]; /* 0x0d10 */
+    SflGroundQuad flashA;           /* 0x4610 */
+    SflGroundQuad flashB;           /* 0x4710 */
+    SflGroundRibbon ribbon[7];      /* 0x4810 */
+    SflGroundQuad strip[6];         /* 0x64f0 */
+    s32 stripTimer;                 /* 0x6af0 */
+    u8 pad_6af4[0x0c];
+    SflGroundVertex grid[9 * 11];    /* 0x6b00 */
+    u16 cellIndex[80 * 6];           /* 0x83c0 */
+} SflGroundWork;
+typedef char SflGroundWorkSize[(sizeof(SflGroundWork) == 0x8780) ? 1 : -1];
+
+/* The Ground task owns this 0x8780-byte Social work area. */
+static SflGroundWork* sSflGround; // puGpffffb624 / DAT_007ce314
+/* 0x0023D7A0 onward is Panel: it switches to DAT_007CE318 and sfl_panel.c asserts. */
+
+
+typedef void (*SflGroundTickCallback)(void* owner);
+typedef void (*SflGroundRenderQuadCallback)(void* vertices, u32 count,
+                                             u32 group, u32 pass, u32 blend);
+
+extern const u32 DAT_0096009c[];
+
+void FUN_00249690(void* work);
+void func_0024a180();
+void func_00249680(void* work);
+
+
+// FUN_00239170 NONMATCHING
+#ifdef NON_MATCHING
+void func_00239170(u32* memory)
+{
+    // Residual: nd 16/268 B; retail forms the second store base before the next vertex, not after.
+    SflGroundWork* work;
+    u16* indices;
+    s32 col;
+    s32 row;
+    s32 index;
+    s32 vertex;
+
+    K_ASSERT(sSflGround == NULL, 0x90);
+    work = (SflGroundWork*)memory;
+    work->flags = 0;
+    work->mode = 0;
+    index = 0;
+    vertex = 0;
+    row = 0;
+    indices = work->cellIndex;
+    for (; row < 8; row++) {
+        for (col = 0; col < 10; col++) {
+            s32 nextVertex;
+            indices[index] = (u16)vertex;
+            nextVertex = vertex + 1;
+            work->cellIndex[index + 1] = nextVertex;
+            work->cellIndex[index + 2] = (u16)(vertex + 11);
+            work->cellIndex[index + 3] = nextVertex;
+            work->cellIndex[index + 4] = (u16)(vertex + 12);
+            work->cellIndex[index + 5] = (u16)(vertex + 11);
+            index += 6;
+            vertex = nextVertex;
+        }
+        vertex++;
+    }
+    func_00249680(work + 1);
+    sSflGround = work;
+}
+#else
+void func_00239170(u32* memory);
+INCLUDE_ASM("Main/Social/sfl_ground", func_00239170);
+#endif
+
+void func_002496e0(void* work);
+SflGroundRwCamera* kwlnGetMainCamera();
+void func_0021d950(void* destination, const void* color);
+void func_0021e170(void* destination, const void* center,
+                   const void* direction, const void* size);
+void func_0021eb80(void* destination, const f32* layout);
+void func_0023c3a0();
+void func_0023c850();
+
+void func_0023c8c0();
+
+static f32 sflGroundClamp01(f32 value)
+{
+    if (value < 0.0f) {
+        return 0.0f;
+    }
+    if (value > 1.0f) {
+        return 1.0f;
+    }
+    return value;
+}
+
+static u8 sflGroundAlpha(f32 value)
+{
+    value *= 255.0f;
+    if (value >= 255.0f) {
+        return 0xff;
+    }
+    if (value <= 0.0f) {
+        return 0;
+    }
+    return (u8)value;
+}
+
+static f32 sflGroundRandomUnit(void)
+{
+    return (f32)(RpRandom() & 0xfff) / 4095.0f;
+}
+
+static void sflGroundDraw(void* vertices, u32 pass, u32 blend)
+{
+    RwIm2DRenderTriangle(vertices, 4, 0, pass, blend);
+}
+
+static void sflGroundSetSkyState(u32 textureState)
+{
+    RpSkyRenderStateSet(3, (void*)textureState);
+    RpSkyRenderStateSet(2, (void*)(textureState == 0x71801 ? 0x48 : 0x44));
+}
+
+static void sflGroundInitParticle(SflGroundParticle* particle)
+{
+    u32 lifetime;
+
+    particle->flags |= 1;
+    particle->age = 0;
+    lifetime = 0x78 + RpRandom() % 0x3c;
+    particle->life = lifetime;
+    particle->kind = RpRandom() % 3;
+    particle->start.x = 640.0f * sflGroundRandomUnit();
+    particle->start.y = 448.0f * sflGroundRandomUnit();
+    particle->end.x = 640.0f * sflGroundRandomUnit();
+    particle->end.y = 448.0f * sflGroundRandomUnit();
+}
+
+static void sflGroundInitFxLayout(u32 flag, s32 state)
+{
+    SflGroundWork* work;
+    SflGroundViewport* viewport;
+    f32 cameraScale;
+    f32 rect[4];
+    s32 i;
+    s32 j;
+
+    K_ASSERT(sSflGround != NULL, 0x87);
+    work = sSflGround;
+    cameraScale = 1.0f / kwlnGetMainCamera()->nearPlane;
+
+    viewport = sflResGetEffectRaster(5);
+    rect[0] = 0.0f;
+    rect[1] = 0.0f;
+    rect[2] = 1.0f;
+    rect[3] = 1.0f;
+    func_0021eb80(&work->flashB, rect);
+
+    viewport = sflResGetEffectRaster(4);
+    rect[0] = 1.0f / (f32)viewport->width;
+    rect[1] = 0.0f;
+    rect[2] = 51.0f / (f32)viewport->width;
+    rect[3] = 128.0f / (f32)viewport->height;
+    for (i = 0; i < 7; i++) {
+        for (j = 0; j < 4; j++) {
+            func_0021eb80(&work->ribbon[i].quad[j], rect);
+        }
+        work->ribbon[i].phase = sflGroundRandomUnit();
+        work->ribbon[i].counter = 0;
+        work->ribbon[i].seed = RpRandom();
+    }
+
+    viewport = sflResGetEffectRaster(3);
+    rect[0] = 1.0f / (f32)viewport->width;
+    rect[1] = 0.0f;
+    rect[2] = (flag == 0x20 ? 511.0f : 503.0f) / (f32)viewport->width;
+    rect[3] = 44.0f / (f32)viewport->height;
+    for (i = 0; i < 6; i++) {
+        func_0021eb80(&work->strip[i], rect);
+        work->strip[i].vertex[0].u.els.scrVertex.z = RwIm2DGetNearScreenZ();
+        work->strip[i].vertex[0].u.els.recipZ = cameraScale;
+    }
+
+    work->timer = 0;
+    work->stripTimer = 0x78;
+    work->flags |= 8;
+    work->flags |= 0x10;
+    work->flags |= flag;
+    work->mode = state;
+}
+
+static void sflGroundUpdateParticles(SflGroundWork* work, f32 intensity)
+{
+    SflGroundParticle* particle;
+    SflGroundVec2 center;
+    SflGroundVec2 direction;
+    SflGroundVec2 scale;
+    SflGroundColor color;
+    s32 i;
+    s32 j;
+
+    color.r = 0xff;
+    color.g = 0xff;
+    color.b = 0xff;
+    color.a = sflGroundAlpha(intensity);
+    direction.x = 1.0f;
+    direction.y = 0.0f;
+    for (i = 0; i < 48; i++) {
+        particle = &work->particle[i];
+        if ((particle->flags & 1) == 0) {
+            continue;
+        }
+        particle->age++;
+        if (particle->age > particle->life) {
+            particle->flags &= ~1;
+            continue;
+        }
+        center.x = particle->start.x + particle->end.x * intensity;
+        center.y = particle->start.y + particle->end.y * intensity;
+        scale.x = 124.0f * intensity;
+        scale.y = 162.0f * intensity;
+        for (j = 0; j < 4; j++) {
+            func_0021e170(&particle->quad.vertex[j], &center, &direction, &scale);
+        }
+        func_0021d950(&particle->quad.vertex[0], &color);
+    }
+}
+
+// FUN_00239280
+void sflGround00239280(void)
+{
+    K_ASSERT(sSflGround != NULL, 0x87);
+    FUN_00249690(sSflGround + 1);
+    sSflGround = NULL;
+}
+
+extern f32 sqrtf(f32 value);
+extern f32 func_00269c80(f32 angle);
+extern f32 func_00269ca0(f32 angle);
+extern f32 func_0052ea18(f32 y, f32 x);
+extern f32 sinf(f32 angle);
+extern f32 cosf(f32 angle);
+extern void func_0021d8e0(void* destination, const f32* rect);
+extern void func_0023c520(SflGroundBanner* banner, const SflGroundVec2* position,
+                         const SflGroundVec2* direction, const SflGroundVec2* scale);
+extern void func_0024a230(void* work, const SflGroundColor* color);
+extern void func_00249c10(void* work);
+
+
+/* measured: func_002392d0 nd 667 -> 0 (opt_loop_invariants alone 182, opt_lifetimes alone 643): the grid loop's
+ * invariants (row * 11, the row's y and dy, the 610304.0f operand, 204.0f * backgroundFade, the frame angles) are
+ * written inside the loop and hoisted, as retail has them. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_002392D0
+void func_002392d0(void)
+{
+    SflGroundWork* work;
+    SflGroundParticle* particle;
+    SflGroundVertex* tile;
+    SflGroundRibbon* ribbon;
+    SflGroundVec2 center;
+    SflGroundVec2 direction;
+    SflGroundVec2 scale;
+    SflGroundColor color;
+    f32 rect[8]; /* the 8-float panel geometry of bp_tex.h (BpTexGeometry); retail reserves 0x20 bytes at sp+0xB0 */
+    f32 fade;
+    f32 zoom;
+    f32 backgroundFade;
+    f32 particleFade;
+    f32 ribbonOpacity;
+    f32 bannerPhase;
+    f32 doublePhase;
+    f32 normalPhase;
+    f32 x;
+    f32 phase;
+    f32 angle;
+    f32 dy;
+    f32 y;
+    f32 distance;
+    f32 wave;
+    f32 wave2;
+    f32 alpha;
+    s32 i;
+    s32 j;
+    s32 column;
+    s32 row;
+    f32 elapsedFrames;
+    s32 active;
+    K_ASSERT(sSflGround != NULL, 0x87);
+    work = sSflGround;
+    kwlnGetMainCamera();
+    particleFade = 0.0f;
+
+    /* Entrance and exit each have their own frame limit and enable flag. */
+    switch (work->mode) {
+    case 1:
+        if ((work->flags & 1) != 0) {
+            if (work->timer < 20)
+                work->timer++;
+            else
+                work->flags &= ~1;
+        }
+        break;
+    case 2:
+        if ((work->flags & 4) != 0) {
+            if (work->timer < 30)
+                work->timer++;
+            else
+                work->flags &= ~4;
+        }
+        break;
+    case 3:
+        if ((work->flags & 2) != 0) {
+            if (work->timer < 30)
+                work->timer++;
+            else
+                work->flags &= ~2;
+        }
+        work->stripTimer = work->stripTimer + 1;
+        if (work->stripTimer > 80)
+            work->flags &= ~8;
+        if (work->stripTimer > 160)
+            work->flags &= ~0x10;
+        work->stripTimer = work->stripTimer % 240;
+        break;
+    case 4:
+        if ((work->flags & 0x20) != 0) {
+            if (work->timer < 30)
+                work->timer++;
+            else
+                work->flags &= ~0x20;
+        }
+        work->stripTimer = work->stripTimer + 1;
+        if (work->stripTimer > 80)
+            work->flags &= ~8;
+        if (work->stripTimer > 160)
+            work->flags &= ~0x10;
+        work->stripTimer = work->stripTimer % 240;
+        break;
+    default:
+        break;
+    }
+    work->stage++;
+    work->stage = work->stage % 180;
+    elapsedFrames = (f32)work->stage;
+    doublePhase = elapsedFrames / 90.0f;
+    normalPhase = elapsedFrames / 180.0f;
+    switch (work->mode) {
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+        switch (work->mode) {
+        case 1:
+            if ((work->flags & 1) != 0) {
+                if (work->timer < 10) {
+                    fade = 0.0f;
+                } else {
+                    fade = (f32)(work->timer - 10) / 10.0f;
+                }
+            } else {
+                fade = 1.0f;
+            }
+            break;
+        case 2:
+        case 3:
+        case 4:
+            fade = 1.0f;
+            break;
+        }
+        backgroundFade = fade;
+        rect[0] = 0.0f;
+        rect[1] = 0.0f;
+        rect[2] = 640.0f;
+        rect[3] = 448.0f;
+        func_0021d8e0(&work->background, rect);
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = (u8)(255.0f * fade);
+        func_0021d950(&work->background, &color);
+        break;
+    case 5:
+        backgroundFade = 1.0f;
+        break;
+    default:
+        backgroundFade = 0.0f;
+        break;
+    }
+
+    for (row = 0; row < 9; row++) {
+        for (column = 0; column < 11; column++) {
+            f32 dx;
+            f32 radialX;
+            f32 diagonal;
+            tile = &work->grid[row * 11 + column];
+            x = 640.0f * (f32)column / 10.0f;
+            y = 448.0f * (f32)row / 8.0f;
+            dy = 448.0f * (f32)row / 8.0f - 224.0f;
+            tile->u.els.scrVertex.x = x;
+            tile->u.els.scrVertex.y = y;
+            tile->u.els.color.r = 255.0f;
+            tile->u.els.color.g = 255.0f;
+            tile->u.els.color.b = 255.0f;
+            tile->u.els.color.a = (u8)(204.0f * backgroundFade);
+            dx = x - 320.0f;
+            rwSqrt(&distance, dx * dx + dy * dy);
+            angle = func_0052ea18(dx, dy);
+            rwSqrt(&diagonal, 640.0f * 640.0f + 448.0f * 448.0f);
+            phase = distance / diagonal;
+            wave = 90.0f + 90.0f * (-1.0f + func_00269c80(3.1415927f * (2.0f * (0.8f * phase)) - 3.1415927f * (2.0f * doublePhase)));
+            if (!(wave <= 0.0f)) {
+                wave *= -1.0f;
+            }
+            /* wave is the radial offset, then the displaced radius, then the vertex's screen y (reused in place) */
+            wave = 4.0f * (distance + wave) / 5.0f;
+            wave2 = func_00269c80(3.1415927f * (2.0f * (3.0f * phase)) - 3.1415927f * (2.0f * normalPhase));
+            wave2 *= 3.1415927f * (2.0f * (12.0f * phase / 100.0f));
+            angle += wave2;
+            radialX = 320.0f + wave * func_00269c80(angle);
+            wave = 224.0f + wave * func_00269ca0(angle);
+            tile->u.els.u = radialX / 640.0f;
+            tile->u.els.v = wave / 448.0f;
+        }
+    }
+
+    switch (work->mode) {
+    case 2:
+    case 3:
+    case 4: {
+        rect[0] = 0.0f;
+        rect[1] = 220.0f;
+        rect[2] = 640.0f;
+        rect[3] = 238.0f;
+        func_0021d8e0(&work->flashA, rect);
+        switch (work->mode) {
+        case 2:
+            if (work->timer < 30) {
+                fade = (f32)work->timer / 30.0f;
+            } else {
+                fade = 1.0f;
+            }
+            break;
+        case 3:
+        case 4:
+            fade = 1.0f;
+            break;
+        }
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = (u8)((20.0f * (255.0f * fade)) / 100.0f);
+        func_0021d950(&work->flashA, &color);
+        break;
+    }
+    }
+    switch (work->mode) {
+    case 3:
+    case 4: {
+        f32 slide;
+        switch (work->mode) {
+        case 3:
+        case 4: {
+            s32 flashFrame = work->timer;
+            if (flashFrame < 30) {
+                /* slide is the entrance progress first, then the remaining offset (computed in place) */
+                slide = (f32)flashFrame / 30.0f;
+                slide = 40.0f * (1.0f - slide);
+            } else {
+                slide = 0.0f;
+            }
+            if (flashFrame < 30) {
+                fade = (f32)flashFrame / 30.0f;
+            } else {
+                fade = 1.0f;
+            }
+            break;
+        }
+        default:
+            slide = 0.0f;
+            fade = slide;
+            break;
+        }
+        rect[0] = 0.0f;
+        rect[1] = 206.0f + slide;
+        rect[2] = 640.0f;
+        rect[3] = 252.16f;
+        func_0021d8e0(&work->flashB, rect);
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = (u8)(102.0f * fade);
+        func_0021d950(&work->flashB, &color);
+        break;
+    }
+    }
+    switch (work->mode) {
+    case 1: {
+        if ((work->flags & 1) != 0) {
+            s32 frame = work->timer;
+            if (frame < 4) {
+                fade = (f32)frame / 4.0f;
+            } else if (frame < 10) {
+                fade = 1.0f;
+            } else {
+                fade = 1.0f - (f32)(frame - 10) / 10.0f;
+            }
+            if (frame < 8) {
+                /* zoom is the zoom progress first, then the scale (computed in place) */
+                zoom = (f32)frame / 8.0f;
+                zoom = 1.0f + (1.4f - 1.0f) * (1.0f - zoom);
+            } else {
+                zoom = 1.0f;
+            }
+        } else {
+            fade = 0.0f;
+            zoom = 1.0f;
+        }
+        center.x = 320.0f;
+        center.y = 224.0f;
+        direction.x = cosf((-10.0f * 3.1415927f / 180.0f));
+        direction.y = sinf((-10.0f * 3.1415927f / 180.0f));
+        scale.x = 1.0f;
+        scale.y = 1.0f;
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = (u8)(255.0f * fade);
+        func_0023c520(&work->banner[4], &center, &direction, &scale);
+        func_0023c850(&work->banner[4], &color);
+        center.x = 320.0f;
+        center.y = 224.0f;
+        direction.x = cosf((-10.0f * 3.1415927f / 180.0f));
+        direction.y = sinf((-10.0f * 3.1415927f / 180.0f));
+        scale.x = zoom;
+        scale.y = zoom;
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = (u8)(255.0f * fade);
+        func_0023c520(&work->banner[5], &center, &direction, &scale);
+        func_0023c850(&work->banner[5], &color);
+
+        bannerPhase = (f32)(work->timer % 40) / 40.0f;
+        if ((work->flags & 1) != 0) {
+            center.x = 320.0f + (bannerPhase * (600.0f * cosf((-10.0f * 3.1415927f / 180.0f)) - -600.0f * cosf((-10.0f * 3.1415927f / 180.0f))) +
+                                -600.0f * cosf((-10.0f * 3.1415927f / 180.0f)));
+            center.y = 30.0f + (bannerPhase * (600.0f * sinf((-10.0f * 3.1415927f / 180.0f)) - -600.0f * sinf((-10.0f * 3.1415927f / 180.0f))) +
+                                -600.0f * sinf((-10.0f * 3.1415927f / 180.0f)));
+        } else {
+            center.x = 320.0f;
+            center.y = 30.0f;
+        }
+        direction.x = cosf((-10.0f * 3.1415927f / 180.0f));
+        direction.y = sinf((-10.0f * 3.1415927f / 180.0f));
+        scale.x = 1.0f;
+        scale.y = 1.0f;
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = (u8)(76.5f * fade);
+        func_0023c520(&work->banner[0], &center, &direction, &scale);
+        func_0023c850(&work->banner[0], &color);
+
+        bannerPhase = (f32)((work->timer + 20) % 40) / 40.0f;
+        if ((work->flags & 1) != 0) {
+            center.x = 320.0f + (bannerPhase * (600.0f * cosf((-10.0f * 3.1415927f / 180.0f)) - -600.0f * cosf((-10.0f * 3.1415927f / 180.0f))) +
+                                -600.0f * cosf((-10.0f * 3.1415927f / 180.0f)));
+            center.y = 30.0f + (bannerPhase * (600.0f * sinf((-10.0f * 3.1415927f / 180.0f)) - -600.0f * sinf((-10.0f * 3.1415927f / 180.0f))) +
+                                -600.0f * sinf((-10.0f * 3.1415927f / 180.0f)));
+        } else {
+            center.x = 320.0f;
+            center.y = 30.0f;
+        }
+        direction.x = cosf((-10.0f * 3.1415927f / 180.0f));
+        direction.y = sinf((-10.0f * 3.1415927f / 180.0f));
+        scale.x = 1.0f;
+        scale.y = 1.0f;
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = (u8)(76.5f * fade);
+        func_0023c520(&work->banner[1], &center, &direction, &scale);
+        func_0023c850(&work->banner[1], &color);
+
+        bannerPhase = (f32)(work->timer % 40) / 40.0f;
+        if ((work->flags & 1) != 0) {
+            center.x = 320.0f + (bannerPhase * (-600.0f * cosf((-10.0f * 3.1415927f / 180.0f)) - 600.0f * cosf((-10.0f * 3.1415927f / 180.0f))) +
+                                 600.0f * cosf((-10.0f * 3.1415927f / 180.0f)));
+            center.y = 418.0f + (bannerPhase * (-600.0f * sinf((-10.0f * 3.1415927f / 180.0f)) - 600.0f * sinf((-10.0f * 3.1415927f / 180.0f))) +
+                                 600.0f * sinf((-10.0f * 3.1415927f / 180.0f)));
+        } else {
+            center.x = 320.0f;
+            center.y = 418.0f;
+        }
+        direction.x = cosf((-10.0f * 3.1415927f / 180.0f));
+        direction.y = sinf((-10.0f * 3.1415927f / 180.0f));
+        scale.x = 1.0f;
+        scale.y = 1.0f;
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = (u8)(76.5f * fade);
+        func_0023c520(&work->banner[2], &center, &direction, &scale);
+        func_0023c850(&work->banner[2], &color);
+
+        bannerPhase = (f32)((work->timer + 20) % 40) / 40.0f;
+        if ((work->flags & 1) != 0) {
+            center.x = 320.0f + (bannerPhase * (-600.0f * cosf((-10.0f * 3.1415927f / 180.0f)) - 600.0f * cosf((-10.0f * 3.1415927f / 180.0f))) +
+                                 600.0f * cosf((-10.0f * 3.1415927f / 180.0f)));
+            center.y = 418.0f + (bannerPhase * (-600.0f * sinf((-10.0f * 3.1415927f / 180.0f)) - 600.0f * sinf((-10.0f * 3.1415927f / 180.0f))) +
+                                 600.0f * sinf((-10.0f * 3.1415927f / 180.0f)));
+        } else {
+            center.x = 320.0f;
+            center.y = 418.0f;
+        }
+        direction.x = cosf((-10.0f * 3.1415927f / 180.0f));
+        direction.y = sinf((-10.0f * 3.1415927f / 180.0f));
+        scale.x = 1.0f;
+        scale.y = 1.0f;
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = (u8)(76.5f * fade);
+        func_0023c520(&work->banner[3], &center, &direction, &scale);
+        func_0023c850(&work->banner[3], &color);
+        break;
+    }
+    }
+
+    switch (work->mode) {
+    case 1:
+        particleFade = backgroundFade;
+        break;
+    case 2:
+        particleFade = 1.0f;
+        break;
+    case 3:
+    case 4:
+        if (work->timer < 30) {
+            particleFade = 1.0f - (f32)work->timer / 30.0f;
+        } else {
+            particleFade = 0.0f;
+        }
+        break;
+    case 5:
+        particleFade = backgroundFade;
+        break;
+
+    }
+    active = 0;
+    for (i = 0; i < 48; i++) {
+        const SflGroundParticle* current = &work->particle[i];
+        if ((current->flags & 1) != 0) {
+            active++;
+        }
+    }
+    if (active < 48) {
+        s32 emptyCount = 48 - active;
+        for (i = 0; i < emptyCount; i++) {
+            u32 randomValue;
+
+            for (j = 0; j < 48; j++) {
+                particle = work->particle + j;
+                if ((particle->flags & 1) == 0) {
+                    break;
+                }
+            }
+            K_ASSERT(j < 48, 0x2e4);
+
+            particle->flags |= 1;
+            particle->age = 0;
+            randomValue = RpRandom();
+            particle->life = randomValue % 0x3c + 0x78;
+            randomValue = RpRandom();
+            particle->kind = randomValue % 3;
+
+            particle->start.x = 640.0f * (f32)(RpRandom() & 0xfff) / 4095.0f;
+            particle->start.y = 448.0f * (f32)(RpRandom() & 0xfff) / 4095.0f;
+            particle->end.x = 640.0f * (f32)(RpRandom() & 0xfff) / 4095.0f;
+            particle->end.y = 448.0f * (f32)(RpRandom() & 0xfff) / 4095.0f;
+        }
+    }
+
+    for (i = 0; i < 48; i++) {
+        f32 progress;
+        f32 deltaX;
+        f32 deltaY;
+
+        particle = &work->particle[i];
+        if (~particle->flags & 1) {
+            continue;
+        }
+        particle->age++;
+        if (particle->life < particle->age) {
+            particle->flags &= ~1;
+            continue;
+        }
+        switch (particle->kind) {
+        case 0:
+            zoom = 1.3f;
+            fade = 0.2f;
+            break;
+        case 1:
+            zoom = 1.8f;
+            fade = 0.2f;
+            break;
+        case 2:
+            zoom = 1.2f;
+            fade = 0.13333334f;
+            break;
+        }
+        progress = (f32)particle->age / (f32)particle->life;
+        if (progress < 0.2f) {
+            alpha = progress / 0.2f;
+        } else if (progress < 0.8f) {
+            alpha = 1.0f;
+        } else {
+            alpha = 1.0f - (progress - 0.8f) / (1.0f - 0.8f);
+        }
+        scale.x = 63.0f * zoom;
+        scale.y = 81.0f * zoom;
+        deltaX = particle->end.x - particle->start.x;
+        center.x = particle->start.x + progress * deltaX;
+        deltaY = particle->end.y - particle->start.y;
+        center.y = particle->start.y + progress * deltaY;
+        direction.x = particle->end.x - particle->start.x;
+        direction.y = particle->end.y - particle->start.y;
+        func_0021e170(&particle->quad, &center, &direction, &scale);
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = (u8)(alpha * (255.0f * particleFade * fade));
+        func_0021d950(&particle->quad, &color);
+    }
+
+    switch (work->mode) {
+    case 3:
+    case 4: {
+        if (work->timer < 30) {
+            ribbonOpacity = 1.0f - (f32)work->timer / 30.0f;
+        } else {
+            ribbonOpacity = 1.0f;
+        }
+        break;
+    }
+    }
+    switch (work->mode) {
+    case 3:
+    case 4: {
+        for (i = 0; i < 7; i++) {
+            f32 waveFade;
+            ribbon = &work->ribbon[i];
+            ribbon->phase += 0.08f;
+            if (!(ribbon->phase <= 1.0f)) {
+                ribbon->phase -= 1.0f;
+            }
+            ribbon->counter++;
+            ribbon->counter %= 4096;
+            waveFade = 0.2f + 0.3f * ((1.0f + sinf(0.0f)) / 2.0f);
+            scale.x = 76.5f;
+            scale.y = 192.0f;
+            center.x = 640.0f * (0.5f + (f32)i) / 7.0f;
+            direction.x = 0.0f;
+            direction.y = -0.1f;
+            for (j = 0; j < 4; j++) {
+                f32 ribbonPhase = (f32)j / 4.0f + ribbon->phase;
+                if (!(ribbonPhase <= 1.0f)) {
+                    ribbonPhase -= 1.0f;
+                }
+                if (i & 1) {
+                    ribbonPhase = 1.0f - ribbonPhase;
+                }
+                center.y = -96.0f + 640.0f * ribbonPhase;
+                func_0021e170(&ribbon->quad[j], &center, &direction, &scale);
+                color.r = 255;
+                color.g = 255;
+                color.b = 255;
+                color.a = (u8)(255.0f * ribbonOpacity * waveFade);
+                func_0021d950(&ribbon->quad[j], &color);
+            }
+        }
+        break;
+    }
+    }
+
+    switch (work->mode) {
+    case 3:
+    case 4: {
+        f32 stripFade;
+        f32 shift;
+
+        shift = (f32)work->stripTimer / 240.0f;
+        rect[0] = 1659.0f * (1.0f - shift) - 503.0f;
+        rect[1] = 0.0f;
+        rect[2] = 503.0f;
+        rect[3] = 44.0f;
+        func_0021d8e0(&work->strip[0], rect);
+        if (work->timer < 30) {
+            stripFade = (f32)work->timer / 30.0f;
+        } else {
+            stripFade = 1.0f;
+        }
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = (u8)(255.0f * stripFade);
+        func_0021d950(&work->strip[0], &color);
+
+        shift = (f32)((work->stripTimer + 160) % 240) / 240.0f;
+        rect[0] = 1659.0f * (1.0f - shift) - 503.0f;
+        rect[1] = 0.0f;
+        rect[2] = 503.0f;
+        rect[3] = 44.0f;
+        func_0021d8e0(&work->strip[1], rect);
+        if (work->timer < 30) {
+            stripFade = (f32)work->timer / 30.0f;
+        } else {
+            stripFade = 1.0f;
+        }
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = (u8)(255.0f * stripFade);
+        func_0021d950(&work->strip[1], &color);
+
+        shift = (f32)((work->stripTimer + 80) % 240) / 240.0f;
+        rect[0] = 1659.0f * (1.0f - shift) - 503.0f;
+        rect[1] = 0.0f;
+        rect[2] = 503.0f;
+        rect[3] = 44.0f;
+        func_0021d8e0(&work->strip[2], rect);
+        if (work->timer < 30) {
+            stripFade = (f32)work->timer / 30.0f;
+        } else {
+            stripFade = 1.0f;
+        }
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = (u8)(255.0f * stripFade);
+        func_0021d950(&work->strip[2], &color);
+
+        shift = (f32)work->stripTimer / 240.0f;
+        rect[0] = 1659.0f * shift - 503.0f;
+        rect[1] = 404.0f;
+        rect[2] = 503.0f;
+        rect[3] = 44.0f;
+        func_0021d8e0(&work->strip[3], rect);
+        if (work->timer < 30) {
+            stripFade = (f32)work->timer / 30.0f;
+        } else {
+            stripFade = 1.0f;
+        }
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = (u8)(255.0f * stripFade);
+        func_0021d950(&work->strip[3], &color);
+
+        shift = (f32)((work->stripTimer + 160) % 240) / 240.0f;
+        rect[0] = 1659.0f * shift - 503.0f;
+        rect[1] = 404.0f;
+        rect[2] = 503.0f;
+        rect[3] = 44.0f;
+        func_0021d8e0(&work->strip[4], rect);
+        if (work->timer < 30) {
+            stripFade = (f32)work->timer / 30.0f;
+        } else {
+            stripFade = 1.0f;
+        }
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = (u8)(255.0f * stripFade);
+        func_0021d950(&work->strip[4], &color);
+
+        shift = (f32)((work->stripTimer + 80) % 240) / 240.0f;
+        rect[0] = 1659.0f * shift - 503.0f;
+        rect[1] = 404.0f;
+        rect[2] = 503.0f;
+        rect[3] = 44.0f;
+        func_0021d8e0(&work->strip[5], rect);
+        if (work->timer < 30) {
+            stripFade = (f32)work->timer / 30.0f;
+        } else {
+            stripFade = 1.0f;
+        }
+        color.r = 255;
+        color.g = 255;
+        color.b = 255;
+        color.a = (u8)(255.0f * stripFade);
+        func_0021d950(&work->strip[5], &color);
+        break;
+    }
+    }
+
+    /* The adjoining Bpe icon work uses only the background fade. */
+    color.r = 255;
+    color.g = 255;
+    color.b = 255;
+    color.a = (u8)(128.0f * backgroundFade);
+    func_0024a230(work + 1, &color);
+    func_00249c10(work + 1);
+}
+#pragma pop
+
+/* Draws the Ground screen: the wave grid, banners, particles, ribbons, flash bars and strips. */
+// FUN_0023B990
+void func_0023b990(void)
+{
+    s32 j;
+    SflGroundWork* work;
+    SflGroundParticle* particle;
+    SflGroundRibbon* ribbon;
+    SflGroundVertex* quad;
+    s32 i;
+    s32 k;
+
+    K_ASSERT(sSflGround != NULL, 0x87);
+    work = sSflGround;
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, 2);
+    RwRenderStateSet(rwRENDERSTATECULLMODE, 2);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, NULL);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, NULL);
+    switch (work->mode) {
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+    case 5:
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, sflResGetGroundRaster(0));
+        RwIm2DRenderTriangle(work->background.vertex, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->background.vertex, 4, 0, 2, 3);
+        RwIm2DRenderIndexedPrimitive(rwPRIMTYPETRILIST, work->grid, 99, work->cellIndex, 480);
+        break;
+    }
+    switch (work->mode) {
+    case 1:
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, 2);
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, 3);
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, 4);
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, 6);
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, 1);
+        RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, 5);
+        for (k = 0; k < 6; k++) {
+            func_0023c8c0(&work->banner[k]);
+        }
+        break;
+    }
+    switch (work->mode) {
+    case 1:
+    case 2:
+    case 3:
+    case 4:
+    case 5:
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, sflResGetGroundRaster(2));
+        for (i = 0; i < 48; i++) {
+            particle = &work->particle[i];
+            if ((~particle->flags & 1) == 0) {
+                switch (particle->kind) {
+                case 0:
+                case 2:
+                    RpSkyRenderStateSet(3, (void*)0x717fb);
+                    RpSkyRenderStateSet(2, (void*)0x44);
+                    break;
+                case 1:
+                    RpSkyRenderStateSet(3, (void*)0x71801);
+                    RpSkyRenderStateSet(2, (void*)0x48);
+                    break;
+                }
+                RwIm2DRenderTriangle(particle->quad.vertex, 4, 0, 1, 2);
+                RwIm2DRenderTriangle(particle->quad.vertex, 4, 0, 2, 3);
+            }
+        }
+        break;
+    }
+    switch (work->mode) {
+    case 3:
+    case 4:
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, sflResGetEffectRaster(4));
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        for (i = 0; i < 7; i++) {
+            ribbon = &work->ribbon[i];
+            for (j = 0; j < 4; j++) {
+                quad = ribbon->quad[j].vertex;
+                RwIm2DRenderTriangle(quad, 4, 0, 1, 2);
+                RwIm2DRenderTriangle(quad, 4, 0, 2, 3);
+            }
+        }
+        break;
+    }
+    func_0024a180(work + 1);
+    switch (work->mode) {
+    case 2:
+    case 3:
+    case 4:
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, sflResGetBaseRaster(3));
+        RwIm2DRenderTriangle(work->flashA.vertex, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->flashA.vertex, 4, 0, 2, 3);
+        break;
+    }
+    switch (work->mode) {
+    case 3:
+    case 4:
+        RpSkyRenderStateSet(3, (void*)0x717fb);
+        RpSkyRenderStateSet(2, (void*)0x44);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, sflResGetEffectRaster(5));
+        RwIm2DRenderTriangle(work->flashB.vertex, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->flashB.vertex, 4, 0, 2, 3);
+        break;
+    }
+    switch (work->mode) {
+    case 3:
+    case 4:
+        RpSkyRenderStateSet(3, (void*)0x71801);
+        RpSkyRenderStateSet(2, (void*)0x48);
+        RwRenderStateSet(rwRENDERSTATETEXTURERASTER, sflResGetEffectRaster(3));
+        RwIm2DRenderTriangle(work->strip[0].vertex, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->strip[0].vertex, 4, 0, 2, 3);
+        if ((~work->flags & 8) != 0) {
+            RwIm2DRenderTriangle(work->strip[1].vertex, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(work->strip[1].vertex, 4, 0, 2, 3);
+        }
+        if ((~work->flags & 0x10) != 0) {
+            RwIm2DRenderTriangle(work->strip[2].vertex, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(work->strip[2].vertex, 4, 0, 2, 3);
+        }
+        RwIm2DRenderTriangle(work->strip[3].vertex, 4, 0, 1, 2);
+        RwIm2DRenderTriangle(work->strip[3].vertex, 4, 0, 2, 3);
+        if ((~work->flags & 8) != 0) {
+            RwIm2DRenderTriangle(work->strip[4].vertex, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(work->strip[4].vertex, 4, 0, 2, 3);
+        }
+        if ((~work->flags & 0x10) != 0) {
+            RwIm2DRenderTriangle(work->strip[5].vertex, 4, 0, 1, 2);
+            RwIm2DRenderTriangle(work->strip[5].vertex, 4, 0, 2, 3);
+        }
+        break;
+    }
+}
+
+// FUN_0023C280
+void func_0023c280(void)
+{
+    SflGroundWork* work;
+    s32 i;
+
+    K_ASSERT(sSflGround != NULL, 0x87);
+    work = sSflGround;
+    K_ASSERT((~work->flags & 1) != 0, 0x4f2);
+    for (i = 0; i < 6; i++) {
+        func_0023c3a0(&work->banner[i]);
+    }
+    func_0023d2a0();
+    func_0023d650();
+    work->mode = 1;
+    work->timer = 0;
+    work->stage = 0;
+    work->flags |= 1;
+}
+
+// FUN_0023C350
+u32 sflGround0023c350(void)
+{
+    K_ASSERT(sSflGround != NULL, 0x87);
+    return sSflGround->flags & 1;
+}
+
+/* Removing this loses FUN_0023c3a0 (MATCH nd0 -> MISMATCH nd34) - measured W161. */
+#pragma opt_loop_invariants on
+// FUN_0023C3A0
+void func_0023c3a0(void* destination)
+{
+    SflGroundBanner* banner;
+    SflGroundViewport* viewport;
+    f32 cameraScale;
+    f32 width;
+    f32 height;
+    f32 invWidth;
+    f32 rect[4];
+    SflGroundQuad* quad;
+    s32 i;
+    s32 j;
+
+    banner = destination;
+    cameraScale = 1.0f / kwlnGetMainCamera()->nearPlane;
+    viewport = sflResGetGroundRaster(1);
+    width = (f32)viewport->width;
+    height = (f32)viewport->height;
+    invWidth = 1.0f / width;
+    rect[0] = invWidth;
+    rect[1] = 1.0f / height;
+    rect[2] = 253.0f / width;
+    rect[3] = 51.0f / height;
+    func_0021eb80(&banner->quad[0], rect);
+    rect[0] = invWidth;
+    rect[1] = 52.0f / height;
+    rect[2] = 182.0f / width;
+    rect[3] = 75.0f / height;
+    func_0021eb80(&banner->quad[1], rect);
+    for (i = 0; i < 2; i++) {
+        j = 0;
+        quad = &banner->quad[i];
+        while (j < 4) {
+            quad->vertex[j].u.els.scrVertex.z = rwGlobals.device.zBufferNear;
+            quad->vertex[j].u.els.recipZ = cameraScale;
+            j++;
+        }
+    }
+}
+#pragma opt_loop_invariants off
+
+extern f32 sqrtf(f32 value);
+extern f32 sinf(f32 angle);
+extern f32 cosf(f32 angle);
+extern void func_0021d890(void* destination, const f32* layout);
+
+/* Measured: lose lifetimes nd 0 -> 65, loop invariants nd 0 -> 307.
+ * Keep the original vertex passes and the two trig expressions per point. */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+// FUN_0023C520
+void func_0023c520(SflGroundBanner* banner, const SflGroundVec2* position,
+                   const SflGroundVec2* direction, const SflGroundVec2* scale)
+{
+    /* The two quads use the retail 64-byte template at 0068e7c0. */
+    SflGroundVec2 vertices[2][4] = {
+        {{0.0f, 0.0f}, {253.0f, 0.0f}, {253.0f, 51.0f}, {0.0f, 51.0f}},
+        {{251.0f, -15.0f}, {433.0f, -15.0f}, {433.0f, 60.0f}, {251.0f, 60.0f}},
+    };
+    s32 layer;
+    s32 vertex;
+    f32 dy = direction->y;
+    f32 dx = direction->x;
+    f32 length = sqrtf(dx * dx + dy * dy);
+    f32 angle = func_0052ea18(dx / length, -(dy / length)) - 1.5707964f;
+
+    for (layer = 0; layer < 2; layer++) {
+        for (vertex = 0; vertex < 4; vertex++) {
+            SflGroundVec2* point = &vertices[layer][vertex];
+            point->x -= 216.5f;
+            point->y -= 25.5f;
+        }
+    }
+    for (layer = 0; layer < 2; layer++) {
+        for (vertex = 0; vertex < 4; vertex++) {
+            SflGroundVec2* point = &vertices[layer][vertex];
+            f32 sx = 1.4f * scale->x;
+            point->x *= sx;
+            {
+                f32 sy = 1.4f * scale->y;
+                point->y *= sy;
+            }
+        }
+    }
+    for (layer = 0; layer < 2; layer++) {
+        for (vertex = 0; vertex < 4; vertex++) {
+            SflGroundVec2* point = &vertices[layer][vertex];
+            f32* pointY = &point->y;
+            f32 x;
+            f32 y;
+            x = point->x * cosf(angle) - *pointY * sinf(angle);
+            y = point->x * sinf(angle) + *pointY * cosf(angle);
+            point->x = x;
+            *pointY = y;
+        }
+    }
+    for (layer = 0; layer < 2; layer++) {
+        for (vertex = 0; vertex < 4; vertex++) {
+            SflGroundVec2* point = &vertices[layer][vertex];
+            point->x += position->x;
+            point->y += position->y;
+        }
+    }
+    for (layer = 0; layer < 2; layer++) {
+        func_0021d890(&banner->quad[layer], &vertices[layer][0].x);
+    }
+}
+#pragma pop
+
+// FUN_0023C850
+void func_0023c850(void* vertices, const SflGroundColor* color)
+{
+    SflGroundBanner* banner;
+    s32 i;
+
+    banner = vertices;
+    for (i = 0; i < 2; i++) {
+        func_0021d950(&banner->quad[i], color);
+    }
+}
+
+/* Removing this loses func_0023c8c0 (MATCH nd0 -> MISMATCH nd228), newly over-window 336/336 -> 352/336 - measured W161. */
+#pragma optimization_level 1
+// FUN_0023C8C0
+void func_0023c8c0(void* vertices)
+{
+    SflGroundBanner* banner;
+    RwRenderStateSetFunc* setState;
+    const u32* drawTable;
+
+    banner = vertices;
+    setState = &rwGlobals.device.setRenderState;
+    (*setState)(rwRENDERSTATETEXTUREFILTER, (void*)rwFILTERLINEAR);
+    (*setState)(rwRENDERSTATECULLMODE, (void*)rwCULLMODECULLBACK);
+    (*setState)(rwRENDERSTATEZWRITEENABLE, NULL);
+    (*setState)(rwRENDERSTATEZTESTENABLE, NULL);
+    RpSkyRenderStateSet(3, (void*)0x71801);
+    RpSkyRenderStateSet(2, (void*)0x48);
+    (*setState)(rwRENDERSTATETEXTURERASTER, sflResGetGroundRaster(1));
+    drawTable = DAT_0096009c;
+    ((SflGroundRenderQuadCallback)(void*)drawTable[0])(&banner->quad[0], 4, 0, 1, 2);
+    ((SflGroundRenderQuadCallback)(void*)drawTable[0])(&banner->quad[0], 4, 0, 2, 3);
+    ((SflGroundRenderQuadCallback)(void*)drawTable[0])(&banner->quad[1], 4, 0, 1, 2);
+    ((SflGroundRenderQuadCallback)(void*)drawTable[0])(&banner->quad[1], 4, 0, 2, 3);
+}
+#pragma optimization_level 2
+
+/* Keep the strip base live across each texture-coordinate update (nd 90 -> 0). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0023CA10
+void func_0023ca10(void)
+{
+    SflGroundWork* work;
+    const RwRaster* raster;
+    f32 cameraScale;
+    f32 width;
+    f32 height;
+    f32 rect[4];
+    s32 ribbonIndex;
+    s32 quadIndex;
+    s32 stripIndex;
+    SflGroundRibbon* ribbon;
+
+    K_ASSERT(sSflGround != NULL, 0x87);
+    work = sSflGround;
+    cameraScale = 1.0f / kwlnGetMainCamera()->nearPlane;
+    raster = sflResGetEffectRaster(5);
+    width = (f32)raster->width;
+    height = (f32)raster->height;
+    rect[0] = 0.0f / width;
+    rect[1] = 0.0f / height;
+    rect[2] = width / width;
+    rect[3] = height / height;
+    func_0021eb80(&work->flashB, rect);
+    raster = sflResGetEffectRaster(4);
+    width = (f32)raster->width;
+    height = (f32)raster->height;
+    rect[0] = 1.0f / width;
+    rect[1] = 0.0f / height;
+    rect[2] = 51.0f / width;
+    rect[3] = 128.0f / height;
+    for (ribbonIndex = 0; ribbonIndex < 7; ribbonIndex++) {
+        ribbon = &work->ribbon[ribbonIndex];
+        for (quadIndex = 0; quadIndex < 4; quadIndex++) {
+            func_0021eb80(&ribbon->quad[quadIndex], rect);
+        }
+    }
+    for (quadIndex = 0; quadIndex < 7; quadIndex++) {
+        ribbon = &work->ribbon[quadIndex];
+        ribbon->phase = (f32)(RpRandom() & 0xfff) / 4095.0f;
+        ribbon->seed = RpRandom();
+        ribbon->counter = 0;
+    }
+    raster = sflResGetEffectRaster(3);
+    width = (f32)raster->width;
+    height = (f32)raster->height;
+    rect[0] = 1.0f / width;
+    rect[1] = 2.0f / height;
+    rect[2] = 503.0f / width;
+    rect[3] = 44.0f / height;
+    for (stripIndex = 0; stripIndex < 6; stripIndex++) {
+        func_0021eb80(&work->strip[stripIndex], rect);
+        work->strip[stripIndex].vertex[0].u.els.scrVertex.z = RwIm2DGetNearScreenZ();
+        work->strip[stripIndex].vertex[0].u.els.recipZ = cameraScale;
+    }
+    work->timer = 0;
+    work->stripTimer = 0x78;
+    work->flags |= 8;
+    work->flags |= 0x10;
+    work->flags |= 2;
+    work->mode = 3;
+}
+#pragma pop
+
+// FUN_0023CD50
+u32 sflGround0023cd50(void)
+{
+    K_ASSERT(sSflGround != NULL, 0x87);
+    return sSflGround->flags & 2;
+}
+
+/* Keep the strip base live across each texture-coordinate update (nd 90 -> 0). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0023CDA0
+void func_0023cda0(void)
+{
+    SflGroundWork* work;
+    const RwRaster* raster;
+    f32 cameraScale;
+    f32 width;
+    f32 height;
+    f32 rect[4];
+    s32 ribbonIndex;
+    s32 quadIndex;
+    s32 stripIndex;
+    SflGroundRibbon* ribbon;
+
+    K_ASSERT(sSflGround != NULL, 0x87);
+    work = sSflGround;
+    cameraScale = 1.0f / kwlnGetMainCamera()->nearPlane;
+    raster = sflResGetEffectRaster(5);
+    width = (f32)raster->width;
+    height = (f32)raster->height;
+    rect[0] = 0.0f / width;
+    rect[1] = 0.0f / height;
+    rect[2] = width / width;
+    rect[3] = height / height;
+    func_0021eb80(&work->flashB, rect);
+    raster = sflResGetEffectRaster(4);
+    width = (f32)raster->width;
+    height = (f32)raster->height;
+    rect[0] = 1.0f / width;
+    rect[1] = 0.0f / height;
+    rect[2] = 51.0f / width;
+    rect[3] = 128.0f / height;
+    for (ribbonIndex = 0; ribbonIndex < 7; ribbonIndex++) {
+        ribbon = &work->ribbon[ribbonIndex];
+        for (quadIndex = 0; quadIndex < 4; quadIndex++) {
+            func_0021eb80(&ribbon->quad[quadIndex], rect);
+        }
+    }
+    for (quadIndex = 0; quadIndex < 7; quadIndex++) {
+        ribbon = &work->ribbon[quadIndex];
+        ribbon->phase = (f32)(RpRandom() & 0xfff) / 4095.0f;
+        ribbon->seed = RpRandom();
+        ribbon->counter = 0;
+    }
+    raster = sflResGetEffectRaster(3);
+    width = (f32)raster->width;
+    height = (f32)raster->height;
+    rect[0] = 1.0f / width;
+    rect[1] = 47.0f / height;
+    rect[2] = 511.0f / width;
+    rect[3] = 44.0f / height;
+    for (stripIndex = 0; stripIndex < 6; stripIndex++) {
+        func_0021eb80(&work->strip[stripIndex], rect);
+        work->strip[stripIndex].vertex[0].u.els.scrVertex.z = RwIm2DGetNearScreenZ();
+        work->strip[stripIndex].vertex[0].u.els.recipZ = cameraScale;
+    }
+    work->timer = 0;
+    work->stripTimer = 0x78;
+    work->flags |= 8;
+    work->flags |= 0x10;
+    work->flags |= 0x20;
+    work->mode = 4;
+}
+#pragma pop
+
+// FUN_0023D0E0
+u32 sflGround0023d0e0(void)
+{
+    K_ASSERT(sSflGround != NULL, 0x87);
+    return sSflGround->flags & 0x20;
+}
+
+// FUN_0023D130
+void func_0023d130(void)
+{
+    SflGroundWork* work;
+    SflGroundViewport* viewport;
+    f32 width;
+    f32 height;
+    f32 rect[4];
+
+    K_ASSERT(sSflGround != NULL, 0x87);
+    work = sSflGround;
+    viewport = sflResGetBaseRaster(3);
+    width = (f32)viewport->width;
+    height = (f32)viewport->height;
+    rect[0] = 0.0f / width;
+    rect[1] = 0.0f / height;
+    rect[2] = width / width;
+    rect[3] = height / height;
+    func_0021eb80(&work->flashA, rect);
+    func_002496e0(&work[1]);
+    work->timer = 0;
+    work->flags |= 4;
+    work->mode = 2;
+}
+// FUN_0023D1F0
+u32 sflGround0023d1f0(void)
+{
+    K_ASSERT(sSflGround != NULL, 0x87);
+    return sSflGround->flags & 4;
+}
+
+// FUN_0023D240
+void sflGround0023d240(void)
+{
+    SflGroundWork* work;
+
+    K_ASSERT(sSflGround != NULL, 0x87);
+    work = sSflGround;
+    func_0023d2a0();
+    func_0023d650();
+    work->stage = 0;
+    work->mode = 5;
+}
+
+// FUN_0023D2A0
+void func_0023d2a0(void)
+{
+    SflGroundWork* work;
+    SflGroundViewport* viewport;
+    f32 width;
+    f32 height;
+    f32 rect0;
+    f32 rect1;
+    f32 rect2;
+    f32 rect3;
+    f32 rect[4];
+    s32 i;
+    s32 j;
+    SflGroundParticle* particle;
+
+    K_ASSERT(sSflGround != NULL, 0x87);
+    work = sSflGround;
+    viewport = sflResGetGroundRaster(2);
+    width = (f32)viewport->width;
+    height = (f32)viewport->height;
+    i = 0;
+    rect0 = 0.0f / width;
+    rect1 = 1.0f / height;
+    rect2 = 63.0f / width;
+    rect3 = 81.0f / height;
+    for (; i < 48; i++) {
+        particle = &work->particle[i];
+        particle->flags = 0;
+        rect[0] = rect0;
+        rect[1] = rect1;
+        rect[2] = rect2;
+        rect[3] = rect3;
+        func_0021eb80(&particle->quad, rect);
+    }
+    for (j = 0; j < 48; j++) {
+        particle = &work->particle[j];
+        particle->flags |= 1;
+        particle->life = 0x78 + RpRandom() % 0x3c;
+        particle->kind = RpRandom() % 3;
+        particle->start.x = -20.0f + 680.0f * (f32)(RpRandom() & 0xfff) / 4095.0f;
+        particle->start.y = -20.0f + 488.0f * (f32)(RpRandom() & 0xfff) / 4095.0f;
+        particle->end.x = 640.0f * (f32)(RpRandom() & 0xfff) / 4095.0f;
+        particle->end.y = 448.0f * (f32)(RpRandom() & 0xfff) / 4095.0f;
+        particle->age = RpRandom() % particle->life;
+    }
+}
+/* Measured: keep the grid row index and device base across the vertex loop (nd 100 -> 0). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_0023D650
+void func_0023d650(void)
+{
+    SflGroundWork* work;
+    SflGroundViewport* viewport;
+    f32 cameraScale;
+    f32 width;
+    f32 height;
+    f32 rect[4];
+    s32 column;
+    f32 white;
+    s32 row;
+
+    K_ASSERT(sSflGround != NULL, 0x87);
+    work = sSflGround;
+    cameraScale = 1.0f / kwlnGetMainCamera()->nearPlane;
+    viewport = sflResGetGroundRaster(0);
+    width = (f32)viewport->width;
+    height = (f32)viewport->height;
+    rect[0] = 1.0f / width;
+    rect[1] = 1.0f / height;
+    rect[2] = (width - 2.0f) / width;
+    rect[3] = (height - 2.0f) / height;
+    func_0021eb80(&work->background, rect);
+    white = 255.0f;
+    row = 0;
+    for (; row < 9; row++) {
+        for (column = 0; column < 11; column++) {
+            SflGroundVertex* vertex;
+
+            vertex = &work->grid[column + row * 11];
+            vertex->u.els.scrVertex.z = RwIm2DGetNearScreenZ();
+            vertex->u.els.recipZ = cameraScale;
+            vertex->u.els.color.r = white;
+            vertex->u.els.color.g = white;
+            vertex->u.els.color.b = white;
+            vertex->u.els.color.a = white;
+        }
+    }
+}
+#pragma pop
+#pragma opt_loop_invariants reset
+#pragma opt_loop_invariants reset
+
+
+
+/* This owner begins at 0x0023D7A0; 0x0023F480 switches to bi_main.c/DAT_007CE31C. */
+
+typedef int (*code)(...);
+void func_0021d8e0_y2();
+void func_0021d950_y2();
+void func_0021e170_y2();
+void func_0021eb80_y2();
+u32 func_00255130();
+float sinf_y2(float);
+float cosf_y2(float);
+void func_0023dac0(void);
+
+// FUN_0023D7A0
+void func_0023d7a0(void* work)
+{
+    SflPanelWork* panel = work;
+
+    panel->flags = 0;
+    gSflPanelWork = panel;
+}
+
+
+
+
+
+ 

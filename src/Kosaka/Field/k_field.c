@@ -1,0 +1,1041 @@
+#include "Kosaka/Field/k_field.h"
+#include "include_asm.h"
+#include "Graphics/Model/mdlManager.h"
+#include "rw/rwplcore.h"
+#include "Kosaka/k_data.h"
+#include "Kosaka/Field/k_event.h"
+#include "Kosaka/Field/k_unit.h"
+#include "Scene/mt_scene.h"
+#include "Scene/resrcManager.h"
+#include "Main/g_data.h"
+#include "Main/admini.h"
+#include "rw/rprandom.h"
+#include "Kernel/Kwln/kwln.h"
+#include "Kosaka/Field/k_sceneDraw.h"
+#include "h_fade.h"
+#include "Kosaka/Field/k_dungeon.h"
+#include "Script/scrScriptProcess.h"
+#include "Kosaka/Field/k_fldrc.h"
+#include "Yajima/y_stparts.h"
+#include "Kosaka/k_vpad.h"
+#include "Graphics/Model/mdlEffect.h"
+#include "Kosaka/Field/k_fldFrame.h"
+#include "Main/Game/game_support.h"
+#include "Yajima/y_misc.h"
+#include "Kosaka/k_support.h"
+#include "Kosaka/k_assert.h"
+#include "h_cdvd.h"
+#include "g_flags.h"
+#include "Yajima/y_timeLimit.h"
+extern f32 gFldPadRunSpeedScale;
+extern f32 gFldPadDefaultMoveSpeed;
+extern u32 gFldPadCameraTurnStep;
+
+extern const char sNextSeqFmt[];
+extern const char sFieldRootTaskName[];
+extern const char sShutdownFieldProcFmt[];
+extern u8 sKDungeonSourceFile[];
+static RwV3d sFldCameraStartPosition = { 0.0f, 6e+01f, -1e+02f }; // 0067f5b8
+
+extern f32 func_001a5aa0(void* value);
+extern u32 func_001a02c0(void);
+extern void func_001b3c90(void* resource);
+extern u16 func_003b65d0(u16 resourceId, void* model);
+extern void func_004c6be0(void* dst, const void* src, void* object);
+#include "Kernel/Kwln/kwlnTask.h"
+extern KwlnTask* gDungeonTask;
+extern u32 gDungeonSequenceFlag;
+#include "temporary.h"
+#include "h_permixefc.h"
+extern void func_00109e30();
+
+extern void func_001d8cb0(void);
+extern u32 DAT_007ce24c;
+void func_001bb300(u16 patternId, u16 x, u16 y);
+void func_001bf220(RwV3d* dst, u32 x, u32 y);
+u32 func_001bf340(const FldDungeonFloorData* floorData);
+
+
+extern void K_Fldrc_RequestFldPac(s16 majorId, s16 minorId);
+extern void K_FldUnit_DestroyPcMdl(s32 unitId);
+extern void MT_Scene_Load(s32 majorId, s32 minorId);
+extern s32 K_FldFrame_CtlGetXGrid(KwlnTask* collisCtlTask);
+extern s32 K_FldFrame_CtlGetZGrid(KwlnTask* collisCtlTask);
+extern void Y_TimeLimit_Stop(void);
+extern void H_Snd_StopBgmFade(s16 fadeDuration);
+extern u8 func_00109f60(s16 channelIndex, s16 mappedChannelIndex);
+extern void clnd00187ea0(KwlnTask* task);
+extern void func_0019fec0(const void* position);
+extern void func_001c07f0(void);
+extern void FUN_003c8f70(void);
+extern void func_003c8f40(void);
+extern void func_004cb930(void* frame);
+
+extern KwlnTask* FUN_00397ec0(s32 param1, s32 param2, s32 param3, s32 param4);
+extern u32 func_00398060(KwlnTask* task);
+extern u32 func_00398140(KwlnTask* task, s32* majorId, s32* minorId, s32* setupId, s32* altMinorId);
+extern u32 func_003982d0(KwlnTask* task);
+extern KwlnTask* func_0036f3b0(KwlnTask* parent, KwlnTask* sceneResource);
+extern u32 func_0036f480(void);
+extern u16 func_0036f4c0(void);
+extern u32 func_001b7d60(void);
+extern void* func_001e7200(u16 majorId);
+extern s32 func_001e7290(void* request, u16 majorId);
+extern u32 func_001c7e70(u16 majorId, u16 minorId);
+extern u32 func_001c7f20(void* request);
+extern KwlnTask* func_00187e20(void);
+extern KwlnTask* K_FldCamera_CreateFieldCameraControlerTask(KwlnTask* parent);
+extern s32 func_001ce960(void);
+extern void func_001aa1b0(void);
+extern KwlnTask* K_FldDungeon_CreateTransWallCtlTask(KwlnTask* parent, KwlnTask* collisCtlTask);
+extern KwlnTask* K_Support_CreateSupporterProcTask(KwlnTask* parent);
+extern u32 func_001d9fd0(KwlnTask* task);
+extern void func_00429e80(KwlnTask* task, s32 enabled);
+extern s32 func_0042ba30(void);
+extern RwV2d vGpffff95b0;
+
+static Field sField; // 00869f60
+
+// FUN_001b90f0
+void K_Field_Init()
+{
+    memset(&sField, 0, sizeof(Field));
+}
+
+// FUN_001b9120
+Field* K_Field_Get(void)
+{
+    return &sField;
+}
+
+// FUN_001B9130
+u32 func_001b9130(void)
+{
+    return DAT_007ce24c;
+}
+// FUN_001b9140
+void func_001b9140(u16 majorId, u16 minorId)
+{
+    f32 scale;
+    f32 distance;
+    RwV3d cameraPosition;
+    RwV3d delta;
+    RwMatrix* cameraMatrix;
+
+    scale = 0.0f;
+    if (K_FldUnit_HasResources(&gFldUnitsPc[FLDUNIT_PC_HERO]))
+    {
+        cameraMatrix = RwFrameGetLTM((RwFrame*)kwlnGetMainCamera()->object.object.parent);
+        cameraPosition = cameraMatrix->pos;
+        delta.x = mdlGetMatrix(gFldUnitsPc[FLDUNIT_PC_HERO].mdl)->pos.x -
+                  cameraPosition.x;
+        delta.y = mdlGetMatrix(gFldUnitsPc[FLDUNIT_PC_HERO].mdl)->pos.y -
+                  cameraPosition.y;
+        delta.z = mdlGetMatrix(gFldUnitsPc[FLDUNIT_PC_HERO].mdl)->pos.z -
+                  cameraPosition.z;
+        distance = RwV3dLength(&delta);
+        if (distance < 720.0f)
+        {
+            distance = 720.0f;
+        }
+        if (distance > 1100.0f)
+        {
+            distance = 1100.0f;
+        }
+        scale = 0.2f * (distance / 1100.0f);
+    }
+
+    if (majorId == 0x0e && minorId == 5)
+    {
+        gFldPadRunSpeedScale = 0.08f;
+        gFldPadDefaultMoveSpeed = 10.24f;
+        gFldPadCameraTurnStep = 0x40800000;
+    }
+    else if ((majorId == 6 && minorId == 1) ||
+             (majorId == 6 && minorId == 2) ||
+             (majorId == 6 && minorId == 4) ||
+             (majorId == 6 && minorId == 7) ||
+             (majorId == 6 && minorId == 0x0b) ||
+             (majorId == 6 && minorId == 0x10) ||
+             (majorId == 6 && minorId == 0x14) ||
+             (majorId == 7 && minorId == 2) ||
+             (majorId == 7 && minorId == 3) ||
+             (majorId == 7 && minorId == 4) ||
+             (majorId == 7 && minorId == 5))
+    {
+        gFldPadRunSpeedScale = 0.2f;
+        gFldPadDefaultMoveSpeed = 25.6f;
+        gFldPadCameraTurnStep = 0x40800000;
+    }
+    else if (scale > 0.0f)
+    {
+        gFldPadRunSpeedScale = scale;
+        gFldPadDefaultMoveSpeed = 128.0f * scale;
+        gFldPadCameraTurnStep = 0x40800000;
+    }
+    else
+    {
+        gFldPadRunSpeedScale = 0.2f;
+        gFldPadDefaultMoveSpeed = 25.6f;
+        gFldPadCameraTurnStep = 0x40800000;
+    }
+
+}
+// FUN_001b9480
+void* K_Field_UpdateRootTask(KwlnTask* fldRootTask)
+{
+    FldRootWork* work;
+    s32 eventMajorId;
+    s32 eventMinorId;
+    s32 eventSetupId;
+    s32 eventAltMinorId;
+    s32 i;
+
+    work = (FldRootWork*)fldRootTask->workData;
+    switch (work->state)
+    {
+        case 0:
+            if (func_00398060(work->sceneResource) != 0)
+            {
+                if (func_00398140(work->sceneResource, &eventMajorId, &eventMinorId, &eventSetupId,
+                                  &eventAltMinorId) == 1)
+                {
+                    if (eventMajorId == 0)
+                    {
+                        K_Assert("k_field.c", 0x125);
+                    }
+                    work->majorId = eventMajorId;
+                    work->minorId = eventMinorId;
+                    work->unk_18 = eventSetupId;
+                    work->unk_1a = eventAltMinorId;
+                    K_Fldrc_RequestFldPac(work->majorId, work->minorId);
+                    for (i = 0; i < 4; i++)
+                    {
+                        K_FldUnit_DestroyPcMdl(i);
+                    }
+                    work->state = 2;
+                }
+                else
+                {
+                    K_Assert("k_field.c", 0x135);
+                }
+            }
+            break;
+
+        case 1:
+            if (func_001b7d60() == 0 || K_Data_ChkFldBaseMdlStream() == 0 || func_001c0440() == 0 ||
+                func_001c0740() == 0)
+            {
+                break;
+            }
+            work->state++;
+            // fall through
+        case 2:
+            if (K_Fldrc_IsFldPacLoaded() == 0)
+            {
+                break;
+            }
+            work->scriptRequest = func_001e7200(work->majorId);
+            work->state++;
+            // fall through
+        case 3:
+            if (func_001e7290(work->scriptRequest, work->majorId) == 0)
+            {
+                break;
+            }
+            work->scriptRequest = 0;
+            DAT_007ce24c = 0;
+            if (work->sceneResource == 0 && sField.fieldBuffer != 0)
+            {
+                if ((work->majorId >= 0x14 && work->majorId <= 0x1c && work->minorId >= 0x32) ||
+                    (work->majorId >= 0x28 && work->majorId <= 0x30 && work->minorId >= 0x32))
+                {
+                    work->loadRequest = scrCreateTaskFromScriptMemory(10, sField.fieldBuffer,
+                                                                      sField.fieldBufferSize, work->minorId - 0x32);
+                }
+                else if (work->majorId < 0x14 || (work->majorId > 0x1c && work->majorId < 0x28) ||
+                         work->majorId > 0x30)
+                {
+                    work->loadRequest = scrCreateTaskFromScriptMemory(10, sField.fieldBuffer,
+                                                                      sField.fieldBufferSize, work->minorId - 1);
+                }
+            }
+            work->state++;
+            // fall through
+        case 4:
+            if (work->sceneResource == 0 && work->loadRequest != 0 && kwlnTaskExists(work->loadRequest) == 1)
+            {
+                break;
+            }
+            work->tableRequest = func_001c7e70(work->majorId, work->minorId);
+            MT_Scene_Load(work->majorId, work->minorId);
+            FUN_003b58c0(work->unk_18);
+            if (work->unk_1a != 0)
+            {
+                FUN_003b5980(work->unk_1a);
+            }
+            else
+            {
+                work->unk_1a = K_Fldrc_GetAltMinorId(work->majorId, work->minorId);
+                FUN_003b5980(work->unk_1a);
+            }
+            work->calendarTask = func_00187e20();
+            work->state++;
+            // fall through
+        case 5:
+            if (func_001c7f20((void*)work->tableRequest) == 0)
+            {
+                break;
+            }
+            work->tableRequest = 0;
+            if (MT_Scene_TryLoadFinish() == 0)
+            {
+                break;
+            }
+            DAT_007ce24c = 3;
+            if (sField.fieldBuffer != 0)
+            {
+                if ((work->majorId >= 0x14 && work->majorId <= 0x1c && work->minorId >= 0x32) ||
+                    (work->majorId >= 0x28 && work->majorId <= 0x30 && work->minorId >= 0x32))
+                {
+                    work->loadRequest = scrCreateTaskFromScriptMemory(10, sField.fieldBuffer,
+                                                                      sField.fieldBufferSize, work->minorId - 0x32);
+                }
+                else if (work->majorId < 0x14 || (work->majorId > 0x1c && work->majorId < 0x28) ||
+                         work->majorId > 0x30)
+                {
+                    work->loadRequest = scrCreateTaskFromScriptMemory(10, sField.fieldBuffer,
+                                                                      sField.fieldBufferSize, work->minorId - 1);
+                }
+            }
+            work->state++;
+            // fall through
+        case 6:
+            if (work->loadRequest != 0 && kwlnTaskExists(work->loadRequest) == 1)
+            {
+                break;
+            }
+            sField.cameraCtlTask = K_FldCamera_CreateFieldCameraControlerTask(fldRootTask);
+            func_001d70a0();
+            if (work->sceneResource == 0)
+            {
+                func_001d03f0(work->archiveId);
+            }
+            work->state++;
+            // fall through
+        case 7:
+            if (func_001ce960() == 0)
+            {
+                break;
+            }
+            func_001d19d0();
+            if (work->sceneResource != 0)
+            {
+                if (datGetFlag(0x1410) == 1)
+                {
+                    break;
+                }
+                if (work->unk_04 == 1)
+                {
+                    break;
+                }
+                if (func_003982d0(work->sceneResource) == 0)
+                {
+                    func_001a9850();
+                }
+                func_001aa1b0();
+                clnd00187ea0(work->calendarTask);
+                work->calendarTask = 0;
+                work->transitionTask = func_0036f3b0(fldRootTask, work->sceneResource);
+                work->state = 14;
+            }
+            else
+            {
+                K_FldCamera_SetPlayerResrcByTypeid(sField.cameraCtlTask, gFldUnitsPc[0].resrc->base.resTypeId);
+                func_001d6270(fldRootTask, 1, -1);
+                work->state++;
+            }
+            break;
+
+        case 8:
+            DAT_007ce24c = 1;
+            if (work->sceneResource == 0 && sField.fieldBuffer != 0)
+            {
+                if ((work->majorId >= 0x14 && work->majorId <= 0x1c && work->minorId >= 0x32) ||
+                    (work->majorId >= 0x28 && work->majorId <= 0x30 && work->minorId >= 0x32))
+                {
+                    work->loadRequest = scrCreateTaskFromHeader(10, sField.fieldBuffer, work->minorId - 0x32);
+                }
+                else if (work->majorId < 0x14 || (work->majorId > 0x1c && work->majorId < 0x28) ||
+                         work->majorId > 0x30)
+                {
+                    work->loadRequest = scrCreateTaskFromHeader(10, sField.fieldBuffer, work->minorId - 1);
+                }
+                else if (work->minorId == 0)
+                {
+                    if (K_FldDungeon_GetScrMemory() != 0)
+                    {
+                        work->loadRequest = scrCreateTaskFromScriptMemory(10, K_FldDungeon_GetScrMemory(),
+                                                                          K_FldDungeon_GetScrSize(), 2);
+                    }
+                    work->blockScriptRequest =
+                        K_FldDungeon_RequestBlockScript(K_FldDungeon_GetCurrentFloorData()->unk_0c);
+                }
+            }
+            work->state++;
+            // fall through
+        case 9:
+            if (work->sceneResource == 0 && work->loadRequest != 0 && kwlnTaskExists(work->loadRequest) == 1)
+            {
+                break;
+            }
+            sField.unk_1c = K_FldDungeon_CreateTransWallCtlTask(fldRootTask, gFldUnitsPc[0].resrc->collisCtlTask);
+            datSetFlag(0x1411, 0);
+            sField.reaperTask = K_FldUnit_CreateEnemyPopSchedulerTask(fldRootTask);
+            func_001d2610();
+            func_001d1fa0();
+            sField.unk_20 = K_Support_CreateSupporterProcTask(fldRootTask);
+            if (func_001dd600() == 1)
+            {
+                sField.unk_28 = h_permixefcCreatePartyPanelDrawProcTask(fldRootTask);
+                func_0018c0c0(sField.unk_28, 0);
+            }
+            if (work->majorId < 200)
+            {
+                sField.footstepOwner = h_permixefcCreateAreaPanelDrawProcTask(fldRootTask);
+                func_001ddca0(-1);
+                func_0018eb30(sField.footstepOwner, 0);
+            }
+            if (work->majorId == 14 && work->minorId == 5)
+            {
+                work->spawnTask = Y_StParts_CreateKyotoNpcModeReadProcTask(fldRootTask);
+            }
+            sField.mapTask = Y_Misc_CreateSmapDrawProcTask(fldRootTask, vGpffff95b0);
+            work->state++;
+            // fall through
+        case 10:
+            if (func_001d3790(sField.reaperTask) == 0)
+            {
+                break;
+            }
+            func_001d37f0(sField.reaperTask, 1);
+            FUN_004532d0(1);
+            if (func_001c03b0(work->blockScriptRequest) == 0)
+            {
+                break;
+            }
+            if (func_001d9fd0(sField.unk_20) == 0)
+            {
+                break;
+            }
+            func_001da000(sField.unk_20, 1);
+            if (func_001dd600() == 1)
+            {
+                if (func_0018c0a0(sField.unk_28) == 0)
+                {
+                    break;
+                }
+                func_001dd8e0();
+            }
+            if (work->majorId == 14 && work->minorId == 5 && kwlnTaskExists(work->spawnTask) == 1)
+            {
+                break;
+            }
+            if (sField.mapTask != 0 && func_0042ba30() == 0)
+            {
+                break;
+            }
+            if (datGetFlag(0x1410) == 1)
+            {
+                break;
+            }
+            if (work->unk_04 == 1)
+            {
+                break;
+            }
+            func_001d2a10();
+            func_001a9850();
+            func_001aa1b0();
+            if (work->majorId == 0x20 && work->minorId == 2)
+            {
+                func_00188650();
+            }
+            func_001b9140(work->majorId, work->minorId);
+            clnd00187ea0(work->calendarTask);
+            work->calendarTask = 0;
+            H_Fade_FadeIn();
+            if (work->majorId == 0x20 && work->minorId == 2)
+            {
+                H_Fade_SetDuration(0x28);
+            }
+            work->state++;
+            break;
+
+        case 11:
+            if (H_Fade_IsFadeOutDone() == 0)
+            {
+                break;
+            }
+            DAT_007ce24c = 2;
+            if (sField.fieldBuffer != 0)
+            {
+                if ((work->majorId >= 0x14 && work->majorId <= 0x1c && work->minorId >= 0x32) ||
+                    (work->majorId >= 0x28 && work->majorId <= 0x30 && work->minorId >= 0x32))
+                {
+                    work->loadRequest = scrCreateTaskFromScriptMemory(10, sField.fieldBuffer,
+                                                                      sField.fieldBufferSize, work->minorId - 0x32);
+                }
+                else if (work->majorId >= 0x14 && work->majorId <= 0x1c && work->minorId == 0)
+                {
+                    work->loadRequest = scrCreateTaskFromHeader(10, work->blockScriptRequest->fileMemory, 0);
+                }
+                else if (work->majorId >= 0x28 && work->majorId <= 0x30 && work->minorId == 0)
+                {
+                    work->loadRequest = scrCreateTaskFromHeader(10, work->blockScriptRequest->fileMemory, 0);
+                }
+                else if (work->majorId < 0x14 || (work->majorId > 0x1c && work->majorId < 0x28) ||
+                         work->majorId > 0x30)
+                {
+                    work->loadRequest = scrCreateTaskFromScriptMemory(10, sField.fieldBuffer,
+                                                                      sField.fieldBufferSize, work->minorId - 1);
+                }
+            }
+            work->state++;
+            break;
+
+        case 12:
+            if (work->loadRequest != 0)
+            {
+                if (kwlnTaskExists(work->loadRequest) == 1)
+                {
+                    break;
+                }
+                if (work->blockScriptRequest != 0)
+                {
+                    H_Cdvd_Destroy(work->blockScriptRequest);
+                    work->blockScriptRequest = 0;
+                }
+            }
+            sField.playerPadTask =
+                K_VPad_CreateTask(fldRootTask, gFldUnitsPc[0].resrc->collisCtlTask, gFldUnitsPc[0].mdl);
+            sField.eventTask = K_FldEvent_CreateTasks(fldRootTask);
+            func_001d37f0(sField.reaperTask, 0);
+            func_001da000(sField.unk_20, 0);
+            FUN_004532d0(0);
+            FUN_004350e0(0, 0);
+            if (sField.mapTask != 0 && sField.mapObjectsEnabled == 0)
+            {
+                func_00429e80(sField.mapTask, 1);
+            }
+            if (sField.unk_28 != 0)
+            {
+                func_0018c0c0(sField.unk_28, 1);
+            }
+            if (sField.footstepOwner != 0)
+            {
+                func_0018eb30(sField.footstepOwner, 1);
+            }
+            FUN_0045a430(0);
+            FUN_0045af70(0);
+            work->state++;
+            break;
+
+        case 13:
+            if (work->shouldShutdown != 0)
+            {
+                work->state = 0x12;
+            }
+            break;
+
+        case 14:
+            if (kwlnTaskExists(work->transitionTask) == 1)
+            {
+                break;
+            }
+            if (func_0036f480() == 0)
+            {
+                work->state = 0x12;
+            }
+            else
+            {
+                func_001a9850();
+                func_001aa1b0();
+                func_0017f8d0();
+                scrAllReleaseScript();
+                work->archiveId = func_0036f4c0();
+                func_001d03f0(work->archiveId);
+                func_001d70a0();
+                if (work->majorId < 200)
+                {
+                    sField.footstepOwner = h_permixefcCreateAreaPanelDrawProcTask(fldRootTask);
+                    func_001ddca0(-1);
+                }
+                work->state = 0xf;
+            }
+            break;
+
+        case 15:
+            if (func_001ce960() == 0)
+            {
+                break;
+            }
+            func_001d2a10();
+            K_FldCamera_SetPlayerResrcByTypeid(sField.cameraCtlTask, gFldUnitsPc[0].resrc->base.resTypeId);
+            func_001d6270(fldRootTask, 1, -1);
+            DAT_007ce24c = 1;
+            if (sField.fieldBuffer != 0)
+            {
+                work->loadRequest = scrCreateTaskFromHeader(10, sField.fieldBuffer, work->minorId - 1);
+            }
+            work->state = 0x10;
+            break;
+
+        case 16:
+            if (work->loadRequest != 0 && kwlnTaskExists(work->loadRequest) == 1)
+            {
+                break;
+            }
+            sField.unk_1c = K_FldDungeon_CreateTransWallCtlTask(fldRootTask, gFldUnitsPc[0].resrc->collisCtlTask);
+            func_001b9140(work->majorId, work->minorId);
+            H_Fade_FadeIn();
+            work->state = 0xb;
+            break;
+
+        case 17:
+            if (H_Fade_IsFadeOutDone() == 0)
+            {
+                break;
+            }
+            adminiChangeSeq(2, &work->transitionMajorId, 0x1c, 0);
+            work->state++;
+            break;
+
+        case 18:
+            return KWLNTASK_STOP;
+    }
+    return KWLNTASK_CONTINUE;
+}
+
+
+
+// FUN_001ba3d0
+void K_Field_DestroyRootTask(KwlnTask* fldRootTask)
+{
+    FldRootWork* work;
+
+    work = (FldRootWork*)fldRootTask->workData;
+    if (work->calendarTask != 0)
+    {
+        clnd00187ea0(work->calendarTask);
+    }
+    FUN_0045a430(1);
+    FUN_0045af70(1);
+    FUN_003c8f70();
+    func_003c8f40();
+    func_00109170();
+    func_00109e30(4, 0);
+    if ((work->majorId == 4 && work->minorId == 10) ||
+        gDungeonSequenceFlag != 0)
+    {
+        func_001cd8e0();
+    }
+    K_FldUnit_DestroyAllPc();
+    K_FldUnit_DestroyAllEc();
+    FUN_00458bb0();
+    if (work->sceneResource != 0)
+    {
+        kwlnTaskDestroyWithHierarchy(work->sceneResource);
+    }
+    func_001e7410();
+    K_Fldrc_DestroyFldPac();
+    printf(sNextSeqFmt, adminiGetNextSeqId());
+    if (adminiGetNextSeqId() != 2 &&
+        adminiGetNextSeqId() != 3 &&
+        adminiGetNextSeqId() != 5)
+    {
+        MT_Scene_Destroy();
+    }
+    if ((work->majorId == 4 && work->minorId == 10) ||
+        gDungeonSequenceFlag != 0)
+    {
+        MT_Scene_Destroy();
+        gDungeonSequenceFlag = 0;
+    }
+    if (work->majorId >= 0x1e)
+    {
+        if (work->majorId < 0x28 &&
+            K_FldDungeon_GetCurrentFloor() == 0)
+        {
+            func_001c07f0();
+        }
+    }
+    FUN_00350080(0);
+    FUN_00350080(2);
+    FUN_00350080(3);
+    FUN_00350080(5);
+    func_004cb930(kwlnGetMainCamera()->object.object.parent);
+    sField.rootTask = NULL;
+    RwFree(fldRootTask->workData);
+}
+
+// FUN_001ba5f0 MATCHING
+KwlnTask* func_001ba5f0(KwlnTask* parentTask, u16 majorId, u16 minorId,
+                        u16 param4, u16 param5, u16 param6, u32 flags,
+                        u8 param8, u8 param9, s16 param10, s32 param11,
+                        s32 param12, s32 param13, s32 param14)
+{
+    KwlnTask* fldRootTask;
+    FldRootWork* workData;
+    RwCamera* camera;
+    RwV3d clearColor;
+    RwMatrixTolerance tolerance;
+    RwMatrix* matrix;
+
+
+    memset(&sField, 0, 0x1148);
+    workData = RwCalloc(1, sizeof(*workData), 0x40000);
+    if (workData == NULL)
+    {
+        return NULL;
+    }
+
+    fldRootTask = kwlnTaskCreateWithAutoPriority(
+        parentTask, 10, sFieldRootTaskName, K_Field_UpdateRootTask, K_Field_DestroyRootTask,
+        workData);
+    sField.rootTask = fldRootTask;
+    if (param11 >= 1)
+    {
+        workData->sceneResource = FUN_00397ec0(param11, param12, param13, param14);
+        workData->state = 0;
+        workData->unk_0c = param11;
+    }
+    else
+    {
+        func_0017f8d0();
+        scrAllReleaseScript();
+        workData->majorId = majorId;
+        workData->minorId = minorId;
+        workData->unk_18 = param5;
+        workData->unk_1a = param6;
+        workData->archiveId = param4;
+        sField.flags38 = flags;
+        sField.dungeonMinRooms = param8;
+        sField.dungeonMaxRooms = param9;
+        sField.teleportChance = (u16)param10;
+        K_Fldrc_RequestFldPac((s16)majorId, (s16)minorId);
+        if (majorId >= 0x1e)
+        {
+            if (majorId < 0x28 &&
+                K_FldDungeon_GetCurrentFloor() == 0)
+            {
+                K_FldDungeon_FUN_001c03f0();
+            }
+        }
+        workData->state = 1;
+    }
+
+    clearColor = sFldCameraStartPosition;
+    camera = kwlnGetMainCamera();
+    func_004cb930(camera->object.object.parent);
+    camera = kwlnGetMainCamera();
+    ((RwFrame*)camera->object.object.parent)->modelling.pos = clearColor;
+    RwEngineGetMatrixTolerances(&tolerance);
+    camera = kwlnGetMainCamera();
+    matrix = &((RwFrame*)camera->object.object.parent)->modelling;
+    RwMatrixOptimize(matrix, &tolerance);
+    camera = kwlnGetMainCamera();
+    RwFrameUpdateObjects(camera->object.object.parent);
+    func_001d8cb0();
+    sField.effectSoundTask = func_001a96c0(fldRootTask);
+    return fldRootTask;
+}
+
+/* Removing this pragma leaves func_001ba8d0 at normalized_diff 132 (object 372B); with it, normalized_diff 0 (object 376B) — measured W310. */
+// FUN_001ba880
+void K_Field_SetShouldShutdown(KwlnTask* fldRootTask, u32 shouldShutdown)
+{
+    FldRootWork* work;
+
+    work = (FldRootWork*)fldRootTask->workData;
+    printf("shutdown field proc\n");
+
+    work->shouldShutdown = shouldShutdown;
+}
+
+#pragma opt_loop_invariants on
+// FUN_001ba8d0 MATCHING
+void func_001ba8d0(void)
+{
+    ResrcModelNpc* resource;
+    Resrc* other;
+    FldRootWork* workData;
+    KwlnTask* rootTask;
+    u32 otherFlags;
+
+    resource = (ResrcModelNpc*)MT_Scene_GetResListHead(3);
+    other = MT_Scene_GetResListHead(0x0b);
+    Y_TimeLimit_Stop();
+    func_001a0040(0, 1);
+    while (resource != NULL)
+    {
+        resource->base.flags &= ~2u;
+        if (resource->unkTask != NULL)
+        {
+            kwlnTaskEnableFlags(resource->unkTask, 0x20, 0);
+        }
+        resource = (ResrcModelNpc*)resource->base.next;
+    }
+    otherFlags = ~2u;
+    while (other != NULL)
+    {
+        other->flags &= otherFlags;
+        other = other->next;
+    }
+    func_0019fec0(NULL);
+    kwlnSetClearColor(0, 0, 0, 0);
+    func_001985e0(0, 0, 0, 0);
+    if (gDungeonTask != NULL)
+    {
+        K_FldDungeon_RequestShutdown();
+    }
+    else
+    {
+        rootTask = sField.rootTask;
+        workData = (FldRootWork*)rootTask->workData;
+        printf(sShutdownFieldProcFmt);
+        workData->shouldShutdown = 1;
+    }
+    func_001cd8e0();
+    H_Snd_StopBgmFade(10);
+    func_00109f60(3, 0);
+    func_00109f60(4, 0);
+}
+#pragma opt_loop_invariants reset
+
+// FUN_001baa50
+void func_001baa50(KwlnTask* fldRootTask, u32 enabled)
+{
+    FldRootWork* work;
+
+    work = (FldRootWork*)fldRootTask->workData;
+    printf(sShutdownFieldProcFmt);
+    work->unk_04 = enabled;
+}
+
+// FUN_001baaa0
+void func_001baaa0(KwlnTask* fldRootTask, u16 param2, u16 param3, u16 param4)
+{
+    FldRootWork* work = (FldRootWork*)fldRootTask->workData;
+
+    func_001d0270();
+    work->transitionMajorId = param2;
+    work->transitionMinorId = param3;
+    work->transitionParam = param4;
+    work->unk_52 = 0;
+    work->unk_54 = 0;
+    H_Fade_FadeOut();
+    H_Fade_SetType(2);
+    work->state = 0x11;
+}
+
+// FUN_001bab20. Get field major id by the root field task. Not really used that much, 'gMtScene' is used instead
+u16 K_Field_GetMajorId(KwlnTask* fldRootTask)
+{
+    return ((FldRootWork*)fldRootTask->workData)->majorId;
+}
+
+// FUN_001bab30. Get field minor id by the root field task. Not really used that much, 'gMtScene' is used instead
+u16 K_Field_GetMinorId(KwlnTask* fldRootTask)
+{
+    return ((FldRootWork*)fldRootTask->workData)->minorId;
+}
+
+
+
+
+static FieldDungeonCell* dungeonCell(s32 x, s32 y)
+{
+    return &K_Field_Get()->dungeonCells[y][x];
+}
+
+
+
+
+// FUN_001bab40
+u16 func_001bab40(KwlnTask* task)
+{
+    return ((FldRootWork*)task->workData)->unk_18;
+}
+
+// FUN_001bab50
+u16 func_001bab50(KwlnTask* task)
+{
+    return ((FldRootWork*)task->workData)->unk_1a;
+}
+
+static inline u32 rotateNibble(u32 nibble, s32 steps)
+{
+    u32 shifted;
+
+    shifted = (nibble & 0xf) << steps;
+    return (shifted & 0xf) | (shifted >> 4);
+}
+
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
+/* measured: func_001bab60 edit instructions 190 -> 0 with opt_loop_invariants + opt_lifetimes (hoisted table base and row pointers) */
+static const DungeonPatternCell sFldDungeonTileCells[36] = // 0067f600
+{
+    { 0 },
+    { 85, 0, 0, 0, 0 },
+    { 221, 0, 0, 0, 0 },
+    { 153, 0, 0, 0, 0 },
+    { 255, 0, 0, 0, 0 },
+    { 17, 0, 0, 0, 0 },
+    { 71, 0, 0, 0, 0 },
+    { 9, 0, 0, 0, 0 },
+    { 6, 0, 0, 0, 0 },
+    { 12, 0, 0, 0, 0 },
+    { 29, 0, 0, 0, 0 },
+    { 46, 0, 0, 0, 0 },
+    { 77, 0, 0, 0, 0 },
+    { 23, 0, 0, 0, 0 },
+    { 43, 0, 0, 0, 0 },
+    { 142, 0, 0, 0, 0 },
+    { 207, 0, 0, 0, 0 },
+    { 111, 0, 0, 0, 0 },
+    { 159, 0, 0, 0, 0 },
+    { 63, 0, 0, 0, 0 },
+    { 3, 0, 0, 0, 0 },
+    { 79, 0, 0, 0, 0 },
+    { 143, 0, 0, 0, 0 },
+    { 15, 0, 0, 0, 0 },
+    { 47, 0, 0, 0, 0 },
+    { 31, 0, 0, 0, 0 },
+    { 85, 0, 0, 0, 1 },
+    { 71, 0, 0, 1, 2 },
+    { 21, 0, 0, 0, 1 },
+    { 6, 0, 0, 256, 1 },
+    { 46, 0, 0, 0, 256 },
+    { 69, 0, 0, 0, 0 },
+    { 4, 0, 0, 0, 0 },
+    { 8, 0, 0, 0, 0 },
+    { 4, 0, 0, 0, 0 },
+    { 0 },
+};
+
+// FUN_001bab60
+void func_001bab60(DungeonPattern* pattern, s32 rotationMask)
+{
+    s32 count;
+    s32 i;
+    s32 row;
+    s32 col;
+    u8 value;
+    u32 lowNibble;
+    u32 highNibble;
+
+    count = 0;
+    for (row = 0; row < 3; row++)
+    {
+        for (col = 0; col < 3; col++)
+        {
+            pattern->cells[row][col] = sFldDungeonTileCells[pattern->tileIds[row][col]];
+        }
+    }
+    for (i = 0; i < 4; i++)
+    {
+        if ((1 << i) == rotationMask)
+        {
+            count = i;
+            break;
+        }
+    }
+    if (pattern->width != 1 || pattern->height != 1)
+    {
+        if (pattern->width == 2 && pattern->height == 2)
+        {
+            DungeonPatternCell first;
+
+            for (i = 0; i < count; i++)
+            {
+                first = pattern->cells[0][0];
+                pattern->cells[0][0] = pattern->cells[0][1];
+                pattern->cells[0][1] = pattern->cells[1][1];
+                pattern->cells[1][1] = pattern->cells[1][0];
+                pattern->cells[1][0] = first;
+            }
+        }
+        else if (pattern->width == 1 && pattern->height == 2)
+        {
+            if (count == 1)
+            {
+                pattern->cells[0][1] = pattern->cells[1][0];
+                pattern->cells[1][0] = sFldDungeonTileCells[0];
+                pattern->width = 2;
+                pattern->height = 1;
+            }
+            else if (count == 2)
+            {
+                DungeonPatternCell upper;
+
+                upper = pattern->cells[0][0];
+                pattern->cells[0][0] = pattern->cells[1][0];
+                pattern->cells[1][0] = upper;
+            }
+            else if (count == 3)
+            {
+                pattern->cells[0][1] = pattern->cells[0][0];
+                pattern->cells[0][0] = pattern->cells[1][0];
+                pattern->cells[1][0] = sFldDungeonTileCells[0];
+                pattern->width = 2;
+                pattern->height = 1;
+            }
+        }
+        else if (pattern->width == 3 && pattern->height == 3)
+        {
+            DungeonPatternCell corner;
+
+            for (i = 0; i < count * 2; i++)
+            {
+                corner = pattern->cells[0][0];
+                pattern->cells[0][0] = pattern->cells[0][1];
+                pattern->cells[0][1] = pattern->cells[0][2];
+                pattern->cells[0][2] = pattern->cells[1][2];
+                pattern->cells[1][2] = pattern->cells[2][2];
+                pattern->cells[2][2] = pattern->cells[2][1];
+                pattern->cells[2][1] = pattern->cells[2][0];
+                pattern->cells[2][0] = pattern->cells[1][0];
+                pattern->cells[1][0] = corner;
+            }
+        }
+    }
+    for (row = 0; row < 3; row++)
+    {
+        for (col = 0; col < 3; col++)
+        {
+            value = pattern->cells[row][col].connections;
+            lowNibble = rotateNibble(value & 0xf, count);
+            highNibble = rotateNibble((value & 0xf0) >> 4, count);
+            pattern->cells[row][col].connections = lowNibble | (highNibble << 4);
+        }
+    }
+}
+#pragma pop
+
+
+/* W377: opt_propagation off improves func_001bb300 (nd3604 -> nd3024; object 4780/4912). */
+
+// Residual MWCC register allocation and loop scheduling differ from retail; accepted floor.
+// Candidate bounds now follow the pattern dimensions; remaining mismatch is compiler codegen.
+/* W377: stacking opt_loop_invariants on and opt_propagation off improves func_001bc630 (nd756 -> nd667; object 996/1168). */
+
+/* W377: stacking opt_common_subs off and opt_lifetimes on improves func_001bcac0 (nd1569 -> nd1551; object 2384/2448). */
+
+/* W377: opt_loop_invariants on improves func_001bd450 (nd439 -> nd431; object 1132/1136). */
+
+
+/* W377: stacking opt_loop_invariants on and opt_dead_assignments off improves func_001bd950 (nd3513 -> nd2143; object 6328/6352). */
+
+

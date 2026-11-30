@@ -1,0 +1,138 @@
+#ifndef DATCALC_H
+#define DATCALC_H
+
+#include "type.h"
+#include "Main/Battle/Data/datCalcAffinity.h"
+
+#define DATCALC_RAND_PERCENT 100
+
+#define PASSIVESKILL_FLAG_REGENERATE1   (1 << 0) // 0x01
+#define PASSIVESKILL_FLAG_REGENERATE2   (1 << 1) // 0x02
+#define PASSIVESKILL_FLAG_REGENERATE3   (1 << 2) // 0x04
+#define PASSIVESKILL_FLAG_INVIGORATE1   (1 << 3) // 0x08
+#define PASSIVESKILL_FLAG_INVIGORATE2   (1 << 4) // 0x10
+#define PASSIVESKILL_FLAG_INVIGORATE3   (1 << 5) // 0x20
+#define PASSIVESKILL_FLAG_SPRINGOFLIFE1 (1 << 6) // 0x40. Junpei
+#define PASSIVESKILL_FLAG_SPRINGOFLIFE2 (1 << 7) // 0x80. Chidori
+
+typedef struct DatUnit DatUnit;
+
+// Weapon table entry returned by FUN_00170d60 (0x28 bytes).
+typedef struct DatCalcWeapon
+{
+    u8 unk_00[4];   // 0x00
+    u32 category;   // 0x04
+    u8 unk_08[0x16]; // 0x08
+    u16 attr;       // 0x1e
+    u8 unk_20[8];   // 0x20
+} DatCalcWeapon;
+
+typedef char DatCalcWeaponSizeCheck[(sizeof(DatCalcWeapon) == 0x28) ? 1 : -1];
+
+// Skill card/item table entry returned by func_00170e90 (0x1c bytes).
+typedef struct DatCalcSkillCard
+{
+    u8 unk_00[8];   // 0x00
+    u16 skillId;    // 0x08
+    u8 unk_0a[0x12]; // 0x0a
+} DatCalcSkillCard;
+
+typedef char DatCalcSkillCardSizeCheck[(sizeof(DatCalcSkillCard) == 0x1c) ? 1 : -1];
+
+// 007cdfcc. The table for ids 4000 and up that FUN_0016c2f0 points into the loaded table blob
+extern DatCalcSkillCard* gDatSkillCardTable;
+
+// Skill attribute table entry at gDatSkillAttrTable (2 bytes).
+typedef struct DatCalcSkillAttr
+{
+    s8 attr;        // 0x00
+    s8 unk_01;      // 0x01 (lb at 0x0017b4c4 and 0x0017d378)
+} DatCalcSkillAttr;
+
+typedef char DatCalcSkillAttrSizeCheck[(sizeof(DatCalcSkillAttr) == 2) ? 1 : -1];
+
+// 007ce3f4. One record per skill id; the pointer is set by code outside the recovered functions
+extern DatCalcSkillAttr* gDatSkillAttrTable;
+
+u32 datCalcRand(u32 max);
+
+u8 datCalcGetLevel(DatUnit* unit);
+u16 datCalcGetHp(DatUnit* unit);
+u16 datCalcGetSp(DatUnit* unit);
+void datCalcSetHp(DatUnit* unit, u16 hp);
+void datCalcSetSp(DatUnit* unit, u16 sp);
+u16 datCalcGetMaxHp(DatUnit* unit);
+u16 datCalcGetMaxSp(DatUnit* unit);
+u32 datCalcSetBadStatus(DatUnit* unit, u32 badStatus);
+u32 datCalcGetBadStatus(DatUnit* unit);
+u32 FUN_003005a0(DatUnit* unit);
+u32 datCalcGetBadStatusNoDown(DatUnit* unit);
+u32 datCalcClearBadStatus(DatUnit* unit, u32 badStatus);
+u32 datCalcChkBadStatus(DatUnit* unit, u32 badStatus);
+u32 datCalcHasSkill(DatUnit* unit, u16 skillId);
+u16 datCalcCountEquipmentWithEffectById(u16 pcId, u16 effect);
+/* datCalcCountEquipmentWithEffect (0x3009a0) is declared in datCalc.c and, as an int, in btlMain.c: its definition returns u16, but retail's callers outside
+ * datCalc.c read $v0 unmasked, which a u16 prototype in scope would turn into an andi. */
+u32 datCalcGetPassiveSkillFlags(DatUnit* unit);
+u32 datCalcGetHeldWeaponType(DatUnit* unit);
+s32 datCalcIsDead(const DatUnit* unit, s32 hpDelta);
+u32 datCalcIsLowHp(DatUnit* unit);
+u32 FUN_003088b0(u16 skillId);
+u32 FUN_00300e90(DatUnit* unit, u16 skillId);
+s16 FUN_003082f0(DatUnit* unit, u16 skillId);
+u16* FUN_00308bb0(DatUnit* unit);
+const char* FUN_0030bb40(u16 skillId);
+/* Skill name table: one 19-byte name per skill ID. FUN_0030bb40 indexes it with an asserted ID below 0x270; the Camp skill
+ * lists and the message manager read it directly. */
+extern const char (*gSkillNameTable)[0x13];
+/* 6 bytes. One row of the two-persona recipe table at gDatFusionSpellRecipes (the fusion spells, skill IDs 0x110..0x130). */
+typedef struct DatCalcRecipeRow
+{
+    u16 result; // 0x00
+    u16 first;  // 0x02
+    u16 second; // 0x04
+} DatCalcRecipeRow;
+const DatCalcRecipeRow* FUN_0030c220(u16 skillId);
+u32 FUN_0030af00(DatUnit* attacker, DatUnit* target, u16 skillId, u16 flags, u16 mode);
+u32 FUN_0030b130(DatUnit* attacker, DatUnit* target, u16 skillId, u16 outcome, u16 hitKind, u32 options);
+/* Skill result pipeline of the battle target code (func_002d6620). Retail's caller sets one argument register more than the
+ * definitions of FUN_0030a740, FUN_0030b130 and FUN_0030b210 read (the extra ones are named `options` / `hitKind`). */
+u32 FUN_003083f0(DatUnit* unit, u16 skillId);
+u16 FUN_003086c0(DatUnit* unit, u16 skillId);
+u32 FUN_003086f0(DatUnit* unit, u16 skillId);
+u32 FUN_00306bc0(u16 skillId, DatUnit* attacker, DatUnit* target, u32 mode, u32* outPhys, u32* outMagic, u32* outSpecial);
+u8 FUN_00308fd0(DatUnit* unit, u16 effect);
+s32 FUN_00309490(DatUnit* source, DatUnit* target, u16 skillId, s32 options);
+s32 FUN_0030a740(DatUnit* source, DatUnit* target, u16 skillId, u16 outcome, u32 options);
+u32 FUN_0030b210(DatUnit* attacker, DatUnit* target, u16 skillId, u16 outcome, u16 hitKind, u32 options);
+u32 FUN_00306020(u16 skillId, DatUnit* attackerUnit, DatUnit* targetUnit, u16 outcome, u16 hitKind, u32 options);
+s16 FUN_0030b640(DatUnit* unit, u16 skillId);
+u8 FUN_0030b9a0(DatUnit* unit, u16 skillId, u16 effect);
+u32 FUN_00306510(u16 skillId, DatUnit* attacker, DatUnit* target, u16 mode, u16 hitKind, u32 options);
+u32 FUN_00306610(u16 skillId, DatUnit* user, DatUnit* target, u32 extra);
+u32 FUN_003068d0(u16 skillId, DatUnit* user, DatUnit* target, u32 extra);
+
+s32 FUN_00300af0(u16 skillId);
+s32 FUN_00303130(u16 skillId, DatUnit* source, DatUnit* target, u16 hitCount, u16 outcome, u16 hitKind, s32 options, u8 channel);
+void datCalcClearBuffQueue(DatUnit* unit);
+s32 FUN_003080c0(s16 badStatus);
+u32 datCalcIsSpecialItem(u16 item);
+u16 FUN_00308a80(DatUnit* unit);
+s32 datCalcAddHp(DatUnit *unit, s32 hpDelta);
+s32 datCalcAddSp(DatUnit *unit, s32 spDelta);
+u8 FUN_003093a0(DatUnit* unit);
+u32 datCalcEnemyHasTableFlag(DatUnit* unit);
+void FUN_00302c50(DatUnit* unit);
+s8 FUN_00302f50(DatUnit* unit);
+void FUN_00301690(DatUnit* unit);
+u8 FUN_00308f80(DatUnit* unit);
+u32 FUN_0030bc50(DatUnit* unit);
+u16 FUN_0030bde0(DatUnit* unit, s32* outFlag);
+void FUN_00302380(DatUnit* unit, u32 mask, s8 delta);
+u8 FUN_00308a50(u16 skillId);
+u16 FUN_00308930(DatUnit* unit);
+void FUN_00301540(DatUnit* unit, u32 buffIndex);
+u16 FUN_0030bc20(u16 itemId);
+u32 FUN_00301ca0(DatUnit* unit, u32 flags);
+
+#endif

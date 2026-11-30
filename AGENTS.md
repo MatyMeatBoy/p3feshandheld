@@ -1,0 +1,121 @@
+# AGENTS.md — project notes for automated contributors
+
+Matching decompilation of Persona 3 FES (USA), PlayStation 2, retail executable
+`SLUS_216.21` (SHA-1 `3929cd7c02be944f25ec6b924e5f1eab9bc5e9cb`, 9,096,860 bytes).
+
+**Read [`docs/CONTRIBUTING.md`](docs/CONTRIBUTING.md) first.** It is the single contributor
+guide: setup, matching rules, the plausibility gate and grandfathered policy, the seven merge
+gates, the recovery workflow, linking and translation units. This file does not repeat it; it
+holds the working rules that only matter when an agent is driving the repository.
+
+## Verification is per function
+
+- `python tools/verify.py <file.c>` is the acceptance check for a function.
+- A green `ninja` proves the final image is byte-identical. It does **not** prove that a
+  particular function's C produced those bytes.
+- Only claim `MATCH` when `tools/verify.py` reports `MATCH` for that function. Cite
+  `tools/verify.py`, never `ninja` or `make`, as the evidence for a match.
+- After every merge or batch of edits, run all seven gates: `python tools/verify.py`,
+  `python tools/plausibility_audit.py --gate --callcast --unions --unions2 --puns --launder --pragmas --rwslots`, `python tools/decomp_lint.py --severity error` (`ninja lint`), `ninja reloc`, `ninja literals`, `ninja defuse`, and
+  `python configure.py && ninja` for the checksum. `verify.py` compiles with
+  `-DNON_MATCHING`; only the full `ninja` build proves the link compile, so run it after any
+  prototype change.
+
+## Source edits
+
+- Never edit a function that already reports `MATCH`, except to make it more plausible without
+  changing a byte.
+- Never use inline assembly to force a match on ordinary computation.
+- Every participating function needs exactly one marker, immediately above the definition, with
+  no intervening comment:
+
+  ```c
+  // FUN_XXXXXXXX
+  ReturnType functionName(...)
+  ```
+
+  Add `NONMATCHING` on that same line only for a useful implementation whose bytes still
+  differ, and remove it only when `tools/verify.py` reports `MATCH`. A `NONMATCHING` function links
+  from retail's bytes whatever its body is; no guard is needed (`docs/linking.md`).
+
+## Banned constructs
+
+`tools/plausibility_audit.py --gate` enforces these on any `MATCH` claim. Do not reach for them
+even in a `NONMATCHING` body unless the residual note explains why the honest form was not
+available:
+
+- raw-offset member access — `*(u32*)((u8*)p + 0x18)`, `*(T*)(p + 0x18)`, an offset used as an
+  address; declare the struct member instead;
+- flat byte cursors and stride arithmetic over a record array;
+- Ghidra names — `iVar1`, `uVar2`, `param_1`, `fVar3`, `DAT_`/`D_` where a real name is
+  recoverable;
+- per-call steering casts and typed aliases, including `#pragma alias X_fn Y` names: mwcc
+  ignores the pragma, so the alias is a second declaration of the same symbol used to change
+  addressing or argument width;
+- `goto` where a loop, `switch` or early `return` expresses the same flow (exceptions: one forward `/* shared exit: ... */` label,
+  and a reviewed `/* direct jump: ... */` site listed in `config/goto_allowlist.txt`, one site per entry);
+- a `union` that overlays one field under two types (integer and pointer, `u64`/`u_long128` over
+  narrower or float members, signed and unsigned twins): give the field its one real type or pass a
+  real struct by value; only a union selected by a discriminant field is allowed, and its opening line
+  carries `/* tagged: <field> */`;
+- type puns: `*(T *)&lvalue` views of an object as another type and byte-stride indexing `table[i * 0x2c]` of a byte-typed table (`--puns`; exempt: the
+  RwRGBA packed-word idiom, `u_long128`/`long128` qword transfers, element-typed arrays and the reviewed sites in `config/pun_allowlist.txt`); retype the
+  field or copy a struct of the same type instead; never grandfathered;
+- pointer/integer laundering: `(uintptr_t)x`, `(int)(uintptr_t)&arr[i]`, `(u32)&x` (`--launder`; exempt: an address only masked or reduced, and the
+  reviewed address-as-integer sites in `config/launder_allowlist.txt`): retype the local or field to the pointer, fix the prototype, use a
+  pointer-typed local; never grandfathered;
+- comma operators in a body (`(a = x, b = y)`, `(t = p->a, t < n)`, `return a, b;`); write statements;
+- `volatile` added to pin codegen, dummy variables, self-cancelling statements, masks like
+  `x & 0xffff`, and asm barriers naming GPRs;
+- one-off wrappers or helpers that exist only to steer codegen.
+
+`config/plausibility_grandfathered.txt` may only shrink: delete a line when its function is
+cleaned or demoted, never add one.
+
+## Contributor hygiene (Windows / Git Bash / MSYS)
+
+- Do **not** use `git stash`. It has lost work in this repository; park changes in a commit or
+  a patch file under `build/` instead.
+- The tree mixes CRLF and LF. Edit at byte level: read with
+  `Path(f).read_bytes().decode('latin-1')`, normalise `\r\n` to `\n` for matching, and restore
+  the file's original line ending on write. A plain text-mode rewrite silently converts the
+  whole file.
+- Always pass a path to `rg` (`rg -n PATTERN src/`, `rg -n PATTERN .`); a bare `rg` can scan the
+  git objects and stall or return junk.
+- **No `make` for building or verifying** — its targets wrap the same Python and are often stale
+  here. Use `python configure.py && ninja`, `python tools/verify.py`, and the direct tool commands;
+  `make m2c`/`make m2c-setup` are the only convenience targets worth using.
+- Set `MSYS_NO_PATHCONV=1` when an argument looks like a Unix path and must reach a Windows
+  binary unchanged (for example `-I/include`), or the shell rewrites it.
+- Keep scratch work under `build/` (gitignored): probe scripts, alternate copies of a file,
+  JSON reports, candidate objects. Never test an edit in place when the file has mixed line
+  endings — copy it, test the copy, then write the verified bytes back.
+- `ninja` is frequently stale in this worktree and only links a handful of C objects. The
+  per-file check (`tools/verify.py <file.c>`) is the real gate for a peripheral file; use
+  `ninja` for the final image and checksum only.
+
+## Tools
+
+| Tool | Use |
+|---|---|
+| `tools/verify.py` | per-function acceptance check; `--json` for a machine-readable report |
+| `tools/fndiff.py` | single-function instruction diff (`differing words (reloc-masked): 0`) |
+| `tools/link_report.py` | why a unit or a matched function is not linked from C; `--explain UNIT`, `--splat-edges`, `--retail ADDR` |
+| `tools/diagnose.py` | classify a residual and suggest a probe spec |
+| `tools/probe_subs.py` | score scoped alternatives against retail; `--pragmas` for `opt_*` knobs, `--apply WINNER` to land one |
+| `tools/fnalign.py` | instruction-level alignment of one function; `edit instructions: 0` is the goal |
+| `tools/plausibility_audit.py` | the plausibility gate and the grandfathered list |
+| `tools/reloc_audit.py` | relocation and `lui`/`addiu` pointer gate (`ninja reloc`) |
+| `tools/literal_audit.py` | strings, floats, tables and statics a MATCH function reads equal retail's bytes (`ninja literals`) |
+| `tools/guard_nonmatching.py` | optional: write/remove the old `#ifdef NON_MATCHING` + `INCLUDE_ASM` guard (ignored by the link) |
+| `tools/permute.py`, `tools/permute_ast.py` | permuter, as a hint generator |
+| `tools/m2ctx.py`, `tools/m2c_decompile.py` | decomp.me context and an m2c first draft; `m2c_decompile.py - FUNC` skips the C context, and jump tables (`switch` bodies) are read from the retail executable |
+| `tools/fn_splice.py` | `put` / `score`: replace or score a whole function definition (signature and body) in place, line endings kept |
+| `tools/port_p4.py` | port a Persona 4 twin into its per-toolchain unit |
+| `tools/tu_pools.py` | translation-unit boundary evidence |
+
+## Reporting
+
+When you report a change, state per function whether it is `MATCH`, demoted with a residual, or
+untouched, and give the gate results (verify counts, plausibility count, reloc and literal exits, checksum).
+A demotion with a measured, documented floor is a good outcome; a grandfathered raw body is not.
