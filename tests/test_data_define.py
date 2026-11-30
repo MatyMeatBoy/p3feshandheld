@@ -83,6 +83,7 @@ class DataDefineTests(unittest.TestCase):
         self.assertLess(out[owner].index("static const s16 sSteps[2]"), out[owner].index("static const int sSchedule"))
         self.assertNotIn("extern", out[owner])
 
+    @unittest.skipIf(not (Path(__file__).resolve().parents[1] / "image.bin").is_file(), "needs image.bin, which configure.py extracts from your own retail SLUS_216.21")
     def test_a_single_pointer_is_written_with_the_star_against_the_name(self):
         buf = bytearray(0x1000)
         buf[0xb00:0xb04] = struct.pack("<I", 0x100c00)

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """tools/probe_subs.py: spec normalisation, expansion and edit application."""
 
+import os
 import sys
 import tempfile
 import unittest
@@ -165,6 +166,7 @@ class ApplyPragmaTests(unittest.TestCase):
         self.assertEqual(text.count(chr(10)), text.count(CRLF))
 
 
+@unittest.skipIf(not (os.environ.get("P3_MWCC") or (Path(__file__).resolve().parents[1] / "tools" / "verify_config.local.json").is_file()), "needs the CodeWarrior compiler (P3_MWCC or tools/verify_config.local.json)")
 class KnobLabelTests(unittest.TestCase):
     def test_single_and_pair(self):
         self.assertEqual(P.parse_knob_label("opt_lifetimes=on"), [("opt_lifetimes", "on")])

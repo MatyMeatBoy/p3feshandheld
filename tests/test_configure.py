@@ -84,6 +84,7 @@ class DependencyTests(unittest.TestCase):
             self.assertEqual(depfile.read_text(encoding="utf-8"),
                              "build/obj/x.o: src/a\\ b.c include/x.h\n")
 
+    @unittest.skipUnless(sys.platform == "win32", "the mwcc -make fixture uses Windows paths")
     def test_dependency_query_swaps_the_object_for_mwcc_make(self) -> None:
         config = {"mwcc": "/tc/mwccps2.exe", "compile_flags": ["-O2", "-Iinclude"]}
         argv = lambda c, src, out: ["/tc/mwccps2.exe", "-O2", "-Iinclude", "-c", str(src), "-o", str(out)]

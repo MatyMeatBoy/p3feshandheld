@@ -393,6 +393,7 @@ class LinkReportTests(unittest.TestCase):
                 link_report.ELIG, link_report.PLAN = old
         self.assertEqual([v["src"] for v in verdicts], ["src/a.c"])
 
+    @unittest.skipIf(not (Path(__file__).resolve().parents[1] / "image.bin").is_file(), "needs image.bin, which configure.py extracts from your own retail SLUS_216.21")
     def test_retail_dump_shows_the_bytes_of_a_string(self) -> None:
         import contextlib
         import io

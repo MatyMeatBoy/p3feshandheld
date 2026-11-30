@@ -44,6 +44,7 @@ def image(at, data):
     return bytes(buf)
 
 
+@unittest.skipIf(not (Path(__file__).resolve().parents[1] / "image.bin").is_file(), "needs image.bin, which configure.py extracts from your own retail SLUS_216.21")
 class CInitTests(unittest.TestCase):
     def setUp(self):
         self.defs = CI.load_defs([HEADER])
@@ -115,6 +116,7 @@ class CInitTests(unittest.TestCase):
         self.assertEqual(text, "{\n    { 1, 4 },\n}")
 
 
+@unittest.skipIf(not (Path(__file__).resolve().parents[1] / "image.bin").is_file(), "needs image.bin, which configure.py extracts from your own retail SLUS_216.21")
 class StructDefineTests(unittest.TestCase):
     def test_a_struct_table_and_a_single_struct_are_defined_from_the_image(self):
         D._DEFS.clear()
