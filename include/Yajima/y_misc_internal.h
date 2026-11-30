@@ -936,7 +936,6 @@ extern s8 DAT_007ce6c4;
 extern s8 DAT_007ce6c8;
 extern s8 DAT_007ce6d8;
 extern s8 DAT_007ce6dc;
-extern s8 DAT_0095c110[];
 
 extern YSmapCfg* gYSmapCfg;
 extern YScrCmdState* gYScrCmdState; /* filled by the Yajima script commands; freed by FUN_00421fb0; defined in y_misc.c */

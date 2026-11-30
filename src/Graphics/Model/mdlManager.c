@@ -127,7 +127,6 @@ typedef int (*code)(...);
 #define CONCAT11(hi, lo) ((u16)((((u16)(u8)(hi)) << 8) | (u8)(lo)))
 extern char gp0xffff9d10;
 extern u8 LAB_0031b594;
-extern u8 gp0xffff9d20;
 extern s32 func_0048ef30(RpUserDataArray* array);
 extern char* func_0048ef80(RpUserDataArray* array, s32 index);
 u32 mdlBlendAnimInterpolators(RtAnimInterpolator* param_2, RtAnimInterpolator* param_3,

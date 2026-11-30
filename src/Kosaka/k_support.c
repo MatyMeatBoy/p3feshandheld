@@ -65,7 +65,6 @@ extern const char D_00679A4A[];
 #include "Kosaka/k_assert.h"
 #include "Script/scrScriptProcess.h"
 #include "libm.h"
-extern u32 gFrameCount;
 extern s32 func_001a91b0(KwlnTask* task, void* data);
 extern void func_001a9390(KwlnTask* task, s32 index, u16 value);
 extern f32 acosf(f32 value);

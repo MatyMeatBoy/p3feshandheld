@@ -549,7 +549,6 @@ u32 brpBirth0024b9e0(void)
 
 
 
-extern BrpResWork* gBrpResWork;
 
 // FUN_0024BA30
 void brpRes0024ba30(BrpResWork* work)

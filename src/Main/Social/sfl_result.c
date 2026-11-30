@@ -36,9 +36,6 @@ void func_001fb1b0(u32 param_1,u32 param_2);
 u8 func_001fc230(DatPersonaWork* persona);
 void func_001fc980(u8* event, u16* result, s32* count);
 void func_001fce20(u8* persona, u16* skills, s32 count);
-extern char gp0xffff9700[];
-extern char gp0xffff9708[];
-extern char gp0xffff9710[];
 extern u8* gEncountTbl;
 #define func_00182c50 func_00182c50
 #define func_001831e0 func_001831e0

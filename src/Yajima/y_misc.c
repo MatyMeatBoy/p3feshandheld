@@ -284,7 +284,6 @@ extern RwTexture *gSmapBackdropTexture;
 extern s8 gUnitSlotFlag[4]; /* one mode per unit; the declared size keeps it gp-relative (small data) as retail addresses it */
 extern u32 yRuntimeQueueTween(float duration, int stateAddress, int startX, int startY, int endX,
                               int endY, u8 delay, u8 hold, short frameCount);
-extern u32 gp0xffffae24;
 extern char getCopCondition(int,int);
 extern u32 FUN_00100d80(const char *path, int mode);
 extern void FUN_00100ec0(u32 handle);
@@ -313,7 +312,6 @@ extern void FUN_00422c90(u32, int, int, int, int);
 extern code FUN_00423fe0_y2;
 extern code FUN_00523e68;
 extern RwTexture *gSmapBackdropTexture;
-extern u32 gp0xffffae24;
 extern char getCopCondition(int,int);
 extern void FUN_00100ec0(u32 handle);
 extern u8 FUN_0016c470(s16 id);
@@ -5163,6 +5161,8 @@ void FUN_00427e60(KwlnTask *task, u8 value)
 
 /* W327 measured: opt_loop_invariants on reduces normalized_diff 574 -> 566 (object 896/896 -> 872/896). */
 #pragma opt_loop_invariants on
+static s8 sSmapMarkedCells[256]; // 0095c110
+
 // FUN_00427E70
 
 
@@ -5239,7 +5239,7 @@ void FUN_00427e70(float depth, u32 color, float x, float y, int width, int heigh
  * The frame layout (36 -> 17) follows the declaration order of the *blocks*: block locals are allocated in order of appearance and the
  * call/argument temporaries after all of them, so retail's slots (probe lowest, then mark, tilePos, offset, `there` highest) mean offset/tilePos/mark are
  * declared in the case 14 block, `there` in the case 13 block and `probe` in the final debug block, not at function scope. The tile index is the
- * flat (row * 16 + column) * 8 and DAT_0095c110 a second `rowOffset = row * 0x10U` (17 -> 12): an unsigned product is not value-numbered with the signed
+ * flat (row * 16 + column) * 8 and sSmapMarkedCells a second `rowOffset = row * 0x10U` (17 -> 12): an unsigned product is not value-numbered with the signed
  * one, so row * 16 is formed again after kwlnTaskExists as in retail (the signed flat form keeps it in $s6 across the call: 52 edits).
  * Y_Misc_CreateSmapMaskDrawTask's char parameter is `s8` (12 -> 6): with `char` the lb of the marker slot is scheduled ahead of the struct argument's ldr/ldl at three
  * sites, with `s8` it follows them as in retail (E.6: the callee's parameter type decides the materialisation order).
@@ -5539,7 +5539,7 @@ void* Y_Misc_UpdateSmapDrawProcTask(KwlnTask *task)
                             u32 rowOffset = row * 0x10U;
 
                             ((YSpriteWork *)tile->task->workData)->unk_150 = 0;
-                            if (DAT_0095c110[column + rowOffset] == 1) {
+                            if (sSmapMarkedCells[column + rowOffset] == 1) {
                                 YSpriteWork *sprite = tile->task->workData;
 
                                 for (i = 0; i < 4; i++) {
@@ -5873,46 +5873,46 @@ void FUN_0042a550(KwlnTask *task, s32 slot, s8 column, s8 row)
     index = FUN_00433810(column, row) & 0xff;
     if (index == 0) {
         index = 1;
-        DAT_0095c110[row * 0x10 + column] = 1;
+        sSmapMarkedCells[row * 0x10 + column] = 1;
     } else {
-        DAT_0095c110[index] = 1;
+        sSmapMarkedCells[index] = 1;
     }
     if (K_Field_Get()->dungeonCells[row][column].connections & 8) {
         index = FUN_00433810(column + 1, row) & 0xff;
         if (index == 0) {
-            DAT_0095c110[row * 0x10 + column + 1] = 1;
+            sSmapMarkedCells[row * 0x10 + column + 1] = 1;
         } else {
-            DAT_0095c110[index] = 1;
+            sSmapMarkedCells[index] = 1;
         }
     }
     if (K_Field_Get()->dungeonCells[row][column].connections & 2) {
         index = FUN_00433810(column - 1, row) & 0xff;
         if (index == 0) {
-            DAT_0095c110[row * 0x10 + column - 1] = 1;
+            sSmapMarkedCells[row * 0x10 + column - 1] = 1;
         } else {
-            DAT_0095c110[index] = 1;
+            sSmapMarkedCells[index] = 1;
         }
     }
     if (K_Field_Get()->dungeonCells[row][column].connections & 1) {
         index = FUN_00433810(column, row - 1) & 0xff;
         if (index == 0) {
-            DAT_0095c110[(row - 1) * 0x10 + column] = 1;
+            sSmapMarkedCells[(row - 1) * 0x10 + column] = 1;
         } else {
-            DAT_0095c110[index] = 1;
+            sSmapMarkedCells[index] = 1;
         }
     }
     if (K_Field_Get()->dungeonCells[row][column].connections & 4) {
         index = FUN_00433810(column, row + 1) & 0xff;
         if (index == 0) {
-            DAT_0095c110[(row + 1) * 0x10 + column] = 1;
+            sSmapMarkedCells[(row + 1) * 0x10 + column] = 1;
         } else {
-            DAT_0095c110[index] = 1;
+            sSmapMarkedCells[index] = 1;
         }
     }
     if ((s8)slot != 0) {
         if ((s8)FUN_00435260(slot) == 0) {
             if (FUN_004353f0(&gFldUnitsPc[(s8)slot]) != 1 && DAT_007ce6c8 == 0 &&
-                DAT_0095c110[work->unk_b09 * 0x10 + work->unk_b08] == 1) {
+                sSmapMarkedCells[work->unk_b09 * 0x10 + work->unk_b08] == 1) {
                 FUN_00456490(slot);
                 DAT_007ce6c8 = 1;
             }
@@ -5932,7 +5932,7 @@ void FUN_0042a550(KwlnTask *task, s32 slot, s8 column, s8 row)
             }
         }
     } else if (FUN_004352e0() == 0 && DAT_007ce6c8 == 0 &&
-               DAT_0095c110[work->unk_b09 * 0x10 + work->unk_b08] == 1) {
+               sSmapMarkedCells[work->unk_b09 * 0x10 + work->unk_b08] == 1) {
         DAT_007ce6c8 = 1;
     }
 }
@@ -6620,10 +6620,10 @@ void FUN_0042dd90(KwlnTask *task, s16 column, s16 row, s32 x, s32 y)
                         if (work->scroll.y < 8.0f + screen.y) {
                             if (!(126.0f + work->scroll.x <= 12.0f + screen.x) && !(126.0f + work->scroll.y <= 12.0f + screen.y)) {
                                 if ((FUN_00433810(column, row) & 0xff) == 0) {
-                                    if (DAT_0095c110[row * 0x10 + column] == 1) {
+                                    if (sSmapMarkedCells[row * 0x10 + column] == 1) {
                                         sprite->alphaCutoff = 0;
                                     }
-                                } else if (DAT_0095c110[FUN_00433810(column, row) & 0xff] == 1) {
+                                } else if (sSmapMarkedCells[FUN_00433810(column, row) & 0xff] == 1) {
                                     sprite->alphaCutoff = 0;
                                 }
                             }
@@ -6642,10 +6642,10 @@ void FUN_0042dd90(KwlnTask *task, s16 column, s16 row, s32 x, s32 y)
                         if (work->scroll.y < 8.0f + screen.y) {
                             if (!(126.0f + work->scroll.x <= 12.0f + screen.x) && !(126.0f + work->scroll.y <= 12.0f + screen.y)) {
                                 if ((FUN_00433810(column, row) & 0xff) == 0) {
-                                    if (DAT_0095c110[row * 0x10 + column] == 1) {
+                                    if (sSmapMarkedCells[row * 0x10 + column] == 1) {
                                         sprite->alphaCutoff = 0;
                                     }
-                                } else if (DAT_0095c110[FUN_00433810(column, row) & 0xff] == 1) {
+                                } else if (sSmapMarkedCells[FUN_00433810(column, row) & 0xff] == 1) {
                                     sprite->alphaCutoff = 0;
                                 }
                             }
@@ -6706,10 +6706,10 @@ void FUN_0042ea60(KwlnTask *task, s16 column, s16 row, s32 x, s32 y)
                         if (!(126.0f + work->scroll.x <= 12.0f + work->objectPos[i].x) &&
                             !(126.0f + work->scroll.y <= 12.0f + work->objectPos[i].y)) {
                             if ((FUN_00433810(column, row) & 0xff) == 0) {
-                                if (DAT_0095c110[row * 0x10 + column] == 1) {
+                                if (sSmapMarkedCells[row * 0x10 + column] == 1) {
                                     sprite->alphaCutoff = 0;
                                 }
-                            } else if (DAT_0095c110[FUN_00433810(column, row) & 0xff] == 1) {
+                            } else if (sSmapMarkedCells[FUN_00433810(column, row) & 0xff] == 1) {
                                 sprite->alphaCutoff = 0;
                             }
                         }
@@ -6765,10 +6765,10 @@ void FUN_0042f440(KwlnTask *task, s16 column, s16 row, s32 x, s32 y)
                         if (!(126.0f + work->scroll.x <= 12.0f + work->markerPos.x) &&
                             !(126.0f + work->scroll.y <= 12.0f + work->markerPos.y)) {
                             if ((FUN_00433810(column, row) & 0xff) == 0) {
-                                if (DAT_0095c110[row * 0x10 + column] == 1) {
+                                if (sSmapMarkedCells[row * 0x10 + column] == 1) {
                                     sprite->alphaCutoff = 0;
                                 }
-                            } else if (DAT_0095c110[FUN_00433810(column, row) & 0xff] == 1) {
+                            } else if (sSmapMarkedCells[FUN_00433810(column, row) & 0xff] == 1) {
                                 sprite->alphaCutoff = 0;
                             }
                         }
@@ -8477,7 +8477,7 @@ void FUN_00434f70(void)
     flag = datGetFlag(0x1414);
     if (flag == 0) {
         i = 0;
-        table = DAT_0095c110;
+        table = sSmapMarkedCells;
         for (; i < 0x100; i++) {
             table[i] = 0;
         }

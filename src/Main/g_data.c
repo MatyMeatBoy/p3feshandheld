@@ -392,7 +392,6 @@ extern s32* gDatItemTblRecords28;
 extern u8* gDatItemTblRecords16;
 static HCdvd* sItemTblRequest; // 007cdfe8
 extern u32 D_0083BB30[];
-extern const void* gp0xffff8998;
 extern u32 FUN_00111d50();
 extern u32 FUN_00111dd0();
 extern u32 FUN_00111ee0();

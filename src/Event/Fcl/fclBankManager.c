@@ -43,10 +43,7 @@ void func_00106730(s16 id);
 extern void (*PTR_LAB_007bb510[])();
 extern const NmNodeDesc sFclBankManagerLoadNodeDesc;
 extern u8 PTR_FUN_006a46e0_abs[];
-extern char gp0xffffaa60[];
 extern char gp0xffffaa68;
-extern char gp0xffffaa70[];
-extern char gp0xffffaa7c[];
 extern f32 cosf(f32);
 extern f32 sinf(f32);
 
@@ -70,7 +67,6 @@ void FUN_003deda0(int param_1);
 
 void func_003d38b0(void);
 u32 LAB_003c5170[];
-extern char gp0xffffaa38;
 s32 FUN_00195540(void);
 s32 mdlStreamRead(s32 param_1);
 void mdlDestroy(u32 param_1);

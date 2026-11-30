@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 
+import hashlib
+import json
+import os
+import re
 import sys
 import tempfile
 import unittest
@@ -170,6 +174,140 @@ class EssentialScopeTests(unittest.TestCase):
                 encoding="utf-8",
             )
             progress.validate_readme(readme, metrics)
+
+
+def small_metrics():
+    fixture = EssentialScopeTests("test_primary_scope_excludes_vendor_functions")
+    fixture.setUp()
+    return progress.make_metrics(fixture.report, fixture.windows, None, "report.json", "linked.json")[0]
+
+
+def stale_text(spots, eol="\n"):
+    """The spots with a 0 for every number, one per line."""
+    return eol.join(re.sub(r"\{\w+\}", "0", spot) for spot in spots) + eol
+
+
+STALE_STATUSES = ("Essential statuses: 0 `MATCH`. Whole-executable statuses: 0 `MATCH`. Matched body bytes (the compiled object sizes,\n"
+                  "not the retail windows) are 0 in the essential scope and 0 executable-wide.\n")
+
+
+class FigureTests(unittest.TestCase):
+    """--write-readme rewrites the figures README.md and docs/progress.md quote; --readme validates them."""
+
+    def setUp(self):
+        self.metrics = small_metrics()
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.readme = Path(self.tmp.name) / "README.md"
+        self.doc = Path(self.tmp.name) / "docs" / "progress.md"
+        self.doc.parent.mkdir()
+        self.readme.write_bytes(stale_text(progress.README_SPOTS, "\r\n").encode("utf-8"))
+        self.doc.write_bytes((stale_text(progress.PROGRESS_DOC_SPOTS) + STALE_STATUSES).encode("utf-8"))
+
+    def test_every_spot_is_rewritten_and_the_line_endings_stay(self):
+        changed = progress.write_readme(self.readme, self.metrics)
+        self.assertEqual(changed, [self.readme, self.doc])
+        readme = self.readme.read_bytes().decode("utf-8")
+        self.assertNotIn("**0.00%**", readme)
+        self.assertEqual(readme.count("\r\n"), readme.count("\n"))               # still CRLF throughout
+        self.assertNotIn("\r", self.doc.read_bytes().decode("utf-8"))            # still LF
+        game = self.metrics["bytes"]["game_code"]
+        self.assertIn(f"**{game['matching_bytes'] / game['bytes'] * 100:.2f}%**", readme)
+        self.assertIn("Whole-executable statuses: 2 `MATCH` and 2 `NONMATCHING`.", self.doc.read_text(encoding="utf-8").replace("\n", " "))
+        progress.validate_readme(self.readme, self.metrics)
+
+    def test_a_second_write_changes_nothing(self):
+        progress.write_readme(self.readme, self.metrics)
+        before = (self.readme.read_bytes(), self.doc.read_bytes())
+        self.assertEqual(progress.write_readme(self.readme, self.metrics), [])
+        self.assertEqual((self.readme.read_bytes(), self.doc.read_bytes()), before)
+
+    def test_a_sentence_wrapped_somewhere_else_is_still_found_and_keeps_its_wrapping(self):
+        text = self.readme.read_bytes().decode("utf-8").replace("\r\n", "\n")
+        text = text.replace("of its bytes match.", "of its\nbytes\nmatch.")
+        self.readme.write_bytes(text.replace("\n", "\r\n").encode("utf-8"))
+        progress.write_readme(self.readme, self.metrics)
+        rewritten = self.readme.read_bytes().decode("utf-8")
+        self.assertIn("of its\r\nbytes\r\nmatch.", rewritten)
+        self.assertNotIn("0% of its", rewritten)
+
+    def test_validate_names_the_stale_figure(self):
+        progress.write_readme(self.readme, self.metrics)
+        self.doc.write_text(self.doc.read_text(encoding="utf-8").replace("| 2 (50.0%) |", "| 9 (50.0%) |")
+                            .replace("| Essential (`config/function_scope.json`) | 2 |", "| Essential (`config/function_scope.json`) | 99 |"),
+                            encoding="utf-8")
+        with self.assertRaisesRegex(progress.ProgressError, r"progress\.md quotes stale figures.*Essential"):
+            progress.validate_readme(self.readme, self.metrics)
+
+    def test_a_stale_status_paragraph_is_flagged_but_wrapping_is_not(self):
+        progress.write_readme(self.readme, self.metrics)
+        text = self.doc.read_text(encoding="utf-8")
+        flat = progress.STATUS_PARAGRAPH.sub(lambda found: " ".join(found.group(0).split()), text)   # one long line
+        self.doc.write_text(flat, encoding="utf-8")
+        progress.validate_readme(self.readme, self.metrics)
+        self.doc.write_text(flat.replace("2 `MATCH` and 2 `NONMATCHING`", "3 `MATCH` and 1 `NONMATCHING`"), encoding="utf-8")
+        with self.assertRaisesRegex(progress.ProgressError, "statuses"):
+            progress.validate_readme(self.readme, self.metrics)
+
+    def test_a_spot_that_is_gone_is_an_error_not_a_silent_skip(self):
+        self.readme.write_bytes(stale_text(progress.README_SPOTS[:-1], "\r\n").encode("utf-8"))
+        with self.assertRaisesRegex(progress.ProgressError, "has no place for"):
+            progress.write_readme(self.readme, self.metrics)
+
+    def test_without_a_docs_page_only_the_readme_is_handled(self):
+        self.doc.unlink()
+        self.assertEqual(progress.write_readme(self.readme, self.metrics), [self.readme])
+        progress.validate_readme(self.readme, self.metrics)
+
+
+class LinkedReportFreshnessTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.dir = Path(self.tmp.name)
+        self.plan = self.dir / "plan.json"
+        self.plan.write_text('{"cobjs": []}\n', encoding="utf-8")
+        self.path = self.dir / "linked_report.json"
+        self.path.write_text("{}", encoding="utf-8")
+
+    def sha(self):
+        return hashlib.sha1(self.plan.read_bytes()).hexdigest()
+
+    def test_a_report_of_the_current_plan_is_fresh(self):
+        progress.check_linked_fresh(self.path, {"plan_sha1": self.sha()})
+
+    def test_a_report_of_an_older_plan_is_stale(self):
+        report = {"plan_sha1": self.sha()}
+        self.plan.write_text('{"cobjs": [1]}\n', encoding="utf-8")
+        with self.assertRaisesRegex(progress.ProgressError, "stale.*ninja report"):
+            progress.check_linked_fresh(self.path, report)
+
+    def test_a_report_without_a_plan_hash_is_compared_by_age(self):
+        old = self.plan.stat().st_mtime - 100
+        os.utime(self.path, (old, old))
+        with self.assertRaisesRegex(progress.ProgressError, "stale"):
+            progress.check_linked_fresh(self.path, {})
+        new = self.plan.stat().st_mtime + 100
+        os.utime(self.path, (new, new))
+        progress.check_linked_fresh(self.path, {})
+
+    def test_a_report_without_its_plan_beside_it_is_not_checked(self):
+        self.plan.unlink()
+        progress.check_linked_fresh(self.path, {"plan_sha1": "0" * 40})
+
+    def test_the_function_total_message_says_what_to_do(self):
+        report = {"schema_version": 1, "build_succeeded": True, "image_sha1": "a", "retail_sha1": "b", "function_total": 5,
+                  "linked_tu_count": 0, "linked_function_count": 0, "linked_functions": []}
+        with self.assertRaisesRegex(progress.ProgressError, "stale.*5 functions.*has 2.*ninja report"):
+            progress.validate_linked_report(report, {0x100000: 4, 0x100010: 4})
+
+    def test_the_build_records_its_plan_hash(self):
+        import build
+        out = self.dir / "out.json"
+        build.write_progress_report(out, "image", "retail", 3, [], [], plan_sha1="abc123")
+        self.assertEqual(json.loads(out.read_text(encoding="utf-8"))["plan_sha1"], "abc123")
+        build.write_progress_report(out, "image", "retail", 3, [], [])
+        self.assertNotIn("plan_sha1", json.loads(out.read_text(encoding="utf-8")))
 
 
 if __name__ == "__main__":

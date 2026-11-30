@@ -357,17 +357,6 @@ void func_004c7cf0(s32 value);
 void func_0010bff0(void);
 void func_0010c5f0(void);
 void func_005810f0(void);
-static f32 sShowRasterPercent; // 007ce150
-static f32 sShowRasterDelta; // 007ce14c
-static f32 sShowRasterCurrent; // 007ce148
-static KwlnTask* sDraw3DTask; // 007ce134
-static u32 sShowRasterEnabled; // 007ce130
-static u32 sShowRasterRasterB; // 007ce11c
-static u32 sShowRasterRasterA; // 007ce118
-static u32 sShowRasterResult; // 007ce110
-static void* sShowRasterImage; // 007ce104
-static u32 sShowRasterCurrentCount; // 007ce100
-static u32 sShowRasterUpdatePending; // 007ce0f8
 void H_Snd_StopBgm();
 typedef struct KwlnDraw3DWork
 {
@@ -386,7 +375,7 @@ KwlnTask* kwlnRootCreate3DDrawTask(KwlnTask* rootTask)
 {
     KwlnDraw3DWork* work;
 
-    if (sDraw3DTask != NULL)
+    if (gDraw3DTask != NULL)
     {
         K_Assert("k_spipe.c", 0x76);
     }
@@ -397,14 +386,14 @@ KwlnTask* kwlnRootCreate3DDrawTask(KwlnTask* rootTask)
         return NULL;
     }
 
-    sDraw3DTask = kwlnTaskCreate(rootTask, "3D Draw", 5, NULL, kwlnRootDestroy3DDrawTask, work);
-    work->rasterA = sShowRasterRasterB;
-    work->rasterB = sShowRasterRasterA;
-    K_SPipe_CreateShadowNodeTask(sDraw3DTask);
-    K_SPipe_Create3DDrwBeginTask(sDraw3DTask);
-    K_SPipe_Create3DDrwEndTask(sDraw3DTask);
+    gDraw3DTask = kwlnTaskCreate(rootTask, "3D Draw", 5, NULL, kwlnRootDestroy3DDrawTask, work);
+    work->rasterA = gShowRasterRasterB;
+    work->rasterB = gShowRasterRasterA;
+    K_SPipe_CreateShadowNodeTask(gDraw3DTask);
+    K_SPipe_Create3DDrwBeginTask(gDraw3DTask);
+    K_SPipe_Create3DDrwEndTask(gDraw3DTask);
 
-    return sDraw3DTask;
+    return gDraw3DTask;
 }
 
 // FUN_00199520

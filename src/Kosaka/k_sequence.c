@@ -30,7 +30,6 @@ typedef struct FldrcColor
 {
     f32 value[3];
 } __attribute__((packed)) FldrcColor;
-extern FldrcColor DAT_00678f68_color;
 extern u32 FUN_0017e480();
 typedef u32 (*KFldTaskUpdateFunc)(u32 task);
 typedef void (*KFldTaskDestroyFunc)(u32 task);
@@ -86,7 +85,6 @@ extern u32 FUN_001ba5f0(u32 parentTask, u16 majorId, u16 minorId,
                         u16 param4, s16 param5, s16 param6, u32 flags,
                         u8 param8, u8 param9, s16 param10,
                         s32 param11, s32 param12, s32 param13, s32 param14);
-extern u32 gp0xffff9550;
 extern char sFieldEnvFEnvPathFmt[];
 extern char sEverydayScriptTaskName[];
 extern char sFieldScriptEverydayBfPath[];

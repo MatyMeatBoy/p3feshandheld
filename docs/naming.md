@@ -96,7 +96,7 @@ module's init or destroy function). `python tools/name_dupes.py --statics` repor
 `static` (the declaration's trailing comment names it: `007ce2f4`, `DAT_007ce2f4`, `uGpffffb59c`, `GP -0x49D4`); `name_dupes.py --gate`
 (so `ninja names`) fails on it. A *dead* copy (one file uses it, the others only declare it) is deleted; a *shared* object (two files use it) becomes one
 registered global named by its owner module (`gBppMainWork`), declared once in the owner's header with the owner's type, and the other
-file's init/destroy uses it. The first scan found 38 dead copies and 14 shared objects, all fixed; the tree is at zero.
+file's init/destroy uses it. It also reports a `static+extern` object: a static in one file and an address-spelled placeholder (`D_007ce304`, `iGpffffb614`) used in the code of another, which reaches the same retail object by address (the second file's declaration does not count as a use). The first scan found 38 dead copies and 14 shared objects, and the extern form six more (the frame counters, the ShowRaster state of k_spipe and kwlnRoot, two resource work pointers), all fixed; the tree is at zero.
 
 What the census found and what was done (`python tools/name_dupes.py`):
 

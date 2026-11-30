@@ -32,6 +32,10 @@ extern u32 gFogEnabled;
 
 extern u32 gCurrWorldIdx;
 
+/* Frame counters kwln.c increments once per frame (cleared together); k_support, y_timeLimit and the RenderWare plugins read the first. */
+extern u32 gFrameCount;                     // 007ce108
+extern u32 gFrameCount2;                    // 007ce10c
+
 extern f32 g18deg;
 extern f32 gRadToDegFactor;
 extern f32 gPI;

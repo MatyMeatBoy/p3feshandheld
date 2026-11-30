@@ -1052,7 +1052,6 @@ extern u8 DAT_006a2830[];
 extern u32 DAT_0095acf4[];
 extern u32 LAB_003b28b8;
 extern u8 bGpffffb950;
-extern u32 gp0xffffa838;
 extern u32 iGpffffa800;
 extern u32 iGpffffb944;
 extern u32 uGpffffa7fc;

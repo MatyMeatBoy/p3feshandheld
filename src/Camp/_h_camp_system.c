@@ -4756,7 +4756,6 @@ extern CampDataBridgeRoot* gCampDataBridge;
 #define gCampDataBridge gCampDataBridge
 extern char DAT_005dc020[];
 extern char DAT_005dbc60[];
-extern const void* gp0xffff8998;
 
 /* Unresolved retail helpers. Old-style declarations preserve the mixed-width
  * call ABI recovered from the stripped executable. */

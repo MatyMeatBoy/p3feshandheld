@@ -137,7 +137,6 @@ u32 FUN_0030fdc0(void);
 extern void (*PTR_LAB_0069aa90[])(void);
 extern void (*PTR_LAB_0069aae0[])(void);
 extern void (*PTR_LAB_0069ab30[])(void);
-extern u32 gp0xffff9d08;
 
 
 

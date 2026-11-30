@@ -21,7 +21,6 @@ static const char sBrpCombineMessagePath[] = "facility/msg/msg_combine.bmd";
 
 #define BRP_RES_ALLOC(size, flags) \
     RwMalloc((size), (flags))
-static BrpResWork* sBrpResWork; // 007ce334
 
 // FUN_0024BA50
 void func_0024ba50(void)
@@ -29,8 +28,8 @@ void func_0024ba50(void)
     BrpResWork* work;
     s32 i;
 
-    K_ASSERT(sBrpResWork != NULL, 0x39);
-    work = sBrpResWork;
+    K_ASSERT(gBrpResWork != NULL, 0x39);
+    work = gBrpResWork;
     if ((work->loaded & 1) != 0)
     {
         for (i = 0; i < 4; i++)
@@ -49,7 +48,7 @@ void func_0024ba50(void)
     {
         RwFree(work->unk_24);
     }
-    sBrpResWork = NULL;
+    gBrpResWork = NULL;
 }
 
 // FUN_0024BB30
@@ -60,8 +59,8 @@ void func_0024bb30(void)
     u32 fileSize;
     BrpResWork* work;
 
-    K_ASSERT(sBrpResWork != NULL, 0x39);
-    work = sBrpResWork;
+    K_ASSERT(gBrpResWork != NULL, 0x39);
+    work = gBrpResWork;
     if ((work->flags & 1) != 0)
     {
         if (H_Cdvd_IsFileLoaded(work->archive))
@@ -125,8 +124,8 @@ void func_0024be40(void)
 {
     BrpResWork* work;
 
-    K_ASSERT(sBrpResWork != NULL, 0x39);
-    work = sBrpResWork;
+    K_ASSERT(gBrpResWork != NULL, 0x39);
+    work = gBrpResWork;
     K_ASSERT((~work->loaded & 1) != 0, 0xab);
     work->archive = H_Cdvd_Request(sBrpBirthArchivePath,
                                              HCDVD_FILEARCHIVE);
@@ -136,8 +135,8 @@ void func_0024be40(void)
 // FUN_0024bed0
 u32 brpRes0024bed0(void)
 {
-    K_ASSERT(sBrpResWork != NULL, 0x39);
-    return sBrpResWork->flags & 1;
+    K_ASSERT(gBrpResWork != NULL, 0x39);
+    return gBrpResWork->flags & 1;
 }
 
 
@@ -146,8 +145,8 @@ void* brpRes0024bf20(s32 index)
 {
     BrpResWork* work;
 
-    K_ASSERT(sBrpResWork != NULL, 0x39);
-    work = sBrpResWork;
+    K_ASSERT(gBrpResWork != NULL, 0x39);
+    work = gBrpResWork;
     return work->archiveData[index];
 }
 
@@ -156,8 +155,8 @@ void func_0024bf80(void)
 {
     BrpResWork* work;
 
-    K_ASSERT(sBrpResWork != NULL, 0x39);
-    work = sBrpResWork;
+    K_ASSERT(gBrpResWork != NULL, 0x39);
+    work = gBrpResWork;
     K_ASSERT((~work->flags & 2) != 0, 0xbf);
     K_ASSERT((~work->loaded & 2) != 0, 0xc0);
     work->message = H_Cdvd_Request(sBrpCombineMessagePath,
@@ -168,8 +167,8 @@ void func_0024bf80(void)
 // FUN_0024c040
 u32 brpRes0024c040(void)
 {
-    K_ASSERT(sBrpResWork != NULL, 0x39);
-    return sBrpResWork->flags & 2;
+    K_ASSERT(gBrpResWork != NULL, 0x39);
+    return gBrpResWork->flags & 2;
 }
 
 // FUN_0024c090
@@ -177,8 +176,8 @@ struct BmdHeader* brpRes0024c090(void)
 {
     BrpResWork* work;
 
-    K_ASSERT(sBrpResWork != NULL, 0x39);
-    work = sBrpResWork;
+    K_ASSERT(gBrpResWork != NULL, 0x39);
+    work = gBrpResWork;
     K_ASSERT(work->loaded & 2, 0xce);
     return work->messageData;
 }

@@ -38,7 +38,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "tools"))
 
-PLACEHOLDER = r"(?:DAT_[0-9a-fA-F]{8}|D_[0-9a-fA-F]{8}|[a-z]{1,2}Gp[0-9a-f]{8}|s_\w*_[0-9a-fA-F]{8}|PTR_\w*[0-9a-fA-F]{8})"
+PLACEHOLDER = r"(?:DAT_[0-9a-fA-F]{8}|D_[0-9a-fA-F]{8}|[a-z]{1,2}Gp[0-9a-f]{8}|gp0x[0-9a-fA-F]{8}|s_\w*_[0-9a-fA-F]{8}|PTR_\w*[0-9a-fA-F]{8})"
 NAME = re.compile(r"\b%s\b" % PLACEHOLDER)
 # one declarator on one line; the type words may not start with a statement keyword (`return D_x;` is a use)
 DECL = re.compile(

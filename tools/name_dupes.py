@@ -772,6 +772,24 @@ def static_dupes(root=REPO):
             continue
         live = {row[0] for row in rows if row[2] > 0}
         found.append((addr, "shared" if len(live) > 1 else "dead", rows))
+    # a static in one file and an address-spelled placeholder (`D_007ce304`, `iGpffffb614`) in the code of another: the placeholder
+    # reaches the retail object by address, so the static is a second C object for it
+    spelled = defaultdict(Counter)
+    for path in sorted((Path(root) / "src").rglob("*.c")):
+        text = path.read_bytes().decode("latin-1").replace(chr(13) + chr(10), chr(10))
+        rel = path.relative_to(root).as_posix()
+        for _start, _end, name, region in iter_identifiers(text):
+            if region == "code" and name[:1] in "DiufpsbgcP" and any(ch.isdigit() for ch in name):
+                line_start = text.rfind(chr(10), 0, _start) + 1
+                if text[line_start:_start].lstrip().startswith("extern"):
+                    continue                       # the declaration itself is not a use
+                addr = pattern_address(name)
+                if addr in seen and rel not in {row[0] for row in seen[addr]}:
+                    spelled[addr][(rel, name)] += 1
+    for addr, uses in sorted(spelled.items()):
+        if any(row[2] > 0 for row in seen[addr]):
+            rows = list(seen[addr]) + [(rel, name, n) for (rel, name), n in sorted(uses.items())]
+            found.append((addr, "static+extern", rows))
     return found
 
 
@@ -780,8 +798,7 @@ def print_static_dupes(found, out=sys.stdout):
         out.write("%08x  %s\n" % (addr, kind))
         for rel, name, uses in rows:
             out.write("    %-44s %-28s %d use(s)\n" % (rel, name, uses))
-    out.write("%d address(es) with a static in two or more files (%d shared, %d dead copies)\n"
-              % (len(found), sum(1 for f in found if f[1] == "shared"), sum(1 for f in found if f[1] == "dead")))
+    out.write("%d address(es) with a static in two or more files, or a static and a placeholder spelling of it in another file (%d shared, %d dead copies, %d static+extern)" % (len(found), sum(1 for f in found if f[1] == "shared"), sum(1 for f in found if f[1] == "dead"), sum(1 for f in found if f[1] == "static+extern")) + chr(10))
 
 
 def print_report(report, show_all=False, out=sys.stdout):

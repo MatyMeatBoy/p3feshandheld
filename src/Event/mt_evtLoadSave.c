@@ -2605,7 +2605,6 @@ typedef struct {
 
 } PolyMovieBlock;
 
-extern u8 gp0xffffa768;
 
 
 #ifndef CONCAT44

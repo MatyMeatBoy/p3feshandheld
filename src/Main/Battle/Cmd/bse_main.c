@@ -1,10 +1,11 @@
 #include "Kosaka/k_assert.h"
+#include "Main/Battle/Cmd/bp_res.h"
 #include "Utils.h"
 #include "Main/Battle/Cmd/bse_main.h"
 #include "h_snd.h"
 #include "Main/Battle/Panel/bp_root.h"
 /* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
-void func_0021b920(u8 *work);
+void func_0021b920(void* work);
 
 
 
@@ -90,30 +91,20 @@ void bseCompleteSelection(u32 result)
 void func_0021c7e0(void);
 extern void* memcpy(void* dest, const void* src, u32 size);
 
-typedef struct BpResWork
-{
-    u32 requestFlags;
-    u32 destroyFlags;
-    HCdvd* bpAllCdvd;
-    u8 unkData1[0x20];
-    s32 unk_2c[3];
-    u8 unkData2[0x0c];
-    s32 partyIdx;
-    s32 partyIds[3];
-} BpResWork;
 
 
 
 
 
-extern u8 *gBpResWork;
 
 // FUN_0021B920
-void func_0021b920(u8 *work)
+void func_0021b920(void* work)
 {
-    ((s32 *)work)[0] = 0;
-    ((s32 *)work)[1] = 0;
-    gBpResWork = work;
+    u32* words = work;
+
+    words[0] = 0;
+    words[1] = 0;
+    gBpResWork = words;
 }
 
 

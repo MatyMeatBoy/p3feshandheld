@@ -281,7 +281,6 @@ extern u32 yRuntimeQueueTween(float duration, int stateAddress, int startX, int 
                               int endY, u8 delay, u8 hold, short frameCount);
 extern void FUN_0045b620_call(float,float,float,float,
                               u32,u8,int);
-extern u32 gp0xffffae24;
 extern s8 uGpffffba00;
 extern s16 DAT_007ce6f4;
 extern char getCopCondition(int,int);
@@ -309,7 +308,6 @@ extern RwV3d func_001bf220(u16, u16);
 extern code FUN_00423fe0_y2;
 extern void FUN_00429e80(KwlnTask *task, u8 value);
 extern code FUN_00523e68;
-extern u32 gp0xffffae24;
 extern s8 uGpffffba00;
 extern s16 DAT_007ce6f4;
 extern char getCopCondition(int,int);

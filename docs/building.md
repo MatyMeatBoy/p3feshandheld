@@ -210,7 +210,7 @@ rebuilds the affected objects (the content-addressed object cache in
 | `build/obj/asm/*.o`, `build/obj/link/*.o` | as, c-object | what the linker places |
 | `build/slus21621.lcf`, `.rsp`, `.elf` | link | linker command file, response file, linked image |
 | `build/SLUS_216.21`, `build/SLUS_216.21.ok` | splice, check | the executable and its checksum stamp |
-| `build/linked_report.json` | `ninja report` | input of `tools/progress.py --linked-report` |
+| `build/linked_report.json` | `ninja`, `ninja report` | input of `tools/progress.py --linked-report`; carries the hash of `build/plan.json` it was made from |
 | `build/cache/` | cc, c-object | content-addressed object cache shared by every build |
 | `config/checksum.sha1` | committed | the retail SHA-1 the last edge checks |
 

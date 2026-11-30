@@ -33,7 +33,6 @@ u32 FUN_003c82e0(s32 mode);
 
 u32 datSocialLinkLevelIsNotZero(s16 socialLink);
 s32 FUN_00172660(s32 socialLink);
-extern u32 gp0xfffface0;
 void* FUN_003c5470(NmNode* node);
 
 void* FUN_003c5460();

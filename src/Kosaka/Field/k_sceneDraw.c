@@ -46,15 +46,8 @@ extern u32 uGpffffb454;
 extern const u16 D_007E094C;
 extern const u16 D_007E094E;
 extern const u16 D_007E0952;
-extern u8 gp0xffff9484;
-extern const char gp0xffff9488[];
 extern char gFalseText; /* "FALSE", read through a sized object so the access is gp-relative */
-extern const char gp0xffff9498[];
-extern const char gp0xffff94a0[];
-extern const char gp0xffff94a8[];
-extern const char gp0xffff94b0[];
-extern const char gp0xffff94b8[];
-extern RwRGBA uGpffff94c4;
+static RwRGBA sKskWindowTint = { 0, 84, 0, 168 }; // 007cc1b4
 extern s32 func_00524388(const char* text);
 extern void func_00494cc0(void* colorData);
 extern void* K_SceneDraw_UpdateKskWindowTask(KwlnTask* task);
@@ -2553,10 +2546,10 @@ void* K_SceneDraw_UpdateKskListBoxTask(KwlnTask* task)
             RwRGBA colorB = gp0xffff9464;
 
             manager->windowTask = K_SceneDraw_CreateKskWindowTask(task, &rect, &colorA, &colorB);
-            uGpffff94c4.r = 0xe3;
-            uGpffff94c4.g = 0x4a;
-            uGpffff94c4.b = 0;
-            uGpffff94c4.a = 0xff;
+            sKskWindowTint.r = 0xe3;
+            sKskWindowTint.g = 0x4a;
+            sKskWindowTint.b = 0;
+            sKskWindowTint.a = 0xff;
             break;
         }
         case 1:
@@ -2570,10 +2563,10 @@ void* K_SceneDraw_UpdateKskListBoxTask(KwlnTask* task)
             RwRGBA colorB = gp0xffff946c;
 
             manager->windowTask = K_SceneDraw_CreateKskWindowTask(task, &rect, &colorA, &colorB);
-            uGpffff94c4.r = 0x54;
-            uGpffff94c4.g = 0;
-            uGpffff94c4.b = 0;
-            uGpffff94c4.a = 0xff;
+            sKskWindowTint.r = 0x54;
+            sKskWindowTint.g = 0;
+            sKskWindowTint.b = 0;
+            sKskWindowTint.a = 0xff;
             break;
         }
         case 2:
@@ -2587,10 +2580,10 @@ void* K_SceneDraw_UpdateKskListBoxTask(KwlnTask* task)
             RwRGBA colorB = gp0xffff9474;
 
             manager->windowTask = K_SceneDraw_CreateKskWindowTask(task, &rect, &colorA, &colorB);
-            uGpffff94c4.r = 0xe3;
-            uGpffff94c4.g = 0x4a;
-            uGpffff94c4.b = 0;
-            uGpffff94c4.a = 0xff;
+            sKskWindowTint.r = 0xe3;
+            sKskWindowTint.g = 0x4a;
+            sKskWindowTint.b = 0;
+            sKskWindowTint.a = 0xff;
             break;
         }
         case 3:
@@ -2604,10 +2597,10 @@ void* K_SceneDraw_UpdateKskListBoxTask(KwlnTask* task)
             RwRGBA colorB = gp0xffff947c;
 
             manager->windowTask = K_SceneDraw_CreateKskWindowTask(task, &rect, &colorA, &colorB);
-            uGpffff94c4.r = 0x40;
-            uGpffff94c4.g = 0x40;
-            uGpffff94c4.b = 0x40;
-            uGpffff94c4.a = 0xff;
+            sKskWindowTint.r = 0x40;
+            sKskWindowTint.g = 0x40;
+            sKskWindowTint.b = 0x40;
+            sKskWindowTint.a = 0xff;
             break;
         }
         }
@@ -2617,7 +2610,7 @@ void* K_SceneDraw_UpdateKskListBoxTask(KwlnTask* task)
         func_001e7aa0(manager->renderData, 0, manager->colorData);
         layout = ((KWindowRenderData*)manager->renderData)->layout;
         tile = layout->preLitLum;
-        tint = uGpffff94c4;
+        tint = sKskWindowTint;
         tile[0] = tint;
         tile[1] = tint;
         tile[2] = tint;

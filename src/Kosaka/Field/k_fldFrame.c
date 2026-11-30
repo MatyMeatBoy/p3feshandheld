@@ -757,14 +757,10 @@ void func_001a9470(KwlnTask* task)
     }
 }
 
-/* Residual (measured 2 edits, 99 of 99 instructions as retail): the shift of the four parallel arrays reads `work->values[i]`, and a member array at a
- * nonzero offset on a register-allocated base is the swapped `addu` (matching-levers E.5: `addu $v1, scaled, work` for the values/sounds/flags sum and
- * `addu $v0, scaled, work` for the positions); retail adds the work base first in both (`addu $v1, $s0, $v0`, `addu $v0, $s0, $v0`). Measured byte-exact
- * variant (0 edits; the banned flat cursor, not used): `*((u32 *)work + 4 + i - 1) = *((u32 *)work + 4 + i);` and
- * `((RwV3d *)work)[4 + i - 1] = ((RwV3d *)work)[4 + i];`. The task is read straight from the call result (`K_Field_Get()->battleEffectTasks[...]`: the
- * physical `$v0` base makes the field address base-first, as retail), no `field` local. Element pointers per array and the 24 orders of the four copies
- * were measured: 2 to 26 edits. */
-// FUN_001a9500 NONMATCHING
+/* measured: func_001a9500 2 -> 0 edit instructions with opt_loop_invariants on (the work base is formed once ahead of the shift loop, so the four array sums are base-first as retail; before it the member arrays at a nonzero offset gave the swapped `addu`, matching-levers E.5). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001a9500
 s32 func_001a9500(KwlnTask* task)
 {
     typedef struct KClumpSoundUpdateWork
@@ -821,6 +817,8 @@ s32 func_001a9500(KwlnTask* task)
     }
     return 0;
 }
+
+#pragma pop
 
 // FUN_001a9690
 void func_001a9690(KwlnTask* task)
@@ -1631,14 +1629,12 @@ RpCollisionTriangle* FldFrame_SectorSphereHit(RpIntersection* intersection, RpWo
 // fldFrameMoveResolvePosition, fldFrameMoveAppend/CreateDebugPoint all
 // inlined; retail does not jal any of them) - simpler single-path variant
 // with a fixed kind=3, no pathMode dispatch.
-// FUN_001ab390 NONMATCHING
+/* measured: FldFrame_SphereSweepWorld 5 -> 0 edit instructions with opt_loop_invariants on (the earlier residual note's "makes it worse (74)" was measured with opt_lifetimes on alongside; the loop-invariant pass alone keeps retail's member displacement on the distances loads). */
+#pragma push
+#pragma opt_loop_invariants on
+// FUN_001ab390
 s32 FldFrame_SphereSweepWorld(void* collisionWorld, const RwV3d* origin, RwV3d* vector, f32 radius)
 {
-    // Residual: 5 edit instructions of 170, one site twice: retail keeps the member displacement of `work.collector.distances[i]` in the load
-    // (`addiu $v0,$v0,0x60; lwc1 $f1,0x600($v0)` at the loop test and after the normalize call), b210 folds the frame offset and the member offset
-    // (`addiu 0x660; lwc1 0`). func_001abd20 gets retail's form because other arrays share the same `&collector + i*4` base in that block; this
-    // function has no second occurrence. Measured: opt_propagation off (kept for the earlier draft) is not needed any more; opt_loop_invariants and
-    // opt_lifetimes make it worse (74), a `collector` pointer local gives a saved base register.
     // Locals follow retail's frame: the vector delta highest, then the intersection and sphere (16-byte aligned, copied with lq/sq), the collector
     // last under a wrapper struct so its member displacement stays separate from the frame offset. The correction is written at each of its three
     // uses (matching-levers F.16), and `adjustX` reads `delta.x` before `dx` is cached, which is the order of retail's loads.
@@ -1715,6 +1711,7 @@ s32 FldFrame_SphereSweepWorld(void* collisionWorld, const RwV3d* origin, RwV3d* 
     }
     return result;
 }
+#pragma pop
 #pragma opt_propagation reset
 
 // The existing model/matrix-derived position guess did not match retail

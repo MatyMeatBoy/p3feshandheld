@@ -304,7 +304,7 @@ A function counts as linked C if and only if **its C is in the linked image**:
 - it is a marked function of a unit that linked as C (`plan.json` `cobjs`), and
 - it is neither `NONMATCHING`/`STUB` (retail's bytes) nor demoted.
 
-`build/linked_report.json` (`ninja report`) lists exactly those functions and is what
+`build/linked_report.json` (`ninja`, `ninja report`) lists exactly those functions and is what
 `tools/progress.py --linked-report` publishes as the `linked` metric, which it validates against the
 verifier's MATCH set (a function linked from retail is never MATCH-and-linked). The report carries:
 

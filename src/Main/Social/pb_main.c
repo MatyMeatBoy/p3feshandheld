@@ -39,9 +39,6 @@ typedef struct PbPersonaEvent {
 void func_001fc980(PbPersonaEvent* event, u16* result, s32* count);
 void func_001fce20(u8* persona, u16* skills, s32 count);
 extern void FUN_005225a8_pb(const char* format, ...);
-extern char gp0xffff9700[];
-extern char gp0xffff9708[];
-extern char gp0xffff9710[];
 
 extern u8* gEncountTbl;
 static const f32 sPbLevelDiffRates[21] = // 00684d70

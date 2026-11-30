@@ -179,7 +179,6 @@ void func_0016e2b0(s16 socialLink, s32 amount);
 void func_0016dfb0(s16 socialLink);
 extern char DAT_007cd954;
 s32 FUN_00172660(s32 socialLink);
-extern u32 gp0xfffface0;
 
 float gPooledFloat_0p8;
 float gPooledFloat_0p55;
@@ -9383,7 +9382,7 @@ static inline s32 fclShopAnyHeroMeets(FclShopRequirement *req)
 // FUN_00403970 NONMATCHING
 u32 FUN_00403970(s16 slot)
 {
-    // Residual: 21 edits, all in the item-count case: retail keeps a masked (u16) copy of the packed id in $s3 and narrows it per call, and holds the type in $s2 (ours $s4); with a u16 id local the compiler shares one narrowed copy between the two calls. func_00171250 has its true s16 prototype here (the u32 id spellings and (s16) casts measured 21-23).
+    // Residual: 19 edits (21 before `switch (type = func_00171250(packed))`, which compares the call result directly as retail does), all in the item-count case: retail keeps a masked (u16) copy of the packed id in $s3 and narrows it per call, and holds the type in $s2 (ours $s4); with a u16 id local the compiler shares one narrowed copy between the two calls. func_00171250 has its true s16 prototype here (the u32 id spellings and (s16) casts measured 21-23).
     FclShopSlot *entry = &gFclShopSlots[slot];
     FclShopRequirement *req = &entry->req;
     DatPersonaWork *persona;
@@ -9408,8 +9407,7 @@ u32 FUN_00403970(s16 slot)
         packed = (req->value.item.category & 0xf) << 24 | (req->value.item.effect & 0xff) << 16 |
                  (u16)(s16)req->value.item.id;
         count = req->count;
-        type = func_00171250(packed);
-        switch (type) {
+        switch (type = func_00171250(packed)) {
         case 4:
             if ((func_00170760(1, (s16)packed) & 0xffff) >= count) {
                 enough = 1;

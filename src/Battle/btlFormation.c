@@ -159,7 +159,6 @@ extern code pcRam006974bc;
 extern code pcRam006974c8;
 extern code pcRam006974f8;
 extern code pcRam00697504;
-extern u8 gp0xffff99f8;
 u32 func_002b8dc0(BtlFormationPacket002b8f40* work);
 extern void btlFormationSetState(BtlFormationState* state);
 extern u32 btlFormationGetCount(BtlFormationState* state);

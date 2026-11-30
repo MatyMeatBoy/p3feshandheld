@@ -85,7 +85,6 @@ typedef struct PanelSkillRow
 } PanelSkillRow;
 
 
-extern u8 gp0xffff972c;
 
 static u8* panelWork(void)
 {

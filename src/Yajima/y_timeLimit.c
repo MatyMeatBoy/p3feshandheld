@@ -1,4 +1,5 @@
 #include "h_pad.h"
+#include "Kernel/Kwln/kwln.h"
 #include "nmMesWindowRecord.h"
 /* W390 TU convergence: the 28 functions below moved here from y_runtime.c,
  * which is now deleted -- upstream splat.yaml places 0x0045A430..0x0045E7B0 in
@@ -79,7 +80,6 @@ typedef struct YPositionWork {
 extern f32 gHalfPi;
 extern f32 gPI2;
 extern char gp0xffffae24[4];
-extern u32 gFrameCount;
 extern YTimerPulseCell gYTimerPulseCells[9]; // 006b4b80
 /* One two-byte glyph of a typed name and its terminator: the text FUN_0045ce90 hands to the font (0x007ce6fc). */
 extern char gNameEntryGlyphText[4];
@@ -802,7 +802,6 @@ extern u32 gSmapMarkers;
 extern f32 gHalfPi;
 extern f32 gPI2;
 extern char gp0xffffae24[4];
-extern u32 gFrameCount;
 extern char getCopCondition(int,int);
 
 

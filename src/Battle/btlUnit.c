@@ -3925,12 +3925,7 @@ static inline void btlUnitMultiplyColor(RwRGBA* color, const RwRGBA* factor)
     color->a = (u8)(s32)(a * 255.0f + 0.5f);
 }
 
-/* Residual: nd 1 of 944 words. The weapon loop adds the scaled index and the model pointer (addu $v0,$v1,$v0 in retail) in the other
- * order: the compiler puts the scaled array index first, and neither the array, pointer-arithmetic nor local-pointer forms of the
- * element access moved it. Everything else, including the register assignment of the persistent locals, equals retail.
- * Measured (edits): `(&mdl->attachedWpns[i])->wpnMdl` and `(mdl->attachedWpns + i)->wpnMdl` 1; an element pointer `entry = &mdl->attachedWpns[i]`
- * and a `mdlAttachedWpnAt(mdl, i)` accessor 4 (the mdl load moves behind the index shift, which retail does not do). */
-// FUN_00286540 NONMATCHING
+// FUN_00286540
 void btlUnit00286540(void)
 {
     RwMatrix matrix;
@@ -3938,6 +3933,7 @@ void btlUnit00286540(void)
     RwRGBA color;
     BtlUnit* unit;
     BtlUnitList* list;
+    Model* mdl;
     Model* wpn;
     f32 step;
     u32 genus;
@@ -4036,7 +4032,13 @@ void btlUnit00286540(void)
                         unit->mdl->gsTest1Reg = gsTest;
                         for (i = 0; i < 5; i++)
                         {
-                            wpn = unit->mdl->attachedWpns[i].wpnMdl;
+                            /* E.5: element address as a value with the reused `mdl` local gives retail's
+                             * load-first base-first `addu $v0,$v1,$v0` (matching-levers.md E.5). */
+                            MdlAttachedWpn* entry;
+
+                            mdl = unit->mdl;
+                            entry = &mdl->attachedWpns[i];
+                            wpn = entry->wpnMdl;
                             if (wpn != NULL)
                             {
                                 wpn->gsTest1Reg = gsTest;
@@ -4048,9 +4050,10 @@ void btlUnit00286540(void)
                     FUN_002d4040(unit);
                     unit->flags2 &= ~BTLUNIT_FLAG2_DIRTY;
                 }
-                if (unit->mdl->flags & 4)
+                mdl = unit->mdl;
+                if (mdl->flags & 4)
                 {
-                    mdl00317730(unit->mdl);
+                    mdl00317730(mdl);
                 }
                 if (unit->effectHandle != NULL && btlUnit00287580(unit) != 0)
                 {

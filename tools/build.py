@@ -1379,7 +1379,7 @@ def linked_function_records(cobjs, windows):
     ]
 
 
-def write_progress_report(path, image_sha1, retail_sha1, function_total, cobjs, linked_functions):
+def write_progress_report(path, image_sha1, retail_sha1, function_total, cobjs, linked_functions, plan_sha1=None):
     """Atomically publish successful real-C linkage information.
 
     `linked_functions` holds only functions whose C is in the linked image: a function
@@ -1388,7 +1388,9 @@ def write_progress_report(path, image_sha1, retail_sha1, function_total, cobjs, 
     `linked_object_count` also counts a linked unit whose functions are all fallbacks,
     `asm_fallback_function_count` is how many functions of linked units come from retail's bytes
     (NONMATCHING, STUB or demoted) and `demoted_function_count` how many of those were matched
-    functions the link checks (tu_eligibility) found a fault in."""
+    functions the link checks (tu_eligibility) found a fault in. `plan_sha1` is the hash of the build plan the report
+    was made from: tools/progress.py refuses a report whose plan has changed since (the image hash cannot tell, the
+    image being retail's whatever the sources are)."""
     import tempfile
 
     path = Path(path)
@@ -1407,6 +1409,8 @@ def write_progress_report(path, image_sha1, retail_sha1, function_total, cobjs, 
         "demoted_function_count": demoted,
         "linked_functions": linked_functions,
     }
+    if plan_sha1 is not None:
+        report["plan_sha1"] = plan_sha1
     path.parent.mkdir(parents=True, exist_ok=True)
     temp_path = None
     try:
@@ -1962,6 +1966,7 @@ def stage_progress_report(argv):
         hashlib.sha1(IMAGE.read_bytes()).hexdigest(),
         hashlib.sha1((BUILD / "SLUS_216.21").read_bytes()).hexdigest(),
         plan["function_total"], plan["cobjs"], plan["linked_functions"],
+        plan_sha1=hashlib.sha1(Path(args.plan).read_bytes()).hexdigest(),
     )
     return 0
 

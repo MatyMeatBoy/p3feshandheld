@@ -1048,7 +1048,6 @@ typedef struct BtlUnitPacket002843e0
 
 
 /* Data tables used by the retail animation and character helpers. */
-extern const u16 gp0xffff9828[];
 
 extern void func_002d4040(BtlUnit* unit);
 extern u32 func_0031ebe0(void* data);

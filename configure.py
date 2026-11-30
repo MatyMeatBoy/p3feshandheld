@@ -256,6 +256,9 @@ def write_ninja(args, build, units: list[Path], picked: list[Path]) -> bool:
         tool_targets["report"] = (
             f"{py} tools/progress.py --linked-report {BUILD}/linked_report.json",
             "progress report", [f"{BUILD}/linked_report.json"])
+        # The default build keeps the linked report current: a report left over from an older build describes a
+        # different set of linked functions, and tools/progress.py would refuse it (or, before it checked, publish it).
+        defaults = [*defaults, f"{BUILD}/linked_report.json"]
     for name, (command, desc, deps) in tool_targets.items():
         # The stamp never exists, so the edge runs every time; the phony alias gives
         # it a clean name even where a file or directory of that name exists.

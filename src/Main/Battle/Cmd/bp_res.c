@@ -8,7 +8,6 @@
 #include "Kosaka/k_assert.h"
 #include "rw/rwplcore.h"
 
-static u32* sBpRes; // gBpResWork / gBpResWork
 void func_0021c7e0(void);
 extern char sSndBencPanelAgsBpAllBinPath[];
 extern char sSndBencPanelAgs2BpAllBinPath[];
@@ -28,8 +27,8 @@ void func_0021b940(void)
     s32 j;
     s32* unk_2c;
 
-    K_ASSERT(sBpRes != NULL, 89);
-    work = (BpResWork*)sBpRes;
+    K_ASSERT(gBpResWork != NULL, 89);
+    work = (BpResWork*)gBpResWork;
 
     if (datGetScenarioMode() != 0)
     {
@@ -70,15 +69,15 @@ void func_0021b940(void)
 // FUN_0021bab0
 u32 bpRes0021bab0(void)
 {
-    K_ASSERT(sBpRes != NULL, 0x59);
-    return *sBpRes & 1;
+    K_ASSERT(gBpResWork != NULL, 0x59);
+    return *gBpResWork & 1;
 }
 
 // FUN_0021bb00
 void bpRes0021bb00(u32 value)
 {
-    K_ASSERT(sBpRes != NULL, 0x59);
-    ((BpResWork*)sBpRes)->unk_6c = value;
+    K_ASSERT(gBpResWork != NULL, 0x59);
+    ((BpResWork*)gBpResWork)->unk_6c = value;
 }
 
 // FUN_0021bb50
@@ -93,8 +92,8 @@ void bpRes0021bb60(void)
     BpResWork* work;
     s32 i;
 
-    K_ASSERT(sBpRes != NULL, 0x59);
-    work = (BpResWork*)sBpRes;
+    K_ASSERT(gBpResWork != NULL, 0x59);
+    work = (BpResWork*)gBpResWork;
     if ((work->destroyFlags & 1) != 0)
     {
         for (i = 0; i < 7; i++)
@@ -128,7 +127,7 @@ void bpRes0021bb60(void)
     {
         func_0021cc20(work->partyTextures[2]);
     }
-    sBpRes = NULL;
+    gBpResWork = NULL;
 }
 
 #pragma opt_loop_invariants on
@@ -149,8 +148,8 @@ void func_0021bcb0(void)
     s32 index;
     s32 archiveIndex;
 
-    K_ASSERT(sBpRes != NULL, 0x59);
-    work = (BpResWork*)sBpRes;
+    K_ASSERT(gBpResWork != NULL, 0x59);
+    work = (BpResWork*)gBpResWork;
     if ((work->requestFlags & 1) != 0)
     {
         if ((~work->destroyFlags & 1) != 0 &&
@@ -336,8 +335,8 @@ void* func_0021c3f0(s32 index)
 {
     BpResWork* work;
 
-    K_ASSERT(sBpRes != NULL, 0x59);
-    work = (BpResWork*)sBpRes;
+    K_ASSERT(gBpResWork != NULL, 0x59);
+    work = (BpResWork*)gBpResWork;
     return work->textures[index];
 }
 
@@ -350,8 +349,8 @@ void* func_0021c450(u32 partyId)
     s32 i;
     s32 count;
 
-    K_ASSERT(sBpRes != NULL, 0x59);
-    work = (BpResWork*)sBpRes;
+    K_ASSERT(gBpResWork != NULL, 0x59);
+    work = (BpResWork*)gBpResWork;
     switch (partyId & 0xffff)
     {
     case 1:
@@ -371,7 +370,7 @@ void* func_0021c450(u32 partyId)
             }
             break;
         }
-        K_ASSERT(i < ((BpResWork*)sBpRes)->partyIdx, 0x19e);
+        K_ASSERT(i < ((BpResWork*)gBpResWork)->partyIdx, 0x19e);
         result = work->partyTextures[i];
         break;
     }
@@ -382,8 +381,8 @@ void* func_0021c550(s32 index)
 {
     BpResWork* work;
 
-    K_ASSERT(sBpRes != NULL, 0x59);
-    work = (BpResWork*)sBpRes;
+    K_ASSERT(gBpResWork != NULL, 0x59);
+    work = (BpResWork*)gBpResWork;
     K_ASSERT((work->destroyFlags & 1) != 0, 0x1a9);
     return work->buffers[index + 3];
 }
@@ -393,8 +392,8 @@ void* func_0021c5d0(void)
 {
     BpResWork* work;
 
-    K_ASSERT(sBpRes != NULL, 0x59);
-    work = (BpResWork*)sBpRes;
+    K_ASSERT(gBpResWork != NULL, 0x59);
+    work = (BpResWork*)gBpResWork;
     K_ASSERT((work->destroyFlags & 1) != 0, 0x1b1);
     return work->buffers[1];
 }
@@ -404,8 +403,8 @@ void* func_0021c640(void)
 {
     BpResWork* work;
 
-    K_ASSERT(sBpRes != NULL, 0x59);
-    work = (BpResWork*)sBpRes;
+    K_ASSERT(gBpResWork != NULL, 0x59);
+    work = (BpResWork*)gBpResWork;
     K_ASSERT((work->destroyFlags & 1) != 0, 0x1b9);
     return work->buffers[0];
 }
@@ -415,8 +414,8 @@ void* func_0021c6b0(void)
 {
     BpResWork* work;
 
-    K_ASSERT(sBpRes != NULL, 0x59);
-    work = (BpResWork*)sBpRes;
+    K_ASSERT(gBpResWork != NULL, 0x59);
+    work = (BpResWork*)gBpResWork;
     K_ASSERT((work->destroyFlags & 1) != 0, 0x1c1);
     return work->buffers[2];
 }
@@ -426,8 +425,8 @@ void* func_0021c720(void)
 {
     BpResWork* work;
 
-    K_ASSERT(sBpRes != NULL, 0x59);
-    work = (BpResWork*)sBpRes;
+    K_ASSERT(gBpResWork != NULL, 0x59);
+    work = (BpResWork*)gBpResWork;
     K_ASSERT((work->destroyFlags & 1) != 0, 0x1c9);
     return work->buffers[5];
 }
@@ -435,7 +434,7 @@ void* func_0021c720(void)
 // FUN_0021c790
 RwRaster* func_0021c790(u32 id)
 {
-    K_ASSERT(sBpRes != NULL, 0x59);
+    K_ASSERT(gBpResWork != NULL, 0x59);
     return bsRootGetRaster(id);
 }
 
@@ -449,8 +448,8 @@ void func_0021c7f0(void)
 {
     BpResWork* work;
 
-    K_ASSERT(sBpRes != NULL, 0x59);
-    work = (BpResWork*)sBpRes;
+    K_ASSERT(gBpResWork != NULL, 0x59);
+    work = (BpResWork*)gBpResWork;
     work->subCdvd = H_Cdvd_Request(
         sBattlePanelBpTutorialBinPath, HCDVD_FILENORMAL);
     work->requestFlags |= 4;
@@ -459,8 +458,8 @@ void func_0021c7f0(void)
 // FUN_0021c860
 u32 bpRes0021c860(void)
 {
-    K_ASSERT(sBpRes != NULL, 0x59);
-    return *sBpRes & 4;
+    K_ASSERT(gBpResWork != NULL, 0x59);
+    return *gBpResWork & 4;
 }
 
 // FUN_0021c8b0
@@ -468,8 +467,8 @@ void* func_0021c8b0(s32 index)
 {
     BpResWork* work;
 
-    K_ASSERT(sBpRes != NULL, 0x59);
-    work = (BpResWork*)sBpRes;
+    K_ASSERT(gBpResWork != NULL, 0x59);
+    work = (BpResWork*)gBpResWork;
     K_ASSERT((work->destroyFlags & 0x100) != 0, 0x1ec);
     return work->subBuffers[index];
 }
@@ -480,8 +479,8 @@ void bpRes0021c930(void)
     BpResWork* work;
     s32 i;
 
-    K_ASSERT(sBpRes != NULL, 0x59);
-    work = (BpResWork*)sBpRes;
+    K_ASSERT(gBpResWork != NULL, 0x59);
+    work = (BpResWork*)gBpResWork;
     K_ASSERT(work->destroyFlags & 0x100, 0x1f6);
     for (i = 0; i < 3; i++)
     {

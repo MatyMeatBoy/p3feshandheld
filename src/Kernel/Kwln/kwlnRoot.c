@@ -50,28 +50,6 @@ void func_0010bff0(void);
 void func_0010c5f0(void);
 void func_005810f0(void);
 
-extern f32 gShowRasterPercent;
-extern f32 gShowRasterDelta;
-extern f32 gShowRasterCurrent;
-extern KwlnTask* gDraw3DTask;
-extern u32 gShowRasterEnabled;
-extern u32 gShowRasterRasterB;
-extern u32 gShowRasterRasterA;
-extern u32 gShowRasterResult;
-extern void* gShowRasterImage;
-extern u32 gShowRasterCurrentCount;
-extern u32 gShowRasterUpdatePending;
-#define sShowRasterPercent gShowRasterPercent
-#define sShowRasterDelta gShowRasterDelta
-#define sShowRasterCurrent gShowRasterCurrent
-#define sDraw3DTask gDraw3DTask
-#define sShowRasterEnabled gShowRasterEnabled
-#define sShowRasterRasterB gShowRasterRasterB
-#define sShowRasterRasterA gShowRasterRasterA
-#define sShowRasterResult gShowRasterResult
-#define sShowRasterImage gShowRasterImage
-#define sShowRasterCurrentCount gShowRasterCurrentCount
-#define sShowRasterUpdatePending gShowRasterUpdatePending
 
 // FUN_00198650
 void* kwlnRootUpdateTask(KwlnTask* rootTask)
@@ -381,9 +359,9 @@ void* kwlnRootUpdateShowRasterTask(KwlnTask* showRasterTask)
     RwUInt8* newPixels;
     u32 allocationSize;
     u32 currentCount;
-    sShowRasterResult = (u32)func_004c4d20();
+    gShowRasterResult = (u32)func_004c4d20();
 
-    if (sShowRasterUpdatePending == 1)
+    if (gShowRasterUpdatePending == 1)
     {
         camera = kwlnGetMainCamera();
         raster = camera->frameBuffer;
@@ -399,27 +377,27 @@ void* kwlnRootUpdateShowRasterTask(KwlnTask* showRasterTask)
                 KWLN_FREE(newPixels);
             }
 
-            func_004cbf20(sShowRasterImage);
-            func_004cdc70(sShowRasterImage, raster);
+            func_004cbf20(gShowRasterImage);
+            func_004cdc70(gShowRasterImage, raster);
             func_004cde00(raster);
             raster->cpPixels = oldPixels;
             KWLN_FREE(newPixels);
         }
-        sShowRasterUpdatePending = 0;
+        gShowRasterUpdatePending = 0;
     }
 
     camera = kwlnGetMainCamera();
     func_004c9ed0(camera, 0, 0);
 
     currentCount = Y_Misc_GetT0Count();
-    sShowRasterCurrentCount = currentCount;
-    sShowRasterDelta = (f32)(currentCount - gT0CountVal);
+    gShowRasterCurrentCount = currentCount;
+    gShowRasterDelta = (f32)(currentCount - gT0CountVal);
 
-    sShowRasterCurrent = (f32)currentCount;
+    gShowRasterCurrent = (f32)currentCount;
 
-    sShowRasterPercent = (sShowRasterDelta / 520.0f) * 100.0f;
+    gShowRasterPercent = (gShowRasterDelta / 520.0f) * 100.0f;
     DPUT_T0_COUNT(0);
-    sShowRasterEnabled = 1;
+    gShowRasterEnabled = 1;
     func_004c7cf0(0);
     func_0010bff0();
     func_0010c5f0();
@@ -453,7 +431,7 @@ KwlnTask* kwlnRootCreateDrawBustupTask()
 void kwlnRootDestroy3DDrawTask(KwlnTask* draw3DTask)
 {
     KWLN_FREE(draw3DTask->workData);
-    sDraw3DTask = NULL;
+    gDraw3DTask = NULL;
 }
 
 typedef struct KwlnDraw3DWork

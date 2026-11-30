@@ -126,8 +126,6 @@ u32 FUN_00133b70(KwlnTask *task);
 void FUN_00133b80(KwlnTask *task, u32 personaId, u32 mode);
 
 extern u32 gp0xffffaa08;
-extern u32 gp0xffffaa10;
-extern u32 gp0xffffaa14;
 
 #ifndef CONCAT44
 #define CONCAT44(hi,lo) ((((u64)(hi)) << 32) | (u32)(lo))
@@ -2391,10 +2389,7 @@ void FUN_003cfb50(void)
 
 
 extern void (*PTR_LAB_007bb510[])();
-extern char gp0xffffaa60[];
 extern char gp0xffffaa68;
-extern char gp0xffffaa70[];
-extern char gp0xffffaa7c[];
 extern f32 cosf(f32);
 
 
@@ -2418,7 +2413,6 @@ void FUN_003deda0(int param_1);
 
 void func_003d38b0(void);
 u32 LAB_003c5170[];
-extern char gp0xffffaa38;
 
 s32 datGetFlag(s32 param_1);
 s32 FUN_003c5180(s32 param_1, s32 param_2);

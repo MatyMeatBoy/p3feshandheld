@@ -56,34 +56,44 @@ From the committed [`progress/metrics.json`](../progress/metrics.json):
 
 | Group | Function bytes matched | Functions matched |
 |---|---:|---:|
-| Game code | 97.20% (3,354 of 3,450 KiB) | 8,168 of 8,245 |
+| Game code | 97.62% (3,368 of 3,450 KiB) | 8,177 of 8,245 |
 | Vendor code | 8.44% (110 of 1,300 KiB) | 2,007 of 5,802 |
-| Whole executable | 72.91% (3,463 of 4,750 KiB) | 10,175 of 14,047 |
+| Whole executable | 73.22% (3,478 of 4,750 KiB) | 10,184 of 14,047 |
 
 | Scope | Known functions | Matching (`verify.py`) | Linked from C |
 |---|---:|---:|---:|
-| Essential (`config/function_scope.json`) | 8,289 | 8,170 (98.564%) | 8,169 (98.552%) |
-| Whole executable | 14,048 (14,047 with a verifier row) | 10,175 (72.43%) | 9,324 (66.372%) |
+| Essential (`config/function_scope.json`) | 8,289 | 8,179 (98.673%) | 8,178 (98.661%) |
+| Whole executable | 14,048 (14,047 with a verifier row) | 10,184 (72.494%) | 9,333 (66.437%) |
 
-Essential statuses: 8,170 `MATCH`, 118 `NONMATCHING`, 1 `SIZE_MISMATCH`. Whole-executable
-statuses: 10,175 `MATCH`, 3,869 `NONMATCHING`, 1 `SIZE_MISMATCH` and 2 `STUB`. Matched body bytes
-(the compiled object sizes, not the retail windows) are 3,386,544 in the essential scope and
-3,495,148 executable-wide.
+Essential statuses: 8,179 `MATCH`, 109 `NONMATCHING` and 1 `SIZE_MISMATCH`. Whole-executable
+statuses: 10,184 `MATCH`, 3,860 `NONMATCHING`, 1 `SIZE_MISMATCH` and 2 `STUB`. Matched body
+bytes (the compiled object sizes, not the retail windows) are 3,401,504 in the essential scope
+and 3,510,108 executable-wide.
 
 ## Regenerating the snapshots
 
 ```sh
-ninja report                                        # writes build/linked_report.json
+ninja                                               # builds and checks the image; rewrites build/linked_report.json
 python tools/verify.py --json build/verify_report.json
-python tools/progress.py --report build/verify_report.json --linked-report build/linked_report.json --write-dir progress
+python tools/progress.py --report build/verify_report.json --linked-report build/linked_report.json \
+    --write-dir progress --write-readme README.md
 ```
+
+`--write-dir` writes the snapshots and badges; `--write-readme` rewrites every figure that README.md
+and this page quote from the same metrics, so nothing is typed by hand (the sentences and table rows
+it rewrites are `README_SPOTS` and `PROGRESS_DOC_SPOTS` in `tools/progress.py`; a spot that has
+gone from the page is an error, not a silent skip). Run both from a green gate: the verifier report
+and the linked report must come from the same tree, and `tools/progress.py` refuses a linked report
+written before the build plan (`build/plan.json`) last changed, which is what a report left over
+from an older build looks like (`ninja` and `ninja report` rewrite it; the image hash cannot tell,
+because the image is retail's whatever the sources are).
 
 Pass the report paths explicitly: `tools/progress.py` runs the verifier itself when `--report`
 is omitted, but then records the absolute temporary path in `metrics.json`. Keep the recorded
-paths repository-relative. `python tools/progress.py --validate-dir progress` checks the
-committed snapshots, and `--readme README.md` with it checks the byte figures the README table
-quotes; CI runs it on a clean checkout. Treat the numbers as a snapshot and rerun
-the commands rather than trusting a table or a badge's cached text.
+paths repository-relative. `python tools/progress.py --validate-dir progress --readme README.md`
+checks the committed snapshots and every figure README.md and this page quote; CI runs it on a
+clean checkout. Treat the numbers as a snapshot and rerun the commands rather than trusting a
+table or a badge's cached text.
 
 ## The progress site
 

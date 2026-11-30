@@ -48,8 +48,6 @@ void kwln00197fb0(void* unused, char* value);
 static RwRGBA sClearColor;         // 007ce128
 static RwRGBA sClearColorAlt;      // 007ce124
 static u32 sFlags;                 // 007ce120
-static u32 sFrameCount2;           // 007ce10c
-static u32 sFrameCount;            // 007ce108
 u32 gT0CountVal;                   // 007ce0fc. Current value of T0_COUNT reg
 u8 gFogAlpha;                      // 007ce0e4
 static u8 sbssPad3[0x03];
@@ -768,8 +766,8 @@ void kwlnInitPS2Systems()
 
     EnableIntc(INTC_TIM0);
 
-    sFrameCount = 0;
-    sFrameCount2 = 0;
+    gFrameCount = 0;
+    gFrameCount2 = 0;
 
     LOAD_IOP_MODULE("cdrom0:\\LIB31\\SIO2MAN.IRX;1", 0, NULL);
     LOAD_IOP_MODULE("cdrom0:\\LIB31\\SIO2D.IRX;1", 0, NULL);
@@ -1141,8 +1139,8 @@ frame_end:
         func_004c7cf0(1);
     }
 
-    sFrameCount2++;
-    sFrameCount++;
+    gFrameCount2++;
+    gFrameCount++;
 
     return true;
 }

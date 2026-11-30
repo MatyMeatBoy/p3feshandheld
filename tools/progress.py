@@ -9,8 +9,11 @@ Usage:
   python tools/progress.py                 # run verify.py and report
   python tools/progress.py --report build/verify_report.json
   python tools/progress.py --json          # machine-readable progress summary
-  python tools/progress.py --report REPORT --linked-report REPORT --write-dir progress
+  python tools/progress.py --report REPORT --linked-report REPORT --write-dir progress [--write-readme README.md]
   python tools/progress.py --validate-dir progress [--readme README.md]
+
+After a green gate, `--write-dir progress --write-readme README.md` refreshes the snapshots and every figure README.md and
+docs/progress.md quote from that gate's verifier report and a linked report written by the same build (`ninja report`).
 
 The headline is byte-weighted: the share of the retail function bytes (tools/slus21621_functions.json) whose
 function reports MATCH, for the game code, the vendor code and the whole executable. Function counts follow.
@@ -19,12 +22,15 @@ from __future__ import annotations
 
 import argparse
 import collections
+import hashlib
 import json
 import os
 import provenance
+import re
 import subprocess
 import sys
 import tempfile
+import textwrap
 from pathlib import Path
 from typing import Any
 
@@ -306,7 +312,10 @@ def validate_linked_report(report: Any, windows: dict[int, int | None]) -> dict[
         if not isinstance(report[field], str) or not report[field]:
             raise ProgressError(f"malformed linked report: {field} must be a non-empty string")
     if report["function_total"] != len(windows):
-        raise ProgressError("linked report function_total does not match function metadata")
+        raise ProgressError(
+            f"linked report is stale: it was written for {report['function_total']} functions and "
+            f"tools/slus21621_functions.json has {len(windows)}; rebuild it with `ninja report`"
+        )
     functions = report["linked_functions"]
     if not isinstance(functions, list):
         raise ProgressError("malformed linked report: linked_functions must be a list")
@@ -333,6 +342,28 @@ def validate_linked_report(report: Any, windows: dict[int, int | None]) -> dict[
     if report["linked_tu_count"] != len(files):
         raise ProgressError("linked report linked_tu_count does not agree with linked function files")
     return report
+
+
+def check_linked_fresh(path: Path, report: dict[str, Any], plan: Path | None = None) -> None:
+    """Refuse a linked report written before the build plan it describes changed.
+
+    The loadable image is retail's whatever the sources are, so its hash cannot tell a stale report from a current one;
+    what the report records is which functions the plan links as C. build/plan.json (next to the report unless PLAN is
+    given) is that plan: a report carries its sha1 as `plan_sha1`; one from before that field is compared by age. A plan
+    that is not there (the report was copied elsewhere) is not checked."""
+    plan = plan or path.parent / "plan.json"
+    if not plan.is_file():
+        return
+    recorded = report.get("plan_sha1") if isinstance(report, dict) else None
+    if recorded is not None:
+        stale = hashlib.sha1(plan.read_bytes()).hexdigest() != recorded
+    else:
+        stale = plan.stat().st_mtime > path.stat().st_mtime + 1
+    if stale:
+        raise ProgressError(
+            f"linked report {path} is stale: {plan} changed after it was written, so it does not describe the current build. "
+            f"`ninja` and `ninja report` rewrite it (or: python tools/build.py --stage progress-report {path})"
+        )
 
 
 def make_metrics(
@@ -715,12 +746,150 @@ def validate_endpoints(directory: Path, windows: dict[int, int | None]) -> None:
     validate_byte_progress(directory, metrics.get("bytes"), whole_total, raw_rows)
 
 
+# ---------------------------------------------------------------------------------------------------------------
+# The figures quoted in README.md and docs/progress.md. `--write-readme` rewrites them from metrics.json and
+# `--validate-dir D --readme README.md` fails when one is stale, so a gate's snapshot refresh is one command and
+# nothing is typed by hand. A spot is a sentence or table row with {name} placeholders for the numbers; the
+# words around them may wrap differently from the template (a space matches any run of whitespace).
+
+README_SPOTS = (
+    "| Game code (first-party C) | **{gp}%** ({gm} of {gb} KiB) | {gfm} of {gft} ({gfp}%) |",
+    "| Whole executable | **{ep}%** ({em} of {eb} KiB) | {efm} of {eft} ({efp}%) |",
+    "{vp}% of its bytes match.",
+    "Of the {et} essential Persona-specific functions {emc} match ({emp}%) and {elc} are linked from C ({elp}%); "
+    "across the whole executable {wlc} of {wt} functions are linked from C ({wlp}%)",
+)
+PROGRESS_DOC_SPOTS = (
+    "the total is {eb} KiB of the 9,096,860-byte ELF",
+    "| Game code | {gp}% ({gm} of {gb} KiB) | {gfm} of {gft} |",
+    "| Vendor code | {vp}% ({vm} of {vb} KiB) | {vfm} of {vft} |",
+    "| Whole executable | {ep}% ({em} of {eb} KiB) | {efm} of {eft} |",
+    "| Essential (`config/function_scope.json`) | {et} | {emc} ({emp}%) | {elc} ({elp}%) |",
+    "| Whole executable | {wt} ({wr} with a verifier row) | {wmc} ({wmp}%) | {wlc} ({wlp}%) |",
+)
+STATUS_PARAGRAPH = re.compile(r"Essential statuses: .*?executable-wide\.", re.S)
+
+
+def figure_values(metrics: dict[str, Any]) -> dict[str, str]:
+    """Every number the spots quote, as the text they show."""
+    sizes, whole = metrics["bytes"], metrics["whole_executable"]
+    game, vendor, exe = sizes["game_code"], sizes["vendor"], sizes["executable"]
+
+    def kib(value: int) -> str:
+        return f"{value / 1024:,.0f}"
+
+    def share(part: int, total: int, digits: int) -> str:
+        return f"{part / total * 100:.{digits}f}" if total else "0"
+
+    def rounded(value: float) -> str:
+        return str(round(value, 3))
+
+    return {
+        "gp": share(game["matching_bytes"], game["bytes"], 2), "gm": kib(game["matching_bytes"]), "gb": kib(game["bytes"]),
+        "gfm": f"{game['matching']:,}", "gft": f"{game['functions']:,}", "gfp": share(game["matching"], game["functions"], 1),
+        "vp": share(vendor["matching_bytes"], vendor["bytes"], 2), "vm": kib(vendor["matching_bytes"]), "vb": kib(vendor["bytes"]),
+        "vfm": f"{vendor['matching']:,}", "vft": f"{vendor['functions']:,}",
+        "ep": share(exe["matching_bytes"], exe["bytes"], 2), "em": kib(exe["matching_bytes"]), "eb": kib(exe["bytes"]),
+        "efm": f"{exe['matching']:,}", "eft": f"{exe['functions']:,}", "efp": share(exe["matching"], exe["functions"], 1),
+        "et": f"{metrics['total']:,}", "emc": f"{metrics['matching']['count']:,}", "emp": rounded(metrics["matching"]["percent"]),
+        "elc": f"{metrics['linked']['count']:,}", "elp": rounded(metrics["linked"]["percent"]),
+        "wt": f"{whole['total']:,}", "wr": f"{whole['matching']['known_rows']:,}",
+        "wmc": f"{whole['matching']['count']:,}", "wmp": rounded(whole["matching"]["percent"]),
+        "wlc": f"{whole['linked']['count']:,}", "wlp": rounded(whole["linked"]["percent"]),
+    }
+
+
+def status_paragraph(metrics: dict[str, Any]) -> str:
+    def listing(counts: dict[str, int]) -> str:
+        items = [f"{count:,} `{status}`" for status, count in counts.items()]
+        return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+    whole = metrics["whole_executable"]
+    text = (
+        f"Essential statuses: {listing(metrics['status_counts'])}. Whole-executable statuses: {listing(whole['status_counts'])}. "
+        "Matched body bytes (the compiled object sizes, not the retail windows) are "
+        f"{metrics['matching']['matched_body_bytes']:,} in the essential scope and "
+        f"{whole['matching']['matched_body_bytes']:,} executable-wide."
+    )
+    return textwrap.fill(text, width=96, break_long_words=False, break_on_hyphens=False)
+
+
+def spot_pattern(template: str) -> tuple[re.Pattern[str], list[str]]:
+    parts = re.split(r"\{(\w+)\}", template)
+    pattern, names = "", []
+    for index, part in enumerate(parts):
+        if index % 2 == 0:
+            pattern += r"\s+".join(re.escape(word) for word in part.split(" "))
+        else:
+            pattern += rf"(?P<{part}>[\d.,]+)"
+            names.append(part)
+    return re.compile(pattern), names
+
+
+def fill_spots(text: str, spots: tuple[str, ...], values: dict[str, str], metrics: dict[str, Any] | None = None,
+               ) -> tuple[str, list[str]]:
+    """-> (TEXT with every spot showing VALUES, the templates that are not in TEXT). LF text only."""
+    missing = []
+    for template in spots:
+        pattern, names = spot_pattern(template)
+
+        def replace(match: re.Match[str]) -> str:
+            out, position, base = [], 0, match.start()
+            for name in names:
+                start, end = match.span(name)
+                out += [match.group(0)[position:start - base], values[name]]
+                position = end - base
+            return "".join(out) + match.group(0)[position:]
+
+        text, count = pattern.subn(replace, text)
+        if not count:
+            missing.append(template)
+    if metrics is not None:
+        fresh = status_paragraph(metrics)
+        text, count = STATUS_PARAGRAPH.subn(
+            lambda found: found.group(0) if found.group(0).split() == fresh.split() else fresh, text)
+        if not count:
+            missing.append("the 'Essential statuses: ... executable-wide.' paragraph")
+    return text, missing
+
+
+def figure_files(readme: Path) -> list[tuple[Path, tuple[str, ...], bool]]:
+    """(file, spots, has the status paragraph): README.md, and the docs/progress.md beside it when there is one."""
+    files = [(readme, README_SPOTS, False)]
+    doc = readme.parent / "docs" / "progress.md"
+    if doc.is_file():
+        files.append((doc, PROGRESS_DOC_SPOTS, True))
+    return files
+
+
+def read_text_lf(path: Path) -> tuple[str, str]:
+    raw = path.read_bytes().decode("utf-8")
+    return raw.replace("\r\n", "\n"), "\r\n" if "\r\n" in raw else "\n"
+
+
+def write_readme(readme: Path, metrics: dict[str, Any]) -> list[Path]:
+    """Rewrite the figures of README.md and docs/progress.md, keeping each file's line endings. -> files changed."""
+    values, changed = figure_values(metrics), []
+    for path, spots, with_status in figure_files(readme):
+        old, eol = read_text_lf(path)
+        new, missing = fill_spots(old, spots, values, metrics if with_status else None)
+        if missing:
+            raise ProgressError(f"{path.name} has no place for: " + "; ".join(missing)
+                                + " (the spots are README_SPOTS / PROGRESS_DOC_SPOTS in tools/progress.py)")
+        if new != old:
+            path.write_bytes(new.replace("\n", eol).encode("utf-8"))
+            changed.append(path)
+    return changed
+
+
 def validate_readme(path: Path, metrics: dict[str, Any]) -> None:
-    """The headline figures README.md quotes are the ones in metrics.json (the table is typed by hand)."""
+    """README.md quotes the headline figures of metrics.json, and so does every figure spot present in it and in the
+    docs/progress.md beside it (`--write-readme` rewrites them)."""
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as exc:
         raise ProgressError(f"cannot read README: {path}: {exc}") from exc
+    fix = f"run tools/progress.py --write-readme {path.name} together with --write-dir, or update the table"
     for group in ("game_code", "executable"):
         entry = metrics["bytes"][group]
         quoted = (
@@ -728,10 +897,26 @@ def validate_readme(path: Path, metrics: dict[str, Any]) -> None:
             f"({entry['matching_bytes'] / 1024:,.0f} of {entry['bytes'] / 1024:,.0f} KiB)"
         )
         if quoted not in text:
-            raise ProgressError(f"{path.name} does not quote the {group} byte figure {quoted}; update the table")
+            raise ProgressError(f"{path.name} does not quote the {group} byte figure {quoted}; {fix}")
         count = f"{entry['matching']:,} of {entry['functions']:,}"
         if count not in text:
-            raise ProgressError(f"{path.name} does not quote the {group} function count {count}; update the table")
+            raise ProgressError(f"{path.name} does not quote the {group} function count {count}; {fix}")
+    values = figure_values(metrics)
+    for file, spots, with_status in figure_files(path):
+        old, _eol = read_text_lf(file)
+        stale = []
+        for template in spots:
+            pattern, _names = spot_pattern(template)
+            for match in pattern.finditer(old):
+                fresh, _missing = fill_spots(match.group(0), (template,), values)
+                if fresh != match.group(0):
+                    stale.append(f"{' '.join(match.group(0).split())!r} should read {' '.join(fresh.split())!r}")
+        if with_status:
+            found = STATUS_PARAGRAPH.search(old)
+            if found and found.group(0).split() != status_paragraph(metrics).split():
+                stale.append("the 'Essential statuses: ...' paragraph")
+        if stale:
+            raise ProgressError(f"{file.name} quotes stale figures: " + "; ".join(stale[:4]) + f". {fix[0].upper()}{fix[1:]}.")
 
 
 def validate_byte_progress(directory: Path, summary: Any, function_total: int, raw_rows: int) -> None:
@@ -815,7 +1000,10 @@ def main() -> None:
     ap.add_argument("--linked-report", type=Path)
     ap.add_argument("--write-dir", type=Path)
     ap.add_argument("--validate-dir", type=Path)
-    ap.add_argument("--readme", type=Path, help="with --validate-dir: also check the byte figures this README quotes")
+    ap.add_argument("--readme", type=Path, help="with --validate-dir: also check the figures this README (and the "
+                                                "docs/progress.md beside it) quote")
+    ap.add_argument("--write-readme", type=Path, metavar="README",
+                    help="with --write-dir: rewrite the figures in this README and the docs/progress.md beside it")
     ap.add_argument("--json", action="store_true")
     args = ap.parse_args()
 
@@ -833,18 +1021,23 @@ def main() -> None:
         linked_report = None
         linked_source = None
         if args.linked_report is not None:
-            linked_report = validate_linked_report(
-                load_json(args.linked_report, "linked report"), windows,
-            )
+            raw_linked = load_json(args.linked_report, "linked report")
+            check_linked_fresh(args.linked_report, raw_linked)
+            linked_report = validate_linked_report(raw_linked, windows)
             linked_source = str(args.linked_report)
         if args.write_dir is not None and linked_report is None:
             raise ProgressError("--write-dir requires a successful --linked-report")
+        if args.write_readme is not None and args.write_dir is None:
+            raise ProgressError("--write-readme needs --write-dir: the figures come from the snapshot being written")
 
         metrics, matching_badge, linked_badge = make_metrics(
             report, windows, linked_report, verifier_source, linked_source,
         )
         if args.write_dir is not None:
             write_endpoints(args.write_dir, metrics, matching_badge, linked_badge)
+            if args.write_readme is not None:
+                for changed in write_readme(args.write_readme, metrics):
+                    print(f"progress: rewrote the figures in {changed}", file=sys.stderr)
         if args.json:
             source = metrics["source"]
             whole = metrics["whole_executable"]

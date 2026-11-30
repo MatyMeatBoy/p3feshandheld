@@ -432,7 +432,16 @@ class StaticDupesTests(unittest.TestCase):
         self.assertEqual([(a, kind) for a, kind, _ in found], [(0x7CE2F4, "shared"), (0x7CE300, "dead")])
         out = io.StringIO()
         D.print_static_dupes(found, out)
-        self.assertIn("2 address(es) with a static in two or more files (1 shared, 1 dead copies)", out.getvalue())
+        self.assertIn("2 address(es) with a static in two or more files, or a static and a placeholder spelling of it in another file (1 shared, 1 dead copies, 0 static+extern)", out.getvalue())
+
+    def test_a_static_and_a_placeholder_spelling_in_another_file_are_one_object_twice(self):
+        root = tempfile.mkdtemp()
+        write(root, "src/a.c", "static u32* sWork; // 007ce304\nvoid f(void) { sWork = 0; }\n")
+        write(root, "src/b.c", "extern u8 *D_007ce304;\nvoid g(u8 *w) { D_007ce304 = w; }\n")
+        write(root, "src/c.c", "extern u8 *D_007ce308;\nstatic u32 sOther; // 007ce308\nvoid h(void) { sOther = 1; }\n")
+        write(root, "src/d.c", "extern u32 DAT_007ce30c; /* not used */\nstatic u32 sIdle; // 007ce30c\nvoid k(void) { sIdle = 1; }\n")
+        found = D.static_dupes(Path(root))
+        self.assertEqual([(a, kind) for a, kind, _ in found], [(0x7CE304, "static+extern")])
 
     def test_the_tree_has_no_object_split_across_files(self):
         self.assertEqual(D.static_dupes(), [])

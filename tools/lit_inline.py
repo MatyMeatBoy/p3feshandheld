@@ -39,9 +39,20 @@ IMAGE = (REPO / "image.bin").read_bytes()
 BASE = 0x100000
 RODATA = (0x5A0000, 0x700000)
 SDATA = (0x7C0000, 0x7D2CF0)  # small data: strings of at most -G bytes the compiler pooled into .sdata
-DECL = re.compile(r"^[ \t]*extern[ \t]+(?:const[ \t]+)?(?:unsigned[ \t]+)?(char|u8|s8)[ \t]+((?:DAT_|D_|s_\w*?_)[0-9a-fA-F]{8})[ \t]*\[[ \t]*\d*[ \t]*\][ \t]*;[ \t]*(?://[^\n]*)?\n", re.M)
+GP_VALUE = 0x7D2CF0                      # `_gp`: a gp-relative placeholder is GP_VALUE plus its signed offset
+NAME = r"(?:DAT_|D_|s_\w*?_)[0-9a-fA-F]{8}|(?:[a-z]*Gp(?:0x)?|gp0x)ffff[0-9a-fA-F]{4}"
+DECL = re.compile(r"^[ \t]*extern[ \t]+(?:const[ \t]+)?(?:unsigned[ \t]+)?(char|u8|s8)[ \t]+(" + NAME + r")[ \t]*(\[[ \t]*\d*[ \t]*\])?[ \t]*;[ \t]*(?://[^\n]*)?\n", re.M)
 CONST = r"(0[xX][0-9a-fA-F]+|\d+)"
-PLACEHOLDER = re.compile(r"\b(?:D_|DAT_|s_\w*?_)([0-9a-fA-F]{8})\b")
+PLACEHOLDER = re.compile(r"\b(?:(?:D_|DAT_|s_\w*?_)([0-9a-fA-F]{8})|(?:[a-z]*Gp(?:0x)?|gp0x)(ffff[0-9a-fA-F]{4}))\b")
+
+
+def name_address(name: str) -> int:
+    """The retail address a placeholder name spells: its eight digits, or _gp plus the signed gp offset."""
+    m = re.fullmatch(r"(?:[a-z]*Gp(?:0x)?|gp0x)(ffff[0-9a-fA-F]{4})", name)
+    if m:
+        return GP_VALUE + int(m.group(1), 16) - (1 << 32)
+    return int(name[-8:], 16)
+
 BS = chr(92)
 
 _refs: dict[str, set[str]] = {}
@@ -54,11 +65,11 @@ def other_units(addr_hex: str, this_file: str) -> list[str]:
             text = Path(p).read_bytes().decode("latin-1")
             unit = str(srcunits.unit_of(p)).replace(BS, "/")
             for m in PLACEHOLDER.finditer(text):
-                _refs.setdefault(m.group(1).lower(), set()).add(unit)
+                _refs.setdefault("%08x" % name_address(m.group()), set()).add(unit)
         for p in (REPO / "include").rglob("*.h"):
             text = p.read_bytes().decode("latin-1")
             for m in PLACEHOLDER.finditer(text):
-                _refs.setdefault(m.group(1).lower(), set()).add("H:" + p.relative_to(REPO).as_posix())
+                _refs.setdefault("%08x" % name_address(m.group()), set()).add("H:" + p.relative_to(REPO).as_posix())
     me = str(srcunits.unit_of(Path(this_file))).replace(BS, "/")
     return sorted(u for u in _refs.get(addr_hex.lower(), ()) if u != me and not u.endswith("/" + Path(me).name))
 
@@ -109,17 +120,20 @@ def plan(text: str, this_file: str, only: set[str] | None = None) -> list[tuple[
     result = []
     for m in DECL.finditer(text):
         kind, name = m.group(1), m.group(2)
+        scalar = m.group(3) is None
         if only is not None and name not in only:
             continue
-        addr = int(name[-8:], 16)
+        addr = name_address(name)
         if not (RODATA[0] <= addr < RODATA[1] or SDATA[0] <= addr < SDATA[1]):
             continue
         raw = read_string(addr)
-        if raw is None or other_units(name[-8:], this_file):
+        if raw is None or other_units("%08x" % addr, this_file):
             continue
         if kind != "char" and not all(32 <= c < 127 for c in raw):
             continue  # a u8 table that merely starts with printable bytes
         decls = [d for d in DECL.finditer(text) if d.group(2) == name]
+        if scalar and not all(32 <= c < 127 for c in raw):
+            continue                        # a scalar whose address is passed: only a printable string qualifies
         spans = []
         bad = False
         for pat in use_patterns(name):
@@ -140,6 +154,8 @@ def plan(text: str, this_file: str, only: set[str] | None = None) -> list[tuple[
             if pre == "&" or post.startswith("[") or post.lstrip().startswith(("+", "-", "[")) or "//" in before or "/*" in before:
                 bad = True
             plain += 1
+        if scalar and plain:
+            bad = True                      # a scalar object read by value is a variable, only its address may be a string
         if not bad and (plain or spans):
             result.append((name, raw))
     return result
@@ -148,7 +164,7 @@ def plan(text: str, this_file: str, only: set[str] | None = None) -> list[tuple[
 def apply(text: str, names: list[tuple[str, bytes]]) -> str:
     for name, raw in names:
         text = DECL.sub(lambda m: "" if m.group(2) == name else m.group(0), text)
-        base = int(name[-8:], 16)
+        base = name_address(name)
 
         def sub(m, base=base):
             sign = m.group(1) if m.lastindex and m.lastindex >= 2 else None
