@@ -238,7 +238,7 @@ typedef struct YNpcThinkWork {
 typedef char YNpcThinkWorkSizeCheck[(sizeof(YNpcThinkWork) == 0x1264) ? 1 : -1];
 #undef Y_UNIT_WORK_FIELDS
 
-extern s8 gYFollowerDash; /* default party follow mode */
+extern s8 gYFollowerDash; /* 007ce6bc. 1 while the field followers (gFldUnitsPc[1..3]) are in dash mode (FUN_00434D30 sets it, FUN_00434E60 clears it) */
 extern s8 DAT_007cdb10; /* default target check mode */
 
 /* Marker table at gSmapMarkers, stride 0x10. */

@@ -5,6 +5,12 @@
 #include "rw/rwplcore.h"
 #include "Main/Battle/Cmd/bsa_main.h"
 #include "Main/Battle/Cmd/bpp_main.h"
+#include "Main/Battle/Cmd/bp_res.h"
+#include "Main/Battle/Cmd/bp_tut.h"
+#include "Main/Battle/Cmd/bp_tuta.h"
+#include "Main/Battle/Cmd/bpe_main.h"
+#include "Main/Battle/Cmd/bp_rush.h"
+#include "Main/Battle/Cmd/bai_main.h"
 #include "Main/Battle/Cmd/bpc_main.h"
 #include "Main/Battle/Cmd/bse_main.h"
 #include "Main/Battle/Cmd/bpo_main.h"
@@ -26,20 +32,21 @@ typedef struct BpRootWork
     BppMainWork personaMenu;    // 0x0bf40
     BsaWork analyze;            // 0x119b0
     BseSelectionWork selection; // 0x1c080
-    u8 selectionEffect[0x94];   // 0x1c08c
+    BpResWork selectionEffect;  // 0x1c08c
+    u8 pad_1c114[0xc];          // 0x1c114
     u8 information[0xf500];    // 0x1c120
     BpcWork battleCommand;      // 0x2b620
     u8 messagePanel[0x610];     // 0x32910
-    u8 extraPanel[0x10];        // 0x32f20
+    BpeWork extraPanel;         // 0x32f20
     u8 statusList[0x10];        // 0x32f30
-    u8 resultResources[0x3d0];  // 0x32f40
+    BaiEffectWork resultResources; // 0x32f40
     s32 mode33310;              // 0x33310
-    u8 pose[0x14];              // 0x33314
-    u8 tutorial[0x18];          // 0x33328
+    BpTutWork tutWork;          // 0x33314
+    BpTutaWork tutaWork;        // 0x33328
     BpoVoiceWork tutorialAdvance; // 0x33340
     BpdPanelWork operation;     // 0x33650
     u8 counter[0x530];          // 0x341b0
-    u32 dialog[0x208];          // 0x346e0
+    BpRushWork dialog;          // 0x346e0
     u8 persona[0x10];           // 0x34f00
     u8 endScreen[0x120];        // 0x34f10
 } BpRootWork;

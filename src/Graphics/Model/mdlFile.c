@@ -136,7 +136,7 @@ u32 func_0031ebe0(MdlCueOwner *owner);
 static s32 mdlFindTrackKeyIndex(MdlFileTrack *track, f32 sampleTime);
 u8 *mdlSampleTrackScalar(MdlFileTrack *track, f32 time);
 u8 *mdlBlendTrackSamples(MdlFileTrack *track, f32 sampleTime, MdlFileTrack *other, f32 otherTime, f32 blendFactor);
-void *mdlBlendTrackWithAlpha(float sampleTime,MdlFileTrack *track,float otherTime,int *other);
+void *mdlBlendTrackWithAlpha(float sampleTime,MdlFileTrack *track,float otherTime,const RwRGBA *other);
 void mdlApplyMaterialColorRow(void *row,void *material);
 static u32 *mdlSampleVec4Track(int *table, float t);
 u8 * mdlBlendVec4Tracks(float firstTime, int *track1, float secondTime, int *track2, float blend);
@@ -2359,14 +2359,14 @@ u8 *mdlBlendTrackSamples(MdlFileTrack *track, f32 sampleTime, MdlFileTrack *othe
 /* Samples the scalar track at sampleTime and moves the value toward (1 - byte 3 of other / 255) by
  * otherTime. Returns the sample pair at gMdlScalarSample0.time. */
 // FUN_0031F9D0
-void *mdlBlendTrackWithAlpha(float sampleTime,MdlFileTrack *track,float otherTime,int *other)
+void *mdlBlendTrackWithAlpha(float sampleTime,MdlFileTrack *track,float otherTime,const RwRGBA *other)
 {
     MdlScalarSample *out;
     f32 difference;
     f32 addend;
 
     out = (MdlScalarSample *)mdlSampleTrackScalar(track, sampleTime); /* kind 0's sample type */
-    difference = 1.0f - (f32)((u8 *)other)[3] / 255.0f;
+    difference = 1.0f - (f32)other->a / 255.0f;
     addend = out->value;
     difference -= addend;
     out->value = addend + difference * otherTime;

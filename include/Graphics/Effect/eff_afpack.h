@@ -5,6 +5,7 @@
 #include "Kernel/Kwln/kwlnTask.h"
 
 void* AfPackUpdateAfterEffectRenderTask(KwlnTask* task);
-KwlnTask* func_001ef500(KwlnTask* parent);
+struct BrRootSetupParams;
+KwlnTask* func_001ef500(const struct BrRootSetupParams* params);
 
 #endif

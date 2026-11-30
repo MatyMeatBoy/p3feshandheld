@@ -2,8 +2,20 @@
 #define MAIN_SOCIAL_SFL_PERSONA_H
 
 #include "Utils.h"
+#include "Kernel/Kwln/kwlnTask.h"
+
+typedef struct SflPersonaWork
+{
+    u32 flags;      // 0x00
+    KwlnTask* resource; // 0x04
+    u16 personaId;  // 0x08
+    u16 reserved;   // 0x0a
+    u32 timer;      // 0x0c
+} SflPersonaWork;
+typedef char SflPersonaWork_size_must_be_0x10[sizeof(SflPersonaWork) == 0x10 ? 1 : -1];
+
 void sflPersonaDestroy(void);
-void sflPersonaInit(u32* work);
+void sflPersonaInit(SflPersonaWork* work);
 void sflPersonaUpdate(void);
 void sflPersonaLoad(u32 id);
 void sflPersonaSetPersona(u32 id);

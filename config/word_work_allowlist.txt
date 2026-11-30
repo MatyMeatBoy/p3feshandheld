@@ -1,0 +1,6 @@
+# Reviewed file-scope word-pointer work declarations (tools/plausibility_audit.py word_work check): file | name | reason.
+# A work pointer typed u32 * is a shared pointer whose functions cast it to the real struct; list it here only while the struct is
+# not recovered. The list may only shrink: a line whose declaration is gone or retyped fails the gate.
+include/Main/OpEd/op_fade_mid.h | gEdScrollWork | ed_scroll.c, ed_res.c and ed_sr.c each cast this one object (007ce3d4) to their own partial struct (EdScrollListWork, EdScrollWork, EdResTailWork); one struct needs the 0x1204.. region named first (an integer store of 0x43e00000 there would become a float store)
+include/Main/OpEd/op_fade_mid.h | gEdResWork | the ending scroll's resource work (007ce3d8): ed_res.c's EdResTailWork covers 0x14 bytes of a larger area whose other readers are in ed_scroll.c; same blocker as gEdScrollWork
+include/Main/OpEd/op_fade_mid.h | gEdSrWork | the ending scroll tail work (007ce3dc): ed_sr.c and ed_res.c view it as EdResTailWork with different tails; same blocker as gEdScrollWork

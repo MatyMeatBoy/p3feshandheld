@@ -49,6 +49,7 @@ void* func_0021c8b0(s32 index);
 void bpRes0021c930(void);
 
 /* bp_res's work: bp_res.c's functions work on it, bse_main.c's init func_0021b920 clears two words of it and stores it. */
-extern u32* gBpResWork;                     // 007ce304
+extern BpResWork* gBpResWork;               // 007ce304
+void func_0021b920(BpResWork* work);
 
 #endif

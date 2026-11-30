@@ -8,7 +8,6 @@
 #include "Main/Battle/Panel/bp_tex.h"
 #include "frFont.h"
 
-#define BR_PANEL_ENTRY(index) ((u8*)gBrPanelWork + 0xe20 + (index) * 0x510)
 
 
 extern u8 datGetLevel(s16 pcId);
@@ -59,7 +58,7 @@ void brPanel00234960(void)
     s32 i;
 
     K_ASSERT(gBrPanelWork != NULL, 0x99);
-    work = (BrPanelResultWork*)gBrPanelWork;
+    work = gBrPanelWork;
     FUN_003b0170(work->panelHandle);
     for (i = 0; i < work->entryCount; i++) {
         BrPanelResultEntry* entry = &work->entries[i];
@@ -84,7 +83,7 @@ void brPanel00234a00(u32* params)
     void* frame;
 
     K_ASSERT(gBrPanelWork != NULL, 0x99);
-    work = (BrPanelResultWork*)gBrPanelWork;
+    work = gBrPanelWork;
     work->flags &= ~4;
     work->flags &= ~8;
     if (params[0] & 1) {
@@ -182,7 +181,7 @@ void brPanel00235010(void)
     u32 flags;
 
     K_ASSERT(gBrPanelWork != NULL, 0x99);
-    work = (BrPanelResultWork*)gBrPanelWork;
+    work = gBrPanelWork;
     flags = work->flags;
     if ((~flags & 1) != 0) {
         return;
@@ -226,7 +225,7 @@ void brPanel002350f0(void)
     void* frame;
 
     K_ASSERT(gBrPanelWork != NULL, 0x99);
-    work = (BrPanelResultWork*)gBrPanelWork;
+    work = gBrPanelWork;
     if ((~work->flags & 1) != 0) {
         return;
     }
@@ -459,7 +458,7 @@ void brPanel00236280(void)
     BrPanelResultWork* work;
 
     K_ASSERT(gBrPanelWork != NULL, 0x99);
-    work = (BrPanelResultWork*)gBrPanelWork;
+    work = gBrPanelWork;
     work->slideFrame = 0;
     work->slideMode = 1;
     work->flags |= 2;
@@ -471,7 +470,7 @@ void brPanel002362e0(void)
     BrPanelResultWork* work;
 
     K_ASSERT(gBrPanelWork != NULL, 0x99);
-    work = (BrPanelResultWork*)gBrPanelWork;
+    work = gBrPanelWork;
     work->slideFrame = 0;
     work->slideMode = 2;
     work->flags |= 2;
@@ -481,7 +480,7 @@ void brPanel002362e0(void)
 u32 brPanel00236340(void)
 {
     K_ASSERT(gBrPanelWork != NULL, 0x99);
-    return ((BrPanelResultWork*)gBrPanelWork)->flags & 2;
+    return gBrPanelWork->flags & 2;
 }
 
 #pragma push
@@ -520,7 +519,7 @@ void brPanel00236390(void)
     s32 i;
 
     K_ASSERT(gBrPanelWork != NULL, 0x99);
-    work = (BrPanelResultWork*)gBrPanelWork;
+    work = gBrPanelWork;
     sqrtTwo = sqrtf(2.0f);
     texture = brRes00234570(0);
     digitTexture = brRes00234570(1);

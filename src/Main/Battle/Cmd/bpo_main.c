@@ -16,7 +16,6 @@
 #include "Main/Battle/Data/datCalc.h"
 typedef int (*code)(...);
 extern int gBtl;
-static u32* sBpd664;
 extern u32 btlTargetFindInRange(const RwV3d *projected, RwV2d *screen);
 
 

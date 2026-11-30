@@ -59,7 +59,7 @@ typedef struct BrPanelResultWork
     u32 slideMode;                 // 0x266c. 1 slides the panel in, 2 slides it out
 } BrPanelResultWork;                     // 0x2670
 
-void brPanel00234820(u32* work);
+void brPanel00234820(BrPanelResultWork* work);
 void brPanel00234960(void);
 void brPanel00234a00(u32* params);
 void brPanel00235010(void);
@@ -71,6 +71,6 @@ void brPanel002362e0(void);
 u32 brPanel00236340(void);
 
 /* br_panel's work: br_res.c's init stores it, br_panel.c's functions work on it */
-extern u32* gBrPanelWork;                // 007ce310
+extern BrPanelResultWork* gBrPanelWork;                // 007ce310
 
 #endif

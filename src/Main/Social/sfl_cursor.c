@@ -505,9 +505,9 @@ void FUN_0025b440(void)
 
 
 // FUN_0025b4a0
-void sflCount0025b4a0(u32* work)
+void sflCount0025b4a0(SflCountWork* work)
 {
-    *work = 0;
+    work->flags = 0;
     gSflCountWork = work;
 }
 

@@ -98,6 +98,8 @@ module's init or destroy function). `python tools/name_dupes.py --statics` repor
 registered global named by its owner module (`gBppMainWork`), declared once in the owner's header with the owner's type, and the other
 file's init/destroy uses it. It also reports a `static+extern` object: a static in one file and an address-spelled placeholder (`D_007ce304`, `iGpffffb614`) used in the code of another, which reaches the same retail object by address (the second file's declaration does not count as a use). The first scan found 38 dead copies and 14 shared objects, and the extern form six more (the frame counters, the ShowRaster state of k_spipe and kwlnRoot, two resource work pointers), all fixed; the tree is at zero.
 
+The comment is optional in the source, so a second check ignores it: every file-scope `static` is grouped by name, type and array size, and a group declared in two or more translation units that both use it fails the gate (a unit and the `.c` parts it includes count once; two comments naming different addresses mean two objects). It found the work pointers of bp_tut/bp_tuta, bp_rush/bp_dialog/sfl_count, bpe/bpm/bpc, br_root/br_friend/sfl_result and brp_seq, and a unit boundary in the wrong place: `h_fade.c` carried a copy of the head of `h_snd.c` (the statics and the BGM string table) only to compile two functions that start the sound unit (`func_00108740`, `func_00108bc0`), which now live in `h_snd.c`. Twin units that each link their own copy are listed one name per line in `config/static_twins_allowlist.txt`; the list may only shrink.
+
 What the census found and what was done (`python tools/name_dupes.py`):
 
 | class | addresses |
@@ -159,6 +161,11 @@ python tools/lit_accept.py src/h_dbprt.c             # apply, then keep only wha
 `link_report.py --explain` says "nothing to explain" (this is what catches two retail copies of one text that mwcc would pool
 into one literal), and `literal_audit.py --gate` and `reloc_audit.py --gate` stay clean; otherwise it bisects and the
 offending placeholders keep their extern. Commit one file per commit and run the full `configure.py --force-split` + `ninja`.
+
+A unit built from parts (a unity such as `src/Camp/h_camp.c` with its `_h_camp_*.c`, docs/tu_split.md) is planned and rewritten
+as a whole: FILE may be the unit or any of its parts, because the declaration usually sits in the unit's file and the uses in
+the parts; the plan is made on the combined text and `--apply` / `lit_accept.py` rewrite (and restore) every file of the unit
+together. `--file-only` plans one file alone.
 
 What stays a global: a string that **two or more translation units** read (a literal is local to its unit, so a shared
 address is a real `const char[]` object: name it once by its role, register it in `config/symbols_recovered.txt` with a

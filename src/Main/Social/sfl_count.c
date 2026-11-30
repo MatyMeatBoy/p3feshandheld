@@ -11,8 +11,6 @@
 #include "Main/Social/sfl_count.h"
 
 void FUN_0025cf20(void);
-static u32* sBpDialog678;
-static u32* sBpDialog36c;
 extern u16 DAT_007e094e_abs[];
 extern int gBtl;
 
@@ -40,18 +38,6 @@ typedef struct SflCountFrame
     s32 height; // 0x10
 } SflCountFrame;
 
-/* Work area of the persona count panel (gSflCountWork). */
-typedef struct SflCountWork
-{
-    u32 flags;               // 0x000
-    s32 lifeFrames;          // 0x004
-    s32 fadeFrames;          // 0x008
-    u32 unk_00c;             // 0x00c
-    BcmPanelSlot animatedSlots[3]; // 0x010: animated quad, drawn at quarter opacity
-    BcmPanelSlot fixedSlots[3];    // 0x310: fixed quad beneath each animated slot
-} SflCountWork;
-
-
 // FUN_0025b4b0
 void sflCount0025b4b0(void)
 {
@@ -72,7 +58,7 @@ void FUN_0025b4f0(void)
     f32 transform[4];
 
     K_ASSERT(gSflCountWork != NULL, 0x2b);
-    work = (SflCountWork*)gSflCountWork;
+    work = gSflCountWork;
     for (i = 0; i < 3; i++) {
         frame = (SflCountFrame*)sflResGetBaseSecondaryRaster(i);
         width = (f32)frame->width;
@@ -93,12 +79,12 @@ void FUN_0025b4f0(void)
 // FUN_0025b5f0
 void sflCount0025b5f0(void)
 {
-    u32* work;
+    SflCountWork* work;
 
     K_ASSERT(gSflCountWork != NULL, 0x2b);
     work = gSflCountWork;
-    work[2] = 0;
-    *work |= 2;
+    work->fadeFrames = 0;
+    work->flags |= 2;
 }
 
 /* Recovered battle-misc harvest: 0x0025B4F0-0x0025BBF0 */
@@ -106,7 +92,7 @@ void sflCount0025b5f0(void)
 u32 sflCount0025b640(void)
 {
     K_ASSERT(gSflCountWork != NULL, 0x2b);
-    return *gSflCountWork & 1;
+    return gSflCountWork->flags & 1;
 }
 
 /* Keep the affine transforms in three passes (without loop hoisting: nd 123, 1,376 B).
@@ -134,7 +120,7 @@ void FUN_0025b690(void)
     SflCountStack stack;
 
     K_ASSERT(gSflCountWork != NULL, 0x2b);
-    work = (SflCountWork*)gSflCountWork;
+    work = gSflCountWork;
     if ((~work->flags & 1) == 0) {
         work->lifeFrames = work->lifeFrames + 1;
         if (work->lifeFrames == 0xb4) {
@@ -247,7 +233,7 @@ void FUN_0025bbf0(void)
     s32 i;
 
     K_ASSERT(gSflCountWork != NULL, 0x2b);
-    work = (SflCountWork*)gSflCountWork;
+    work = gSflCountWork;
     if ((~work->flags & 1) == 0) {
         RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
         RwRenderStateSet(rwRENDERSTATECULLMODE, rwCULLMODECULLBACK);

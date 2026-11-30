@@ -728,9 +728,19 @@ def gate(root=REPO, out=sys.stdout):
               "(python tools/name_dupes.py --statics lists them)", file=out)
         for addr, kind, rows in statics[:10]:
             print(f"  {addr:08x} ({kind}): " + ", ".join(f"{rel}:{name}" for rel, name, _uses in rows), file=out)
-    if not dupes and not names and not problems and not twins and not twin_stale and not statics:
+    name_dupes_, name_stale = static_name_dupes(root)
+    if name_dupes_:
+        print(f"name gate: {len(name_dupes_)} file-local static(s) declared with one name, type and size in two or more units that use them "
+              "(python tools/name_dupes.py --statics lists them; one retail object is one declaration, or list the twin units in "
+              f"{STATIC_TWINS})", file=out)
+        for name, kind, dims, rows in name_dupes_[:10]:
+            print(f"  {name} ({kind}{dims}): " + ", ".join(unit for unit, _u, _a in rows), file=out)
+    if name_stale:
+        print(f"name gate: {len(name_stale)} stale line(s) in {STATIC_TWINS} (the name is no longer a static in two units): "
+              + ", ".join(name_stale[:10]), file=out)
+    if not dupes and not names and not problems and not twins and not twin_stale and not statics and not name_dupes_ and not name_stale:
         print("name gate: every registered address has one name", file=out)
-    return 1 if dupes or names or problems or twins or twin_stale or statics else 0
+    return 1 if dupes or names or problems or twins or twin_stale or statics or name_dupes_ or name_stale else 0
 
 
 # ---------------------------------------------------------------- command line
@@ -793,6 +803,84 @@ def static_dupes(root=REPO):
     return found
 
 
+# ---------------------------------------------------------------- statics duplicated by name, type and size
+
+# static_dupes() sees a duplicate only when the declaration's trailing comment names the retail address. A file-local static without
+# one (`static u32* sBrpSeq;`, `static BpTutaWork* sBpTutaWork;`) is invisible to it: the work pointer of a module declared as the
+# module's own static in three files was three C objects for one retail object, and nothing failed. This check groups every file-scope
+# `static` by NAME, TYPE and ARRAY SIZE across src/ and reports a group when two or more files declare it and two or more of them use it.
+# Not a duplicate: statics whose comments name different addresses (two `static u32 sNextId = 1; // 007cc530 / 007cc51c`: separate
+# objects), and the twin units of the same retail library that each link their own copy (the SFD player in h_cutin, h_perefect2,
+# h_sfdply, h_sndcom and uttmx): those are reviewed one name per line in config/static_twins_allowlist.txt (name | reason); the list
+# may only shrink and a line whose name is no longer declared twice fails the gate.
+STATIC_TWINS = "config/static_twins_allowlist.txt"
+STATIC_ANY = re.compile(r"(?m)^static[ \t]+(?!inline\b)([^\n;=(]*?)\b(\w+)((?:\[[^\]\n]*\])*)[ \t]*(?:=[^;]*)?;[ \t]*(?://([^\n]*))?$")
+THIRD_PARTY_STATICS = ("src/rw/", "src/cri/", "src/sce/", "src/lib/")
+
+
+def read_static_twins(root=REPO):
+    """-> {name: reason} from config/static_twins_allowlist.txt (`name | reason`)."""
+    path = Path(root) / STATIC_TWINS
+    out = {}
+    if path.is_file():
+        for line in path.read_text(encoding="latin-1").splitlines():
+            line = line.strip()
+            if line and not line.startswith("#"):
+                parts = [p.strip() for p in line.split("|", 1)]
+                if len(parts) == 2 and parts[1]:
+                    out[parts[0]] = parts[1]
+    return out
+
+
+PART_INCLUDE = re.compile(r'(?m)^[ \t]*#[ \t]*include[ \t]+"([^"]+\.c)"')
+
+
+def static_name_groups(root=REPO):
+    """-> {(name, type, dims): [(unit, uses, {addresses named in the comment})]} for the statics declared in two or more UNITS of the
+    first-party src/ (a unit and the `.c` parts it includes are one translation unit: a static there is one object) and used in at least
+    two of them, minus the groups whose comments give every unit a different retail address."""
+    texts = {}
+    for path in sorted((Path(root) / "src").rglob("*.c")):
+        rel = path.relative_to(root).as_posix()
+        if not rel.startswith(THIRD_PARTY_STATICS):
+            texts[rel] = path.read_bytes().decode("latin-1").replace("\r\n", "\n")
+    unit_of = {rel: rel for rel in texts}
+    for rel, text in texts.items():
+        for m in PART_INCLUDE.finditer(text):
+            tail = m.group(1).replace("\\", "/").split("../")[-1].lstrip("/")
+            part = next((other for other in texts if other == tail or other.endswith("/" + tail)), None)
+            if part and part != rel:
+                unit_of[part] = rel
+    seen = defaultdict(lambda: defaultdict(lambda: [0, set()]))
+    for rel, text in texts.items():
+        for m in STATIC_ANY.finditer(text):
+            kind = re.sub(r"\bconst\b", "", m.group(1))
+            kind = re.sub(r"\s+", "", kind)
+            name = m.group(2)
+            row = seen[(name, kind, re.sub(r"\s+", "", m.group(3)))][unit_of[rel]]
+            row[0] += len(re.findall(r"\b%s\b" % re.escape(name), text)) - 1
+            row[1] |= comment_addresses(m.group(4) or "")
+    found = {}
+    for key, units in seen.items():
+        if len(units) < 2 or sum(1 for row in units.values() if row[0] > 0) < 2:
+            continue
+        rows = [(unit, row[0], row[1]) for unit, row in sorted(units.items())]
+        addrs = [row[2] for row in rows]
+        if all(addrs) and all(not (a & b) for i, a in enumerate(addrs) for b in addrs[i + 1:]):
+            continue                          # every unit names its own retail address: separate objects
+        found[key] = rows
+    return found
+
+
+def static_name_dupes(root=REPO):
+    """-> ([(name, type, dims, rows)] not in the allowlist, [stale allowlist names])."""
+    groups = static_name_groups(root)
+    allow = read_static_twins(root)
+    bad = [(k[0], k[1], k[2], rows) for k, rows in sorted(groups.items()) if k[0] not in allow]
+    stale = sorted(set(allow) - {k[0] for k in groups})
+    return bad, stale
+
+
 def print_static_dupes(found, out=sys.stdout):
     for addr, kind, rows in found:
         out.write("%08x  %s\n" % (addr, kind))
@@ -845,7 +933,15 @@ def main(argv=None):
     if args.statics:
         found = static_dupes()
         print_static_dupes(found)
-        return 1 if (args.gate and found) else 0
+        bad, stale = static_name_dupes()
+        for name, kind, dims, rows in bad:
+            print(f"{name} ({kind}{dims}) declared in {len(rows)} units that use it")
+            for unit, uses, _addrs in rows:
+                print("    %-44s %d use(s)" % (unit, uses))
+        for name in stale:
+            print(f"stale line in {STATIC_TWINS}: {name}")
+        print(f"{len(bad)} static name(s) declared in two or more units that use them, {len(stale)} stale allowlist line(s)")
+        return 1 if (args.gate and (found or bad or stale)) else 0
     if args.prune_stale:
         pruned = prune_stale()
         print(f"{ALLOWLIST}: {pruned} stale line(s) deleted")

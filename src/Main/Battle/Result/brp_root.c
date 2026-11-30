@@ -1,5 +1,6 @@
 #include "rw/rwplcore.h"
 #include "Main/OpEd/op_fade_mid.h"
+#include "Main/OpEd/op_fade.h"
 
 
 
@@ -53,11 +54,6 @@ extern void brLvpnlEnableDrawing(void);
 
 #define OP_WORD(base, index) (((u32 *)(base))[index])
 #define OP_ALLOC(size, flags) RwMalloc((size), (flags))
-#define OP_WORK0 ((u8 *)gBrpSeqWork)
-#define OP_WORK4 ((u8 *)gBrpRootWork)
-#define OP_WORK8 ((u8 *)gBrLvpnlWork)
-#define OP_WORKC ((u8 *)gBrpPersonaWork)
-#define OP_WORKD ((u8 *)gBrpParamWork)
 
 
 static inline u8 opFadeColorByte(f32 value)
@@ -71,28 +67,20 @@ static inline u8 opFadeColorByte(f32 value)
 
 
 
-typedef struct
-{
-    u8 pad[0x4500];
-    u32 flags;
-    KwlnTask* handle4504;
-    KwlnTask* handle4508;
-} BrpRootWork;
-
 // FUN_00275520
 void func_00275520(void)
 {
-    BrpRootWork *work;
+    OpFadeSceneWork *work;
     OP_MATCH_ASSERT(gBrpRootWork != NULL, 0x46);
-    work = (BrpRootWork *)gBrpRootWork;
+    work = gBrpRootWork;
     func_00276c30();
     func_00272380();
     brRes00233e70();
     func_00275a80();
     func_00276920();
     func_00276d30();
-    kwlnTaskDestroyWithHierarchy(work->handle4504);
-    kwlnTaskDestroyWithHierarchy(work->handle4508);
+    kwlnTaskDestroyWithHierarchy(work->growTask);
+    kwlnTaskDestroyWithHierarchy(work->growDrawTask);
     RwFree(work);
     gBrpRootWork = NULL;
 }
@@ -100,9 +88,9 @@ void func_00275520(void)
 // FUN_002755d0
 void func_002755d0(const BrpSeqParam *param)
 {
-    BrpRootWork *work;
+    OpFadeSceneWork *work;
     OP_MATCH_ASSERT(gBrpRootWork != NULL, 0x46);
-    work = (BrpRootWork *)gBrpRootWork;
+    work = gBrpRootWork;
     func_00275a90();
     func_00277070();
     func_00272400(param);
@@ -116,15 +104,15 @@ void func_002755d0(const BrpSeqParam *param)
 u32 func_00275670(void)
 {
     OP_MATCH_ASSERT(gBrpRootWork != NULL, 0x46);
-    return ((BrpRootWork *)gBrpRootWork)->flags & 1;
+    return (gBrpRootWork)->flags & 1;
 }
 
 // FUN_002756c0
 u32 brpRootUpdatePersonaGrowTask(void)
 {
-    BrpRootWork *work;
+    OpFadeSceneWork *work;
     OP_MATCH_ASSERT(gBrpRootWork != NULL, 0x46);
-    work = (BrpRootWork *)gBrpRootWork;
+    work = gBrpRootWork;
     brRes00234070();
     func_00275bc0();
     func_00272810();
@@ -238,9 +226,9 @@ void func_002758e0(struct KwlnTask *arg0, u16 arg1)
 }
 
 // FUN_00275A70
-void func_00275a70(u32 *work)
+void func_00275a70(BrLvpnlWork *work)
 {
-    *work = 0;
+    work->flags = 0;
     gBrLvpnlWork = work;
 }
 
@@ -257,45 +245,6 @@ void func_00275a80(void)
 
 
 
-
-
-
-
-
-typedef struct OpFadeEntry
-{
-    u32 drawHandle;
-    u8 pad_004[0x0c];
-    u8 draw[0x210];
-    u8 panel18[0x100];
-    u8 panel1b[0x100];
-    u8 panel14[0x100];
-    u8 panel14Alt[0x100];
-    u8 panel15[0x100];
-} OpFadeEntry;
-
-typedef struct OpFadeWork
-{
-    u32 flags;
-    u8 pad_004[0x0c];
-    u8 list12[8][0x110];
-    OpFadeEntry entries[5];
-    u8 panel13[0x100];
-    u8 panel15[0x100];
-    u8 panel15Alt[0x100];
-    u8 panel17[0x100];
-    u8 list14[7][0x100];
-    u32 pad_3730;
-    u32 drawHandle;
-    u32 pad_3738;
-    u32 state;
-    u32 frame;
-    u8 pad_3744[0x0c];
-    u8 draw[0x210];
-    u8 texture1[0x100];
-    u8 texture0[0x110];
-    u8 texture0Alt[0x100];
-} OpFadeWork;
 
 
 

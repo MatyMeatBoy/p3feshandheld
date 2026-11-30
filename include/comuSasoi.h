@@ -31,7 +31,7 @@ typedef struct ComuSasoiRequest
 } ComuSasoiRequest;
 
 extern ComuSasoiRequest gComuSasoiRequest;
-extern ComuSasoiCandidates DAT_0095b7e0;
+extern ComuSasoiCandidates gComuSasoiCandidates;
 
 // Engine routines this unit calls
 ComuSasoiState* FUN_003bdd50(void);

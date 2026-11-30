@@ -1,5 +1,6 @@
 #include "Main/Social/sfl_res.h"
 #include "Main/Battle/Result/brp_res.h"
+#include "Main/Battle/Cmd/bai_main.h"
 #include "Kernel/Kwln/kwlnTask.h"
 #include "Kosaka/k_assert.h"
 #include "h_cdvd.h"
@@ -7,7 +8,6 @@
 
 #include "Utils.h"
 #include "Main/Social/gc_res.h"
-static u32* sBpEffect;
 typedef void (*BpEffectSetRenderState)(s32 state, u32 value);
 typedef void (*BpEffectRenderQuad)(void* quad, s32 layer, s32 group, s32 pass, s32 blend);
 
@@ -184,13 +184,13 @@ struct BmdHeader* brpRes0024c090(void)
 
 
 
-/* DAT_007CE348: panel effect work installed by FUN_0024C100. */
+/* gBaiEffectWork: panel effect work installed by FUN_0024C100. */
 
 
 
 // FUN_0024C100
-void FUN_0024c100(u32* work)
+void FUN_0024c100(BaiEffectWork* work)
 {
-    work[1] = 0;
-    sBpEffect = work;
+    work->flags = 0;
+    gBaiEffectWork = work;
 }

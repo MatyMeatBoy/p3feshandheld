@@ -73,7 +73,6 @@ SflCardNode* bpTexFindFreeNode(void);
 #include "Graphics/Model/mdlEffect.h"
 #include "rw/rwplcore.h"
 #include "rw/rwcore.h"
-static u32* sBcmPanel;
 void bpIFont00238bf0(void* glyphs, s32 capacity, s32 value, s32 font, const float* origin);
 #define BCM_29_STATE(...) (*setStatePtr)(__VA_ARGS__)
 #define BCM_29_QUAD(...) (*setQuadPtr)(__VA_ARGS__)

@@ -25,7 +25,7 @@
 #define SOCIAL_DATA_COUNTER_OFFSET 0xD6
 extern u8* FUN_00172c50(s16* outValue);
 extern s16* func_003bddd0(void);
-extern void func_0017ac60(u32 packedData);
+extern void func_0017ac60(DatSocialLinkDate date);
 extern void func_001828d0(s16 itemId, void* itemData);
 
 
@@ -5115,7 +5115,7 @@ void FUN_00172b80(s32 month, s32 day, const ComuSasoiCandidate* values, s32 flag
     u32* destination = (u32*)&SOCIAL_LINK_BLOCK->event_248;
     const u32* source;
     s32 remaining;
-    u32 packed;
+    DatSocialLinkDate packed;
     u32 firstValue;
     u32 secondValue;
 
@@ -5134,10 +5134,11 @@ void FUN_00172b80(s32 month, s32 day, const ComuSasoiCandidate* values, s32 flag
     } while (remaining > 0);
     datSetFlagOn(0x983);
     memset(&packed, 0, sizeof(packed));
-    ((u8*)&packed)[0] = month;
-    ((u8*)&packed)[1] = day;
-    ((u8*)&packed)[2] = values->comuId;
-    ((u8*)&packed)[3] = ((const u8*)values)[0x1E];
+    packed.month = month;
+    packed.day = day;
+    packed.linkId = values->comuId;
+    /* retail reads the low byte of the first prompt directly (lbu 0x1e($s1) at 0x00172c1c); ComuSasoiCandidate has no byte member there, prompts[0].messageId is an s16 and (u8)messageId measures lh */
+    packed.reserved03 = ((const u8*)values)[0x1E];
     func_0017ac60(packed);
 }
 

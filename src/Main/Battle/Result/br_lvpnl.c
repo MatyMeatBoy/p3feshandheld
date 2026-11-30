@@ -33,52 +33,6 @@ extern void memcpy(void *destination, const void *source, u32 size);
 extern void printf(const void *message, ...);
 #define opTexW(resource, frame) \
     ((s32)sflPsel00260900((u32 *)(uintptr_t)(resource), (frame)))
-typedef struct OpFadeEntry
-{
-    u32 drawHandle;
-    u8 pad_004[0x0c];
-    u8 draw[0x210];
-    u8 panel18[0x100];
-    u8 panel1b[0x100];
-    u8 panel14[0x100];
-    u8 panel14Alt[0x100];
-    u8 panel15[0x100];
-} OpFadeEntry;
-typedef struct OpFadeWork
-{
-    u32 flags;
-    u8 pad_004[0x0c];
-    u8 list12[8][0x110];
-    OpFadeEntry entries[5];
-    u8 panel13[0x100];
-    u8 panel15[0x100];
-    u8 panel15Alt[0x100];
-    u8 panel17[0x100];
-    u8 list14[7][0x100];
-    u32 pad_3730;
-    u32 drawHandle;
-    u32 pad_3738;
-    u32 state;
-    u32 frame;
-    u8 pad_3744[0x0c];
-    u8 draw[0x210];
-    u8 texture1[0x100];
-    u8 texture0[0x110];
-    u8 texture0Alt[0x100];
-} OpFadeWork;
-
-
-
-
-typedef struct
-{
-    u32 flags;                // 0x000
-    u8 pad_004[0x0c];         // 0x004
-    RwIm2DVertex vertices[6][4]; // 0x010: one 4-vertex quad per entry
-    s32 animationFrame;       // 0x610
-    u32 animationMode;        // 0x614
-} BrLvpnlWork;
-
 enum
 {
     BR_LVPNL_FLAG_ACTIVE = 1 << 0,
@@ -87,7 +41,6 @@ enum
     BR_LVPNL_FLAG_DRAW_DISABLED = 1 << 3,
 };
 
-static BrLvpnlWork* sBrLvpnl; // gBrLvpnlWork
 /* Retail helpers used by the opening/ending result state. */
 
 #define opTexH(resource, frame) \
@@ -102,10 +55,6 @@ static BrLvpnlWork* sBrLvpnl; // gBrLvpnlWork
 #define OP_PTR(base, offset) (*(void **)((u8 *)(base) + (offset)))
 #define OP_WORD(base, index) (((u32 *)(base))[index])
 #define OP_ALLOC(size, flags) RwMalloc((size), (flags))
-#define OP_WORK0 ((u8 *)gBrpSeqWork)
-#define OP_WORK4 ((u8 *)gBrpRootWork)
-#define OP_WORKC ((u8 *)gBrpPersonaWork)
-#define OP_WORKD ((u8 *)gBrpParamWork)
 
 
 
@@ -115,7 +64,7 @@ void func_00275a90(void)
     BrLvpnlWork *work;
     void *resource;
     OP_MATCH_ASSERT(gBrLvpnlWork != NULL, 0x3b);
-    work = (BrLvpnlWork *)gBrLvpnlWork;
+    work = gBrLvpnlWork;
     resource = brRes00234630(0);
     func_0021d3b0(work->vertices[0], func_0021cca0(resource, 0));
     func_0021d3b0(work->vertices[1], func_0021cca0(resource, 2));
@@ -134,7 +83,7 @@ void func_00275bc0(void)
     BrLvpnlWork *work;
     u32 flags;
     OP_MATCH_ASSERT(gBrLvpnlWork != NULL, 0x3b);
-    work = (BrLvpnlWork *)gBrLvpnlWork;
+    work = gBrLvpnlWork;
     flags = work->flags;
     if ((~flags & 1) != 0)
         return;
@@ -165,7 +114,7 @@ void func_00275cb0(void)
     BrLvpnlWork *work;
     void *resource;
     OP_MATCH_ASSERT(gBrLvpnlWork != NULL, 0x3b);
-    work = (BrLvpnlWork *)gBrLvpnlWork;
+    work = gBrLvpnlWork;
     resource = brRes00234630(0);
     if ((~work->flags & 1) != 0)
         return;
@@ -239,8 +188,8 @@ void func_002760f0(void)
     s32 timer;
 
     /* Retail reads the caller's $f21 for `slide` where no arm assigns it (the second animation mode, the visible and idle states). */
-    OP_MATCH_ASSERT(sBrLvpnl != NULL, 0x3b);
-    work = sBrLvpnl;
+    OP_MATCH_ASSERT(gBrLvpnlWork != NULL, 0x3b);
+    work = gBrLvpnlWork;
     resource = brRes00234630(0);
     if ((work->flags & BR_LVPNL_FLAG_ANIMATING) != 0) {
         switch (work->animationMode) {
@@ -376,8 +325,8 @@ void brLvpnlStartEntranceAnimation(void)
 {
     BrLvpnlWork* work;
 
-    K_ASSERT(sBrLvpnl != NULL, 0x3b);
-    work = sBrLvpnl;
+    K_ASSERT(gBrLvpnlWork != NULL, 0x3b);
+    work = gBrLvpnlWork;
     if (work->flags & BR_LVPNL_FLAG_VISIBLE) {
         work->animationMode = 1;
         work->animationFrame = 0;
@@ -393,21 +342,21 @@ void brLvpnlStartEntranceAnimation(void)
 // FUN_00276870
 void brLvpnlDisableDrawing(void)
 {
-    K_ASSERT(sBrLvpnl != NULL, 0x3b);
-    sBrLvpnl->flags |= BR_LVPNL_FLAG_DRAW_DISABLED;
+    K_ASSERT(gBrLvpnlWork != NULL, 0x3b);
+    gBrLvpnlWork->flags |= BR_LVPNL_FLAG_DRAW_DISABLED;
 }
 
 // FUN_002768c0
 void brLvpnlEnableDrawing(void)
 {
-    K_ASSERT(sBrLvpnl != NULL, 0x3b);
-    sBrLvpnl->flags &= ~BR_LVPNL_FLAG_DRAW_DISABLED;
+    K_ASSERT(gBrLvpnlWork != NULL, 0x3b);
+    gBrLvpnlWork->flags &= ~BR_LVPNL_FLAG_DRAW_DISABLED;
 }
 
 // FUN_00276910
-void func_00276910(u32 *work)
+void func_00276910(BrpPersonaWork *work)
 {
-    *work = 0;
+    work->flags = 0;
     gBrpPersonaWork = work;
 }
 

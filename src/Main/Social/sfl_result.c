@@ -53,9 +53,6 @@ extern u8* gEncountTbl;
 #include "Camp/h_camp.h"
 #include "Main/Battle/Data/datPersonaGetByPcId.h"
 extern void* sflResGetTutorialFileUnchecked();
-static BrRootWork* sBrRoot;       /* GP-relative -0x4a18 */
-// BrCardWork is owned by gBrCard.       /* GP-relative -0x4a14 */
-static SflResultWork* sBrReward;     /* GP-relative -0x4a10 */
 extern void brPanel002350f0(void);
 extern void func_00278550(void);
 extern void func_00275cb0(void);
@@ -134,12 +131,12 @@ static SflResultWork* sSflResult; // iGpffffb5f0 / puGpffffb5f0
 // FUN_001f58f0
 void func_001f58f0(SflResultWork* work)
 {
-    K_ASSERT(sBrReward == NULL, 0x92);
+    K_ASSERT(gBrReward == NULL, 0x92);
     work->flags = 0;
     work->nonPersonaCount = 0;
     work->personaCount = 0;
     work->entryCount = 0;
-    sBrReward = work;
+    gBrReward = work;
 }
 
 // FUN_001f5950
@@ -147,11 +144,11 @@ void func_001f5950(void)
 {
     SflResultWork* work;
 
-    K_ASSERT(sBrReward != NULL, 0x8c);
-    work = sBrReward;
+    K_ASSERT(gBrReward != NULL, 0x8c);
+    work = gBrReward;
     sflResult001f98d0();
     scrReleaseScript(work->script);
-    sBrReward = NULL;
+    gBrReward = NULL;
 }
 
 // FUN_001f59b0
@@ -161,8 +158,8 @@ void func_001f59b0(void)
     s32 i;
     SflResultEntry *entry;
 
-    K_ASSERT(sBrReward != NULL, 0x8c);
-    work = (SflResultWork *)sBrReward;
+    K_ASSERT(gBrReward != NULL, 0x8c);
+    work = gBrReward;
     work->flags |= 1;
     work->flags |= 2;
     work->unk_0x10 = 0;
@@ -209,8 +206,8 @@ void func_001f5b20(void)
     u8 color[4];
     RwV3d position;
 
-    K_ASSERT(sBrReward != NULL, 0x8c);
-    work = sBrReward;
+    K_ASSERT(gBrReward != NULL, 0x8c);
+    work = gBrReward;
     if (work->flags & 2) {
         work->flags &= ~2;
         return;
@@ -455,8 +452,8 @@ void func_001f64c0(void)
     s32 flags;
     s32 i;
 
-    K_ASSERT(sBrReward != NULL, 0x8c);
-    work = (SflResultWork *)sBrReward;
+    K_ASSERT(gBrReward != NULL, 0x8c);
+    work = gBrReward;
     flags = ~work->flags;
     if ((flags & 1) == 0) {
         switch (work->mode) {
@@ -479,8 +476,8 @@ void func_001f64c0(void)
 // FUN_001f65e0
 u32 func_001f65e0(void)
 {
-    K_ASSERT(sBrReward != NULL, 0x8c);
-    return sBrReward->flags & 1;
+    K_ASSERT(gBrReward != NULL, 0x8c);
+    return gBrReward->flags & 1;
 }
 
 #pragma push
@@ -500,8 +497,8 @@ void func_001f6630(void)
     RtQuat rotation;
     RwV3d axis;
 
-    K_ASSERT(sBrReward != NULL, 0x8c);
-    work = sBrReward;
+    K_ASSERT(gBrReward != NULL, 0x8c);
+    work = gBrReward;
     work->personaCursor = 0;
     work->nonPersonaCursor = 0;
     work->unkCursor1 = 0;
@@ -589,8 +586,8 @@ void brRewardAdvanceState(void)
     s32 i;
     u32 state;
 
-    K_ASSERT(sBrReward != NULL, 0x8c);
-    work = sBrReward;
+    K_ASSERT(gBrReward != NULL, 0x8c);
+    work = gBrReward;
     state = work->state;
     for (;;) {
         switch (state) {
@@ -649,8 +646,8 @@ void brRewardAdvanceState(void)
             break;
         case 8:
             nmMesWindowOpenCurrent(sflResGetBaseSpriteData());
-            K_ASSERT(sBrReward != NULL, 0x8c);
-            work = sBrReward;
+            K_ASSERT(gBrReward != NULL, 0x8c);
+            work = gBrReward;
             work->flags &= ~1;
             work->state = 9;
             return;
@@ -667,8 +664,8 @@ void brRewardRegisterEntry(const SflResultEntryHeader *header)
     SflResultWork *work;
     SflResultEntryHeader value;
 
-    K_ASSERT(sBrReward != NULL, 0x8c);
-    work = (SflResultWork *)sBrReward;
+    K_ASSERT(gBrReward != NULL, 0x8c);
+    work = gBrReward;
     K_ASSERT(work->entryCount >= 0 &&
              work->entryCount < 8,
              0x34d);
@@ -704,8 +701,8 @@ void brRewardAnimateCurrentEntry(void)
     RwV3d output;
     f32 scale;
 
-    K_ASSERT(sBrReward != NULL, 0x8c);
-    work = sBrReward;
+    K_ASSERT(gBrReward != NULL, 0x8c);
+    work = gBrReward;
     if (work->personaCursor != 0) {
         for (i = 0; i < work->personaCount; i++) {
             u32* indexPtr = &work->personaIndices[i];
@@ -734,8 +731,8 @@ void func_001f7030(void)
 {
     SflResultWork* work;
 
-    K_ASSERT(sBrReward != NULL, 0x8c);
-    work = sBrReward;
+    K_ASSERT(gBrReward != NULL, 0x8c);
+    work = gBrReward;
     nmMesWindowSetCurrentString(0, func_001775a0(1));
     nmMesWindowSetCurrentString(1, (const void*)datPersonaGetRow(work->unkIds1[work->unkCursor1]));
     FUN_003c7430(14);
@@ -780,7 +777,7 @@ void func_001f7030(void)
 
 static u32 brRootFlags(void)
 {
-    return sBrRoot != NULL ? sBrRoot->flags : 0;
+    return gBrRoot != NULL ? gBrRoot->flags : 0;
 }
 
 static u32 brCardFlags(void)
@@ -790,7 +787,7 @@ static u32 brCardFlags(void)
 
 static u32 brRewardFlags(void)
 {
-    return sBrReward != NULL ? sBrReward->flags : 0;
+    return gBrReward != NULL ? gBrReward->flags : 0;
 }
 
 
@@ -861,8 +858,8 @@ void func_001f70d0(void)
 {
     SflResultWork* work;
 
-    K_ASSERT(sBrReward != NULL, 0x8c);
-    work = sBrReward;
+    K_ASSERT(gBrReward != NULL, 0x8c);
+    work = gBrReward;
     nmMesWindowSetCurrentString(0, func_001775a0(1));
     nmMesWindowSetCurrentString(1, (const void*)datPersonaGetRow(work->unkIds2[work->unkCursor2]));
     FUN_003c7430(16);
@@ -875,8 +872,8 @@ void func_001f7170(void)
     SflResultWork* work;
     s32 i;
 
-    K_ASSERT(sBrReward != NULL, 0x8c);
-    work = sBrReward;
+    K_ASSERT(gBrReward != NULL, 0x8c);
+    work = gBrReward;
     for (i = 0; i < work->personaCount; i++) {
         u32* indexPtr = &work->personaIndices[i];
         /* Retail forms the entry address base first (E.5). */
@@ -917,8 +914,8 @@ void func_001f7210(void)
     s32 spMember;
     s32 i;
 
-    K_ASSERT(sBrReward != NULL, 0x8c);
-    work = sBrReward;
+    K_ASSERT(gBrReward != NULL, 0x8c);
+    work = gBrReward;
     changedLevel = 0;
     card = &work->entries[work->nonPersonaIndices[work->nonPersonaCursor]].header.data.blank;
     selectedKind = 0;

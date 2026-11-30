@@ -121,36 +121,6 @@ void func_001f13b0(KwlnTask *);
 extern void *func_001f2300_update(KwlnTask *);
 void *brRootUpdateShuffleRootTask(KwlnTask *);
 
-typedef struct BrRootSetupParams {
-    u32 flags;
-    struct {
-        u16 id;
-        u16 pad;
-        u32 value;
-    } entries[3];
-    u32 entryCount;
-    u32 field20;
-    u16 partyIds[4];
-    u32 partyCount;
-    u32 field30;
-    u32 field34;
-    u32 field38;
-    u32 field3c;
-    u32 field40;
-} BrRootSetupParams;
-
-
-
-
-
-
-
-
-
-
-
-
-
 /* Retail 0x1f13f0-0x1f1a64: level-up propagation, hero/party EXP, and
  * newly learned-skill collection. */
 
@@ -739,7 +709,7 @@ void func_001f4650(KwlnTask *task, const BrCardSetupParams *params)
 
     work = task->workData;
     work->level = params->level;
-    work->unk_54 = params->unk_10;
+    work->unk_54 = params->enemyLevel;
     work->requestCode = params->requestCode;
     code = params->requestCode;
     switch (code) {

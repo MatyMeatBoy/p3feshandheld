@@ -2816,10 +2816,6 @@ static inline CampSystemMenuWork *camp_menu_work(KwlnTask *task)
 {
     return (CampSystemMenuWork *)task->workData;
 }
-static inline u32 camp_menu_address(const void *pointer)
-{
-    return (u32)(uintptr_t)pointer;
-}
 
 /* Item-list work used by FUN_0015C520/FUN_0015C840/FUN_0015CE50. */
 static inline uintptr_t camp_list_base_address(u32 base)

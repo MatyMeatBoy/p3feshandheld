@@ -5,6 +5,12 @@
 #include "rw/rwplcore.h"
 #include "Main/OpEd/brpSeqParam.h"
 #include "Main/Battle/Data/datPersona.h"
+#include "Main/OpEd/op_fade_mid.h"
+#include "Main/Battle/Result/br_res.h"
+#include "Main/Battle/Result/br_panel.h"
+#include "Main/Battle/Result/br_hero.h"
+#include "Main/Battle/Result/br_persona.h"
+#include "Main/Battle/Result/brp_param.h"
 
 typedef struct KwlnTask KwlnTask;
 
@@ -53,6 +59,17 @@ typedef struct BrRootPersonaEntry
     void* resource;
 } BrRootPersonaEntry;
 
+/* Parameters the result card task is created with: BrRootWork.cardParams, filled by func_001f0ad0 from the setup block and
+ * forwarded by func_001f2080 to func_001f4650. */
+typedef struct BrCardSetupParams
+{
+    u32 flags;                       // 0x00. Bit 0 set when the setup asked for the editor flow
+    u32 requestCode;                 // 0x04. 0x1d4 or 0x1d5, selects the card variant
+    u32 unk_08;                      // 0x08
+    u32 level;                       // 0x0c
+    u32 enemyLevel;                  // 0x10
+} BrCardSetupParams;
+
 // 0xa7a0 bytes (42912 bytes; allocated in func_001ef500)
 typedef struct BrRootWork
 {
@@ -85,22 +102,27 @@ typedef struct BrRootWork
     s32 partyIdCount;             // 0x0114
     u32 partyCount;               // 0x0118
     s32 expScaleMode;             // 0x011c
-    u32 partyFlags;               // 0x0120
-    u32 field3c;                  // 0x0124
-    u32 field40;                  // 0x0128
-    u32 field34;                  // 0x012c
-    s32 enemyLevel;               // 0x0130
+    BrCardSetupParams cardParams; // 0x0120
     u8 unk_0134[0x0c];            // 0x0134
     u16 sixthPersonaSkills[8];    // 0x0140
     s32 sixthPersonaSkillCount;   // 0x0150
     s32 sixthPersonaSkillIdx;     // 0x0154
     DatPersonaInitBonus sixthPersonaBonus; // 0x0158
-    u8 unk_0180[0x28d0];          // 0x0180
+    BrpSeqWork seq;               // 0x0180 (brpSeqInit)
+    u8 pad_038c[4];               // 0x038c
+    BrRes res;                    // 0x0390 (brRes00233970)
+    BrPanelResultWork panel;      // 0x03e0 (brPanel00234820)
     u32 adjustedExperience;       // 0x2a50
     s32 rewardEnemyLevel;         // 0x2a54
     s32 rewardCategory;           // 0x2a58
     s32 expRewardPercent;         // 0x2a5c
-    u8 unk_2a60[0x7c20];          // 0x2a60
+    BrHeroWork hero;              // 0x2a60 (brHero002626e0)
+    BrPersonaWork persona;        // 0x63d0 (brPersonaInit)
+    u8 pad_63dc[4];               // 0x63dc
+    BrLvpnlWork lvpnl;            // 0x63e0 (func_00275a70)
+    BrpPersonaWork personaWindow; // 0x6a00 (func_00276910)
+    u8 pad_6a0c[4];               // 0x6a0c
+    BrpParamWork param;           // 0x6a10 (func_00276d10)
     u32 nextMode;                 // 0xa680
     u8 unk_a684[0x0c];            // 0xa684
     RwIm2DVertex drawQuad[4];     // 0xa690
@@ -109,8 +131,12 @@ typedef struct BrRootWork
 } BrRootWork;
 
 typedef char BrRootWork_size_must_be_0xa7a0[sizeof(BrRootWork) == 0xa7a0 ? 1 : -1];
+
+/* The battle result root work: func_001ef500 (eff_afpack.c) allocates and publishes it; br_root, br_friend and sfl_result read it */
+extern BrRootWork* gBrRoot; // 007ce2d8
 void brRootDestroyShuffleRootTask(KwlnTask *task);
 void* brRootUpdateShuffleRootTask(KwlnTask* task);
+void func_001f0ad0(KwlnTask* task, const BrRootSetupParams* params);
 void* brRootUpdateBattleResultTask(KwlnTask* task);
 void* func_001f07a0(KwlnTask* task);
 void* func_001f08c0(KwlnTask* task);

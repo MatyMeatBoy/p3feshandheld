@@ -27,14 +27,6 @@ void func_002510d0(void);
 void func_002518b0(s32 param_1);
 u32 FUN_002519d0(void);
 void FUN_00251a20(void);
-typedef struct BpTutWork
-{
-    u32 flags;
-    u32 phase;
-    s32 type;
-    u32 step;
-    KwlnTask* task;
-} BpTutWork;
 u32 func_001114b0(KwlnTask* task);
 void func_00111500(KwlnTask* task);
 void func_00111530(KwlnTask* task);
@@ -43,7 +35,6 @@ void func_003c7990(s32 param_1);
 
 void bpTut00251010(GcPoseController* pose, s32 delta);
 void bpTut00251030(GcPoseController* pose);
-void bpTut00251050();
 
 
 
@@ -1292,9 +1283,9 @@ void bpTut00251030(GcPoseController* pose)
 }
 
 // FUN_00251050
-void bpTut00251050(u32* tutorialWork)
+void bpTut00251050(BpTutWork* tutorialWork)
 {
-    *tutorialWork = 0;
+    tutorialWork->flags = 0;
     gBpTutWork = tutorialWork;
 }
 

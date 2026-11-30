@@ -10,6 +10,8 @@ After the rewrite the unit must still pass, with its rows compared with build/ve
     retail: this is what catches two retail copies of one text that mwcc pools into one literal);
   * tools/literal_audit.py --file FILE --gate and tools/reloc_audit.py --gate on the unit's report.
 When the whole set fails the names are bisected and the offending ones keep their extern (listed as `drop`).
+FILE may be a unit or one of its parts: the plan is made on the combined text of the whole unit (tools/lit_inline.py) and
+every file of the unit is rewritten, and restored, together.
 The file is rewritten in place with the accepted names, or left as it was when none is accepted. Commit one file per
 commit; a full `python configure.py --force-split && ninja -j2` stays the last word.
 """
@@ -65,19 +67,30 @@ def write(file: str, text: str, crlf: bool) -> None:
     (REPO / file).write_bytes((text.replace("\n", "\r\n") if crlf else text).encode("latin-1"))
 
 
-def accept(file: str, names: list, apply, label: str = "names") -> int:
-    """Apply `apply(text, chosen)` to FILE for the largest subset of `names` the checks accept (bisecting); returns the count."""
+def accept(file: str, names: list, apply, label: str = "names", files: list[str] | None = None) -> int:
+    """Apply `apply(text, chosen)` to FILE for the largest subset of `names` the checks accept (bisecting); returns the count.
+    FILES are the repo-relative paths a unit's names are rewritten in (a unity's parts): each is rewritten with the same names
+    and restored together; the default is FILE alone."""
     base = baseline()
-    raw = (REPO / file).read_bytes()
-    crlf = b"\r\n" in raw
-    orig = raw.decode("latin-1").replace("\r\n", "\n")
+    files = list(files) if files else [file]
+    crlf, orig = {}, {}
+    for f in files:
+        raw = (REPO / f).read_bytes()
+        crlf[f] = b"\r\n" in raw
+        orig[f] = raw.decode("latin-1").replace("\r\n", "\n")
     if not names:
         print(file, "nothing to do")
         return 0
 
     def attempt(chosen):
-        write(file, apply(orig, chosen), crlf)
+        for f in files:
+            text = apply(orig[f], chosen)
+            write(f, text, crlf[f])
         return check(file, base)
+
+    def restore():
+        for f in files:
+            write(f, orig[f], crlf[f])
 
     ok, why = attempt(names)
     if ok:
@@ -103,15 +116,16 @@ def accept(file: str, names: list, apply, label: str = "names") -> int:
     if good and attempt(good)[0]:
         print(file, "accepted", len(good), "of", len(names))
         return len(good)
-    write(file, orig, crlf)
+    restore()
     print(file, "none accepted")
     return 0
 
 
 def main(file: str) -> int:
-    raw = (REPO / file).read_bytes()
-    orig = raw.decode("latin-1").replace("\r\n", "\n")
-    return accept(file, L.plan(orig, str(REPO / file)), L.apply, "strings")
+    """Inline the strings of the whole unit FILE belongs to (parts included), see tools/lit_inline.py."""
+    files, _texts, names = L.plan_unit(REPO / file)
+    rel = [f.relative_to(REPO).as_posix() for f in files]
+    return accept(file, names, L.apply, "strings", rel)
 
 
 if __name__ == "__main__":

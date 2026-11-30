@@ -21,29 +21,6 @@ static BrRes* sBrRes; // puGpffffb61c
 
 #include "Main/Battle/Result/br_panel.h"
 
-#define BR_PANEL_WORD(offset) (*(u32*)((u8*)gBrPanelWork + (offset)))
-#define BR_PANEL_ENTRY(index) ((u8*)gBrPanelWork + 0xe20 + (index) * 0x510)
-
-/* Partial view of the result panel work area. */
-typedef struct BrPanelQuad
-{
-    u8 data[0x100];
-} BrPanelQuad;
-
-typedef struct BrPanelWork
-{
-    u32 flags;                  /* 0x0000 */
-    u8 pad_0004[0x30c];
-    FrFontLineLayout* text;     /* 0x0310 */
-    u8 pad_0314[0x1a3c];
-    u32 unk_1d50;               /* 0x1d50 */
-    u8 pad_1d54[0x80c];
-    BrPanelQuad background;     /* 0x2560 */
-    u32 level;                  /* 0x2660 */
-} BrPanelWork;
-
-
-
 extern u8 datGetLevel(s16 pcId);
 extern const char* func_00171110(s16 id, s16 field);
 extern void func_003b1360(u32 resource, s32 visible, s32 flags);
@@ -429,35 +406,33 @@ u32 brRes002347e0(void)
     return (u32)sBrRes->data;
 }
 // FUN_00234820
-void brPanel00234820(u32* panel)
+void brPanel00234820(BrPanelResultWork* work)
 {
-    BrPanelWork* work;
     float rect[4];
     u8 color[4];
 
-    work = (BrPanelWork*)panel;
     work->flags = 0;
-    work->unk_1d50 = 0;
+    work->entryCount = 0;
     frFontSetFlagBits(1);
     frFontClearFlagBits(2);
-    work->text = FUN_003b0970(func_00177790(1), 1, 6, 0, NULL);
+    work->panelHandle = FUN_003b0970(func_00177790(1), 1, 6, 0, NULL);
     frFontClearFlagBits(1);
     frFontSetFlagBits(2);
-    thunk_FUN_003b0e54(work->text, 0xffffff);
-    frFontSetTextScale(work->text, RwIm2DGetNearScreenZ() - func_0021ea00(0x28));
+    thunk_FUN_003b0e54(work->panelHandle, 0xffffff);
+    frFontSetTextScale(work->panelHandle, RwIm2DGetNearScreenZ() - func_0021ea00(0x28));
     rect[0] = 0.0f;
     rect[1] = 0.0f;
     rect[2] = 640.0f;
     rect[3] = 448.0f;
-    func_0021d8e0(&work->background, rect);
-    func_0021eac0(&work->background, func_0021ea00(10));
+    func_0021d8e0(&work->wipeSlots[3], rect);
+    func_0021eac0(&work->wipeSlots[3], func_0021ea00(10));
     color[0] = 0xff;
     color[1] = 0xff;
     color[2] = 0xff;
     color[3] = 0;
-    func_0021d950(&work->background, color);
+    func_0021d950(&work->wipeSlots[3], color);
     work->level = datGetLevel(1) & 0xff;
-    gBrPanelWork = (u32*)work;
+    gBrPanelWork = work;
 }
 
 

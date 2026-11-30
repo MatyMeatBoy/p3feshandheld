@@ -323,21 +323,15 @@ extern s32 func_001fb1b0(s32 type, u16 id);
 extern void func_00275a90(void);
 extern void* func_00264ff0(void);
 extern void func_002769c0(struct KwlnTask *arg0, u16 arg1);
-extern s32 func_00275370(void);
 extern void func_00276ba0(void);
 extern void func_00276d90(void);
 extern void func_002753c0(void);
 extern void func_00277070(void);
 extern void* gBtl;
-extern void func_001f0ad0(void* task, void* parent);
 extern void func_00233970(void* work);
 extern void func_00234820(void* work);
 extern void func_002626e0(void* work);
-extern void brPersonaInit(void* work);
 extern void func_00272330(void* work);
-extern void func_00275a70(void* work);
-extern void func_00276910(void* work);
-extern void func_00276d10(void* work);
 extern void* func_001f2080(void* work);
 
 extern void func_001ed0f0(const RuntimeWork* work, s32 channel, f32 amount,

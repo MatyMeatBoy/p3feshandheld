@@ -89,7 +89,6 @@ extern void* func_00491880(void);
 extern void* func_004919b0(void* renderObject, void* geometry, u32 flags);
 extern void* func_00492d10(void* renderObject, void* frame);
 extern void* func_00492e20(void* geometry, f32* bounds);
-extern void* func_00493210(void* layout, u16* indices, u16 a, u16 b, u16 c);
 extern void* func_00493230(void* layout, u16* indices, void* colorData);
 extern void* func_00493710(s32 type, s32 count, u32 format);
 extern void* func_00493b60(void* layout);
@@ -100,7 +99,6 @@ extern void func_00318b90(Model* model);
 extern u32 func_00319010(Model* model);
 
 extern void* func_00464020(void* collisionWorld, void* query, void* callback, void* context);
-extern void* func_004916d0(void* list, void* callback, void* context);
 extern void* K_Field_Get_A(void);
 extern void* K_Field_Get_B(void);
 extern void* K_Field_Get_C(void);
@@ -188,7 +186,7 @@ static void K_FldShadow_SubmitFieldResource(ResrcFld* field,
                                              const RwV3d* position,
                                              FldShadowProjectionWork* work)
 {
-    u8* collisionData;
+    FldShadowField* collisionData;
     void* collisionWorld;
     u32 collisionCount;
     u32 i;
@@ -198,18 +196,18 @@ static void K_FldShadow_SubmitFieldResource(ResrcFld* field,
         return;
     }
 
-    collisionData = (u8*)field->unk_160;
-    collisionWorld = *(void**)(collisionData + 0x10);
+    collisionData = field->unk_160;
+    collisionWorld = collisionData->alternateWorld;
     if (collisionWorld != NULL)
     {
         func_00464020(collisionWorld, (void*)position, (void*)FldShadow_ProjectTriangle, work);
         return;
     }
 
-    collisionCount = *(u32*)(collisionData + 0x14);
+    collisionCount = collisionData->clumpCount;
     for (i = 0; i < collisionCount; i++)
     {
-        func_00464020(*(void**)(collisionData + 0x18 + i * sizeof(void*)),
+        func_00464020(collisionData->clumps[i],
                       (void*)position, (void*)FldShadow_ProjectTriangle, work);
     }
 }
@@ -358,7 +356,6 @@ KwlnTask* K_FldShadow_CreateRenderTexTask(KwlnTask* parent, u16 resTypeId, u8 sh
 }
 #pragma pop
 
-extern void* func_004916d0(void* list, void* callback, void* context);
 
 typedef struct FldShadowRingWork
 {
@@ -366,47 +363,6 @@ typedef struct FldShadowRingWork
     RpAtomic* renderObject; // 0x04
     void* colorData;  // 0x08
 } FldShadowRingWork;
-
-static void K_FldShadow_FillRingVertices(void* layout, f32 radius)
-{
-    void* geometry;
-    f32* vertices;
-    u16* indices;
-    f32 angle;
-    s32 i;
-
-    geometry = *(void**)((u8*)layout + 0x5c);
-    vertices = geometry != NULL ? *(f32**)((u8*)geometry + 0x14) : NULL;
-    indices = *(u16**)((u8*)layout + 0x2c);
-    if (vertices == NULL || indices == NULL)
-    {
-        return;
-    }
-
-    vertices[0] = 0.0f;
-    vertices[1] = 5.0f;
-    vertices[2] = 0.0f;
-    angle = 0.0f;
-    for (i = 0; i < 32; i++)
-    {
-        f32* vertex;
-        u16* index;
-
-        vertex = &vertices[(i + 1) * 3];
-        vertex[0] = radius * cosf(angle);
-        vertex[1] = 5.0f;
-        vertex[2] = radius * sinf(angle);
-        index = (u16*)((u8*)indices + i * 8);
-        func_00493210(layout, index, 0, (u16)(i + 2), (u16)(i + 1));
-        angle += FLDSHADOW_RING_ANGLE_STEP;
-    }
-
-    vertices[99] = radius;
-    vertices[100] = 5.0f;
-    vertices[101] = 0.0f;
-}
-
-
 
 // FUN_0019c2f0
 void func_0019c2f0(KwlnTask* renderTexTask, u32 value)

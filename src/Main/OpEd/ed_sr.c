@@ -229,10 +229,10 @@ u32 func_0027b460(void)
         func_0027ae90();
         root[0x493] = 0;
         root[0] |= 1;
-        gEdSrTask = (u32*)task;
+        gEdSrTask = task;
         return 0;
     }
-    if (kwlnTaskExists((KwlnTask*)gEdSrTask) == 0) {
+    if (kwlnTaskExists(gEdSrTask) == 0) {
         gEdSrTask = NULL;
         return 1;
     }

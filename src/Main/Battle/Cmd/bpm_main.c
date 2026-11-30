@@ -9,6 +9,7 @@
 #include "Utils.h"
 #include "rw/rwcore.h"
 #include "Main/Battle/Cmd/bpm_main.h"
+#include "Main/Battle/Cmd/bpe_main.h"
 #include "itfMesRecords.h"
 u32* sBpc328;
 typedef void (*BpcRenderState)(s32 property, u32 value);
@@ -25,9 +26,7 @@ extern void* func_0030c0c0(void);
 void* FUN_00248f40(void*);
 void FUN_002491f0(void);
 void FUN_00248fc0(void*);
-static u32* sBpeWork;
 
-static u32* sBpmWork; // sBpc324
 
 
 
@@ -348,14 +347,14 @@ u32 func_00249130(void)
 // FUN_00249180
 void bpmUpdate(void)
 {
-    u32* work;
+    BpcPanelWork* work;
 
-    K_ASSERT(sBpmWork != NULL, 0x3d);
-    work = sBpmWork;
-    if (*work & 1)
+    K_ASSERT(sBpc324 != NULL, 0x3d);
+    work = sBpc324;
+    if (work->flags & 1)
     {
         FUN_002491f0();
-        *work &= ~1;
+        work->flags &= ~1;
     }
 }
 
@@ -371,8 +370,8 @@ void FUN_002491f0(void)
 
 
 // FUN_00249240
-void bpe00249240(u32* work)
+void bpe00249240(BpeWork* work)
 {
-    *work = 0;
-    sBpeWork = work;
+    work->flags = 0;
+    gBpeWork = work;
 }

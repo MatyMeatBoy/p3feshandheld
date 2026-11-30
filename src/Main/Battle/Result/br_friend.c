@@ -1,5 +1,8 @@
 #include "Main/Battle/Result/br_friend.h"
 #include "Main/Battle/Result/br_data.h"
+#include "Main/Battle/Result/br_root.h"
+#include "Main/Battle/Result/br_card.h"
+#include "Main/Social/sfl_result.h"
 #include "Main/Battle/Data/datEquipment.h"
 #include "include_asm.h"
 
@@ -99,7 +102,6 @@ extern void func_0020c5f0(void *, u32, u32);
 extern void func_0024fd80(void *);
 extern f32 pscModelPanelScale(void *, f32);
 extern void func_0020c400(void *, const float *, float, float *);
-extern void pscPanelSetColor(void *, const u8 *);
 extern void sflResSetSpriteScale(void *, const f32 *);
 extern void sflResSetSpriteRotation(void *, const f32 *);
 extern void func_0020ac90(void *);
@@ -730,9 +732,6 @@ void func_001fb1b0(u32 source, u32 amount)
 #include "rw/rprandom.h"
 
 
-static u8 *sBrRoot;       /* GP-relative -0x4a18 */
-static u8 *sBrCard;       /* GP-relative -0x4a14 */
-static u8 *sBrReward;     /* GP-relative -0x4a10 */
 
 
 /* Result-resource and data helpers not yet described by public headers. */
@@ -753,48 +752,18 @@ static void brCopyWords(u8 *dst, const u8 *src, u32 count)
 
 static u32 brRootFlags(void)
 {
-    return sBrRoot != NULL ? ((BrResultRootHeader*)sBrRoot)->flags : 0;
+    return gBrRoot != NULL ? gBrRoot->flags : 0;
 }
 
 static u32 brCardFlags(void)
 {
-    return sBrCard != NULL ? ((BrResultCardHeader*)sBrCard)->flags : 0;
+    return gBrCard != NULL ? gBrCard->flags : 0;
 }
 
 static u32 brRewardFlags(void)
 {
-    return sBrReward != NULL ? ((BrResultRewardHeader*)sBrReward)->flags : 0;
+    return gBrReward != NULL ? gBrReward->flags : 0;
 }
-
-
-
-
-
-
-
-
-typedef struct BrRootSetupParams {
-    u32 flags;
-    struct {
-        u16 id;
-        u16 pad;
-        u32 value;
-    } entries[3];
-    u32 entryCount;
-    u32 field20;
-    u16 partyIds[4];
-    u32 partyCount;
-    u32 field30;
-    u32 field34;
-    u32 field38;
-    u32 field3c;
-    u32 field40;
-} BrRootSetupParams;
-
-
-
-
-
 
 
 

@@ -507,8 +507,6 @@ typedef struct BtlEplV3
     f32 z;
 } BtlEplV3;
 
-/* Alpha-factor colour of the battle effects (gp-relative, 0x007cca38). */
-extern BtlEplColor DAT_007cca38;
 
 /* Size of the screen-capture texture and the raster that holds it (0x00957ba8). */
 typedef struct MdlEffectScreenCapture {

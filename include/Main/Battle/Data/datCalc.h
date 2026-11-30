@@ -32,7 +32,9 @@ typedef char DatCalcWeaponSizeCheck[(sizeof(DatCalcWeapon) == 0x28) ? 1 : -1];
 // Skill card/item table entry returned by func_00170e90 (0x1c bytes).
 typedef struct DatCalcSkillCard
 {
-    u8 unk_00[8];   // 0x00
+    u8 unk_00[3];   // 0x00
+    u8 itemType;    // 0x03. The item type the battle panel reads (bp_root panelDataType)
+    u8 unk_04[4];   // 0x04
     u32 skillId;    // 0x08
     u8 unk_0c[0x10]; // 0x0c
 } DatCalcSkillCard;

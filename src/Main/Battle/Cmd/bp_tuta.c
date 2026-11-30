@@ -21,14 +21,6 @@ void bpTutaClose(void);
 void func_003c7990(s32 mode);
 u32 nmMesWindowCloseCurrent(s32 close);
 
-typedef struct BpTutaWork
-{
-    u32 flags;
-    u32 phase;
-    u32 step;
-} BpTutaWork;
-
-static BpTutaWork* sBpTutaWork;
 
 /* Recovered battle-misc support prelude */
 typedef int (*code)(...);
@@ -50,13 +42,13 @@ void bpTutaUpdate(void)
     u32 result;
     u32 selection;
 
-    if (sBpTutaWork == NULL) {
+    if (gBpTutaWork == NULL) {
         K_Assert("bp_tuta.c", 0x31);
     }
 
-    work = sBpTutaWork;
-    if ((~sBpTutaWork->flags & 1) == 0) {
-        switch (sBpTutaWork->phase) {
+    work = gBpTutaWork;
+    if ((~gBpTutaWork->flags & 1) == 0) {
+        switch (gBpTutaWork->phase) {
         case 0:
             if (bpRes0021c860() == 0) {
                 work->phase = 1;
@@ -75,7 +67,7 @@ void bpTutaUpdate(void)
             break;
 
         case 1:
-            state = sBpTutaWork->step;
+            state = gBpTutaWork->step;
             switch (state) {
             case 0:
                 func_003c7990(1);
@@ -179,10 +171,10 @@ void bpTutaStart(void)
 {
     BpTutaWork* work;
 
-    if (sBpTutaWork == NULL) {
+    if (gBpTutaWork == NULL) {
         K_Assert("bp_tuta.c", 0x31);
     }
-    work = sBpTutaWork;
+    work = gBpTutaWork;
     datSetFlag(0x1306, 1);
     func_0021c7f0();
     work->phase = 0;
@@ -194,10 +186,10 @@ void bpTutaStart(void)
 
 u32 bpTutaIsActive(void)
 {
-    if (sBpTutaWork == NULL) {
+    if (gBpTutaWork == NULL) {
         K_Assert("bp_tuta.c", 0x31);
     }
-    return sBpTutaWork->flags & 1;
+    return gBpTutaWork->flags & 1;
 }
 
 // FUN_00251ED0
@@ -205,7 +197,7 @@ u32 bpTutaIsActive(void)
 
 void bpTutaClose(void)
 {
-    if (sBpTutaWork == NULL) {
+    if (gBpTutaWork == NULL) {
         K_Assert("bp_tuta.c", 0x31);
     }
     FUN_003c77a0();

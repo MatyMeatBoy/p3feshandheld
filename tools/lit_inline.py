@@ -9,6 +9,10 @@ invent, no registry line). docs/naming.md ("String literals") has the rules; thi
     python tools/lit_inline.py FILE.c                   # the plan: names that qualify, their text
     python tools/lit_inline.py FILE.c --apply           # rewrite FILE.c (line endings kept)
     python tools/lit_inline.py FILE.c --names D_a,D_b   # restrict to these placeholders
+    python tools/lit_inline.py FILE.c --file-only       # do not look at the unit's other files
+
+FILE may be a unit or one of its parts: a unity (src/Camp/h_camp.c with its `_h_camp_*.c` parts) declares a string once and uses
+it in several files, so the plan is made on the combined text of the whole unit and `--apply` rewrites every file of it.
 
 A name qualifies when
   * its address is in .rodata (0x5a0000-0x700000) and retail's bytes there are one NUL-terminated string (printable
@@ -179,22 +183,57 @@ def apply(text: str, names: list[tuple[str, bytes]]) -> str:
     return text
 
 
+def unit_files_of(path: Path) -> list[Path]:
+    """The files of the unit PATH belongs to: the unit and the `.c` parts it includes (docs/tu_split.md). A file outside the
+    sources (a scratch copy) is its own unit."""
+    path = Path(path).resolve()
+    try:
+        return [Path(p).resolve() for p in srcunits.unit_files(srcunits.unit_of(path))] or [path]
+    except Exception:
+        return [path]
+
+
+def read_text(path: Path) -> tuple[str, bool]:
+    raw = path.read_bytes()
+    return raw.decode("latin-1").replace("\r\n", "\n"), b"\r\n" in raw
+
+
+def write_text(path: Path, text: str, crlf: bool) -> None:
+    path.write_bytes((text.replace("\n", "\r\n") if crlf else text).encode("latin-1"))
+
+
+def plan_unit(path: Path, only: set[str] | None = None) -> tuple[list[Path], dict[Path, str], list[tuple[str, bytes]]]:
+    """Plan the strings of one unit: a unity declares a string once (in the unit's file) and its parts use it, so the
+    plan is made on the combined text of every file of the unit; `apply` then rewrites each file with the same names."""
+    files = unit_files_of(path)
+    texts = {f: read_text(f)[0] for f in files}
+    combined = "\n".join(texts[f] for f in files)
+    return files, texts, plan(combined, str(files[0]), only)
+
+
 def main(argv: list[str]) -> int:
     if not argv or argv[0].startswith("-"):
         print(__doc__)
         return 2
     path = Path(argv[0])
     only = set(argv[argv.index("--names") + 1].split(",")) if "--names" in argv else None
-    raw = path.read_bytes()
-    crlf = b"\r\n" in raw
-    text = raw.decode("latin-1").replace("\r\n", "\n")
-    names = plan(text, str(path.resolve()), only)
+    if "--file-only" in argv:
+        files = [path.resolve()]
+        texts = {files[0]: read_text(files[0])[0]}
+        names = plan(texts[files[0]], str(files[0]), only)
+    else:
+        files, texts, names = plan_unit(path, only)
+    if len(files) > 1:
+        print("unit of %d files: %s" % (len(files), ", ".join(f.name for f in files)))
     print(len(names), "names")
     for name, s in names:
         print(name, escape(s)[:80])
     if "--apply" in argv:
-        text = apply(text, names)
-        path.write_bytes((text.replace("\n", "\r\n") if crlf else text).encode("latin-1"))
+        for f in files:
+            new = apply(texts[f], names)
+            if new != texts[f]:
+                write_text(f, new, read_text(f)[1])
+                print("wrote", f.name)
     return 0
 
 

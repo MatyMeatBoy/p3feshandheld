@@ -198,6 +198,18 @@ stride checks cannot see it. The honest form is the struct and a subscript. A pa
 offsets are read from the data, so no fixed struct exists) is listed one per line in `config/byte_cursor_allowlist.txt` (file | FUN
 address | reason); the list may only shrink, and a line whose function no longer has a cursor fails the gate.
 
+The `byte_index` check (always part of `--gate`, never grandfathered; `--byteindex` lists it) flags a literal index over a byte cast of a
+typed object or a `void *`: `((u8 *)panel)[0x17] = 0`, `((u8 *)unit->mdl)[0x388] |= 0x20`, `((s8 *)first)[0x19] = -1`. It is the same field
+offset the raw-offset checks catch, written one bracket pair away; the honest form is the struct member. A byte buffer (`u8 *`, a `char`
+array) is no typed object, and index 0 is a pun (`--puns`). A function that really reads a byte where the struct has no byte member, or walks a
+byte stream, is listed in `config/byte_index_allowlist.txt` (file | FUN address | reason; may only shrink, stale lines fail). The scan also
+reaches an unmarked helper that follows a `#define` or `#pragma` line, which the helper scan used to skip.
+
+The `word_work` check (repo-level, always part of `--gate`, never grandfathered; `--wordwork` lists it) flags a file-scope declaration of a
+word, halfword or int pointer whose name ends in Work, Task, Panel, Root, Ctx or Manager (`extern u32* gBpResWork;`): a shared work pointer
+whose functions cast it to the real struct. Declare it as a pointer to that struct. One whose struct is not recovered yet is listed in
+`config/word_work_allowlist.txt` (file | name | reason; may only shrink).
+
 The `wide_sig` check (always part of `--gate`, never grandfathered; `--widesig` lists it) flags a `u64`, `s64` or `long` (all one 64-bit
 register type in mwcc) in the signature of a MATCH definition, as a return or a parameter. A decompiler gives that spelling to every
 register-wide return and every argument it cannot name; the source did not, and the u64 view changes bytes (a zero-extension, a
@@ -264,6 +276,10 @@ same object two ways. `python tools/name_dupes.py --gate`, part of `python tools
 
 - an address has more than one registered name across the two files (`_gp` and `_mips_gp0_value`, the linker's
   spelling of the global pointer, are the one allowed pair), or a name is registered at two addresses;
+- a file-local `static` of one name, type and size is declared in two translation units (a unit and the `.c` parts it includes are one) that
+  both use it, and the declarations name no different retail addresses: one retail object, two C objects, whatever the trailing comment
+  says (`python tools/name_dupes.py --statics` lists them). Twin units that each really link their own copy are listed one name per line in
+  `config/static_twins_allowlist.txt` (name | reason; may only shrink, stale lines fail);
 - `config/name_dupes_allowlist.txt` lists a (file, legacy spelling) pair the file no longer spells (stale: delete the
   line), a line has no reason, or a file spells a listed legacy name without a line;
 - two address-spelled names of the code differ only in letter case or placeholder prefix (`FUN_00171B50` beside `FUN_00171b50`: both resolve

@@ -3,6 +3,7 @@
 
 #include "Utils.h"
 #include "rw/rwcore.h"
+#include "Main/Social/sfl_count.h"
 
 typedef struct SflCursorEntry {
   s32 alpha;
@@ -38,7 +39,7 @@ void FUN_0025a130(void);
 void sflCursor0025aa70(void);
 void sflCursor0025b300(u32 cursorId);
 void sflCursor0025b3b0(u32 cursorId);
-void sflCount0025b4a0(u32* work);
+void sflCount0025b4a0(SflCountWork* work);
 void FUN_0025b440(void);
 
 /* sfl_cursor's work: sfl_script.c's init/destroy stores and clears it, sfl_cursor.c's functions work on it */

@@ -1057,16 +1057,6 @@ void opWait0026eed0(void)
 }
 #pragma pop
 
-static inline RwIm2DVertex* opWaitVertex(u32* param)
-{
-    u8* stream;
-
-    stream = *(u8**)(uintptr_t)param[0];
-    return (RwIm2DVertex*)(stream + param[4] * sizeof(RwIm2DVertex));
-}
-
-
-
 /* measured: opt_lifetimes on, func_00271230 nd 172 -> 157 (probe_subs). */
 #pragma push
 #pragma opt_lifetimes on

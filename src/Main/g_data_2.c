@@ -943,9 +943,8 @@ void FUN_0017a430(u32 saveType, u32 id, u32 size, const void* data)
  * `struct { u8 unused[0x5a7]; struct { u8 first, second, third, fourth; } entries[0x100]; }*` cast from gGlobalWork's address, which is a
  * type pun over the typed object, so this function keeps the honest member form and is NONMATCHING. See docs/notes/gglobalwork-one-object-or-several.md. */
 // FUN_0017ac60 NONMATCHING
-void func_0017ac60(u32 code)
+void func_0017ac60(DatSocialLinkDate code)
 {
-    u8 bytes[4];
     DatSocialLinkDate* work;
     s32 i;
     s32 j;
@@ -953,11 +952,10 @@ void func_0017ac60(u32 code)
     s32 b1;
     s32 b2;
 
-    *(u32*)bytes = code;
     i = 0;
-    b0 = bytes[0];
-    b1 = bytes[1];
-    b2 = bytes[2];
+    b0 = code.month;
+    b1 = code.day;
+    b2 = code.linkId;
     work = gGlobalWork.calendarWork.dates;
     while (i < 0x100)
     {
@@ -980,7 +978,7 @@ void func_0017ac60(u32 code)
     {
         if (work[i].month == 0)
         {
-            work[i] = *(DatSocialLinkDate*)bytes;
+            work[i] = code;
             break;
         }
         i++;

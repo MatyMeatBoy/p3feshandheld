@@ -132,14 +132,14 @@ u32 FUN_003c2630(u32 mode, const s32* excludedIds, s32 excludedCount)
     candidateCount = 0;
     month = clndGetCurrentMonth();
     day = clndGetCurrentDay();
-    memset(&DAT_0095b7e0, 0, sizeof(ComuSasoiCandidates));
-    DAT_0095b7e0.mode = mode;
+    memset(&gComuSasoiCandidates, 0, sizeof(ComuSasoiCandidates));
+    gComuSasoiCandidates.mode = mode;
     if (FUN_003c28a0(month, day, excludedIds, excludedCount, candidateIds, &candidateCount) == 0) {
         return 0;
     }
-    DAT_0095b7e0.count = candidateCount;
+    gComuSasoiCandidates.count = candidateCount;
     for (i = 0; i < candidateCount; i++) {
-        K_ASSERT(FUN_003be8e0(candidateIds[i], &DAT_0095b7e0.entries[i]) != 0, 0x34a);
+        K_ASSERT(FUN_003be8e0(candidateIds[i], &gComuSasoiCandidates.entries[i]) != 0, 0x34a);
     }
     return 1;
 }
@@ -147,7 +147,7 @@ u32 FUN_003c2630(u32 mode, const s32* excludedIds, s32 excludedCount)
 // FUN_003C2770
 ComuSasoiCandidates* FUN_003c2770(void)
 {
-    return &DAT_0095b7e0;
+    return &gComuSasoiCandidates;
 }
 
 // FUN_003C2780

@@ -158,7 +158,7 @@ extern void func_0057f768(void* params);
 extern void func_0054cfe8(void);
 extern void func_0054d468(void);
 extern void func_005497b0(s32 frames);
-extern void* func_0054d080(void* control);
+extern u32 func_0054d080(void* control);
 extern void func_0054d250(void* handle, s32 value);
 extern void func_0054d2e0(void* handle, s32 value);
 extern void func_0054d4b8(s32 value);
@@ -223,6 +223,228 @@ static void H_Snd_ApplyChannelFade(HsndChannel* channel, s32 frames)
     }
 }
 
+
+/* measured: func_00108740 MATCH only with opt_loop_invariants on (MISMATCH nd 186 without). */
+#pragma opt_loop_invariants on
+// FUN_00108740
+void func_00108740(void)
+{
+    u32 context;
+    void* backendData;
+    s16 i;
+    s16 j;
+    HsndSlotWork* slotWork;
+
+    sSndInitParams.outputLevel = 29.97f;
+    sSndInitParams.enabled = true;
+    sSndInitParams.initialized = true;
+    sSndInitParams.reserved = 0;
+    func_0057f768(&sSndInitParams);
+    func_0054cfe8();
+    func_0054d468();
+    func_005497b0(30);
+
+    memset(&sBackendControls[0], 0, sizeof(HsndBackendControl));
+    sBackendControls[0].class = 1;
+    sBackendControls[0].data18 = 0;
+    sBackendControls[0].data20 = 0;
+    sBackendControls[0].data1C = 0;
+    sBackendControls[0].flags = 3;
+    sBackendControls[0].voiceCount = 2;
+    sBackendControls[0].timeout = 0xBB80;
+    sBackendControls[0].pending = 1;
+    context = func_0054d080(&sBackendControls[0]);
+    backendData = RwMalloc(context, 0x40000);
+    sChannelData0[0] = backendData;
+    sChannelData1[0] = context;
+    sChannels[0].handle = func_0054d030(&sBackendControls[0], backendData, context);
+    func_0054d238(sChannels[0].handle, true);
+    func_0054d220(sChannels[0].handle, 30);
+    func_0054d2b0(sChannels[0].handle, 0x23);
+    func_0054d250(sChannels[0].handle, 0xF);
+    func_0054d528(0x3C);
+    func_0054d4b8(0xF);
+    func_0054d4f0(0xB4);
+    func_0054d2e0(sChannels[0].handle, 10);
+
+    memset(&sBackendControls[2], 0, sizeof(HsndBackendControl));
+    sBackendControls[2].class = 2;
+    sBackendControls[2].data18 = 0;
+    sBackendControls[2].data20 = 0;
+    sBackendControls[2].data1C = 0;
+    sBackendControls[2].flags = 3;
+    sBackendControls[2].voiceCount = 1;
+    sBackendControls[2].timeout = 0x5DC0;
+    sBackendControls[2].pending = 1;
+    context = func_0054d080(&sBackendControls[2]);
+    sChannelData0[2] = RwMalloc(context, 0x40000);
+    sChannelData1[2] = context;
+    sChannels[2].handle = NULL;
+
+    memset(&sBackendControls[3], 0, sizeof(HsndBackendControl));
+    sBackendControls[3].class = 3;
+    sBackendControls[3].data18 = 0;
+    sBackendControls[3].data20 = 0;
+    sBackendControls[3].data1C = 0;
+    sBackendControls[3].flags = 2;
+    sBackendControls[3].voiceCount = 2;
+    sBackendControls[3].timeout = 0x5DC0;
+    sBackendControls[3].pending = 1;
+    context = func_0054d080(&sBackendControls[3]);
+    sChannelData0[3] = RwMalloc(context, 0x40000);
+    sChannelData1[3] = context;
+
+    sChannels[3].handle = NULL;
+    memset(&sBackendControls[4], 0, sizeof(HsndBackendControl));
+    sBackendControls[4].class = 3;
+    sBackendControls[4].data18 = 0;
+    sBackendControls[4].data20 = 0;
+    sBackendControls[4].data1C = 0;
+    sBackendControls[4].flags = 2;
+    sBackendControls[4].voiceCount = 2;
+    sBackendControls[4].timeout = 0x5DC0;
+    sBackendControls[4].pending = 1;
+    context = func_0054d080(&sBackendControls[4]);
+    sChannelData0[4] = RwMalloc(context, 0x40000);
+    sChannelData1[4] = context;
+
+    sChannels[4].handle = NULL;
+    for (i = 0; i < HSND_SLOT_COUNT; i++)
+    {
+        sSlotWork[i].state = 0;
+        sSlotWork[i].completed = false;
+    }
+    for (j = 0; j < 16; j++)
+    {
+        sChannels[j].active = false;
+        sChannels[j].previousId = 0;
+        sChannels[j].state = HSND_CHANNEL_INACTIVE;
+        sChannels[j].resetId = HSND_BGM_NONE;
+    }
+    gSndBgmVoiceDuck = 0;
+}
+#pragma opt_loop_invariants reset
+
+extern void func_00540ec0(void);
+extern void func_0051db00(s32 group, s32 left, s32 right, s32 rear);
+extern void func_0054d060(void* handle);
+extern void* func_0054d030(void* control, void* buffer, u32 size);
+extern void func_0054d0a0(void* handle, const char* name);
+extern void func_0054d0b8(void* handle, void* data, s16 id);
+extern void func_0054d0d0(void* handle, void* data0, void* data1);
+extern void func_0054d0e8(void* handle, void* data, s32 parameter);
+extern void func_0054d100(void* handle);
+extern void func_0054d118(void* handle, s32 value);
+extern s32 func_0054d130(void* handle);
+extern s32 func_0054d148(void* handle);
+extern void func_0054d1a8(void* handle, s32 value);
+extern void func_0054d208(void* handle, s32 enabled);
+extern void func_0054d220(void* handle, s32 frames);
+extern void func_0054d238(void* handle, s32 value);
+extern void func_0054d2b0(void* handle, s32 parameter);
+extern void func_0054d328(void* handle);
+extern void func_0054d3a8(void* handle, s32 value);
+extern void H_Cdvd_StreamOpenByPath(void* handle, const char* name);
+extern void H_Cdvd_StreamOpenHandle(void* handle, const char* name);
+extern void func_001024a0(void* source, const char* name, s32 flags, void* callback);
+extern s32 func_0053c268(void* source);
+extern void func_0010db60(s32 bank, s32 cue, s32 variant, s32 pan);
+#define HSND_ALLOC(count, size, flags) RwCalloc(count, size, flags)
+
+// FUN_00108BC0
+void func_00108bc0(void)
+{
+    /* Residual: scalar countdown access changes the rendered fade-state registers. */
+    func_00540ec0();
+    func_0051db00(3, 0x80, 0x7F, 0x7F);
+
+    {
+        s16 i;
+
+        for (i = 0; i < HSND_SLOT_COUNT; i++)
+        {
+            hsndSlotUpdate(&sSlotWork[i]);
+        }
+    }
+
+    if (sChannels[0].active != false)
+    {
+        if (sChannels[0].gate != false && sChannels[0].restartCountdown != 0)
+        {
+            sChannels[0].restartCountdown--;
+            if (sChannels[0].restartCountdown == 0)
+            {
+                func_0054d118(sChannels[0].handle, true);
+            }
+        }
+
+        func_0054d3a8(sChannels[0].handle, false);
+        {
+            s32 status = func_0054d148(sChannels[0].handle);
+            if (status == 3)
+            {
+                sChannels[0].active = false;
+            }
+            else if (status == 4)
+            {
+                func_00109070(0);
+                H_Snd_00109180(0);
+                func_0054d208(sChannels[0].handle, true);
+            }
+        }
+    }
+
+    {
+        s32 i;
+        s16 compareIndex;
+        HsndChannel* channel;
+        void** handle;
+        s32 status;
+        s16* state;
+
+        compareIndex = 2;
+        for (i = compareIndex; compareIndex < HSND_SLOT_COUNT; )
+        {
+            channel = &sChannels[compareIndex];
+            if (channel->active != false)
+            {
+                handle = &channel->handle;
+                status = func_0054d148(*handle);
+                if (status == 3)
+                {
+                    channel->active = false;
+                }
+                else if (status == 4)
+                {
+                    func_00109070((s16)i);
+                    H_Snd_00109180((s16)i);
+                    func_0054d208(*handle, true);
+                }
+                else
+                {
+                    state = &channel->state;
+                    switch (*state)
+                    {
+                        case HSND_CHANNEL_PLAYING:
+                            func_0054d100(*handle);
+                            *state = HSND_CHANNEL_STARTING;
+                            break;
+
+                        case HSND_CHANNEL_RELEASING:
+                            H_Snd_00109180((s16)i);
+                            *state = HSND_CHANNEL_STARTING;
+                            break;
+                    }
+                }
+            }
+            {
+                s16 next = (s16)(i + 1);
+                i = next;
+                compareIndex = (s16)i;
+            }
+        }
+    }
+}
 
 // FUN_00108E50
 s16 H_Snd_GetCurrentBgmId(void)

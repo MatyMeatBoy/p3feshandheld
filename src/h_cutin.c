@@ -293,8 +293,6 @@ static HSfdQueueEntry sSfdQueueEntries[HSFD_QUEUE_COUNT];
 static s32 sSfdThreadIds[HSFD_QUEUE_COUNT];
 static HSfdQueueSlot sSfdQueue[HSFD_QUEUE_COUNT];
 static HSfdAsyncEntry sSfdEntries[HSFD_ENTRY_COUNT];
-static HSfdDecodeSlot sSfdDecodeSlots[HSFD_DECODE_SLOTS];
-static HSfdCueEntry sSfdCueTable[8];
 static u8* sSfdScratch;
 static u8* sSfdDecodeBuffer;
 static u8* sSfdFrameBuffers[4];

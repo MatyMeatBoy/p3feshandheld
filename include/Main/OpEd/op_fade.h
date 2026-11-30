@@ -2,8 +2,11 @@
 #define OP_FADE_H
 
 #include "Utils.h"
+typedef struct KwlnTask KwlnTask;
 #include "rw/rwplcore.h"
 #include "Main/Battle/Result/brp_param.h"
+#include "Main/Battle/Result/br_res.h"
+#include "Main/OpEd/op_fade_mid.h"
 
 typedef enum
 {
@@ -29,19 +32,24 @@ extern OpFadeWork* gOpFadeWork;             // 007ce3bc
 // 0x4510 bytes. Scene-fade work blob allocated by func_00275440.
 typedef struct OpFadeSceneWork
 {
-    u8 reserved00[0x210]; // 0x0000
-    u8 block210[0x50];    // 0x0210
-    u8 block260[0x620];   // 0x0260
-    u8 block880[0x10];    // 0x0880
+    BrpSeqWork seq;       // 0x0000 (func_00272330 initialises it)
+    u8 pad_020c[4];       // 0x020c
+    BrRes res;            // 0x0210
+    BrLvpnlWork lvpnl;    // 0x0260
+    BrpPersonaWork persona; // 0x0880
+    u8 pad_088c[4];       // 0x088c
     BrpParamWork brpParam; // 0x0890. Battle-result parameter panel work (func_00276d10 initialises it)
-    u32 visible;          // 0x4500
-    u32 streamHandle;     // 0x4504
-    u32 messageTask;      // 0x4508
+    u32 flags;            // 0x4500. 1 the grow flow runs, 2 its pending start
+    KwlnTask* growTask;   // 0x4504. "persona grow", its update is brpRootUpdatePersonaGrowTask
+    KwlnTask* growDrawTask; // 0x4508. "persona grow draw"
     u32 reserved450c;     // 0x450c
 } OpFadeSceneWork;
 
 typedef char OpFadeSceneWork_size_must_be_0x4510[
     sizeof(OpFadeSceneWork) == 0x4510 ? 1 : -1];
+
+/* The persona grow scene (brp_seq.c func_00275440 allocates it, brp_root.c works on it) */
+extern OpFadeSceneWork* gBrpRootWork; // 007ce3c4
 
 void opFadeStart(u32 duration);
 void opFadeSetColor(const RwRGBA* color);

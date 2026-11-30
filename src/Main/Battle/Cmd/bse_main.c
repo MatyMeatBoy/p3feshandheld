@@ -5,7 +5,6 @@
 #include "h_snd.h"
 #include "Main/Battle/Panel/bp_root.h"
 /* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
-void func_0021b920(void* work);
 
 
 
@@ -98,13 +97,11 @@ extern void* memcpy(void* dest, const void* src, u32 size);
 
 
 // FUN_0021B920
-void func_0021b920(void* work)
+void func_0021b920(BpResWork* work)
 {
-    u32* words = work;
-
-    words[0] = 0;
-    words[1] = 0;
-    gBpResWork = words;
+    work->requestFlags = 0;
+    work->destroyFlags = 0;
+    gBpResWork = work;
 }
 
 

@@ -1,0 +1,4 @@
+# Reviewed byte indexes over typed objects (tools/plausibility_audit.py byte_index check): file | FUN address or inline:file:name | reason.
+# A byte index over a typed object is a field offset written in bytes; list a function here only when retail reads a byte where the
+# struct has no byte member, or walks a real byte stream. The list may only shrink: a line whose function no longer holds one fails the gate.
+src/Main/g_data.c | 00172b80 | retail reads the low byte of the first prompt directly (lbu 0x1e($s1) at 0x00172c1c); ComuSasoiCandidate has no byte member at 0x1e (prompts[0].messageId is an s16 and (u8)messageId measures lh)

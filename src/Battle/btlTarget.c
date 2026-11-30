@@ -2637,14 +2637,7 @@ u32 FUN_002d5cf0(BtlUnit* unit)
     return 0;
 }
 
-// FUN_002d5dc0
-void FUN_002d5dc0(void* first)
-{
-    memset(first, 0, 0x1c);
-    ((s8*)first)[0x19] = -1;
-}
-
-/* View of the BtlAction fields from resultCount (0xC8) that the resolution clear touches. */
+/* 0x1c bytes. The resolution record the callers clear with FUN_002d5dc0 and btlTargetClearWork (the view of BtlAction fields from resultCount, 0xC8, that the clear touches). */
 typedef struct BtlActionResolution
 {
     u8 resultCount;     // 0x00
@@ -2657,11 +2650,27 @@ typedef struct BtlActionResolution
     s32 unk_0c;
     u32 unk_10;
     u16 messageCode;    // 0x14
+    u8 unk_16[3];       // 0x16
+    s8 unk_19;          // 0x19. -1 after the clear
+    u8 unk_1a[2];       // 0x1a
 } BtlActionResolution;
+typedef char BtlActionResolution_size_must_be_0x1c[sizeof(BtlActionResolution) == 0x1c ? 1 : -1];
+
+// FUN_002d5dc0
+void FUN_002d5dc0(void* first)
+{
+    BtlActionResolution* record = first;
+
+    memset(record, 0, 0x1c);
+    record->unk_19 = -1;
+}
+
 // FUN_002D5E00
 void btlTargetClearWork(void* work)
 {
-    ((BtlActionResolution*)work)->messageCode = 0;
+    BtlActionResolution* record = work;
+
+    record->messageCode = 0;
 }
 
 #pragma opt_loop_invariants on

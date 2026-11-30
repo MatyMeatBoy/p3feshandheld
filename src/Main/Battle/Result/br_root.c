@@ -280,7 +280,6 @@ extern s32 func_00233d20(void);
 extern s32 func_001fb1b0(s32 type, u16 id);
 extern void* func_00264ff0(void);
 extern void func_002769c0(struct KwlnTask *arg0, u16 arg1);
-extern s32 func_00275370(void);
 extern void func_00276ba0(void);
 extern void func_00276d90(void);
 extern void func_002753c0(void);
@@ -289,11 +288,7 @@ extern void* gBtl;
 extern void func_00233970(void* work);
 extern void func_00234820(void* work);
 extern void func_002626e0(void* work);
-extern void brPersonaInit(void* work);
 extern void func_00272330(void* work);
-extern void func_00275a70(void* work);
-extern void func_00276910(void* work);
-extern void func_00276d10(void* work);
 
 static void Runtime_Clear(RuntimeWork* work, u32 first, u32 count)
 {
@@ -345,9 +340,6 @@ static u32 Runtime_RingIndex(const RuntimeWork* work, u32 index)
  * keeping the offsets here avoids inventing public layouts for those areas.
  */
 
-static BrRootWork* sBrRoot;       /* GP-relative -0x4a18 */
-// BrCardWork is owned by gBrCard.       /* GP-relative -0x4a14 */
-static SflResultWork* sBrReward;     /* GP-relative -0x4a10 */
 
 
 /* Result-resource and data helpers not yet described by public headers. */
@@ -441,7 +433,7 @@ static void brCopyWords(u8 *dst, const u8 *src, u32 count)
 
 static u32 brRootFlags(void)
 {
-    return sBrRoot != NULL ? sBrRoot->flags : 0;
+    return gBrRoot != NULL ? gBrRoot->flags : 0;
 }
 
 static u32 brCardFlags(void)
@@ -451,7 +443,7 @@ static u32 brCardFlags(void)
 
 static u32 brRewardFlags(void)
 {
-    return sBrReward != NULL ? sBrReward->flags : 0;
+    return gBrReward != NULL ? gBrReward->flags : 0;
 }
 
 // FUN_001EF7F0
@@ -1200,13 +1192,13 @@ void func_001f0ad0(KwlnTask *task, const BrRootSetupParams *params)
         work->partyIdCount = work->partyIdCount + 1;
     }
     work->rewardCategory = params->field3c;
-    work->field34 = params->field34;
-    work->enemyLevel = params->field38;
-    work->field3c = params->field3c;
-    work->field40 = params->field40;
-    work->partyFlags = 0;
+    work->cardParams.level = params->field34;
+    work->cardParams.enemyLevel = params->field38;
+    work->cardParams.requestCode = params->field3c;
+    work->cardParams.unk_08 = params->field40;
+    work->cardParams.flags = 0;
     if ((params->flags & 2) != 0) {
-        work->partyFlags |= 1;
+        work->cardParams.flags |= 1;
     }
 }
 #pragma pop
@@ -1404,7 +1396,7 @@ void func_001f1240(KwlnTask *task)
     } else {
         work->expAmount = (s32)ratio;
     }
-    work->rewardEnemyLevel = work->enemyLevel;
+    work->rewardEnemyLevel = work->cardParams.enemyLevel;
     work->adjustedExperience = func_001fbdf0(datGetLevel(1), work->rewardEnemyLevel,
                                            work->expAmount, work->rewardCategory,
                                            work->expScaleMode);
@@ -1564,9 +1556,9 @@ void func_001f1aa0(KwlnTask *task)
 }
 
 // FUN_001f1ae0
-KwlnTask *func_001f1ae0(KwlnTask *parent)
+KwlnTask *func_001f1ae0(const BrRootSetupParams *params)
 {
-    return func_001ef500(parent);
+    return func_001ef500(params);
 }
 
 // FUN_001f1b00
@@ -1613,15 +1605,15 @@ void brRoot001f1b60(KwlnTask* task)
 // FUN_001f1c20
 void func_001f1c20(KwlnTask *task)
 {
-    sBrRoot = NULL;
+    gBrRoot = NULL;
     kwlnTaskDestroyWithHierarchy(task);
 }
 
 // FUN_001f1c50
 inline BrRootWork* brRoot001f1c50(void)
 {
-    K_ASSERT(sBrRoot != NULL, 0x755);
-    return sBrRoot;
+    K_ASSERT(gBrRoot != NULL, 0x755);
+    return gBrRoot;
 }
 
 /* measured: func_001f1c90 nd 31 -> 4 with propagation off alongside common_subs off;
@@ -1682,8 +1674,8 @@ void brRoot001f1df0(u16* outIds, s32* count)
     s32 i;
     BrRootWork* root;
 
-    K_ASSERT(sBrRoot != NULL, 0x755);
-    root = sBrRoot;
+    K_ASSERT(gBrRoot != NULL, 0x755);
+    root = gBrRoot;
     outIds[0] = 1;
     for (i = 0; i < (s32)root->partyIdCount; i++) {
         u16* out = outIds + i + 1;
@@ -1784,8 +1776,8 @@ KwlnTask* func_001f2080(const BrCardSetupParams* params)
     func_001f58f0(&work->result);
     func_00215a50(&work->pselWork);
     sflPsel00260970(&work->overlay);
-    sflCount0025b4a0(work->countWork);
-    sflPersonaInit(work->personaWork);
+    sflCount0025b4a0(&work->countWork);
+    sflPersonaInit(&work->personaWork);
     work->unk_e4 = 0;
     func_001f4650(task, params);
     work->state = 0;

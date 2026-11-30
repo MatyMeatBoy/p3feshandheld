@@ -6,19 +6,12 @@
 #include "Main/Social/sfl_script.h"
 #include "Main/Social/sfl_psel.h"
 #include "Main/Social/sfl_res.h"
+#include "Main/Social/sfl_count.h"
+#include "Main/Social/sfl_persona.h"
+#include "Main/Battle/Result/br_root.h"
 #include "Utils.h"
 
 typedef struct KwlnTask KwlnTask;
-
-/* Parameters the result card task is created with (func_001f2080 forwards them to func_001f4650). */
-typedef struct BrCardSetupParams
-{
-    u32 unk_00;                      // 0x00
-    u32 requestCode;                 // 0x04. 0x1d4 or 0x1d5, selects the card variant
-    u32 unk_08;                      // 0x08
-    u32 level;                       // 0x0c
-    u32 unk_10;                      // 0x10
-} BrCardSetupParams;
 
 /*
  * Work area of the "battle result card" task (0x2a220 bytes, allocated in
@@ -64,8 +57,8 @@ typedef struct BrCardWork
     SflResultWork result;            // 0x1fd60
     SflPselWork pselWork;                    // 0x23280 (func_00215a50)
     SflPselOverlayWork overlay;       // 0x29320
-    u32 countWork[(0x2a200 - 0x29bf0) / 4]; // 0x29bf0 (sflCount0025b4a0)
-    u32 personaWork[(0x2a210 - 0x2a200) / 4]; // 0x2a200 (sflPersonaInit)
+    SflCountWork countWork;                 // 0x29bf0 (sflCount0025b4a0)
+    SflPersonaWork personaWork;              // 0x2a200 (sflPersonaInit)
     u32 groundReady;                  // 0x2a210
     u8 unk_2a214[0x2a220 - 0x2a214]; // 0x2a214
 } BrCardWork;

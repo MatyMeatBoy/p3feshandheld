@@ -28,7 +28,6 @@ extern f32 sqrtf(f32 value);
 #include "Kernel/Kwln/kwlnTask.h"
 #include "Main/Battle/Data/datPersona.h"
 #include "Main/g_data.h"
-static u32* sBrpSeq; // gBrpSeqWork / gBrpSeqWork
 extern void func_0024b8a0(void);
 extern void func_0024a7f0(void);
 extern void func_0024a870(void);
@@ -48,7 +47,6 @@ extern u32 func_002741f0(void);
 extern const char* PTR_s_Strength_0068ed70[];
 extern u32 gp0xffff97d0;
 extern void sprintf(void*, ...);
-extern s32 DAT_007cc4dc; // skill the cursor is on (-1: none)
 extern u32 func_001828d0(s16 id, DatEquipment* out);
 /* Unprototyped: retail passes the halfword persona id zero-extended (lhu) to these two, while their definitions take an s16. */
 extern u16 func_001fb560();
@@ -104,58 +102,15 @@ extern void printf(const void *message, ...);
 #define opTexFrame(resource, frame) \
     (sflPsel00260940((u32 *)(uintptr_t)(resource), (frame)))
 
-static inline u8* brpSeqBytes(void)
-{
-    return (u8*)sBrpSeq;
-}
-static inline u32 brpSeqU32(u32 offset)
-{
-    return *(u32*)(brpSeqBytes() + offset);
-}
-static inline s32 brpSeqS32(u32 offset)
-{
-    return *(s32*)(brpSeqBytes() + offset);
-}
-static inline u16 brpSeqU16(u32 offset)
-{
-    return *(u16*)(brpSeqBytes() + offset);
-}
-static inline s16 brpSeqS16(u32 offset)
-{
-    return *(s16*)(brpSeqBytes() + offset);
-}
-static inline u8 brpSeqU8(u32 offset)
-{
-    return *(u8*)(brpSeqBytes() + offset);
-}
-static inline void brpSeqPutU32(u32 offset, u32 value)
-{
-    *(u32*)(brpSeqBytes() + offset) = value;
-}
-static inline void brpSeqPutU16(u32 offset, u16 value)
-{
-    *(u16*)(brpSeqBytes() + offset) = value;
-}
-static inline void brpSeqPutU8(u32 offset, u8 value)
-{
-    *(u8*)(brpSeqBytes() + offset) = value;
-}
-
 #define OP_ALLOC(size, flags) RwMalloc((size), (flags))
-
-
-static inline BrpSeqWork *brpSeqShift(BrpSeqWork *work, s32 byteOffset)
-{
-    return (BrpSeqWork *)((u8 *)work + byteOffset);
-}
 
 
 // FUN_00272330
 void brpSeqInit(BrpSeqWork *work)
 {
-    K_ASSERT(sBrpSeq == NULL, 0xb7);
+    K_ASSERT(gBrpSeqWork == NULL, 0xb7);
     work->flags = 0;
-    sBrpSeq = (u32 *)work;
+    gBrpSeqWork = work;
 }
 
 // FUN_00272380
@@ -163,17 +118,19 @@ void func_00272380(void)
 {
     BrpSeqWork *work;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     if ((work->flags & 0x80) != 0)
         FUN_003c77a0();
-    K_ASSERT(sBrpSeq != NULL, 0xc8);
-    sBrpSeq = NULL;
+    K_ASSERT(gBrpSeqWork != NULL, 0xc8);
+    gBrpSeqWork = NULL;
 }
 
-// FUN_00272400
+// FUN_00272400 NONMATCHING
 void func_00272400(const BrpSeqParam *param)
 {
+    // Residual: nd 15, 6 edit instructions (operand order only). Retail computes work + i (base first: addu $s1, offset) once per row access and loads the row field at a displacement from it (lhu 0x60($v1) for the initial skills, lbu 0x5a for the stat gains, 0x1c4 + 8 * i for the unlocked skill rows), the shape of ((BrpSeqWork*)((u8*)work + i))->field: byte-offset pointer arithmetic, which was the matching form (0 edits) and is banned.
+    // Tried, all nd 15 / 6 edits: work->initialSkills[i], *(work->initialSkills + i), (work->unlockedSkills + i)->skillId, in every combination of the three rows. A later pass could try a row struct whose stride equals the shift, or a table whose index is genuinely a byte offset if retail's data supports it.
     BrpSeqWork *work;
     u16 *skills;
     s32 skillCount;
@@ -187,8 +144,8 @@ void func_00272400(const BrpSeqParam *param)
     s32 difference;
     u32 levelDiff;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     K_ASSERT((~work->flags & 1) != 0, 0xd6);
     K_ASSERT((~work->flags & 2) != 0, 0xd7);
     K_ASSERT((~work->flags & 0x10) != 0, 0xd8);
@@ -213,7 +170,7 @@ void func_00272400(const BrpSeqParam *param)
     skillCount = (s32)datPersonaCountValidSkills(work->persona);
     skills = datPersonaGetSkills(work->persona);
     for (skillIndex = 0; skillIndex < skillCount; skillIndex++)
-        brpSeqShift(work, skillIndex * 2)->initialSkills[0] = skills[skillIndex];
+        work->initialSkills[skillIndex] = skills[skillIndex];
     work->initialSkillCount = skillCount;
 
     persona = work->persona;
@@ -234,14 +191,14 @@ void func_00272400(const BrpSeqParam *param)
     work->firstStatIndex = 0;
     for (i = 0; i < 5; i++)
     {
-        if (brpSeqShift(work, i)->statGains[0] != 0)
+        if (work->statGains[i] != 0)
             break;
     }
     work->firstStatIndex = i;
     work->lastStatIndex = 0;
     for (i = 0; i < 5; i++)
     {
-        if (brpSeqShift(work, i)->statGains[0] != 0)
+        if (work->statGains[i] != 0)
             work->lastStatIndex = i;
     }
 
@@ -250,10 +207,10 @@ void func_00272400(const BrpSeqParam *param)
     for (resultIndex = 0; resultIndex < resultCount; resultIndex++)
     {
         entry = (DatPersonaLearnEntry *)FUN_00275050(resultIndex);
-        brpSeqShift(work, resultIndex * 8)->unlockedSkills[0].skillId =
+        work->unlockedSkills[resultIndex].skillId =
             entry->skillId;
         tableEntry = &gPersonaTable[work->persona->id];
-        brpSeqShift(work, resultIndex * 8)->unlockedSkills[0].requiredLevel =
+        work->unlockedSkills[resultIndex].requiredLevel =
             (u32)entry->level + tableEntry->baseLevel;
     }
 
@@ -270,22 +227,14 @@ u32 func_002727c0(void)
 {
     BrpSeqWork *work;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     return work->flags & 1;
 }
 
 extern void func_00276a80(void);
 extern void func_00276b10(void);
 #define brpSeqBytes() work
-#define brpSeqU32(offset) (*(u32*)(work + (offset)))
-#define brpSeqS32(offset) (*(s32*)(work + (offset)))
-#define brpSeqU16(offset) (*(u16*)(work + (offset)))
-#define brpSeqS16(offset) (*(s16*)(work + (offset)))
-#define brpSeqU8(offset) (*(u8*)(work + (offset)))
-#define brpSeqPutU32(offset, value) (*(u32*)(work + (offset)) = (value))
-#define brpSeqPutU16(offset, value) (*(u16*)(work + (offset)) = (value))
-#define brpSeqPutU8(offset, value) (*(u8*)(work + (offset)) = (value))
 /* SocialBig W419 negatives: named equal=slot==last probe (without scoped slot/last locals) was nd2332/3912B, 93 worse than the retained scoped shape nd2239/3912B; removing last and re-reading brpSeqU32(0x2c) regressed nd2460/3924B. */
 // FUN_00272810
 void func_00272810(void)
@@ -296,8 +245,8 @@ void func_00272810(void)
     u16 skillId;
     u8 text[256];
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork*)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     if ((~work->flags & 1) == 0) {
         switch (work->state) {
         case 0:
@@ -464,9 +413,9 @@ void func_00272810(void)
                     }
                     skillId = work->initialSkills[index];
                     if (skillId != 0) {
-                        DAT_007cc4dc = skillId;
+                        gBrpCursorSkillId = skillId;
                     } else {
-                        DAT_007cc4dc = -1;
+                        gBrpCursorSkillId = -1;
                     }
                 }
                 break;
@@ -691,8 +640,8 @@ void func_00272810(void)
 
 void brpSeq002737a0(void)
 {
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    if ((*sBrpSeq & 0x40) != 0) {
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    if ((gBrpSeqWork->flags & 0x40) != 0) {
         func_0024b8a0();
     }
 }
@@ -704,8 +653,8 @@ void func_00273800(void)
     s32 value;
     s32 state;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     state = work->state;
     for (;;)
     {
@@ -760,8 +709,8 @@ void brpSeq00273980(void)
 {
     BrpSeqWork *work;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     K_ASSERT((~work->flags & 2) != 0, 0x3a8);
     work->state = 6;
     work->flags &= ~1u;
@@ -773,8 +722,8 @@ void func_00273a10(void)
     BrpSeqWork *work;
     s32 exp;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     if ((work->flags & 8) != 0)
     {
         switch (func_00171250(work->giftItemId))
@@ -804,8 +753,8 @@ void func_00273b30(void)
     u8 text[256];
     BrpSeqWork *work;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     sprintf(text, &gp0xffff97d0, work->statGains[work->firstStatIndex]);
     nmMesWindowSetCurrentString(0, PTR_s_Strength_0068ed70[work->firstStatIndex]);
     nmMesWindowSetCurrentString(1, text);
@@ -820,8 +769,8 @@ void brpSeq00273c00(void)
 {
     BrpSeqWork *work;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     func_00279750();
     sdkSndStartStream(1, 0, 8, 2);
     work->skillTimer = 0;
@@ -834,8 +783,8 @@ void brpSeq00273c70(void)
     BrpSeqWork *work;
     const char* name;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     work->flags &= ~0x10u;
     K_ASSERT((~work->unitId & 1) != 0, 0x3ef);
     name = datPersonaGetRow(work->personaId);
@@ -853,8 +802,8 @@ void func_00273d50(void)
 {
     BrpSeqWork *work;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     nmMesWindowSetCurrentString(0, datPersonaGetRow(work->personaId));
     nmMesWindowSetCurrentString(1, gSkillNameTable[work->oldSkillId]);
     FUN_003c7430(0xd);
@@ -869,16 +818,18 @@ void brpSeq00273e10(void)
 {
     BrpSeqWork *work;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     K_ASSERT(work->initialSkillCount == 9, 0x40e);
     FUN_003c7430(3);
     work->skillTimer = 2;
 }
 
-// FUN_00273E90
+// FUN_00273E90 NONMATCHING
 void func_00273e90(void)
 {
+    // Residual: nd 107, 10 edit instructions. Retail keeps work + addIndex * 2 (base first) in a register across the inner scan and loads each row field at the displacement 0x60 from it (lhu 0x60($a1)); a typed element pointer u16* newSkill = &work->initialSkills[addIndex] folds the 0x60 into the address first (addiu $a1, $v1, 0x60) and the loop then loads at displacement 0.
+    // The matching form was (BrpSeqWork*)((u8*)work + addIndex * 2) read as ->initialSkills[0] (byte-offset pointer arithmetic, banned). Tried: work->initialSkills[addIndex] in the loop test (large, the base is recomputed per iteration) and the element pointer above (nd 107, 10 edits).
     s32 existingCount;
     s32 removeIndex;
     s32 addIndex;
@@ -889,12 +840,12 @@ void func_00273e90(void)
     s32 count;
     BrpSeqWork *work;
     u16 *oldSkill;
-    BrpSeqWork *newSkillBase;
+    u16 *newSkill;
     u16 current[8];
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
 
-    work = (BrpSeqWork *)sBrpSeq;
+    work = gBrpSeqWork;
     count = datPersonaCountValidSkills(work->persona);
     skills = datPersonaGetSkills(work->persona);
     for (copyIndex = 0; copyIndex < count; copyIndex++)
@@ -916,16 +867,16 @@ void func_00273e90(void)
     }
     for (addIndex = 0; addIndex < work->initialSkillCount; addIndex++)
     {
+        newSkill = &work->initialSkills[addIndex];
         currentIndex = 0;
-        newSkillBase = brpSeqShift(work, addIndex * 2);
         while (currentIndex < count)
         {
-            if (newSkillBase->initialSkills[0] == current[currentIndex])
+            if (*newSkill == current[currentIndex])
                 break;
             currentIndex++;
         }
         if (currentIndex >= count)
-            datPersonaSetSkill(work->persona, newSkillBase->initialSkills[0]);
+            datPersonaSetSkill(work->persona, *newSkill);
     }
 }
 // FUN_00274030
@@ -935,8 +886,8 @@ void func_00274030(void)
     u16 current;
     DatPersonaWork *currentPersona;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     current = (u16)FUN_001756f0();
     K_ASSERT(current < (u16)FUN_00175410(), 0x447);
     FUN_00174e20(work->evolvePersonaId);
@@ -950,8 +901,8 @@ void func_00274100(void)
 {
     BrpSeqWork *work;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     work->unlockedSkillCursor += 1;
     func_00279120();
     func_002792c0();
@@ -959,8 +910,8 @@ void func_00274100(void)
     func_00279840();
     if (work->unlockedSkillCursor < work->pendingSkillCount)
     {
-        K_ASSERT(sBrpSeq != NULL, 0xb0);
-        work = (BrpSeqWork *)sBrpSeq;
+        K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+        work = gBrpSeqWork;
         func_00279750();
         sdkSndStartStream(1, 0, 8, 2);
         work->skillTimer = 0;
@@ -985,8 +936,8 @@ u32 func_002741f0(void)
     s32 i;
     DatPersonaLearnEntry *entry;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     if ((work->unitId & 1) != 0)
         return 0;
     flags = ~work->persona->flags;
@@ -1021,7 +972,7 @@ u32 func_002741f0(void)
 // FUN_002743A0
 void func_002743a0(void)
 {
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
     func_00273e90();
 }
 
@@ -1037,8 +988,8 @@ void func_002743e0(void *destination, s32 *count)
     DatPersonaLearnEntry *growth;
     s8 kind;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     skills = datPersonaGetSkills(work->persona);
     skillCount = (s32)datPersonaCountValidSkills(work->persona);
     outCount = 0;
@@ -1106,8 +1057,8 @@ void func_00274590(void)
     s32 seen;
     s32 mapIndexB;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork*)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     skills = datPersonaGetSkills(work->persona);
     skillCount = (s32)datPersonaCountValidSkills(work->persona);
     rankMap = fclCombineMisc003d5c90();
@@ -1320,8 +1271,8 @@ void func_00274c00(void)
     u16 stat;
     u32 value;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     for (i = 0; i < work->initialSkillCount; i++)
     {
         u16 *skill = &work->initialSkills[i];
@@ -1352,8 +1303,8 @@ u32 func_00274d40(void)
 {
     BrpSeqWork *work;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     return work->unlockedSkillCursor < work->unlockedSkillTotal;
 }
 
@@ -1363,8 +1314,8 @@ u32 func_00274d90(void)
     BrpSeqWork *work;
     s32 idx;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     K_ASSERT(work->unlockedSkillCursor < work->unlockedSkillTotal, 0x5de);
     idx = work->unlockedSkillCursor;
     return work->unlockedSkills[idx].skillId;
@@ -1376,8 +1327,8 @@ u32 func_00274e10(void)
     BrpSeqWork *work;
     s32 idx;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     K_ASSERT(work->unlockedSkillCursor < work->unlockedSkillTotal, 0x5e6);
     idx = work->unlockedSkillCursor;
     return work->unlockedSkills[idx].requiredLevel;
@@ -1389,8 +1340,8 @@ s32 func_00274e90(void)
     BrpSeqWork *work;
     s32 remaining;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     remaining = work->unlockedSkillTotal - work->unlockedSkillCursor;
     return remaining < 2 ? 0 : remaining - 1;
 }
@@ -1407,8 +1358,8 @@ s32 func_00274f00(void)
     s8 kind;
     DatPersonaLearnEntry *entry;
 
-    K_ASSERT(sBrpSeq != NULL, 0xb0);
-    work = (BrpSeqWork *)sBrpSeq;
+    K_ASSERT(gBrpSeqWork != NULL, 0xb0);
+    work = gBrpSeqWork;
     skills = datPersonaGetSkills(work->persona);
     skillCount = (s32)datPersonaCountValidSkills(work->persona);
     if (work->growthCount == 0)
@@ -1464,7 +1415,7 @@ DatPersonaLearnEntry* func_00275050(s32 index)
 
     if (gBrpSeqWork == NULL)
         K_Assert("brp_seq.c", 0xb0);
-    work = (BrpSeqWork *)gBrpSeqWork;
+    work = gBrpSeqWork;
     skills = datPersonaGetSkills(work->persona);
     skillCount = (s32)datPersonaCountValidSkills(work->persona);
     OP_MATCH_ASSERT(index < work->unlockedSkillTotal, 0x638);
@@ -1520,7 +1471,7 @@ s32 func_002751e0(void)
 
     if (gBrpSeqWork == NULL)
         K_Assert("brp_seq.c", 0xb0);
-    work = (BrpSeqWork *)gBrpSeqWork;
+    work = gBrpSeqWork;
     skills = datPersonaGetSkills(work->persona);
     skillCount = (s32)datPersonaCountValidSkills(work->persona);
     slot = 0;
@@ -1567,7 +1518,7 @@ s32 func_002751e0(void)
 u32 func_00275370(void)
 {
     OP_MATCH_ASSERT(gBrpSeqWork != NULL, 0xb0);
-    return *gBrpSeqWork & 0x100;
+    return gBrpSeqWork->flags & 0x100;
 }
 
 // FUN_002753c0
@@ -1575,7 +1526,7 @@ void func_002753c0(void)
 {
     BrpSeqWork *work;
     OP_MATCH_ASSERT(gBrpSeqWork != NULL, 0xb0);
-    work = (BrpSeqWork *)gBrpSeqWork;
+    work = gBrpSeqWork;
     brLvpnlStartEntranceAnimation();
     nmMesWindowSetCurrentString(0, datPersonaGetRow(work->personaId));
     FUN_003c7430(0);
@@ -1587,17 +1538,17 @@ void func_002753c0(void)
 void func_00275440(void)
 {
     OpFadeSceneWork *work = (OpFadeSceneWork *)OP_ALLOC(0x4510, 0x40000);
-    work->visible = 0;
-    func_00272330(work);
-    brRes00233970((BrRes *)work->block210);
-    func_00275a70((u32 *)work->block260);
-    func_00276910((u32 *)work->block880);
+    work->flags = 0;
+    func_00272330(&work->seq);
+    brRes00233970(&work->res);
+    func_00275a70(&work->lvpnl);
+    func_00276910(&work->persona);
     func_00276d10(&work->brpParam);
-    work->streamHandle = (u32)kwlnTaskCreateWithAutoPriority(NULL, 10, "persona grow",
+    work->growTask = kwlnTaskCreateWithAutoPriority(NULL, 10, "persona grow",
                                        (KwlnTaskUpdateFunc)brpRootUpdatePersonaGrowTask, NULL, NULL);
-    work->messageTask = (u32)kwlnTaskInitEx("persona grow draw", 0x18ab,
+    work->growDrawTask = kwlnTaskInitEx("persona grow draw", 0x18ab,
                                       1, 2, (KwlnTaskUpdateFunc)brpRootUpdatePersonaGrowDrawTask, NULL, NULL);
-    gBrpRootWork = (u32 *)work;
+    gBrpRootWork = work;
 }
 
 

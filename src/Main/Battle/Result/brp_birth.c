@@ -29,7 +29,6 @@ static const char sBrpCombineMessagePath[] = "facility/msg/msg_combine.bmd";
     RwMalloc((size), (flags))
 #include "Utils.h"
 /* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
-static u32* sBpEffect;
 typedef void (*BpEffectSetRenderState)(s32 state, u32 value);
 typedef void (*BpEffectRenderQuad)(void* quad, s32 layer, s32 group, s32 pass, s32 blend);
 
@@ -569,6 +568,6 @@ void brpRes0024ba30(BrpResWork* work)
 
 
 
-/* DAT_007CE348: panel effect work installed by FUN_0024C100. */
+/* gBaiEffectWork: panel effect work installed by FUN_0024C100. */
 
 

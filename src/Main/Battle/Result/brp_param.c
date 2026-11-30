@@ -26,7 +26,6 @@ static BrpParamWork* sBrpParam; // gBrpParamWork
 #include "frFont.h"
 #include "nmMesWindow.h"
 #include "Main/Battle/Result/br_panel.h"
-extern s32 DAT_007cc4dc; /* the skill the cursor is on (-1: none) */
 extern void memcpy(void* dst, const void* src, u32 size);
 extern s32 func_00524388(const char* text);
 extern void strncpy(char* dst, const char* src, s32 size);
@@ -69,8 +68,6 @@ extern void func_00272380(void);
 extern void func_003c9d80(u32 resource, s32 value);
 extern void brLvpnlDisableDrawing(void);
 extern void brLvpnlEnableDrawing(void);
-typedef BrpParamEntry OpFadeEntry;
-typedef BrpParamWork OpFadeWork;
 
 
 
@@ -81,10 +78,6 @@ typedef BrpParamWork OpFadeWork;
 #define OP_PTR(base, offset) (*(void **)((u8 *)(base) + (offset)))
 #define OP_WORD(base, index) (((u32 *)(base))[index])
 #define OP_ALLOC(size, flags) RwMalloc((size), (flags))
-#define OP_WORK0 ((u8 *)gBrpSeqWork)
-#define OP_WORK4 ((u8 *)gBrpRootWork)
-#define OP_WORK8 ((u8 *)gBrLvpnlWork)
-#define OP_WORKC ((u8 *)gBrpPersonaWork)
 
 
 static inline u8 opFadeColorByte(f32 value)
@@ -108,14 +101,14 @@ void func_00276d30(void)
 // FUN_00276d90
 void func_00276d90(void)
 {
-    OpFadeWork* work;
+    BrpParamWork* work;
     MaestroBlobNode* res8;
     MaestroBlobNode* res10;
     void* res1;
     s32 i;
 
     OP_MATCH_ASSERT(gBrpParamWork != NULL, 0x61);
-    work = (OpFadeWork*)gBrpParamWork;
+    work = gBrpParamWork;
     res8 = func_00119a60(8);
     res10 = func_00119a60(10);
     res1 = brRes00234630(1);
@@ -130,7 +123,7 @@ void func_00276d90(void)
 
     for (i = 0; i < 5; i++)
     {
-        OpFadeEntry* entry = &work->entries[i];
+        BrpParamEntry* entry = &work->entries[i];
         func_0025f5d0(entry->panel14, res10, 0x14);
         func_0025fc50(entry->panel14Alt, res10, 0x14, 1);
         func_0025f5d0(entry->panel15, res10, 0x15);
@@ -651,7 +644,7 @@ void func_00278550(void)
             }
         }
         if ((work->flags & 0x20) != 0) {
-            skill = DAT_007cc4dc;
+            skill = gBrpCursorSkillId;
             if (skill != -1) {
                 FUN_003c7e20(0x13c, 0x100, 0.0f, -1, 1, 6, 3, skill);
             }

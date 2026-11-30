@@ -40,7 +40,5 @@ void FUN_0025cd30(void);
 void FUN_0025cdb0(FrFontLineLayout* node, f32 x, f32 y);
 void FUN_0025ce30(f32 x, f32 y, FrFontLineLayout* node);
 s32 FUN_0025ceb0(FrFontLineLayout* node);
-void FUN_0025cf00(u32* work);
-void FUN_0025cf10(void);
 
 #endif

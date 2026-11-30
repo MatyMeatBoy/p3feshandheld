@@ -15,7 +15,7 @@
 static void campSkillStartPanelPersona(KwlnTask* parent, s16 pcId)
 {
     CampPanelTransitionWork* panelWork;
-    u32* personaWork;
+    CampPersonaKaniWork* personaWork;
 
     panelWork = (CampPanelTransitionWork*)RwCalloc(1, 0x18, 0x40000);
     if (panelWork != NULL) {
@@ -28,15 +28,15 @@ static void campSkillStartPanelPersona(KwlnTask* parent, s16 pcId)
             RwFree(panelWork);
         }
     }
-    personaWork = (u32*)RwCalloc(1, 0x1c, 0x40000);
+    personaWork = (CampPersonaKaniWork*)RwCalloc(1, 0x1c, 0x40000);
     if (personaWork != NULL) {
         sCampKaniControlTask = kwlnTaskCreate(parent, "h_camp_persona_kani_control",
                                       0x18c1, h_campUpdatePersonaKaniControlTask,
                                       h_campPersonaDestroyKaniControlTask,
                                       personaWork);
         if (sCampKaniControlTask != NULL) {
-            personaWork[4] = (u32)datPersonaGetByPcId((u32)(u16)pcId);
-            *(s16*)((u8*)personaWork + 0x18) = pcId;
+            personaWork->persona = datPersonaGetByPcId((u32)(u16)pcId);
+            personaWork->pcId = pcId;
         } else {
             RwFree(personaWork);
         }

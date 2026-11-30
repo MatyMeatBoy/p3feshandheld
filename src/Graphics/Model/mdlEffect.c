@@ -26810,6 +26810,8 @@ void FUN_00354290(void)
 #pragma push
 #pragma opt_loop_invariants on
 #pragma opt_dead_assignments off
+static RwRGBA sEplFadeToWhite = { 255, 255, 255, 255 }; // 007cca38
+
 // FUN_003542A0
 void FUN_003542a0(u8 *effect)
 {
@@ -26903,10 +26905,10 @@ void FUN_003542a0(u8 *effect)
                     f32 b0, b1, b2, b3;
                     RwRGBAReal out;
 
-                    c0 = (1.0f / 255.0f) * (f32)(u32)DAT_007cca38.r;
-                    c1 = (1.0f / 255.0f) * (f32)(u32)DAT_007cca38.g;
-                    c2 = (1.0f / 255.0f) * (f32)(u32)DAT_007cca38.b;
-                    c3 = (1.0f / 255.0f) * (f32)(u32)DAT_007cca38.a;
+                    c0 = (1.0f / 255.0f) * (f32)(u32)sEplFadeToWhite.r;
+                    c1 = (1.0f / 255.0f) * (f32)(u32)sEplFadeToWhite.g;
+                    c2 = (1.0f / 255.0f) * (f32)(u32)sEplFadeToWhite.b;
+                    c3 = (1.0f / 255.0f) * (f32)(u32)sEplFadeToWhite.a;
                     s0 = (1.0f / 255.0f) * (f32)(u32)node->cols[2].r;
                     s1 = (1.0f / 255.0f) * (f32)(u32)node->cols[2].g;
                     s2 = (1.0f / 255.0f) * (f32)(u32)node->cols[2].b;
@@ -27242,7 +27244,7 @@ void btlEplStepColorFade(u8 *effect)
         if (count == total - param->fadeOut) {
             *target = *heap;
         }
-        btlEplColorToVector(&color, &DAT_007cca38);
+        btlEplColorToVector(&color, &sEplFadeToWhite);
         inv = 1.0f - scale;
         a0 = color.r * inv;
         a1 = color.g * inv;

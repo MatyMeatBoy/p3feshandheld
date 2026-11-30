@@ -7,15 +7,6 @@
 extern void sflPersonaShutdown();
 
 
-typedef struct SflPersonaWork
-{
-    u32 flags;      // 0x00
-    KwlnTask* resource; // 0x04
-    u16 personaId;  // 0x08
-    u16 reserved;   // 0x0a
-    u32 timer;      // 0x0c
-} SflPersonaWork;
-
 static SflPersonaWork* sSflPersona; // 007ce3e8
 
 
@@ -24,11 +15,11 @@ extern void* FUN_001749a0(u32 id);
 extern void func_00176680(void* dst, u32 id);
 
 // FUN_0027BB50
-void sflPersonaInit(u32* work)
+void sflPersonaInit(SflPersonaWork* work)
 {
     K_ASSERT(sSflPersona == NULL, 0x30);
-    work[0] = 0;
-    sSflPersona = (SflPersonaWork*)work;
+    work->flags = 0;
+    sSflPersona = work;
 }
 
 // FUN_0027BBA0

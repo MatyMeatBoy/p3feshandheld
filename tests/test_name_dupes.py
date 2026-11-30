@@ -447,5 +447,71 @@ class StaticDupesTests(unittest.TestCase):
         self.assertEqual(D.static_dupes(), [])
 
 
+class StaticNameTests(unittest.TestCase):
+    """The same file static (name, type, size) in two units that both use it, with no address in the comment."""
+
+    def groups(self, files, allow=None):
+        root = tempfile.mkdtemp()
+        for rel, text in files.items():
+            write(root, rel, text)
+        if allow:
+            write(root, D.STATIC_TWINS, allow)
+        return D.static_name_dupes(Path(root))
+
+    A = "static BpTutaWork* sBpTutaWork;\nvoid f(void) { sBpTutaWork = 0; }\n"
+
+    def test_a_static_of_one_name_in_two_units_that_use_it(self):
+        bad, stale = self.groups({"src/a.c": self.A, "src/b.c": self.A})
+        self.assertEqual([(n, k) for n, k, _d, _r in bad], [("sBpTutaWork", "BpTutaWork*")])
+        self.assertEqual([unit for unit, _u, _a in bad[0][3]], ["src/a.c", "src/b.c"])
+        self.assertEqual(stale, [])
+
+    def test_a_dead_copy_in_one_unit_is_not_a_split(self):
+        bad, _stale = self.groups({"src/a.c": self.A, "src/b.c": "static BpTutaWork* sBpTutaWork;\n"})
+        self.assertEqual(bad, [])
+
+    def test_a_different_type_or_size_is_another_object(self):
+        bad, _s = self.groups({"src/a.c": self.A, "src/b.c": "static u32* sBpTutaWork;\nvoid g(void) { sBpTutaWork = 0; }\n"})
+        self.assertEqual(bad, [])
+        t = "static u8 sBuf[%s];\nvoid f(void) { sBuf[0] = 1; }\n"
+        bad, _s = self.groups({"src/a.c": t % "4", "src/b.c": t % "8"})
+        self.assertEqual(bad, [])
+        bad, _s = self.groups({"src/a.c": t % "4", "src/b.c": t % "4"})
+        self.assertEqual([n for n, _k, _d, _r in bad], ["sBuf"])
+
+    def test_comments_with_different_addresses_are_separate_objects(self):
+        t = "static u32 sNextId = 1; // %s\nvoid f(void) { sNextId++; }\n"
+        self.assertEqual(self.groups({"src/a.c": t % "007cc530", "src/b.c": t % "007cc51c"})[0], [])
+        self.assertEqual(len(self.groups({"src/a.c": t % "007cc530", "src/b.c": t % "007cc530"})[0]), 1)
+
+    def test_a_unit_and_its_parts_are_one_translation_unit(self):
+        files = {"src/m.c": 'static u32 sTimer;\nvoid f(void) { sTimer = 1; }\n#include "../src/m_part.c"\n',
+                 "src/m_part.c": "static u32 sTimer;\nvoid g(void) { sTimer = 2; }\n"}
+        self.assertEqual(self.groups(files)[0], [])
+
+    def test_a_function_prototype_is_no_static_object(self):
+        t = "static int helper(int x);\nint helper(int x) { return x; }\nvoid f(void) { helper(1); }\n"
+        self.assertEqual(self.groups({"src/a.c": t, "src/b.c": t})[0], [])
+
+    def test_the_allowlist_waives_a_name_and_a_stale_line_fails(self):
+        bad, stale = self.groups({"src/a.c": self.A, "src/b.c": self.A}, "sBpTutaWork | two retail units\n")
+        self.assertEqual((bad, stale), ([], []))
+        bad, stale = self.groups({"src/a.c": self.A}, "sBpTutaWork | two retail units\n")
+        self.assertEqual((bad, stale), ([], ["sBpTutaWork"]))
+
+    def test_the_gate_names_the_static_and_fails(self):
+        root = tempfile.mkdtemp()
+        write(root, "config/symbol_addrs.txt", "")
+        write(root, "config/symbols_recovered.txt", "")
+        write(root, "src/a.c", self.A)
+        write(root, "src/b.c", self.A)
+        out = io.StringIO()
+        self.assertEqual(D.gate(Path(root), out), 1)
+        self.assertIn("sBpTutaWork (BpTutaWork*)", out.getvalue())
+
+    def test_the_tree_has_no_unlisted_duplicate_static_and_no_stale_line(self):
+        self.assertEqual(D.static_name_dupes(), ([], []))
+
+
 if __name__ == "__main__":
     unittest.main()

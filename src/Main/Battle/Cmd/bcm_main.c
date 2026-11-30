@@ -78,16 +78,10 @@ void* bpRootUpdateBattlePanelDrawTask(KwlnTask*);
 void func_00208ad0(void*);
 void FUN_00201730_y2(void*);
 void FUN_0020fe20(void*);
-void func_0021b920(void*);
 void func_0023f480(void*);
 void FUN_00248490(void*);
-void FUN_00249240(void*);
 void FUN_0024a6c0(void*);
-void FUN_0024c100(void*);
-void FUN_00251050(void*);
-void FUN_00251a70(void*);
 void FUN_0025bdf0(void*);
-void FUN_0025cf00(void*);
 void FUN_00266eb0(void*);
 void func_0027b5b0(void*);
 void bppMain0020ed70(void);
@@ -111,7 +105,6 @@ void bcmPanel00222d60(void);
 void bcmPanel0022bf60(void);
 void func_0021bcb0(void);
 void func_0024c110(void);
-u32 bpRushUpdate(void);
 u32 bpRes0021bab0(void);
 void bpd00253410(void);
 void func_00210d90(void*);
@@ -140,7 +133,6 @@ void func_002453d0(s32);
 void func_002441b0(s32);
 u32 func_00207f70(void);
 u32 func_00207fc0(void);
-void bpRushClearSecondaryHideRequest(void);
 void func_0027bae0(void);
 #include "Battle/battle.h"
 #include "h_pad.h"
@@ -181,8 +173,6 @@ void FUN_00202010(void);
 void FUN_00202830(void);
 void itfMesMngDestroyHandle(s32);
 void func_0021f3c0(void);
-void bpRushRequestHide(void);
-void bpRushClearHideRequest(void);
 void FUN_00201880(void);
 void FUN_002024B0(void);
 void FUN_002025E0(void);
@@ -4491,27 +4481,41 @@ void bcmFinishPanelTransition(void)
     work->state = 0;
 }
 
+// 0x34 bytes. The command panel's entry flags: eight 4-byte entries after a flag word
+typedef struct BcmCommandPanelEntry
+{
+    u8 unk_00[3];  // 0x00
+    u8 unk_03;     // 0x03. 5 on the entries 2, 3, 6 and 7, 0 on the others
+} BcmCommandPanelEntry;
+
+typedef struct BcmCommandPanel
+{
+    u32 flags;                         // 0x00
+    u8 unk_04[0x10];                   // 0x04
+    BcmCommandPanelEntry entries[8];   // 0x14
+} BcmCommandPanel;
+
 // FUN_00208570
-void bcmInitCommandPanelEntries(u32* panel)
+void bcmInitCommandPanelEntries(BcmCommandPanel* panel)
 {
     s32 i;
-    u8* entry;
+    BcmCommandPanelEntry* entry;
 
-    panel[0] |= 4;
+    panel->flags |= 4;
     for (i = 0; i < 8; i++) {
-        entry = (u8*)&panel[i];
-        entry[0x14] = 0;
-        entry[0x15] = 0;
-        entry[0x16] = 0;
+        entry = &panel->entries[i];
+        entry->unk_00[0] = 0;
+        entry->unk_00[1] = 0;
+        entry->unk_00[2] = 0;
     }
-    ((u8*)panel)[0x17] = 0;
-    ((u8*)panel)[0x1b] = 0;
-    ((u8*)panel)[0x1f] = 5;
-    ((u8*)panel)[0x23] = 5;
-    ((u8*)panel)[0x2b] = 0;
-    ((u8*)panel)[0x27] = 0;
-    ((u8*)panel)[0x33] = 5;
-    ((u8*)panel)[0x2f] = 5;
+    panel->entries[0].unk_03 = 0;
+    panel->entries[1].unk_03 = 0;
+    panel->entries[2].unk_03 = 5;
+    panel->entries[3].unk_03 = 5;
+    panel->entries[5].unk_03 = 0;
+    panel->entries[4].unk_03 = 0;
+    panel->entries[7].unk_03 = 5;
+    panel->entries[6].unk_03 = 5;
 }
 
 // FUN_002085E0

@@ -191,7 +191,6 @@ void func_0023c8c0(void* vertices);
 
 
  
-static u32* sBpeWork; // puGpffffb638
 
  
 void FUN_003c77a0();
@@ -200,12 +199,12 @@ void FUN_003c77a0();
 // FUN_00249250
 void bpe00249250(void)
 {
-    K_ASSERT(sBpeWork != NULL, 0x37);
-    if (*sBpeWork & 1)
+    K_ASSERT(gBpeWork != NULL, 0x37);
+    if (gBpeWork->flags & 1)
     {
         FUN_003c77a0();
     }
-    sBpeWork = NULL;
+    gBpeWork = NULL;
 }
 
 // FUN_002492B0
@@ -289,8 +288,8 @@ void func_00249420(u16 result, u16 actor, u16 target)
 // FUN_00249600
 u32 bpe00249600(void)
 {
-    K_ASSERT(sBpeWork != NULL, 0x37);
-    return *sBpeWork & 1;
+    K_ASSERT(gBpeWork != NULL, 0x37);
+    return gBpeWork->flags & 1;
 }
 
 // FUN_00249650

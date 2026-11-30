@@ -3,6 +3,7 @@
 #include "Main/Battle/Cmd/bp_res.h"
 #include "g_flags.h"
 #include "Main/Battle/Cmd/bp_tut.h"
+#include "Main/Battle/Cmd/bp_tuta.h"
 
 
 
@@ -13,15 +14,6 @@ void func_002510d0(void);
 void func_002518b0(s32 mode);
 u32 FUN_002519d0(void);
 void FUN_00251a20(void);
-
-typedef struct BpTutWork
-{
-    u32 flags;
-    u32 phase;
-    s32 type;
-    u32 step;
-    KwlnTask* task;
-} BpTutWork;
 
 s32 FUN_0021c8b0(s32 param_1);
 u32 func_001114b0(KwlnTask* task);
@@ -42,18 +34,6 @@ void bpTutaStart(void);
 u32 bpTutaIsActive(void);
 void bpTutaClose(void);
 
-typedef struct BpTutaWork
-{
-    u32 flags;
-    u32 phase;
-    u32 step;
-} BpTutaWork;
-
-static BpTutaWork* sBpTutaWork;
-
-
-
-
 /* Recovered battle-misc harvest: 0x00251060-0x00251A20 */
 // FUN_00251060
 
@@ -64,19 +44,19 @@ void FUN_00251060(void)
 
 {
 
-  if (gBpTutWork == (u32 *)0x0) {
+  if (gBpTutWork == NULL) {
 
     K_Assert("bp_tut.c", 0x39);
 
   }
 
-  if ((~*gBpTutWork & 1) == 0) {
+  if ((~gBpTutWork->flags & 1) == 0) {
 
     K_Assert("bp_tut.c", 0x49);
 
   }
 
-  gBpTutWork = (u32 *)0x0;
+  gBpTutWork = NULL;
 
   return;
 
@@ -95,7 +75,7 @@ void func_002510d0(void)
         K_Assert("bp_tut.c", 0x39);
     }
 
-    work = (BpTutWork*)gBpTutWork;
+    work = gBpTutWork;
     if ((~work->flags & 1) == 0) {
         switch (work->phase) {
         case 0:
@@ -344,7 +324,7 @@ void func_002518b0(s32 mode)
     if (gBpTutWork == NULL) {
         K_Assert("bp_tut.c", 0x39);
     }
-    work = (BpTutWork*)gBpTutWork;
+    work = gBpTutWork;
     switch (mode) {
     case 0:
         datSetFlag(0x1307, 1);
@@ -379,12 +359,12 @@ u32 FUN_002519d0(void)
 
 {
 
-  if (gBpTutWork == (u32 *)0x0) {
+  if (gBpTutWork == NULL) {
     K_Assert("bp_tut.c",0x39);
 
   }
 
-  return *gBpTutWork & 1;
+  return gBpTutWork->flags & 1;
 
 }
 
@@ -417,7 +397,7 @@ void FUN_00251a20(void)
 void bpTutaInit(BpTutaWork* work)
 {
     work->flags = 0;
-    sBpTutaWork = work;
+    gBpTutaWork = work;
 }
 
 /* Recovered battle-misc harvest: 0x00251A80-0x00251ED0 */

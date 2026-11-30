@@ -123,6 +123,9 @@ typedef struct SflResultWork
 typedef char SflResultWork_size_must_be_0x3520[
     sizeof(SflResultWork) == 0x3520 ? 1 : -1];
 
+/* The reward panel work of the battle result: sfl_result.c installs it, br_root and br_friend read its flags */
+extern SflResultWork* gBrReward; // 007ce2e0
+
 /* Panel and pose helpers the result screens call (retail gc_model, sfl_data, gc_pose). */
 void sflDataSetupLayoutPanel(void* panel);
 void sflDataSetupFramePanel(void* panel);

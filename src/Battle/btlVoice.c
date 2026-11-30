@@ -2968,7 +2968,7 @@ void func_002e82b0(BtlCamera* camera)
     }
   case 6:
     if ((work->action->unk_1a & 1) != 0) {
-      if (((u8*)work->action->unit)[0xa2] == 0) {
+      if (work->action->unit->genus == 0) {
         BtlVoicePlayback playbackB;
         BtlBossCameraKey* voiceData;
 
@@ -5972,16 +5972,16 @@ void func_002ef5a0(void)
         {
             case 0x10d:
                 func_002d3fe0(unit);
-                ((u8*)unit->mdl)[0x388] |= 0x20;
-                ((u8*)unit->mdl)[0x388] |= 0x80;
+                unit->mdl->unk_388 |= 0x20;
+                unit->mdl->unk_388 |= 0x80;
                 break;
             case 0x119:
                 gBtl->bossFadeIn[0] = 0;
-                ((u8*)unit->mdl)[0x41d] = 0;
+                unit->mdl->runtimeData.cueState.tint.a = 0;
                 break;
             case 0x127:
                 gBtl->bossFadeIn[1] = 0;
-                ((u8*)unit->mdl)[0x41d] = 0;
+                unit->mdl->runtimeData.cueState.tint.a = 0;
                 break;
         }
     }

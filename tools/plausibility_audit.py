@@ -18,6 +18,11 @@ audit counts the constructs that rule excludes, per marked function:
   byte_cursor   a byte-pointer local (u8/s8/char/void *) assigned a raw sum and dereferenced through a pointer cast:
                 `entry = base + 8; entry += offset; v = *(u32 *)entry;`. Never grandfathered; runtime-data parsers are listed in
                 config/byte_cursor_allowlist.txt (see byte_cursor_sites).
+  word_work     (repo-level, always in --gate) a file-scope `u32 *gXxxWork`: a work pointer typed as a word pointer instead of the
+                module's struct. Never grandfathered; reviewed in config/word_work_allowlist.txt (see word_work_decls).
+  byte_index    a literal index over a byte cast of a typed object (or a void *): `((u8 *)panel)[0x17] = 0`; the same offset as
+                byte_cursor/raw_offset one bracket pair away. Never grandfathered; reviewed byte-stream parsers are listed in
+                config/byte_index_allowlist.txt (see byte_index_sites).
   steer_cast    a pointer cast applied straight to a cast through u8/char/void:
                 *(float **)(u8 *)DAT_009571bc_abs. The inner cast exists only to hide the
                 object's type from the compiler; give the object its real declaration
@@ -105,6 +110,8 @@ PATTERNS = {
     "steer_cast": re.compile(r"\(\s*[A-Za-z_][\w\s]*\*+\s*\)\s*\(*\s*\(\s*(?:const\s+|volatile\s+)*(?:" + BYTE_NAMES + r"|void)\s*(?:const\s*)?\*\s*\)\s*[&A-Za-z_(]"),
     # The last alternative is pointer arithmetic done in an integer: (T *)((u32)p + stride).
     "flat_cursor": re.compile(r"\bbyteAddressAdd\s*\(|\bMEMBER\s*\(|\(\s*(?:" + BYTE_NAMES + r")\s*\*\s*\)\s*\w+\s*\+\s*\w+\s*\*\s*(?:0x[0-9A-Fa-f]+|\d+)"
+                              # ... also behind literal terms and with a parenthesised factor: (u8 *)gWork + 0xe20 + (index) * 0x510
+                              r"|\(\s*(?:" + BYTE_NAMES + r")\s*\*\s*\)\s*[A-Za-z_]\w*(?:->\w+|\.\w+)*\s*\+(?:\s*(?:0x[0-9A-Fa-f]+|\d+)\s*\+)*\s*(?:[A-Za-z_]\w*|\([^()]*\))\s*\*\s*(?:0x[0-9A-Fa-f]+|\d+)"
                               r"|\(\s*[A-Za-z_][\w\s]*\*+\s*\)\s*\(\s*\(\s*(?:u32|s32|int|unsigned\s+int|unsigned|long|unsigned\s+long|uintptr_t)\s*\)\s*&?[A-Za-z_][\w.\->\[\]]*\s*[-+]"
                               # ... and with the integer-cast pointer second: (T *)(offset + (s32)p). MWCC emits
                               # base-first addu for every typed spelling (p + off, off + p, &p[i]), so where retail
@@ -263,6 +270,7 @@ def scan(path, rawaddr=False, evidence=None, callcast=False, puns=False, launder
         hits["comma_expr"] = comma_count(text, is_type) + comma_macro_uses(_blank_comments(text), comma_macs)
         hits["sum_deref"] = sum_deref_count(_blank_comments(text), rel_path, addr)
         hits["byte_cursor"] = byte_cursor_count(_blank_comments(text), rel_path, addr)
+        hits["byte_index"] = byte_index_count(_blank_comments(text), rel_path, addr, path)
         hits["wide_sig"] = wide_sig_count(text, rel_path, addr)
         if callcast_use:
             n = len(callcast_use.findall(_blank_comments(text)))
@@ -487,8 +495,21 @@ def unmarked_defs(path):
                 last = i + 1
         elif c == ";" and depth == 0:
             last = i + 1
-        elif c == "\n" and depth == 0 and text[i + 1:i + 2] == "#":
-            last = i + 1  # a preprocessor line ends whatever came before it
+        elif c == "#" and depth == 0 and (i == 0 or text[i - 1] == "\n"):
+            # a preprocessor line ends whatever came before it and is no part of what follows: the definition after a
+            # `#define` / `#pragma` line starts after the directive (and its backslash continuations), or its head would begin
+            # with the `#` and the definition would be skipped as a macro
+            j = i
+            while j < len(text):
+                end = text.find("\n", j)
+                end = len(text) if end < 0 else end
+                if not text[j:end].rstrip().endswith(chr(92)):
+                    break
+                j = end + 1
+            nl = text.find("\n", j)
+            last = len(text) if nl < 0 else nl
+            i = last
+            continue
         i += 1
     marked = set()
     for mpos in marks:
@@ -514,6 +535,7 @@ def preamble_helpers(path, rawaddr=False, evidence=None, puns=False, launder=Fal
         hits["comma_expr"] = comma_count(body, is_type) + comma_macro_uses(_blank_comments(body), comma_macs)
         hits["sum_deref"] = sum_deref_count(_blank_comments(body), rel, f"inline:{rel}:{name}")
         hits["byte_cursor"] = byte_cursor_count(_blank_comments(body), rel, f"inline:{rel}:{name}")
+        hits["byte_index"] = byte_index_count(_blank_comments(body), rel, f"inline:{rel}:{name}", path)
         if launder:
             hits["launder"] = launder_count(_blank_comments(body, strings=False), rel, f"inline:{rel}:{name}")
         if puns:
@@ -547,8 +569,9 @@ def claimed_flagged(rawaddr=False, third_party=False, evidence=None, callcast=Fa
                 out[addr] = (rel, hits)
         for key, hits in preamble_helpers(path, rawaddr, evidence, puns, launder).items():
             out[key] = (rel, hits)
-    global BYTE_CURSOR_SCANNED
+    global BYTE_CURSOR_SCANNED, BYTE_INDEX_SCANNED
     BYTE_CURSOR_SCANNED = True
+    BYTE_INDEX_SCANNED = True
     return out
 
 
@@ -1566,6 +1589,172 @@ def byte_cursor_findings(out):
 
 
 # --- END bytecursor ---
+
+# --- BEGIN byteindex ---
+
+# A byte index over a typed object (always on): `((u8 *)panel)[0x17] = 0`, `((s8 *)first)[0x19] = -1`, `((u8 *)unit->mdl)[0x388] |= 0x20`.
+# The pointer cast hides the object's real type from the compiler and the literal index is a field offset written in bytes: the
+# object has a struct (or needs one), the index is a member. The other raw-offset checks see `*(T *)(p + 0x18)` and `(u8 *)p + 0x18`;
+# none of them saw this spelling, which is the same offset one bracket pair away. A cast over a byte buffer (a u8 array, a char
+# string, a u8 * the unit declares) is no object view and is not flagged; neither is index 0 (`((u8 *)&x)[0]` is a pun, --puns).
+# A void * is NOT a byte buffer here: a record handed over as void * and then indexed by literal bytes is exactly the opaque view
+# this check exists for. A runtime-data parser that really walks a byte stream is reviewed one function per line in
+# config/byte_index_allowlist.txt (file | FUN address or inline:file:name | reason); the list may only shrink and a stale line fails.
+BYTE_INDEX_ALLOWLIST = REPO / "config" / "byte_index_allowlist.txt"
+BYTE_INDEX_SITES = {}
+BYTE_INDEX_USED = set()
+BYTE_INDEX_SCANNED = False
+_BYTE_INDEX_PRE = re.compile(r"\)\s*\[\s*(?:0[xX][0-9A-Fa-f]+|\d+)\s*\]")
+
+
+def byte_index_sites(text, path=None):
+    """-> [snippet] of the `((byte *)obj)[literal]` accesses in TEXT (a function body, comments blanked) whose OBJ is declared as
+    something other than a byte buffer. PATH, a file inside the tree, supplies the unit's and the headers' declarations."""
+    if not _BYTE_INDEX_PRE.search(text):
+        return []
+    toks = tokenize(text)
+    if not toks:
+        return []
+    if path is not None:
+        _macros, unit_decls, _ret = _macro_set(path)
+        header = _RAW_INDEX["header_decls"]
+    else:
+        unit_decls, header = {}, {}
+    local = {}
+    _index_decls(text, local)
+    found = []
+    for i, t in enumerate(toks):
+        if t != "(" or i + 1 >= len(toks) or toks[i + 1] != "(":
+            continue
+        cast = parse_cast(toks, i + 1)
+        if cast is None:
+            continue
+        close, words, stars = cast
+        if stars != 1 or not all(w in _byte_set() or w in _QUALIFIERS for w in words):
+            continue
+        c = _chain_head(toks, close + 1)
+        if c is None:
+            continue
+        head, member, amp, end = c
+        if not (end + 3 < len(toks) and toks[end] == ")" and toks[end + 1] == "[" and _is_num(toks[end + 2]) and toks[end + 3] == "]"):
+            continue
+        if _int_value(toks[end + 2]) == 0:
+            continue
+        types = _object_types(member if member else head, local, unit_decls, header)
+        if types is None:
+            continue
+        # a declared byte buffer (u8 *, char[], ...) is no typed object; a void * or any other type is
+        if all(base in _byte_set() for base, _p, _a in types):
+            continue
+        found.append(_render(toks[i:end + 4]))
+    return found
+
+
+def _byte_index_allowlist():
+    rows = {}
+    if BYTE_INDEX_ALLOWLIST.is_file():
+        for line in BYTE_INDEX_ALLOWLIST.read_text(encoding="utf-8").splitlines():
+            if line.strip() and not line.startswith("#"):
+                parts = [x.strip() for x in line.split("|")]
+                if len(parts) >= 3:
+                    rows[(parts[0], parts[1].lower())] = parts[2]
+    return rows
+
+
+def byte_index_count(text, rel, key, path=None):
+    """The number of un-allowlisted byte indexes over typed objects in a function body TEXT; sites land in BYTE_INDEX_SITES[(rel, key)]."""
+    sites = byte_index_sites(text, path)
+    if not sites:
+        return 0
+    if (rel, key.lower()) in _byte_index_allowlist():
+        BYTE_INDEX_USED.add((rel, key.lower()))
+        return 0
+    BYTE_INDEX_SITES[(rel, key)] = sites
+    return len(sites)
+
+
+def byte_index_stale():
+    """Allowlist lines whose function no longer holds a byte index (empty until the whole tree was scanned)."""
+    if not BYTE_INDEX_SCANNED:
+        return []
+    return sorted(set(_byte_index_allowlist()) - BYTE_INDEX_USED)
+
+
+def byte_index_findings(out):
+    """List every byte index the gate would fail on, build/byte_index_findings.json."""
+    flagged = {k: v for k, v in claimed_flagged(True).items() if "byte_index" in v[1]}
+    rows = [{"function": k, "file": rel, "sites": BYTE_INDEX_SITES.get((rel, k), [])} for k, (rel, _h) in sorted(flagged.items())]
+    Path(out).parent.mkdir(parents=True, exist_ok=True)
+    Path(out).write_text(json.dumps(rows, indent=1))
+    for r in rows:
+        for s in r["sites"]:
+            print(f"BYTEINDEX {r['file']} {r['function']}: {s}")
+    print(f"byte indexes: {len(rows)} function(s) in claimed-MATCH bodies; wrote {out}")
+    for rel, key in byte_index_stale():
+        print(f"stale byte_index_allowlist line: {rel} | {key}")
+    return 1 if rows or byte_index_stale() else 0
+
+
+# --- END byteindex ---
+
+# --- BEGIN wordwork ---
+
+# A shared work pointer typed as a word pointer (always on): `extern u32* gBpResWork;`, `static u32* sBrpSeq;`. The pointer names the
+# work area of a module, the module's functions then read it through casts to the real struct (`(BrpSeqWork*)gBrpSeqWork`) or through
+# raw word indexes (`work[0x1cb5]`): the global has one real type, the struct that every one of those casts names. Typing it
+# removes the casts and lets the raw views go. The check reads the file-scope declarations of first-party src/ and include/ whose
+# type is a word, halfword or int pointer and whose name ends in Work, Task, Panel, Root, Ctx or Manager. A pointer into a real word
+# array (a table of u32, a handle list) does not carry such a name; one that does and has no struct yet is reviewed one declaration per
+# line in config/word_work_allowlist.txt (file | name | reason); the list may only shrink and a stale line fails the gate.
+WORD_WORK_ALLOWLIST = REPO / "config" / "word_work_allowlist.txt"
+_WORD_WORK_DECL = re.compile(
+    r"^(?:extern[ \t]+|static[ \t]+)?(?:const[ \t]+)?(?:u32|s32|u16|s16|int|unsigned(?:[ \t]+int)?)[ \t]*\*[ \t]*(?:const[ \t]+)?"
+    r"([A-Za-z_]\w*(?:Work|Task|Panel|Root|Ctx|Manager))[ \t]*(?=[;=\[])", re.M)
+
+
+def word_work_decls(text):
+    """-> [name] of the word-pointer work declarations at file scope in TEXT (comments blanked)."""
+    return [m.group(1) for m in _WORD_WORK_DECL.finditer(text)]
+
+
+def _word_work_allowlist():
+    rows = {}
+    if WORD_WORK_ALLOWLIST.is_file():
+        for line in WORD_WORK_ALLOWLIST.read_text(encoding="utf-8").splitlines():
+            if line.strip() and not line.startswith("#"):
+                parts = [x.strip() for x in line.split("|")]
+                if len(parts) >= 3:
+                    rows[(parts[0], parts[1])] = parts[2]
+    return rows
+
+
+def word_work_findings():
+    """-> ([(file, name)] declared and not allowlisted, [stale allowlist keys]) over the first-party tree."""
+    allow, used, bad = _word_work_allowlist(), set(), []
+    files = list((REPO / "src").rglob("*.c")) + list((REPO / "include").rglob("*.h"))
+    for path in sorted(files):
+        rel = path.relative_to(REPO).as_posix()
+        if rel.startswith(THIRD_PARTY) or any(rel.startswith(v) for v in ("include/" + x for x in VENDOR_HEADERS)):
+            continue
+        for name in word_work_decls(_blank_comments(path.read_text(encoding="utf-8", errors="replace"))):
+            if (rel, name) in allow:
+                used.add((rel, name))
+            else:
+                bad.append((rel, name))
+    return sorted(set(bad)), sorted(set(allow) - used)
+
+
+def word_work_gate():
+    bad, stale = word_work_findings()
+    for rel, name in bad:
+        print(f"WORDWORK {rel}: {name} is a word pointer to a work area; declare it as a pointer to the module's struct")
+    for rel, name in stale:
+        print(f"WORD_WORK allowlist line no longer matches a declaration, delete it: {rel} | {name}")
+    print(f"word-work gate: {len(bad)} word-pointer work declaration(s) outside config/word_work_allowlist.txt, {len(stale)} stale line(s)")
+    return 1 if bad or stale else 0
+
+
+# --- END wordwork ---
 
 # --- BEGIN widesig ---
 
@@ -3315,7 +3504,7 @@ def ungrandfathered(flagged, allowed):
     """The flagged claims the gate fails on: those not in the grandfathered set ALLOWED. A comma
     expression and a type pun postdate the list, so a grandfathered body may not hide one."""
     return {a: v for a, v in flagged.items() if a.lower() not in allowed or "comma_expr" in v[1] or "pun" in v[1] or "launder" in v[1]
-            or "sum_deref" in v[1] or "byte_cursor" in v[1] or "wide_sig" in v[1]}
+            or "sum_deref" in v[1] or "byte_cursor" in v[1] or "byte_index" in v[1] or "wide_sig" in v[1]}
 
 
 def gate(write=False, rawaddr=False, callcast=False, unions=False, puns=False, launder=False, pragmas=False, unions2=False):
@@ -3359,6 +3548,8 @@ def gate(write=False, rawaddr=False, callcast=False, unions=False, puns=False, l
             print(f"    sum_deref: {site}")
         for site in BYTE_CURSOR_SITES.get((f, a), [])[:6]:
             print(f"    byte_cursor: {site}")
+        for site in BYTE_INDEX_SITES.get((f, a), [])[:6]:
+            print(f"    byte_index: {site}")
         if (f, a) in WIDE_SIG_SITES:
             print(f"    wide_sig: {', '.join(WIDE_SIG_SITES[(f, a)])} in the signature")
     if cleaned:
@@ -3375,6 +3566,11 @@ def gate(write=False, rawaddr=False, callcast=False, unions=False, puns=False, l
     for rel, key in byte_cursor_stale():
         print(f"BYTE_CURSOR allowlist line no longer matches a cursor, delete it: {rel} | {key}")
         status = 1
+    print(f"byte-index gate: {sum(1 for v in new.values() if 'byte_index' in v[1])} function(s) indexing a typed object through a byte cast with a literal")
+    for rel, key in byte_index_stale():
+        print(f"BYTE_INDEX allowlist line no longer matches a byte index, delete it: {rel} | {key}")
+        status = 1
+    status |= word_work_gate()
     print(f"wide-signature gate: {sum(1 for v in new.values() if 'wide_sig' in v[1])} function(s) with a u64/s64/long in the signature")
     for rel, key in wide_sig_stale():
         print(f"WIDE_SIG allowlist line no longer matches a wide signature, delete it: {rel} | {key}")
@@ -3603,10 +3799,17 @@ def main():
                     help="list the byte cursors `u8 *e = base + 8; ... *(u32 *)e` in claimed-MATCH bodies and write --bytecursor-out "
                          "(the check itself is always part of --gate and never grandfathered; config/byte_cursor_allowlist.txt)")
     ap.add_argument("--bytecursor-out", default=str(REPO / "build" / "byte_cursor_findings.json"))
+    ap.add_argument("--byteindex", action="store_true",
+                    help="list the byte indexes `((u8 *)panel)[0x17]` over typed objects in claimed-MATCH bodies and write --byteindex-out "
+                         "(the check itself is always part of --gate and never grandfathered; config/byte_index_allowlist.txt)")
+    ap.add_argument("--byteindex-out", default=str(REPO / "build" / "byte_index_findings.json"))
     ap.add_argument("--widesig", action="store_true",
                     help="list the u64/s64/long in the signatures of claimed-MATCH definitions and write --widesig-out "
                          "(the check itself is always part of --gate and never grandfathered; config/wide_sig_allowlist.txt)")
     ap.add_argument("--widesig-out", default=str(REPO / "build" / "wide_sig_findings.json"))
+    ap.add_argument("--wordwork", action="store_true",
+                    help="list the file-scope word-pointer work declarations (`extern u32* gBpResWork;`) and the stale lines of "
+                         "config/word_work_allowlist.txt (the check itself is always part of --gate and never grandfathered)")
     ap.add_argument("--pragmas", action="store_true",
                     help="the pragma scope check (tools/pragma_scope.py): a stale `reset` re-exposing a dead setting, a bare "
                          "`opt_X on` that nobody closes, an unbalanced push/pop; with --gate it fails the gate (reviewed "
@@ -3630,7 +3833,7 @@ def main():
         if args.gate:
             rwslots_rc = rwslot_gate(args.rwslots_out)
         if not (args.gate or args.write_grandfathered or args.report or args.pragmas or args.launder or args.puns
-                or args.unions or args.unions2 or args.callcast or args.rawaddr or args.sumderef or args.bytecursor or args.widesig):
+                or args.unions or args.unions2 or args.callcast or args.rawaddr or args.sumderef or args.bytecursor or args.byteindex or args.wordwork or args.widesig):
             return
     if args.pragmas and not args.gate:
         raise SystemExit(pragma_scope_gate(args.pragmas_out))
@@ -3640,6 +3843,10 @@ def main():
         raise SystemExit(sum_deref_findings(args.sumderef_out))
     if args.bytecursor and not args.gate:
         raise SystemExit(byte_cursor_findings(args.bytecursor_out))
+    if args.wordwork and not args.gate:
+        raise SystemExit(word_work_gate())
+    if args.byteindex and not args.gate:
+        raise SystemExit(byte_index_findings(args.byteindex_out))
     if args.widesig and not args.gate:
         raise SystemExit(wide_sig_findings(args.widesig_out))
     if args.puns and not args.gate:

@@ -9,20 +9,6 @@
 #include "Main/Battle/Cmd/bai_main.h"
 #include "Main/Battle/Cmd/bp_res.h"
 #include "h_snd.h"
-static u32* sBpEffect;
-
-/* Work area of the battle-result effect panel (sBpEffect). */
-typedef struct BaiEffectWork
-{
-    u32 mode;            // 0x000
-    u32 flags;           // 0x004
-    u32 unk_008;         // 0x008
-    s32 timer;           // 0x00c
-    BcmPanelSlot slot0;   // 0x010
-    BcmPanelSlot slot1;   // 0x110
-    BcmPanelSlot slot2;   // 0x210
-    RwIm2DVertex slot3[4]; // 0x310
-} BaiEffectWork;         // 0x410
 
 /* 0x14 bytes. Frame info of an atlas entry (func_0021c790 result). */
 typedef struct BaiEffectFrame
@@ -76,8 +62,8 @@ void func_0024c110(void)
     f32 bandAlpha;
     s32 i;
 
-    K_ASSERT(sBpEffect != NULL, 0x37);
-    work = (BaiEffectWork*)sBpEffect;
+    K_ASSERT(gBaiEffectWork != NULL, 0x37);
+    work = gBaiEffectWork;
     if (~(work->flags) & 1) {
         return;
     }
@@ -270,7 +256,7 @@ void func_0024c110(void)
 
 
 
-/* DAT_007CE348: panel effect work installed by FUN_0024C100. */
+/* gBaiEffectWork: panel effect work installed by FUN_0024C100. */
 
 
 
@@ -280,8 +266,8 @@ void FUN_0024cca0(void)
 {
     BaiEffectWork* work;
 
-    K_ASSERT(sBpEffect != NULL, 0x37);
-    work = (BaiEffectWork*)sBpEffect;
+    K_ASSERT(gBaiEffectWork != NULL, 0x37);
+    work = gBaiEffectWork;
     if (~(work->flags) & 1)
     {
         return;
@@ -320,8 +306,8 @@ void FUN_0024cf00(s32 mode)
     s32 width;
     s32 height;
 
-    K_ASSERT(sBpEffect != NULL, 0x37);
-    work = (BaiEffectWork*)sBpEffect;
+    K_ASSERT(gBaiEffectWork != NULL, 0x37);
+    work = gBaiEffectWork;
     metrics = func_0021c790(mode);
     width = metrics->width;
     height = metrics->height;

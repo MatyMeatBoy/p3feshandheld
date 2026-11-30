@@ -31,5 +31,46 @@ class GpNameTests(unittest.TestCase):
         self.assertEqual(L.plan(text, "src/not_a_real_unit.c"), [])
 
 
+class UnityTests(unittest.TestCase):
+    """A unity declares a string in the unit's file and uses it in a part (docs/tu_split.md)."""
+
+    MAIN = "extern const char D_005DBCA0[];\n"
+    PART = "void f(void) { H_Cdvd_Request(D_005DBCA0, 0); }\n"
+
+    def test_the_plan_needs_the_declaration_and_the_uses_together(self):
+        self.assertEqual(L.plan(self.MAIN, "src/not_a_real_unit.c"), [])
+        self.assertEqual(L.plan(self.PART, "src/not_a_real_unit.c"), [])
+        names = L.plan(self.MAIN + self.PART, "src/not_a_real_unit.c")
+        self.assertEqual(names, [("D_005DBCA0", b"camp/datMixraidHelp.bmd")])
+        self.assertEqual(L.apply(self.MAIN, names).strip(), "")
+        self.assertIn('H_Cdvd_Request("camp/datMixraidHelp.bmd", 0)', L.apply(self.PART, names))
+
+    def test_a_file_outside_the_sources_is_its_own_unit(self):
+        self.assertEqual(L.unit_files_of(Path("not_a_source.c")), [Path("not_a_source.c").resolve()])
+
+    def test_a_unit_lists_its_parts(self):
+        part = Path(__file__).resolve().parents[1] / "src" / "Camp" / "_h_camp_status.c"
+        names = [p.name for p in L.unit_files_of(part)]
+        self.assertEqual(names[0], "h_camp.c")
+        self.assertIn("_h_camp_status.c", names)
+
+    def test_apply_rewrites_every_file_of_the_unit_and_keeps_each_line_ending(self):
+        import io
+        import tempfile
+        from contextlib import redirect_stdout
+        from unittest import mock
+
+        with tempfile.TemporaryDirectory() as d:
+            main, part = Path(d) / "main.c", Path(d) / "_part.c"
+            main.write_bytes(self.MAIN.replace("\n", "\r\n").encode("latin-1"))
+            part.write_bytes(self.PART.encode("latin-1"))
+            with mock.patch.object(L, "unit_files_of", return_value=[main, part]):
+                with redirect_stdout(io.StringIO()) as out:
+                    self.assertEqual(L.main([str(part), "--apply"]), 0)
+            self.assertIn("1 names", out.getvalue())
+            self.assertEqual(main.read_bytes(), b"")
+            self.assertEqual(part.read_bytes(), b'void f(void) { H_Cdvd_Request("camp/datMixraidHelp.bmd", 0); }\n')
+
+
 if __name__ == "__main__":
     unittest.main()

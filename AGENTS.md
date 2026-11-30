@@ -19,7 +19,7 @@ holds the working rules that only matter when an agent is driving the repository
   `python tools/plausibility_audit.py --gate --callcast --unions --unions2 --puns --launder --pragmas --rwslots`, `python tools/decomp_lint.py --severity error` (`ninja lint`), `ninja reloc`, `ninja literals`, `ninja defuse`, `ninja data` (`python tools/data_audit.py --gate`: the
   tables the C defines equal retail's bytes, after the objects are built), and
   `python configure.py && ninja` for the checksum. `python tools/name_audit.py --gate` (`ninja names`) includes
-  `name_dupes --gate`, which also fails on one retail object declared as a file-local `static` in two files. `verify.py` compiles with
+  `name_dupes --gate`, which also fails on one retail object declared as a file-local `static` in two files, and on a static of one name, type and size declared in two translation units that both use it (reviewed twin units: `config/static_twins_allowlist.txt`). `verify.py` compiles with
   `-DNON_MATCHING`; only the full `ninja` build proves the link compile, so run it after any
   prototype change.
 
@@ -48,7 +48,8 @@ available:
 
 - raw-offset member access — `*(u32*)((u8*)p + 0x18)`, `*(T*)(p + 0x18)`, an offset used as an
   address; declare the struct member instead;
-- flat byte cursors and stride arithmetic over a record array;
+- flat byte cursors and stride arithmetic over a record array, and the byte index of a typed object, `((u8*)panel)[0x17]` (`byte_index`);
+- a shared work pointer typed as a word pointer, `extern u32* gBpResWork;`: declare the module's struct (`word_work`);
 - Ghidra names — `iVar1`, `uVar2`, `param_1`, `fVar3`, `DAT_`/`D_` where a real name is
   recoverable;
 - per-call steering casts and typed aliases, including `#pragma alias X_fn Y` names: mwcc

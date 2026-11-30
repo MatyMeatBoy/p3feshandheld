@@ -2105,7 +2105,6 @@ void bpcDraw(void)
 
 
 
-static u32* sBpmWork; // sBpc324
 
 // FUN_00248490
 void bpcInit(BpcPanelWork *work)

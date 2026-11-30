@@ -13,10 +13,7 @@ void FUN_0025cdb0(float param_1,float param_2,int param_3);
 void FUN_0025ce30(float param_1,float param_2,int param_3);
 int FUN_0025ceb0(int param_1);
 s32 func_0021c3f0();
-void FUN_0025cf00(u32 *param_1);
 void FUN_0025cf20(void);
-static u32* sBpDialog678;
-static u32* sBpDialog36c;
 extern int gBtl;
 
 
@@ -26,7 +23,6 @@ extern int gBtl;
 
 /* Recovered battle-misc support prelude */
 typedef int (*code)(...);
-extern BpRushWork* DAT_007ce36c;
 extern f32 FUN_0052e6d8(f32 angle);
 extern f32 FUN_0052e878(f32 angle);
 
@@ -41,41 +37,38 @@ typedef struct BpRushFrame
 } BpRushFrame;
 
 
-static BpRushWork* sBpRush; // DAT_007ce36c
 
 
 // FUN_0025CF20
-
-
 void FUN_0025cf20(void)
 {
     u32 flags;
-    u32* dialog;
+    BpRushWork* dialog;
     int i;
     void* resource;
     void* image;
 
-    if (sBpDialog36c == NULL)
+    if (gBpRushWork == NULL)
     {
         K_Assert("bp_rush.c", 0x32);
     }
-    dialog = sBpDialog36c;
+    dialog = gBpRushWork;
     resource = bsRootGetRushRaster();
     image = func_0021cca0(resource, 0);
-    func_0021d3b0(dialog + 4, image);
+    func_0021d3b0(&dialog->mainQuad, image);
     resource = func_0021cca0(resource, 1);
     for (i = 0; i < 7; i++)
     {
-        func_0021d3b0(dialog + i * 0x40 + 0x44, resource);
+        func_0021d3b0(&dialog->spinnerQuads[i], resource);
     }
-    dialog[0x204] = 0;
-    dialog[0x205] = 0;
-    dialog[0x206] = 0;
-    flags = *dialog;
-    *dialog = flags & 0xfffffffd;
-    *dialog = flags & 0xfffffffd | 4;
+    dialog->mainVisibility = 0;
+    dialog->spinnerVisibility = 0;
+    dialog->spinFrame = 0;
+    flags = dialog->flags;
+    dialog->flags = flags & 0xfffffffd;
+    dialog->flags = flags & 0xfffffffd | 4;
     FUN_0025d130();
-    *dialog |= 1;
+    dialog->flags |= 1;
 }
 
 // FUN_0025d020
@@ -84,9 +77,9 @@ void bpRushUpdate(void)
     BpRushWork* work;
     u32 v;
 
-    K_ASSERT(sBpRush != NULL, 0x32);
-    work = sBpRush;
-    if ((~sBpRush->flags & 1) == 0) {
+    K_ASSERT(gBpRushWork != NULL, 0x32);
+    work = gBpRushWork;
+    if ((~gBpRushWork->flags & 1) == 0) {
         v = work->spinFrame;
         work->spinFrame = v + 1;
         work->spinFrame = (int)(v + 1) % 10;
@@ -137,10 +130,10 @@ void bpRushUpdateGeometry(void)
         u8 b;
         u8 a;
     } color;
-    if (DAT_007ce36c == (BpRushWork*)0x0) {
+    if (gBpRushWork == (BpRushWork*)0x0) {
         K_Assert("bp_rush.c", 0x32);
     }
-    work = DAT_007ce36c;
+    work = gBpRushWork;
     texture = bsRootGetRushRaster();
     scaleX = (f32)work->mainVisibility / 16.0f;
     scaleY = (f32)work->spinnerVisibility / 10.0f;
@@ -196,10 +189,10 @@ void bpRushDraw(void)
     s32 i;
     RwIm2DVertex* quadVertices;
 
-    if (DAT_007ce36c == (BpRushWork*)0x0) {
+    if (gBpRushWork == (BpRushWork*)0x0) {
         K_Assert("bp_rush.c", 0x32);
     }
-    rush = DAT_007ce36c;
+    rush = gBpRushWork;
     context = bsRootGetRushRaster();
     if ((~rush->flags & 1) == 0) {
         RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, rwFILTERLINEAR);
@@ -228,38 +221,38 @@ void bpRushDraw(void)
 // FUN_0025d6c0
 void bpRushRequestHide(void)
 {
-    K_ASSERT(sBpRush != NULL, 0x32);
-    sBpRush->flags |= 0x10;
+    K_ASSERT(gBpRushWork != NULL, 0x32);
+    gBpRushWork->flags |= 0x10;
 }
 
 // FUN_0025d710
 void bpRushClearHideRequest(void)
 {
-    K_ASSERT(sBpRush != NULL, 0x32);
-    sBpRush->flags &= 0xffffffef;
+    K_ASSERT(gBpRushWork != NULL, 0x32);
+    gBpRushWork->flags &= 0xffffffef;
 }
 
 // FUN_0025d760
 void bpRushRequestSecondaryHide(void)
 {
-    K_ASSERT(sBpRush != NULL, 0x32);
-    sBpRush->flags |= 0x20;
+    K_ASSERT(gBpRushWork != NULL, 0x32);
+    gBpRushWork->flags |= 0x20;
 }
 
 /* Recovered battle-misc harvest: 0x0025D470-0x0025D470 */
 // FUN_0025d7b0
 void bpRushClearSecondaryHideRequest(void)
 {
-    K_ASSERT(sBpRush != NULL, 0x32);
-    sBpRush->flags &= 0xffffffdf;
+    K_ASSERT(gBpRushWork != NULL, 0x32);
+    gBpRushWork->flags &= 0xffffffdf;
 }
 
 /* Recovered battle-misc harvest: 0x0025D130-0x0025D130 */
 // FUN_0025d800
 void bpRushShowSpinner(void)
 {
-    K_ASSERT(sBpRush != NULL, 0x32);
-    sBpRush->flags |= 0x40;
+    K_ASSERT(gBpRushWork != NULL, 0x32);
+    gBpRushWork->flags |= 0x40;
 }
 
 
@@ -292,6 +285,6 @@ void bpRushShowSpinner(void)
 // FUN_0025d850
 void bpRushHideSpinner(void)
 {
-    K_ASSERT(sBpRush != NULL, 0x32);
-    sBpRush->flags &= 0xffffffbf;
+    K_ASSERT(gBpRushWork != NULL, 0x32);
+    gBpRushWork->flags &= 0xffffffbf;
 }

@@ -136,16 +136,6 @@ typedef struct FldShadowAtomicContext
     FldShadowProjectionWork* work; // 0x04
     void* atomic;                 // 0x08
 } FldShadowAtomicContext;
-// The collision data a field resource points at (ResrcFld::unk_160).
-typedef struct FldShadowField
-{
-    u8 unk_00[0x08];
-    void* primaryWorld;     // 0x08. World used when there is no alternate one
-    u8 unk_0c[0x04];
-    void* alternateWorld;   // 0x10. Preferred world, or the clump to project when the sweep is by atomics
-    u32 clumpCount;         // 0x14
-    void* clumps[1];        // 0x18. Clump list used when 'alternateWorld' is NULL
-} FldShadowField;
 extern void* func_00464020(void* world, void* intersection, void* callback, void* data);
 extern void* func_004916d0(void* clump, void* callback, void* context);
 extern u32 gFogEnabled;

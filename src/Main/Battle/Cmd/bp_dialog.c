@@ -1,4 +1,5 @@
 #include "Main/Battle/Cmd/bp_dialog.h"
+#include "Main/Battle/Cmd/bp_rush.h"
 #include "rw/rwplcore.h"
 #include "Main/Battle/Cmd/bp_res.h"
 #include "Main/Battle/Panel/bp_tex.h"
@@ -18,7 +19,6 @@ typedef struct BpDialogLayout
     u8 color[4];
 } BpDialogLayout;
 
-static u32* sBpDialog36c;
 
 // FUN_0025be00
 void bpDialog0025be00(void)
@@ -416,15 +416,15 @@ s32 FUN_0025ceb0(FrFontLineLayout* node)
 }
 
 // FUN_0025cf00
-void FUN_0025cf00(u32* work)
+void FUN_0025cf00(BpRushWork* work)
 {
-    *work = 0;
-    sBpDialog36c = work;
+    work->flags = 0;
+    gBpRushWork = work;
 }
 
 // FUN_0025cf10
 void FUN_0025cf10(void)
 {
-    sBpDialog36c = 0;
+    gBpRushWork = 0;
 }
 

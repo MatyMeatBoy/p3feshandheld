@@ -15,7 +15,6 @@ void opMenuSelectItem(s32 param_1);
 void opMenuSelectSecondItem(s32 param_1);
 void opMenu0026dc20(void);
 void opMenu0026dc70(void);
-static u32* sOpMenu; // DAT_007ce3b4 / puGpffffb6c4
 
 /* Opening menu work area (partial layout). */
 // 0x14 bytes. Frame info of an atlas entry (func_0021cca0 result).
@@ -64,7 +63,10 @@ typedef struct OpMenuWork
     s32 selected2;                // 0x1a50
     u8 unk_1a54[0xc];
     OpMenuItem items2[2];         // 0x1a60
+    u8 unk_2080[0x10];            // 0x2080. Pads the area to the 0x2090 OpRootWork reserves
 } OpMenuWork;
+typedef char OpMenuWork_size_check[sizeof(OpMenuWork) == 0x2090 ? 1 : -1];
+static OpMenuWork* sOpMenu; // 007ce3b4
 static inline void opMenuColor(void* quad, f32 alpha, u8* color)
 {
     color[0] = 0xff;
@@ -153,10 +155,10 @@ static inline f32 opMenuFade(s32 value, s32 begin, s32 end)
 }
 
 // FUN_0026a230
-void opMenuInit(u32* work)
+void opMenuInit(OpMenuWork* work)
 {
     K_ASSERT(sOpMenu == NULL, 0x8e);
-    *work = 0;
+    work->flags = 0;
     sOpMenu = work;
 }
 
@@ -203,7 +205,7 @@ void opMenu0026a2c0(void)
     s32 i;
 
     K_ASSERT(sOpMenu != NULL, 0x87);
-    work = (OpMenuWork*)sOpMenu;
+    work = sOpMenu;
     atlas = opResGetTitleSprite(0);
     if ((~work->flags & 1) == 0) {
         work->unk_910[0]++;
@@ -690,7 +692,7 @@ void opMenuDrawTitleRasters(void)
     OpMenuWork* work;
 
     K_ASSERT(sOpMenu != NULL, 0x87);
-    work = (OpMenuWork*)sOpMenu;
+    work = sOpMenu;
     opResGetTitleSprite(0);
     if ((~work->flags & 1) != 0)
         return;
@@ -755,7 +757,7 @@ void opMenuDrawTitleSprite(void)
     u32 id;
 
     K_ASSERT(sOpMenu != NULL, 0x87);
-    work = (OpMenuWork*)sOpMenu;
+    work = sOpMenu;
     atlas = opResGetTitleSprite(0);
     if ((~work->flags & 1) != 0)
         return;
@@ -886,7 +888,7 @@ void opMenu0026d430(void)
     OpMenuItem* item;
 
     K_ASSERT(sOpMenu != NULL, 0x87);
-    work = (OpMenuWork*)sOpMenu;
+    work = sOpMenu;
     atlas = opResGetTitleSprite(0);
     inverseZ = 1.0f / kwlnGetMainCamera()->nearPlane;
 
@@ -1069,14 +1071,14 @@ void opMenu0026d430(void)
 // FUN_0026da10
 void opMenu0026da10(void)
 {
-    u32* work;
+    OpMenuWork* work;
 
     K_ASSERT(sOpMenu != NULL, 0x87);
     work = sOpMenu;
     opMenuSelectItem(0);
     opMenuSelectSecondItem(0);
     opMenu0026dc20();
-    *work &= 0xfffffffe;
+    work->flags &= 0xfffffffe;
 }
 
 // FUN_0026DA90
@@ -1086,7 +1088,7 @@ void opMenuSelectItem(s32 index)
     OpMenuItem* item;
 
     K_ASSERT(sOpMenu != NULL, 0x87);
-    work = (OpMenuWork*)sOpMenu;
+    work = sOpMenu;
     work->items[index].state = 8;
     item = &work->items[index];
     work->items[work->selected].unk_04 = 0;
@@ -1102,7 +1104,7 @@ void opMenuSelectSecondItem(s32 index)
     OpMenuItem* item;
 
     K_ASSERT(sOpMenu != NULL, 0x87);
-    work = (OpMenuWork*)sOpMenu;
+    work = sOpMenu;
     work->items2[index].state = 8;
     item = &work->items2[index];
     work->items2[work->selected2].unk_04 = 0;
@@ -1115,30 +1117,30 @@ void opMenuSelectSecondItem(s32 index)
 void opMenu0026dbd0(void)
 {
     K_ASSERT(sOpMenu != NULL, 0x87);
-    *sOpMenu |= 0x20;
+    sOpMenu->flags |= 0x20;
 }
 
 // FUN_0026DC20
 void opMenu0026dc20(void)
 {
     K_ASSERT(sOpMenu != NULL, 0x87);
-    *sOpMenu &= ~0x20u;
+    sOpMenu->flags &= ~0x20u;
 }
 
 // FUN_0026dc70
 void opMenu0026dc70(void)
 {
-    u32* work;
+    OpMenuWork* work;
 
     K_ASSERT(sOpMenu != NULL, 0x87);
     work = sOpMenu;
-    work[0x247] = 0;
-    *work |= 4;
+    work->unk_91c = 0;
+    work->flags |= 4;
 }
 
 // FUN_0026dcc0
 u32 opMenu0026dcc0(void)
 {
     K_ASSERT(sOpMenu != NULL, 0x87);
-    return *sOpMenu & 8;
+    return sOpMenu->flags & 8;
 }

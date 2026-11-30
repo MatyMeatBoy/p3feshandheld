@@ -1,4 +1,5 @@
 #include "Main/Battle/Cmd/bp_rush.h"
+#include "Main/Battle/Data/datCalc.h"
 #include "Main/Battle/Cmd/bp_dialog.h"
 #include "nmCmdList.h"
 #include "Main/Battle/Panel/bp_root.h"
@@ -44,7 +45,6 @@ void FUN_00251f40(s32 mode);
 void bpd00252e90();
 void bpd00252ee0();
 void bpDialog0025c110();
-void bpRushHideSpinner();
 u32 bpMisc001ff740(void);
 void bcmPanel00222d60(void);
 void bcmPanel0022bf60(void);
@@ -67,13 +67,10 @@ void func_002453d0(s32);
 void func_002441b0(s32);
 u32 func_00207f70(void);
 u32 func_00207fc0(void);
-void bpRushClearSecondaryHideRequest(void);
 void func_0027bae0();
 u32 itfMesMngInitialize(void*);
 void itfMesMngDestroyHandle(u32);
 void func_0021f3c0(void);
-void bpRushRequestHide(void);
-void bpRushClearHideRequest(void);
 
 
 
@@ -181,14 +178,9 @@ void* bpRootUpdateBattlePanelTask(KwlnTask*);
 void* bpRootUpdateBattlePanelDrawTask(KwlnTask*);
 void func_00208ad0(void*);
 void FUN_00201730(void*);
-void func_0021b920(void*);
 void func_0023f480(void*);
 void FUN_00248490(void*);
-void FUN_00249240(void*);
 void FUN_0024a6c0(void*);
-void FUN_0024c100(void*);
-void FUN_00251050(void*);
-void FUN_00251a70(void*);
 void FUN_0025bdf0(void*);
 void FUN_00266eb0(void*);
 void func_0027b5b0(void*);
@@ -218,19 +210,19 @@ KwlnTask* bpRootCreateTasks(KwlnTask* parent)
     bppMain0020ed50(&workData->personaMenu);
     bsaMain0020fe20(&workData->analyze);
     bseInit(&workData->selection);
-    func_0021b920(workData->selectionEffect);
+    func_0021b920(&workData->selectionEffect);
     func_0023f480(workData->information);
     FUN_00242c40(&workData->battleCommand);
     FUN_00248490(workData->messagePanel);
-    FUN_00249240(workData->extraPanel);
+    bpe00249240(&workData->extraPanel);
     FUN_0024a6c0(workData->statusList);
-    FUN_0024c100(workData->resultResources);
-    FUN_00251050(workData->pose);
-    FUN_00251a70(workData->tutorial);
+    FUN_0024c100(&workData->resultResources);
+    bpTut00251050(&workData->tutWork);
+    bpTutaInit(&workData->tutaWork);
     bpo00251f20(&workData->tutorialAdvance);
     bpd00252e60(&workData->operation);
     FUN_0025bdf0(workData->counter);
-    FUN_0025cf00(workData->dialog);
+    FUN_0025cf00(&workData->dialog);
     FUN_00266eb0(workData->persona);
     func_0027b5b0(workData->endScreen);
     bppMain0020ed70();
@@ -1057,14 +1049,14 @@ void bpRoot001fef50(void)
 }
 static u32 panelDataType(u16 id)
 {
-    void* record;
+    DatCalcSkillCard* record;
 
     record = func_00170e90((s16)id);
     if (record == NULL)
     {
         return 0;
     }
-    return ((u8*)record)[3];
+    return record->itemType;
 }
 
 

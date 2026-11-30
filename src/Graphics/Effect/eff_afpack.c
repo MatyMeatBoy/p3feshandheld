@@ -42,37 +42,6 @@ typedef struct RuntimeVec3
         RuntimeVec3* worldPositions;
     } RuntimeRenderCollection;
 
-/* The 0xa7a0-byte field runtime block: the task handles and flags up front, then
- * the sub-systems it hosts (each initialised by its own routine). */
-typedef struct FieldRuntimeWork
-{
-    u32 flags;                      /* 0x0000 */
-    u32 requestFlags;               /* 0x0004 */
-    u32 completedFlags;             /* 0x0008 */
-    u32 state;                      /* 0x000c */
-    u8 pad_0010[8];
-    KwlnTask* task[4];           /* 0x0018 */
-    u8 pad_0028[0x14];
-    u32 unk_003c;                   /* 0x003c */
-    u8 pad_0040[0x54];
-    void* editor;                   /* 0x0094 */
-    u8 pad_0098[0x70];
-    u32 unk_0108;                   /* 0x0108 */
-    u8 pad_010c[0x14];
-    u8 editorWork[0x60];            /* 0x0120 */
-    u8 block0180[0x210];            /* 0x0180 */
-    u8 block0390[0x50];             /* 0x0390 */
-    u8 block03e0[0x267c];           /* 0x03e0 */
-    u32 unk_2a5c;                   /* 0x2a5c */
-    u8 block2a60[0x3970];           /* 0x2a60 */
-    u8 block63d0[0x10];             /* 0x63d0 */
-    u8 block63e0[0x620];            /* 0x63e0 */
-    u8 block6a00[0x10];             /* 0x6a00 */
-    u8 block6a10[0x3c80];           /* 0x6a10 */
-    u8 overlay[0x100];              /* 0xa690 */
-    u8 pad_a790[0x10];
-} FieldRuntimeWork;
-
 struct RuntimeWork
 {
     u32 flags;
@@ -302,24 +271,17 @@ extern s32 func_001fb1b0(s32 type, u16 id);
 extern void func_00275a90(void);
 extern void* func_00264ff0(void);
 extern void func_002769c0(struct KwlnTask *arg0, u16 arg1);
-extern s32 func_00275370(void);
 extern void func_00276ba0(void);
 extern void func_00276d90(void);
 extern void func_002753c0(void);
 extern void func_00277070(void);
 extern void* gBtl;
 
-extern void func_001f0ad0(void* task, void* parent);
 extern void func_00233970(void* work);
 extern void func_00234820(void* work);
 extern void func_002626e0(void* work);
-extern void brPersonaInit(void* work);
 extern void func_00272330(void* work);
-extern void func_00275a70(void* work);
-extern void func_00276910(void* work);
-extern void func_00276d10(void* work);
 extern void* func_001f2080(void* work);
-extern RuntimeWork* gAfPackFieldWork;
 static void Runtime_Clear(RuntimeWork* work, u32 first, u32 count)
 {
     u32 i;
@@ -1108,11 +1070,11 @@ void func_001ef340(void* owner)
  * reconstructed, including the nested result and persona resource flows. */
 
 
-// FUN_001EF500. Allocate and initialize the field runtime and its task hierarchy.
-KwlnTask* func_001ef500(KwlnTask* parent)
+// FUN_001EF500. Allocate and initialize the battle result root (BrRootWork) and its task hierarchy.
+KwlnTask* func_001ef500(const BrRootSetupParams* params)
 {
     KwlnTask* task;
-    FieldRuntimeWork* work;
+    BrRootWork* work;
     KwlnTask* child;
     struct
     {
@@ -1122,56 +1084,56 @@ KwlnTask* func_001ef500(KwlnTask* parent)
     } layout;
 
     work = FIELD_RUNTIME_PRIMARY_ALLOCATOR(0xa7a0, 0x40000);
-    gAfPackFieldWork = (RuntimeWork*)work;
+    gBrRoot = work;
     work->flags = 0;
     work->requestFlags = 0;
     work->completedFlags = 0;
-    work->unk_003c = 0;
-    work->unk_0108 = 0;
-    work->unk_2a5c = 100;
+    work->subMode3c = 0;
+    work->resultCount = 0;
+    work->expRewardPercent = 100;
     task = kwlnTaskCreateWithAutoPriority(NULL, 10, "battle result", brRootUpdateBattleResultTask,
                         brRootDestroyBattleResultTask, work);
     child = kwlnTaskInitEx("battle result draw", 0x106f, 1, 2,
                           func_001f07a0, NULL, work);
-    work->task[0] = child;
+    work->childTasks[0] = child;
     kwlnTaskAddChild(task, child);
     child = kwlnTaskInitEx("battle result draw", 0x1488, 1, 2,
                           func_001f08c0, NULL, work);
-    work->task[1] = child;
+    work->childTasks[1] = child;
     kwlnTaskAddChild(task, child);
     child = kwlnTaskInitEx("battle result draw", 0x18bf, 1, 2,
                           func_001f0900, NULL, work);
-    work->task[2] = child;
+    work->childTasks[2] = child;
     kwlnTaskAddChild(task, child);
     child = kwlnTaskInitEx("battle result draw", 0x18ab, 1, 2,
                           func_001f0940, NULL, work);
-    work->task[3] = child;
+    work->childTasks[3] = child;
     kwlnTaskAddChild(task, child);
-    work->editor = NULL;
-    func_001f0ad0(task, parent);
-    func_00233970(work->block0390);
-    func_00234820(work->block03e0);
-    func_002626e0(work->block2a60);
-    brPersonaInit(work->block63d0);
-    func_00272330(work->block0180);
-    func_00275a70(work->block63e0);
-    func_00276910(work->block6a00);
-    func_00276d10(work->block6a10);
-    func_0021eac0(work->overlay, 0.0f);
+    work->cardTask = NULL;
+    func_001f0ad0(task, params);
+    func_00233970(&work->res);
+    func_00234820(&work->panel);
+    func_002626e0(&work->hero);
+    brPersonaInit(&work->persona);
+    func_00272330(&work->seq);
+    func_00275a70(&work->lvpnl);
+    func_00276910(&work->personaWindow);
+    func_00276d10(&work->param);
+    func_0021eac0(work->drawQuad, 0.0f);
     layout.rectangle[0] = 0.0f;
     layout.rectangle[1] = 0.0f;
     layout.rectangle[2] = 640.0f;
     layout.rectangle[3] = 448.0f;
-    func_0021d8e0(work->overlay, layout.rectangle);
+    func_0021d8e0(work->drawQuad, layout.rectangle);
     layout.color[0] = 0;
     layout.color[1] = 120;
     layout.color[2] = 180;
     layout.color[3] = 255;
-    func_0021d950(work->overlay, layout.color);
+    func_0021d950(work->drawQuad, layout.color);
     if ((work->flags & 2) != 0)
     {
-        work->editor = func_001f2080(work->editorWork);
-        func_001f48d0(work->editor);
+        work->cardTask = func_001f2080(&work->cardParams);
+        func_001f48d0(work->cardTask);
         work->requestFlags |= 1;
     }
     else

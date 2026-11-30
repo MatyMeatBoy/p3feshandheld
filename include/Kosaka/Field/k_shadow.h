@@ -20,6 +20,18 @@ typedef struct FldShadowMap
     u8 unk_04[0x04];
 } FldShadowMap;
 
+
+// The collision data a field resource points at (ResrcFld::unk_160).
+typedef struct FldShadowField
+{
+    u8 unk_00[0x08];
+    void* primaryWorld;     // 0x08. World used when there is no alternate one
+    u8 unk_0c[0x04];
+    void* alternateWorld;   // 0x10. Preferred world, or the clump to project when the sweep is by atomics
+    u32 clumpCount;         // 0x14
+    void* clumps[1];        // 0x18. Clump list used when 'alternateWorld' is NULL
+} FldShadowField;
+
 KwlnTask* K_FldShadow_CreateRenderTexTask(KwlnTask* parent, u16 resTypeId, u8 shadowParam);
 void* K_FldShadow_UpdateShadowMapTask(KwlnTask* fldShadowMapTask);
 void K_FldShadow_DestroyShadowMapTask(KwlnTask* fldShadowMapTask);

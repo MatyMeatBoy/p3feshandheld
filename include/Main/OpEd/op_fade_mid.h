@@ -2,6 +2,7 @@
 #define OP_FADE_MID_H
 
 #include "Utils.h"
+#include "rw/rwplcore.h"
 #include "Main/Battle/Panel/bp_panelWork.h"
 #include "Main/Battle/Data/datEquipment.h"
 #include "Main/OpEd/brpSeqParam.h"
@@ -69,11 +70,31 @@ typedef struct BrpSeqWork
     s32 cursorRow;              // 0x1b8. Skill list row (2 is the last skill)
     s32 cursorColumn;           // 0x1bc
     s32 unlockedSkillTotal;     // 0x1c0
-    BrpUnlockedSkill unlockedSkills[16]; // 0x1c4
+    BrpUnlockedSkill unlockedSkills[9]; // 0x1c4. The 0x210 BrRootWork reserves ends after nine rows
 } BrpSeqWork;
 
-typedef char BrpSeqWork_size_must_be_0x244[
-    sizeof(BrpSeqWork) == 0x244 ? 1 : -1];
+typedef char BrpSeqWork_size_must_be_0x20c[
+    sizeof(BrpSeqWork) == 0x20c ? 1 : -1];
+
+/* Work area of the level-up panel of the result screen (gBrLvpnlWork): one quad per entry */
+typedef struct BrLvpnlWork
+{
+    u32 flags;                // 0x000
+    u8 pad_004[0x0c];         // 0x004
+    RwIm2DVertex vertices[6][4]; // 0x010: one 4-vertex quad per entry
+    s32 animationFrame;       // 0x610
+    u32 animationMode;        // 0x614
+} BrLvpnlWork;
+typedef char BrLvpnlWork_size_must_be_0x620[sizeof(BrLvpnlWork) == 0x620 ? 1 : -1];
+
+/* Work area of the persona portrait window of the result screen (gBrpPersonaWork) */
+typedef struct BrpPersonaWork
+{
+    u32 flags;
+    struct KwlnTask *handle;
+    s16 personaId;
+    u16 pad;
+} BrpPersonaWork;
 
 typedef struct OpTailPosition {
     f32 x;
@@ -95,15 +116,14 @@ typedef struct OpTailWork
 /* The work pointers of the opening/ending/result flow, one per module (the owner's functions work on it; the modules around
  * it read it): brp_seq 3c0, brp_root 3c4, br_lvpnl 3c8, brp_persona 3cc, brp_param 3d0, ed_scroll 3d4, ed_res 3d8, ed_sr 3dc and
  * its task 3e0, bp_select 3e4. */
-extern u32 *gBrpSeqWork;                    // 007ce3c0
-extern u32 *gBrpRootWork;                   // 007ce3c4
-extern u32 *gBrLvpnlWork;                   // 007ce3c8
-extern u32 *gBrpPersonaWork;                // 007ce3cc
+extern BrpSeqWork *gBrpSeqWork;             // 007ce3c0
+extern BrLvpnlWork *gBrLvpnlWork;           // 007ce3c8
+extern BrpPersonaWork *gBrpPersonaWork;     // 007ce3cc
 extern struct BrpParamWork *gBrpParamWork; // 007ce3d0
 extern u32 *gEdScrollWork;                  // 007ce3d4
 extern u32 *gEdResWork;                     // 007ce3d8
 extern u32 *gEdSrWork;                      // 007ce3dc
-extern u32 *gEdSrTask;                      // 007ce3e0
+extern struct KwlnTask *gEdSrTask;           // 007ce3e0
 extern OpTailWork *gBpSelectWork;          // 007ce3e4
 
 struct BrpParamWork;
@@ -117,7 +137,7 @@ u32 brpRootUpdatePersonaGrowTask(void);
 u32 brpRootUpdatePersonaGrowDrawTask(void);
 void func_002757e0(void *resource);
 void func_002758e0(struct KwlnTask *arg0, u16 arg1);
-void func_00275a70(u32 *work);
+void func_00275a70(BrLvpnlWork *work);
 void func_00275a80(void);
 void func_00275a90(void);
 void func_00275bc0(void);
@@ -125,7 +145,7 @@ void func_00275cb0(void);
 void func_002760f0(void);
 void brLvpnlDisableDrawing(void);
 void brLvpnlEnableDrawing(void);
-void func_00276910(u32 *work);
+void func_00276910(BrpPersonaWork *work);
 void func_00276920(void);
 void func_00276930(void);
 void func_002769c0(struct KwlnTask *arg0, u16 arg1);
