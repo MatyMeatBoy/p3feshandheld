@@ -348,7 +348,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--no-split", action="store_true", help="do not run splat")
     ap.add_argument("--force-split", action="store_true", help="run splat even if its inputs are unchanged")
-    ap.add_argument("--split-only", action="store_true", help="run splat and stop (make split)")
+    ap.add_argument("--split-only", action="store_true", help="run splat and stop")
     ap.add_argument("--regen", action="store_true", help=argparse.SUPPRESS)  # ninja re-running us
     args = ap.parse_args()
 

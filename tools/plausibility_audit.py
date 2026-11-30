@@ -52,7 +52,7 @@ With --rawaddr, also (see raw_address_hits; the file's own macros are expanded f
 With --since, only functions that are MATCH in --report but were not MATCH in
 the older report are listed (i.e. what a session newly landed).
 
-    python tools/plausibility_audit.py --gate     # CI / `make plausibility`
+    python tools/plausibility_audit.py --gate     # CI / `ninja plausibility`
     python tools/plausibility_audit.py --gate --unions    # ... and the repo-level union gates (both passes)
     python tools/plausibility_audit.py --unions   # list the union findings, build/union_findings.json
     python tools/plausibility_audit.py --gate --pragmas   # ... and the pragma scope check (tools/pragma_scope.py)

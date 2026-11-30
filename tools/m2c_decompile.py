@@ -59,7 +59,7 @@ def find_m2c(explicit: Path | None) -> Path:
         if candidate.is_file():
             return candidate.resolve()
     raise SystemExit(
-        "m2c is not installed; run `make m2c-setup`, or set M2C to m2c.py"
+        "m2c is not installed; run `python tools/setup_m2c.py`, or set M2C to m2c.py"
     )
 
 
@@ -238,7 +238,7 @@ def run(args: argparse.Namespace) -> Path:
     if not asm_files:
         asm_files = sorted((REPO / "asm").glob("code*.s"))
     if not asm_files:
-        raise SystemExit("no split assembly found; run `make split` first")
+        raise SystemExit("no split assembly found; run `python configure.py --split-only` first")
 
     work_dir = REPO / "build" / "m2c"
     work_dir.mkdir(parents=True, exist_ok=True)

@@ -84,7 +84,7 @@ def main():
 
     config = {
         "$schema": "https://raw.githubusercontent.com/encounter/objdiff/main/config.schema.json",
-        "custom_make": "make",
+        "custom_make": "ninja",
         "build_target": False,
         "watch_patterns": ["*.c", "*.h", "*.s"],
         "units": units,

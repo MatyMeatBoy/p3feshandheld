@@ -35,5 +35,5 @@ Ambiguous candidates remain anonymous. The provenance file contains names and
 hashes only; SDK object bytes are never copied into the repository.
 After a promotion, regenerate ignored splat assembly with
 `python configure.py --force-split` before building so assembly references use the promoted labels.
-`objdiff.json`, `diff_settings.py`, `permuter_settings.toml`, the `Dockerfile`,
+`objdiff.json`, `diff_settings.py`, `permuter_settings.toml`
 and CI (`.github/workflows/ci.yml`) follow the standard mwcc/PS2 decomp layout.

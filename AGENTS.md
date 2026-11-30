@@ -14,7 +14,7 @@ holds the working rules that only matter when an agent is driving the repository
 - A green `ninja` proves the final image is byte-identical. It does **not** prove that a
   particular function's C produced those bytes.
 - Only claim `MATCH` when `tools/verify.py` reports `MATCH` for that function. Cite
-  `tools/verify.py`, never `ninja` or `make`, as the evidence for a match.
+  `tools/verify.py`, never `ninja`, as the evidence for a match.
 - After every merge or batch of edits, run all seven gates: `python tools/verify.py`,
   `python tools/plausibility_audit.py --gate --callcast --unions --unions2 --puns --launder --pragmas --rwslots`, `python tools/decomp_lint.py --severity error` (`ninja lint`), `ninja reloc`, `ninja literals`, `ninja defuse`, and
   `python configure.py && ninja` for the checksum. `verify.py` compiles with
@@ -82,9 +82,9 @@ cleaned or demoted, never add one.
   whole file.
 - Always pass a path to `rg` (`rg -n PATTERN src/`, `rg -n PATTERN .`); a bare `rg` can scan the
   git objects and stall or return junk.
-- **No `make` for building or verifying** — its targets wrap the same Python and are often stale
-  here. Use `python configure.py && ninja`, `python tools/verify.py`, and the direct tool commands;
-  `make m2c`/`make m2c-setup` are the only convenience targets worth using.
+- The build is `python configure.py && ninja`; verify with `python tools/verify.py` and the direct
+  tool commands. `ninja verify`, `ninja plausibility`, `ninja lint` and the other tool targets
+  (`docs/building.md`) run the same Python. m2c is installed with `python tools/setup_m2c.py`.
 - Set `MSYS_NO_PATHCONV=1` when an argument looks like a Unix path and must reach a Windows
   binary unchanged (for example `-I/include`), or the shell rewrites it.
 - Keep scratch work under `build/` (gitignored): probe scripts, alternate copies of a file,

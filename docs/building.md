@@ -35,7 +35,7 @@ You need, besides the tools the README lists:
    (one translation unit built from several files, docs/tu_split.md): it gets no edge of its own, and the unit's object depends on it.
 
 Options: `--no-split` skips splat, `--force-split` runs it regardless and
-`--split-only` stops after it (`make split`). Re-run `configure.py` after adding
+`--split-only` stops after it. Re-run `configure.py` after adding
 or removing a `.c` file, or after changing a marker's `NONMATCHING` tag: those
 decide which files are candidates for linking as C. `ninja` also re-runs it by
 itself when `configure.py`, the tools it imports, the splat inputs or a `.c`
@@ -120,8 +120,7 @@ comparison cannot see:
 
 The tool targets always run; they are not cached. `ninja -t clean` removes the
 build outputs but keeps `build.ninja`. `python tools/build.py --help` lists the
-direct stages (`--progress-report PATH`, `--setup-only`), and the `Makefile`
-keeps the old thin wrappers (`make setup`, `make split`, `make m2c`).
+direct stages (`--progress-report PATH`, `--setup-only`).
 
 ## The build graph
 
@@ -214,10 +213,10 @@ rebuilds the affected objects (the content-addressed object cache in
 | `build/cache/` | cc, c-object | content-addressed object cache shared by every build |
 | `config/checksum.sha1` | committed | the retail SHA-1 the last edge checks |
 
-`ninja -t clean` removes the graph outputs; `make clean` also removes the ninja
-logs and staged objects, and `make distclean` also removes `image.bin`, the
-generated split (`asm/code1.s`, `asm/code2.s`, `asm/.splat_stamp`, `asm/data/`)
-and `build.ninja`. `asm/macro.inc` is committed.
+`ninja -t clean` removes the graph outputs. To start over, delete the ignored `build/`
+directory; to redo the extraction and the split as well, delete `image.bin`, `build.ninja`
+and the generated split (`asm/code1.s`, `asm/code2.s`, `asm/.splat_stamp`, `asm/data/`),
+then run `python configure.py` again. `asm/macro.inc` is committed.
 
 ## Checksum troubleshooting
 

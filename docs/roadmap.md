@@ -78,4 +78,4 @@ Before declaring the project complete:
 - Run the complete verifier, tests, boundary reconciliation, progress validation, and whole-image and ELF comparisons.
 - Regenerate published progress and linkage reports from the release build.
 
-The project is done only when the completion criteria above hold and the rebuilt `SLUS_216.21` is byte-identical to the verified retail executable. Canonical function windows are in `tools/slus21621_functions.json`; per-function checks use `tools/verify.py`, and `python configure.py && ninja` builds and checks the executable (`make` wraps that).
+The project is done only when the completion criteria above hold and the rebuilt `SLUS_216.21` is byte-identical to the verified retail executable. Canonical function windows are in `tools/slus21621_functions.json`; per-function checks use `tools/verify.py`, and `python configure.py && ninja` builds and checks the executable.

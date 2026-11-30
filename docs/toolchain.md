@@ -123,7 +123,7 @@ calls `verify.compile_object` use it, so a unit is compiled the same way
 everywhere. `tools/permute_ast.py` supports mwcc units only. `tools/build.py` keeps
 units with a non-default compiler **out of the link-eligible set**: they are
 verified per function, but their address ranges stay on the retail-assembly
-baseline, so `make` is unaffected. (`-O2,p` units are still b210 and stay
+baseline, so the link is unaffected. (`-O2,p` units are still b210 and stay
 eligible; their flags reach the cc edge and the link object like any other unit's.)
 
 Check the tables with `python tools/toolchain.py --check`; print one unit's
