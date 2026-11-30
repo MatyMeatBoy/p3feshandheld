@@ -1,0 +1,2107 @@
+[
+ {
+  "unit": "src/_divdi3.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/_moddi3.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Battle/battle.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Battle/btlAction.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\effect_vu0_internal.h:265:32: error: unknown register name '$2' in asm"
+ },
+ {
+  "unit": "src/Battle/btlAICommand.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Battle\\btlAICommand.c:38:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Battle/btlAIScript.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Battle\\btlAIScript.c:38:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Battle/btlBoss.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Battle\\btlBoss.c:18:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Battle/btlBossElizabeth.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Battle\\btlBossElizabeth.c:29:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Battle/btlCamera.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Battle/btlEffect.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Battle\\btlEffect.c:57:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Battle/btlEfficacy.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Battle\\btlEfficacy.c:481:5: error: call to undeclared function 'FUN_002fa510'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/Battle/btlFade.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\effect_vu0_internal.h:265:32: error: unknown register name '$2' in asm"
+ },
+ {
+  "unit": "src/Battle/btlFormation.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\effect_vu0_internal.h:265:32: error: unknown register name '$2' in asm"
+ },
+ {
+  "unit": "src/Battle/btlMain.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/Battle/Cmd/bsa_main.h:87:31: error: 'BsaWorkSizeCheck' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Battle/btlOrder.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Battle\\btlOrder.c:11:12: error: static declaration of 'btlOrderRemoveAction' follows non-static declaration"
+ },
+ {
+  "unit": "src/Battle/btlPacket.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Battle\\btlPacket.c:24:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Battle/btlSupport.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\effect_vu0_internal.h:265:32: error: unknown register name '$2' in asm"
+ },
+ {
+  "unit": "src/Battle/btlTarget.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Battle\\btlTarget.c:756:9: error: call to undeclared function 'FUN_002C6F50'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/Battle/btlUnit.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\effect_vu0_internal.h:265:32: error: unknown register name '$2' in asm"
+ },
+ {
+  "unit": "src/Battle/btlVoice.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Camp/_h_camp_comu.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Camp\\_h_camp_comu.c:21:14: error: unknown type name 'CampPair'"
+ },
+ {
+  "unit": "src/Camp/_h_camp_fr_status.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Camp\\_h_camp_fr_status.c:17:5: error: use of undeclared identifier 'CampPanelTransitionWork'"
+ },
+ {
+  "unit": "src/Camp/_h_camp_persona.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Camp\\_h_camp_persona.c:12:5: error: unknown type name 'u32'"
+ },
+ {
+  "unit": "src/Camp/_h_camp_status.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Camp\\_h_camp_status.c:18:19: error: unknown type name 'CampVec2'"
+ },
+ {
+  "unit": "src/Camp/_h_camp_system.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Camp\\_h_camp_system.c:11:1: error: unknown type name 'u32'"
+ },
+ {
+  "unit": "src/Camp/h_camp.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/comuData.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\comuData.c:12:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/comuEventExec.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\comuEventExec.c:8:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/comuSasoi.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\comuSasoi.c:413:13: error: call to undeclared function 'FUN_003bebd0'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/comuTimerSequence.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\comuTimerSequence.c:19:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/cri/cri_adx.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_amp.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\adx_amp.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_amp.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_baif.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\adx_baif.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_baif.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_bau.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\adx_bau.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_bau.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_bsc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\adx_bsc.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_bsc.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_bwav.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\adx_bwav.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_bwav.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_dcd.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\adx_dcd.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_dcd.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_errs.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\adx_errs.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_errs.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_fs.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\adx_fs.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_fs.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_fsvr.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\adx_fsvr.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_fsvr.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_inis.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\adx_inis.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_inis.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_rnap.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\adx_rnap.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_rnap.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_sjd.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\adx_sjd.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_sjd.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_stmc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\adx_stmc.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_stmc.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_tlk.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\adx_tlk.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_tlk.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_tlk2.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\adx_tlk2.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_tlk2.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_xpnd.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\adx_xpnd.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_xpnd.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/cri_cvfs.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\cri_cvfs.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/cri_cvfs.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/cri_srd_control.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/libadxe/dtr.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\dtr.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/dtr.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/dtx.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\dtx.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/dtx.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/dvci.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\dvci.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/dvci.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/dvci_sub.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\dvci_sub.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/dvci_sub.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/htci.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\htci.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/htci.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/htci_sub.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\htci_sub.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/htci_sub.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/lsc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\lsc.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/lsc.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/lsc_svr.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\lsc_svr.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/lsc_svr.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/sj_mem.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\sj_mem.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/sj_mem.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/sj_rbf.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\sj_rbf.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/sj_rbf.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/sj_uni.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\sj_uni.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/sj_uni.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/sjr_clt.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\sjr_clt.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/sjr_clt.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/sjx.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\libadxe\\sjx.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/sjx.h' file not found"
+ },
+ {
+  "unit": "src/cri/p4/code1_004e.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/p4/code1_004f.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/p4/code1_0050.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/p4/gcc_ee_004460f0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/p4/gcc_ee_004c3410.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssbadx_bdda8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssbadx_be010.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssbadx_be0e8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssbadx_be298.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssbadx_get_decoder.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssnd_be380.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssnd_be3f8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssnd_beaa0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssnd_bedf0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_amp.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\adx_amp.c:6:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_bahx.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\adx_b.h:7:10: fatal error: 'cri_adxb_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_baif.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\adx_b.h:7:10: fatal error: 'cri_adxb_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_bau.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\adx_b.h:7:10: fatal error: 'cri_adxb_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_bau_callbacks.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_bsc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\adx_b.h:7:10: fatal error: 'cri_adxb_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_bsps.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\adx_b.h:7:10: fatal error: 'cri_adxb_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_bwav.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\adx_b.h:7:10: fatal error: 'cri_adxb_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_cs_8c78.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_dcd5.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_errs.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\adx_errs.c:5:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_fs.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\adx_fs.c:5:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_gc.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_rnaa.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_sjd.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\adx_b.h:7:10: fatal error: 'cri_adxb_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_sjd_dcf0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_sje.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\adx_sje.c:4:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_stmc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\adx_stmc.c:8:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\adx_tlk.c:4:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk_52e8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk_6228.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk_6388.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk_6510.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk_6670.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk_6710.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk_6808.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk_6910.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tsvr.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\adx_tsvr.c:4:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_xpnd.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\adx_b.h:7:10: fatal error: 'cri_adxb_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/ahx_bsr_forward_9008.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\ahx_bsr_forward_9008.c:5:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/cri_cvfs.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\cri_cvfs.c:5:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/forward_004de168.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/forward_005074f0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/forward_0050c8b0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/lsc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\lsc.c:6:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/mps_dec.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mps_lib.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mpv_deli.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mpv_deli_error_4b18.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mpv_hdec.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mpv_lib.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/muldiv.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdcre.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\mwsfdcre.c:8:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/mwsfdfrm.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\mwsfdfrm.c:6:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/mwsfdfrm_query_af58.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdply.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\mwsfdply.c:6:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/mwsfdset.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdset_handles.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdset_select_e1e8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsfx.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\mwsfdsfx.c:6:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsfx_forward_ea28.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsfx_forward_edf8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsfx_get_e400.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsl.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\mwsfdsl.c:5:10: fatal error: 'stdio.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsl_forward_03c0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsl_output_05b8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsst.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsvm.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\mwsfdsvm.c:4:10: fatal error: 'cri_voice_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsvm_select_0fd0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsvr.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsvr_state_9ae0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwstm.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwstm_11fc8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/pl2enc.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/ps2_rna_buffer_c9e0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/ps2_rna_ca78.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/ps2_rna_handles.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_adxt.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\sfd_adxt.c:4:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/sfd_adxt_flag_3cb8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_aoap.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_buf.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_buf_get.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_buf_pair_59c0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_con.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_cre.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\sfd_cre.c:8:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/sfd_hds.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_mem.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\sfd_mem.c:16:2: error: call to undeclared function 'func_00589cb0'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/cri/re4/sfd_mps.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_mpv.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\sfd_mpv.c:7:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/sfd_mpv_1a378.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_mpv_1a810.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_mpv_1ac48.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_mpv_1b870.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_pl2.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_ply.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\sfd_ply.c:184:2: error: call to undeclared function 'SFTIM_GetTime'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/cri/re4/sfd_set.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_tim.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_tim_interval_6630.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_trn.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_trn_27700.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_tst.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\sfd_tst.c:6:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/sfh_main.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfmpvp_init_0ca0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfx_cnv.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfx_lib.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\sfx_lib.c:6:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/sfx_set.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfx_zmv_forward_bbd8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfx_zmv_forward_bc28.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sj_rbf.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\sj_rbf.c:6:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/sud_lib.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\sud_lib.c:5:10: fatal error: 'string.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/svm.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\cri\\re4\\svm.c:7:10: fatal error: 'stdio.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/svm_locks.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/svm_servers.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/uty_tmr.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/uty_tmr_callbacks_b190.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/crt0.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\crt0.c:10:27: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/datCalendar.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\datCalendar.c:2558:21: error: call to undeclared function 'func_0017d820'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/dds3Process.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Event/Fcl/fclBankManager.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\Fcl\\fclBankManager.c:15:8: error: unknown type name 'FclBankManager'"
+ },
+ {
+  "unit": "src/Event/Fcl/fclCombine.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Event/Fcl/fclCombineEffect.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\Fcl\\fclCombineEffect.c:6:27: error: unknown type name 'KwlnTask'"
+ },
+ {
+  "unit": "src/Event/Fcl/fclCombineList.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\Fcl\\fclCombineList.c:18:9: error: unknown type name 'FclAnimationResultRecord'"
+ },
+ {
+  "unit": "src/Event/Fcl/fclCombineMisc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\Fcl\\fclCombineMisc.c:7:1: error: unknown type name 'u32'"
+ },
+ {
+  "unit": "src/Event/Fcl/fclDrawSprite.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\Fcl\\fclDrawSprite.c:29:37: error: unknown type name 's32'"
+ },
+ {
+  "unit": "src/Event/Fcl/fclFacility.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Event/Fcl/fclMisc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\Fcl\\fclMisc.c:6:1: error: unknown type name 'u32'"
+ },
+ {
+  "unit": "src/Event/Fcl/fclShop.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\Fcl\\fclShop.c:7:1: error: unknown type name 's16'"
+ },
+ {
+  "unit": "src/Event/Fcl/fclShopBGManager.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\Fcl\\fclShopBGManager.c:7:20: error: unknown type name 'NmNode'"
+ },
+ {
+  "unit": "src/Event/Fcl/fclShopMisc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\Fcl\\fclShopMisc.c:16:8: error: unknown type name 'DatPersonaWork'"
+ },
+ {
+  "unit": "src/Event/mt_evtCardEffect.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\mt_evtCardEffect.c:22:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Event/mt_evtCustomEvent.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\mt_evtCustomEvent.c:28:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Event/mt_evtCutin.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\mt_evtCutin.c:9:27: error: a parameter list without types is only allowed in a function definition"
+ },
+ {
+  "unit": "src/Event/mt_evtLoadSave.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\mt_evtLoadSave.c:26:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Event/mt_evtMain.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\mt_evtMain.c:65:18: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Event/mt_evtMenu.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\mt_evtMenu.c:28:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Event/mt_evtMessage.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\mt_evtMessage.c:98:14: error: call to undeclared function 'FUN_003a2d80'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/Event/mt_evtMisc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Event\\mt_evtMisc.c:29:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Event/mt_evtPMFileReader.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Event/mt_misc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\effect_vu0_internal.h:265:32: error: unknown register name '$2' in asm"
+ },
+ {
+  "unit": "src/fmGslCont.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\fmGslCont.c:13:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/frFontRaster.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\frFontRaster.c:7:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/frTagTable.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\frTagTable.c:39:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Graphics/Effect/eff_afpack.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Graphics/Effect/effMisc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\effect_vu0_internal.h:265:32: error: unknown register name '$2' in asm"
+ },
+ {
+  "unit": "src/Graphics/Model/mdlEffect.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\effect_vu0_internal.h:265:32: error: unknown register name '$2' in asm"
+ },
+ {
+  "unit": "src/Graphics/Model/mdlFile.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Graphics\\Model\\mdlFile.c:1:27: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Graphics/Model/mdlManager.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Graphics\\Model\\mdlManager.c:124:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Graphics/primitive.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/h_cdvd.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/h_cursor.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/h_dbprt.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\h_dbprt.c:565:17: error: call to undeclared function 'func_0050d3a0'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/h_fade.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/h_pad.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\h_pad.c:496:17: error: call to undeclared function 'func_0050d3a0'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/h_perefect2.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/h_permixefc.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/h_sfdply.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\h_sfdply.c:1411:5: error: call to undeclared function 'FUN_005129c0'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/h_snd.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/h_sndcom.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\h_sndcom.c:309:13: error: call to undeclared function 'sceSifSetDma'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/itfMesManager.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\itfMesManager.c:35:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Kernel/h_fileSetup.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kernel/h_malloc.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kernel/h_memcard.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Kernel/Kwln/kwln.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Kernel/Kwln/kwlnRoot.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Kernel/Kwln/kwlnTask.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kosaka/Field/k_dungeon.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Kosaka/Field/k_encount.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kosaka/Field/k_enemy.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Kosaka\\Field\\k_enemy.c:86:9: error: call to undeclared function 'func_001adc20'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/Kosaka/Field/k_event.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Kosaka/Field/k_field.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Kosaka/Field/k_fldCamera.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kosaka/Field/k_fldFBN.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kosaka/Field/k_fldFilter.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Kosaka\\Field\\k_fldFilter.c:536:13: error: invalid output constraint '=f' in asm"
+ },
+ {
+  "unit": "src/Kosaka/Field/k_fldFrame.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Kosaka/Field/k_fldrc.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kosaka/Field/k_fldStick.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kosaka/Field/k_sceneDraw.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kosaka/Field/k_shadow.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Kosaka\\Field\\k_shadow.c:798:13: error: expected comma"
+ },
+ {
+  "unit": "src/Kosaka/Field/k_unit.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Kosaka/k_assert.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kosaka/k_battle.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Kosaka/k_clump.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kosaka/k_command.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Kosaka/k_data.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kosaka/k_draw.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Kosaka\\k_draw.c:414:5: error: non-void function 'func_001a5000' should return a value [-Wreturn-mismatch]"
+ },
+ {
+  "unit": "src/Kosaka/k_fldPosEdit.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kosaka/k_lbox.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kosaka/k_misc.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kosaka/k_sequence.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kosaka/k_spipe.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Kosaka/k_support.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Kosaka/k_vpad.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/lib/cri/libmwsfde/uty_tmr.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/lib/gcc/libgcc/_fixdfdi.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/lib/gcc/libgcc/_fixunsdfdi.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/lib/gcc/libgcc/_fixunssfdi.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/lib/gcc/libgcc/_floatdidf.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/lib/gcc/libgcc/_floatdisf.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/lib/gcc/libgcc/_muldi3.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/lib/sce/libm/sf_atan.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/lib/sce/libm/sf_cos.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/lib/sce/libm/sf_fabs.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/lib/sce/libm/sf_floor.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/lib/sce/libm/sf_sin.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/lib/sce/libm/sf_tan.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/libc_core.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/libcdvd.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Main/admini.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bai_main.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bas_main.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bcm_main.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/Battle/Cmd/bsa_main.h:87:31: error: 'BsaWorkSizeCheck' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bp_dialog.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bp_list.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bp_res.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bp_rush.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Battle\\Cmd\\bp_rush.c:9:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bp_tut.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Battle\\Cmd\\bp_tut.c:12:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bp_tuta.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Battle\\Cmd\\bp_tuta.c:16:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bpc_main.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bpd_main.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Battle\\Cmd\\bpd_main.c:51:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bpe_main.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Battle\\Cmd\\bpe_main.c:225:17: error: call to undeclared function 'nmMesWindowCurrentOpenState'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bpm_main.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bpo_main.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Battle\\Cmd\\bpo_main.c:17:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bpp_main.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Battle\\Cmd\\bpp_main.c:287:9: error: conflicting types for 'bppMain0020f720'"
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bsa_main.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/bse_main.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Cmd/gc_pose.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Battle\\Cmd\\gc_pose.c:25:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Main/Battle/Data/datCalc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\effect_vu0_internal.h:265:32: error: unknown register name '$2' in asm"
+ },
+ {
+  "unit": "src/Main/Battle/Data/datPersona.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Battle\\Data\\datPersona.c:383:16: error: call to undeclared function 'datGetResource3_impl'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/Main/Battle/Data/datScript.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\effect_vu0_internal.h:265:32: error: unknown register name '$2' in asm"
+ },
+ {
+  "unit": "src/Main/Battle/Data/datUnit.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Panel/baus_main.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Panel/bcm_panel.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Panel/bp_misc.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Panel/bp_persona.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Battle\\Panel\\bp_persona.c:13:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Main/Battle/Panel/bp_root.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/Battle/Cmd/bsa_main.h:87:31: error: 'BsaWorkSizeCheck' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/Battle/Panel/bp_tex.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Panel/bpp_panel.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Panel/op_title.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Battle\\Panel\\op_title.c:14:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Main/Battle/Panel/sfl_data.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Result/bp_ifont.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Result/br_data.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Result/br_friend.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/Battle/Result/br_hero.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Battle\\Result\\br_hero.c:88:13: error: call to undeclared function 'FUN_0016c470'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/Main/Battle/Result/br_item.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Battle\\Result\\br_item.c:32:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Main/Battle/Result/br_lvpnl.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/Battle/Result/br_panel.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Battle\\Result\\br_panel.c:1053:13: error: invalid output constraint '=f' in asm"
+ },
+ {
+  "unit": "src/Main/Battle/Result/br_persona.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Result/br_res.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Result/br_root.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/Battle/Result/brp_birth.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Result/brp_param.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/Battle/Result/brp_res.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Battle/Result/brp_root.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/Battle/Result/sfl_root.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/g_data.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\g_data.c:1138:17: error: conflicting types for 'datSetFatigueCounter'"
+ },
+ {
+  "unit": "src/Main/g_data_2.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Main/Game/gm_root.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/main.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/OpEd/bp_select.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/OpEd/brp_persona.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/OpEd/brp_seq.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/OpEd/ed_res.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/OpEd/ed_scroll.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/OpEd/ed_sr.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/OpEd/op_fade.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/OpEd/op_logo.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/OpEd/op_menu.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/OpEd/op_res.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/OpEd/op_root.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\OpEd\\op_root.c:656:5: error: call to undeclared function 'FUN_00108f70'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/Main/OpEd/op_wait.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/Social/bi_main.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Social\\bi_main.c:1014:5: error: call to undeclared function 'func_002bf9b0'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/Main/Social/gc_model.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Social/gc_res.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Social/pb_main.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Social\\pb_main.c:186:13: error: call to undeclared function 'printf'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/Main/Social/sfl_camera.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Social/sfl_card.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Social\\sfl_card.c:20:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Main/Social/sfl_count.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Social/sfl_cursor.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Social\\sfl_cursor.c:14:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Main/Social/sfl_ground.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Social\\sfl_ground.c:505:13: error: invalid output constraint '=f' in asm"
+ },
+ {
+  "unit": "src/Main/Social/sfl_panel.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Social\\sfl_panel.c:13:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Main/Social/sfl_persona.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Social/sfl_psel.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Social/sfl_psel2.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Social\\sfl_psel2.c:409:13: error: invalid output constraint '=f' in asm"
+ },
+ {
+  "unit": "src/Main/Social/sfl_res.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Main/Social/sfl_result.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Main/OpEd/op_fade_mid.h:88:45: error: 'BrLvpnlWork_size_must_be_0x620' declared as an array with a negative size"
+ },
+ {
+  "unit": "src/Main/Social/sfl_script.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Main\\Social\\sfl_script.c:13:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/mc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/nmCmdList.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\nmCmdList.c:15:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/nmSequence.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/babbox.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/babincam.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/babinfrm.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/bacamera.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/baframe.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/baimage.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/baimras.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/baraster.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/baresamp.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/basync.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/batextur.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/batypehf.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/p2/bapipe.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/p2/p2core.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/p2/p2define.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/babinary.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/baerr.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/balist.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/bamatrix.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/bamemory.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/baplcore.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/baresour.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/bastream.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/batkbin.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/batkreg.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/rwgrp.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/rwstring.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/babinwor.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/baclump.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/bageomet.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/balight.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/bamateri.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/bamatlst.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/bamesh.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/basector.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/baworld.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/baworobj.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/p4/code1_0039.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/p4/code1_003a.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/p4/code1_003d.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/p4/rpuvanim.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/rphanim.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/rprandom.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\rw\\rprandom.c:130:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/rw/rpusrdat.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\rw\\rpusrdat.c:96:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/rw/rpworld.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\rw\\rpworld.c:15:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/rw/rt2d.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/rw/rtanim.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\rw\\rtanim.c:39:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/rw/rtquat.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/rw/rwcore.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/rw/rwplcore.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/sce/iopheap.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/sce/libmc2.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/sce/loadfile.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/sce/sifrpc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\mw_harvest_compat.h:5:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Scene/mt_scene.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Scene\\mt_scene.c:22:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Scene/mt_sceneFunc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\effect_vu0_internal.h:265:32: error: unknown register name '$2' in asm"
+ },
+ {
+  "unit": "src/Scene/resrcManager.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Scene\\resrcManager.c:298:21: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Script/scrCommonCommand.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Script/scrComuCommand.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Script\\scrComuCommand.c:95:18: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Script/scrScriptProcess.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/Script/scrTraceCode.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\Script\\scrTraceCode.c:1167:18: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/uttmx.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\src\\../src/h_cutin.c:3110:9: error: call to undeclared function 'FUN_00102870'; ISO C99 and later do not support implicit function declarations [-Wimplicit-function-declaration]"
+ },
+ {
+  "unit": "src/Yajima/y_lmap.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Yajima/y_misc.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Yajima/y_stparts.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ },
+ {
+  "unit": "src/Yajima/y_timeLimit.c",
+  "ok": false,
+  "error": "..\\..\\P3FES-decomp\\include\\Event/Fcl/fclCombineTypes.h:415:34: error: ISO C requires a named parameter before '...'"
+ }
+]
