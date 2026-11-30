@@ -847,25 +847,25 @@ void opTitle002694b0(void)
 // FUN_00269500
 void opTitle00269500(void)
 {
-    u32* work;
+    OpTitleWork* work;
 
     K_ASSERT(sOpTitle != NULL, 0x8e);
-    work = (u32*)sOpTitle;
-    work[1] = 0;
-    work[2] = 0;
-    *work |= 4;
+    work = sOpTitle;
+    work->timer = 0;
+    work->mode = 0;
+    work->flags |= 4;
 }
 
 // FUN_00269550
 void opTitle00269550(void)
 {
-    u32* work;
+    OpTitleWork* work;
 
     K_ASSERT(sOpTitle != NULL, 0x8e);
-    work = (u32*)sOpTitle;
-    work[1] = 0;
-    work[2] = 1;
-    *work |= 4;
+    work = sOpTitle;
+    work->timer = 0;
+    work->mode = 1;
+    work->flags |= 4;
 }
 
 // FUN_002695B0

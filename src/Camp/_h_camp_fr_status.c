@@ -1480,17 +1480,17 @@ u32 FUN_001685d0(KwlnTask* task)
 // FUN_001685e0
 void FUN_001685e0(KwlnTask* task, s32 command)
 {
-    u32* work;
+    CampBridgeBlendWork* work;
     s32 state;
 
-    work = (u32*)task->workData;
-    state = (s32)work[2];
+    work = task->workData;
+    state = (s32)work->command;
     switch (state) {
     case 0:
         if (command == 1) {
-            work[3] = 0;
-            work[0] = 3;
-            work[2] = (u32)command;
+            work->mode = 0;
+            work->state = 3;
+            work->command = (u32)command;
         }
         break;
     case 1:
@@ -1498,39 +1498,39 @@ void FUN_001685e0(KwlnTask* task, s32 command)
         case 1:
             break;
         case 2:
-            work[3] = 1;
-            work[0] = 3;
+            work->mode = 1;
+            work->state = 3;
             break;
         case 3:
-            work[1] = 10;
-            work[0] = 6;
+            work->timer = 10;
+            work->state = 6;
             break;
         case 4:
-            work[3] = 3;
-            work[0] = 3;
+            work->mode = 3;
+            work->state = 3;
             break;
         }
-        work[2] = (u32)command;
+        work->command = (u32)command;
         break;
     case 2:
         switch (command) {
         case 1:
-            work[3] = 2;
-            work[0] = 3;
+            work->mode = 2;
+            work->state = 3;
             break;
         case 2:
             break;
         case 3:
-            work[1] = 10;
-            work[0] = 6;
+            work->timer = 10;
+            work->state = 6;
             break;
         }
-        work[2] = (u32)command;
+        work->command = (u32)command;
         break;
     case 4:
-        work[1] = 10;
-        work[0] = 7;
-        work[2] = (u32)command;
+        work->timer = 10;
+        work->state = 7;
+        work->command = (u32)command;
         break;
     default:
         break;
@@ -1540,13 +1540,13 @@ void FUN_001685e0(KwlnTask* task, s32 command)
 // FUN_00168720
 void h_campFrStatusDestroyFrStatusFlashDrawTask(KwlnTask* task)
 {
-    u32* work;
+    CampBridgeBlendWork* work;
 
-    work = (u32*)task->workData;
-    if (work[4] != 0) {
-        H_Cdvd_Destroy((HCdvd*)work[4]);
+    work = task->workData;
+    if (work->archive != 0) {
+        H_Cdvd_Destroy((HCdvd*)work->archive);
     }
-    work[4] = 0;
+    work->archive = 0;
     RwFree(work);
 }
 

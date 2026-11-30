@@ -1,4 +1,5 @@
 #include "Kernel/h_fileSetup.h"
+#include "h_pad.h"
 #include "Kernel/h_memcard.h"
 #include "include_asm.h"
 #include "Kernel/h_malloc.h"
@@ -33,8 +34,6 @@ u32 gHeapCursor;         // 007ce040
 typedef void (*HmallocReleaser)(void*);
 typedef KwlnTask* (*HmallocStepCallback)();
 
-extern const u16 D_007E094E[];
-extern const u16 D_007E0952[];
 #define HMALLOC_ENGINE_ALLOC(count, size, flags) RwCalloc((count), (size), (flags))
 #define HMALLOC_ENGINE_FREE(memory) RwFree((memory))
 
@@ -234,7 +233,7 @@ static s32 hmallocTaskUpdateE(KwlnTask* task)
             break;
         case 1: {
             const char* labels[2] = {"HONPEN", "GOJITUDAN"};
-            if ((D_007E094E[0] & 0x40) != 0)
+            if ((gPads[HPAD_PORT_1].btn[0].justPressed & 0x40) != 0)
             {
                 switch (work->step)
                 {
@@ -289,7 +288,7 @@ static s32 hmallocTaskUpdateE(KwlnTask* task)
             }
             else
             {
-                u32 flags = D_007E0952[0];
+                u32 flags = gPads[HPAD_PORT_1].btn[0].justReleased;
                 if ((flags & 0x1000) != 0)
                 {
                     work->step = work->step + 1;

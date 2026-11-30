@@ -1,14 +1,11 @@
 #include "Kernel/Kwln/kwlnTask.h"
+#include "h_pad.h"
 #include "Main/Battle/Cmd/bas_main.h"
 #include "Kosaka/k_assert.h"
 
 #include "Utils.h"
 #include "h_snd.h"
 #include "Main/Battle/Cmd/bp_list.h"
-extern const u16 D_007E094C;
-extern const u16 D_007E0952;
-extern const u16 D_007E0956;
-extern const u16 D_007E095A;
 
 void func_0024a630(BpListWork* state, s32 mode);
 
@@ -29,13 +26,13 @@ void func_0024a260(BpListWork* state)
     K_ASSERT(~state->flags & 1, 0x15);
 
     if ((state->flags & 2) &&
-        ((D_007E094C & 0xf000) || (D_007E0956 & 0xf000)))
+        ((gPads[HPAD_PORT_1].btn[0].pressed & 0xf000) || (gPads[HPAD_PORT_1].btn[1].justPressed & 0xf000)))
     {
         return;
     }
 
     state_p->flags &= ~2;
-    if ((D_007E0952 & 0x4000) || (D_007E095A & 0x4000))
+    if ((gPads[HPAD_PORT_1].btn[0].justReleased & 0x4000) || (gPads[HPAD_PORT_1].btn[1].justReleased & 0x4000))
     {
         count = state->total;
         if (count <= 1)
@@ -68,7 +65,7 @@ void func_0024a260(BpListWork* state)
             }
             state_p->flags = state_p->flags | (1);
     }
-    else if ((D_007E0952 & 0x1000) || (D_007E095A & 0x1000))
+    else if ((gPads[HPAD_PORT_1].btn[0].justReleased & 0x1000) || (gPads[HPAD_PORT_1].btn[1].justReleased & 0x1000))
     {
         count = state->total;
         if (!(count <= 1))
@@ -98,7 +95,7 @@ void func_0024a260(BpListWork* state)
             state_p->flags |= 1;
         }
     }
-    else if (D_007E0952 & 2)
+    else if (gPads[HPAD_PORT_1].btn[0].justReleased & 2)
     {
         count = state->total;
         if (!(count <= 1))
@@ -128,7 +125,7 @@ void func_0024a260(BpListWork* state)
             }
         }
     }
-    else if ((D_007E0952 & 1) && !(state->total <= 1))
+    else if ((gPads[HPAD_PORT_1].btn[0].justReleased & 1) && !(state->total <= 1))
     {
         selection = state->selected;
         if (selection != 0)

@@ -188,8 +188,6 @@ void *FUN_004f1ed0(FclCmbEffVertex *vertices, u32 count, RwMatrix *ltm, u32 flag
 void FUN_0040e3c0();
 void FUN_00456410();
 extern u8 gUnitCtlState[0x18];
-extern u16 DAT_007e0988 __attribute__((section(".bss")));
-extern u16 DAT_007e094c __attribute__((section(".bss")));
 s8 FUN_0042aa40(KwlnTask *task, s32 major, s32 minor);
 void FUN_0042b050(KwlnTask *task);
 void FUN_0042b540(KwlnTask *task);
@@ -4617,7 +4615,7 @@ void *FUN_004260a0(KwlnTask *task)
             break;
         case 1:
             FUN_00317a20(gLmapModelsB[sLmapModelIdx]);
-            if (DAT_007e094c & 0x20) {
+            if (gPads[HPAD_PORT_1].btn[0].pressed & 0x20) {
                 mdlAnimSetSpeed(gLmapModelsB[sLmapModelIdx], 0, 2.0f);
             } else {
                 mdlAnimSetSpeed(gLmapModelsB[sLmapModelIdx], 0, 1.0f);
@@ -5656,7 +5654,7 @@ void* Y_Misc_UpdateSmapDrawProcTask(KwlnTask *task)
     case 19:
         return (void *)-1;
     }
-    if (DAT_007e0988 & 0x10) {
+    if (gPads[HPAD_PORT_2].btn[0].justReleased & 0x10) {
         RwV3d probe;
 
         probe.x = 0.0f;

@@ -1132,35 +1132,35 @@ void FUN_00201730(void* work)
 // FUN_00201780
 void FUN_00201780(void)
 {
-    u32* work;
+    BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (u32*)gBcmWork;
-    if (work[0] & 0x800000)
+    work = (BcmWork*)gBcmWork;
+    if (work->flags & 0x800000)
     {
         bcmDestroyOwnedResourceImpl();
     }
-    if (work[0] & 0x2000)
+    if (work->flags & 0x2000)
     {
         FUN_00206EB0();
     }
-    if (work[0] & 0x1000)
+    if (work->flags & 0x1000)
     {
         FUN_00206310();
     }
-    if (work[0] & 2)
+    if (work->flags & 2)
     {
         FUN_00202BC0();
     }
-    if (work[0] & 4)
+    if (work->flags & 4)
     {
         bcmDestroyCommandResources();
     }
-    if (work[0] & 8)
+    if (work->flags & 8)
     {
         FUN_00203B70();
     }
-    if (work[0] & 0x10)
+    if (work->flags & 0x10)
     {
         FUN_00204BE0();
     }
@@ -1265,34 +1265,34 @@ u32 FUN_00201AF0(void)
 // FUN_00201B50
 void FUN_00201B50(void)
 {
-    u32* work;
+    BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
     *(u32*)gBcmWork |= 1;
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (u32*)gBcmWork;
+    work = (BcmWork*)gBcmWork;
     FUN_00201880();
-    if (*work & 2) FUN_002025E0();
-    if (*work & 4) FUN_002031C0();
-    if (*work & 8) FUN_00203C30();
-    if (*work & 0x10) FUN_00204CC0();
+    if (work->flags & 2) FUN_002025E0();
+    if (work->flags & 4) FUN_002031C0();
+    if (work->flags & 8) FUN_00203C30();
+    if (work->flags & 0x10) FUN_00204CC0();
 }
 
 
 // FUN_00201C30
 void FUN_00201C30(void)
 {
-    u32* work;
+    BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
     *(u32*)gBcmWork |= 0x20000000;
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (u32*)gBcmWork;
+    work = (BcmWork*)gBcmWork;
     FUN_00201880();
-    if (*work & 2) FUN_002025E0();
-    if (*work & 4) FUN_002031C0();
-    if (*work & 8) FUN_00203C30();
-    if (*work & 0x10) FUN_00204CC0();
+    if (work->flags & 2) FUN_002025E0();
+    if (work->flags & 4) FUN_002031C0();
+    if (work->flags & 8) FUN_00203C30();
+    if (work->flags & 0x10) FUN_00204CC0();
 }
 
 
@@ -1428,38 +1428,38 @@ void FUN_00201C30(void)
 // FUN_00201D10
 void FUN_00201D10(void)
 {
-    u32* work;
+    BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (u32*)gBcmWork;
-    *work &= ~1u;
-    *work |= 0x40;
+    work = (BcmWork*)gBcmWork;
+    work->flags &= ~1u;
+    work->flags |= 0x40;
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (u32*)gBcmWork;
+    work = (BcmWork*)gBcmWork;
     FUN_00201880();
-    if (work[0] & 2) FUN_002025E0();
-    if (work[0] & 4) FUN_002031C0();
-    if (work[0] & 8) FUN_00203C30();
-    if (work[0] & 0x10) FUN_00204CC0();
+    if (work->flags & 2) FUN_002025E0();
+    if (work->flags & 4) FUN_002031C0();
+    if (work->flags & 8) FUN_00203C30();
+    if (work->flags & 0x10) FUN_00204CC0();
 }
 
 /* Removing this loses FUN_00201880 (MATCH nd0 -> MISMATCH nd307) - measured W161. */
 // FUN_00201E00
 void FUN_00201E00(void)
 {
-    u32* work;
+    BcmWork* work;
 
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (u32*)gBcmWork;
-    *work &= ~0x20000000u;
-    *work |= 0x40;
+    work = (BcmWork*)gBcmWork;
+    work->flags &= ~0x20000000u;
+    work->flags |= 0x40;
     K_ASSERT(gBcmWork != NULL, 0x164);
-    work = (u32*)gBcmWork;
+    work = (BcmWork*)gBcmWork;
     FUN_00201880();
-    if (work[0] & 2) FUN_002025E0();
-    if (work[0] & 4) FUN_002031C0();
-    if (work[0] & 8) FUN_00203C30();
-    if (work[0] & 0x10) FUN_00204CC0();
+    if (work->flags & 2) FUN_002025E0();
+    if (work->flags & 4) FUN_002031C0();
+    if (work->flags & 8) FUN_00203C30();
+    if (work->flags & 0x10) FUN_00204CC0();
 }
 // FUN_00201EF0
 void FUN_00201EF0(void)

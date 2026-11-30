@@ -4855,7 +4855,7 @@ typedef struct CampBridgeBlendWork
 {
     u32 state;       /* 0x00 */
     s32 timer;       /* 0x04 */
-    u32 reserved08;  /* 0x08 */
+    u32 command;     /* 0x08. The last command the status flash accepted (FUN_001685e0) */
     u32 mode;        /* 0x0c */
     u32 archive;     /* 0x10 */
     u32 sourceTask;  /* 0x14 */

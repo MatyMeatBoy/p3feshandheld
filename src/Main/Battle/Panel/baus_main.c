@@ -900,11 +900,11 @@ void func_002094f0(void)
 // FUN_00209540
 void func_00209540(void)
 {
-    u32* work;
+    BattlePanelWork* work;
 
     K_ASSERT(gBattlePanelWork != NULL, 0x47);
-    work = (u32*)gBattlePanelWork;
-    if ((~*work & 1) != 0) {
+    work = gBattlePanelWork;
+    if ((~work->flags & 1) != 0) {
         return;
     } else {
         func_00208f60();

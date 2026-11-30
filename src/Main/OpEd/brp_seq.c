@@ -48,8 +48,6 @@ extern u32 func_002741f0(void);
 extern const char* PTR_s_Strength_0068ed70[];
 extern u32 gp0xffff97d0;
 extern void sprintf(void*, ...);
-extern u16 D_007E094E __attribute__((section(".bss"))); // pad: buttons held
-extern u16 D_007E0952 __attribute__((section(".bss"))); // pad: buttons pressed this frame
 extern s32 DAT_007cc4dc; // skill the cursor is on (-1: none)
 extern u32 func_001828d0(s16 id, DatEquipment* out);
 /* Unprototyped: retail passes the halfword persona id zero-extended (lhu) to these two, while their definitions take an s16. */
@@ -398,7 +396,7 @@ void func_00272810(void)
                 }
                 break;
             case 3:
-                if ((D_007E094E & 0x40) != 0) {
+                if ((gPads[HPAD_PORT_1].btn[0].justPressed & 0x40) != 0) {
                     if (work->cursorRow == 2) {
                         index = 8;
                     } else {
@@ -410,7 +408,7 @@ void func_00272810(void)
                     sdkSndStartStream(0, 0, 0, 1);
                     work->skillTimer = 4;
                 } else {
-                    if (work->cursorRow < 2 && (D_007E0952 & 0x4000) != 0) {
+                    if (work->cursorRow < 2 && (gPads[HPAD_PORT_1].btn[0].justReleased & 0x4000) != 0) {
                         if (work->cursorColumn < 3) {
                             work->cursorColumn++;
                         } else {
@@ -422,7 +420,7 @@ void func_00272810(void)
                             func_00279890(work->cursorRow, work->cursorColumn);
                         }
                         sdkSndStartStream(0, 0, 0, 0);
-                    } else if (work->cursorRow < 2 && (D_007E0952 & 0x1000) != 0) {
+                    } else if (work->cursorRow < 2 && (gPads[HPAD_PORT_1].btn[0].justReleased & 0x1000) != 0) {
                         if (work->cursorColumn > 0) {
                             work->cursorColumn--;
                         } else {
@@ -434,7 +432,7 @@ void func_00272810(void)
                             func_00279890(work->cursorRow, work->cursorColumn);
                         }
                         sdkSndStartStream(0, 0, 0, 0);
-                    } else if ((D_007E0952 & 0x2000) != 0) {
+                    } else if ((gPads[HPAD_PORT_1].btn[0].justReleased & 0x2000) != 0) {
                         if (work->cursorRow < 2) {
                             work->cursorRow++;
                         } else {
@@ -446,7 +444,7 @@ void func_00272810(void)
                             func_00279890(work->cursorRow, work->cursorColumn);
                         }
                         sdkSndStartStream(0, 0, 0, 0);
-                    } else if ((D_007E0952 & 0x8000) != 0) {
+                    } else if ((gPads[HPAD_PORT_1].btn[0].justReleased & 0x8000) != 0) {
                         if (work->cursorRow > 0) {
                             work->cursorRow--;
                         } else {

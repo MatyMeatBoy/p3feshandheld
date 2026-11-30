@@ -43,9 +43,6 @@ extern RwRGBA gp0xffff947c;
 extern RwRGBA gp0xffff94c0;
 extern u32 uGpffffb450;
 extern u32 uGpffffb454;
-extern const u16 D_007E094C;
-extern const u16 D_007E094E;
-extern const u16 D_007E0952;
 extern char gFalseText; /* "FALSE", read through a sized object so the access is gp-relative */
 static RwRGBA sKskWindowTint = { 0, 84, 0, 168 }; // 007cc1b4
 extern s32 func_00524388(const char* text);
@@ -2636,7 +2633,7 @@ void* K_SceneDraw_UpdateKskListBoxTask(KwlnTask* task)
         }
         break;
     case 3:
-        if (D_007E094C & 1)
+        if (gPads[HPAD_PORT_1].btn[0].pressed & 1)
         {
             uGpffffb450++;
         }
@@ -2644,7 +2641,7 @@ void* K_SceneDraw_UpdateKskListBoxTask(KwlnTask* task)
         {
             uGpffffb450 = 0;
         }
-        if (D_007E094C & 2)
+        if (gPads[HPAD_PORT_1].btn[0].pressed & 2)
         {
             uGpffffb454++;
         }
@@ -2676,7 +2673,7 @@ void* K_SceneDraw_UpdateKskListBoxTask(KwlnTask* task)
                 ((KWindowRenderData*)manager->renderData)->renderHook((KWindowRenderData*)manager->renderData);
             }
             func_001a2720(task);
-            if (D_007E0952 & 0x1000)
+            if (gPads[HPAD_PORT_1].btn[0].justReleased & 0x1000)
             {
                 visible = (manager->visibleRows > manager->entryCount) ? manager->entryCount : manager->visibleRows;
                 manager->cursor--;
@@ -2691,7 +2688,7 @@ void* K_SceneDraw_UpdateKskListBoxTask(KwlnTask* task)
                     }
                 }
             }
-            else if (D_007E0952 & 0x4000)
+            else if (gPads[HPAD_PORT_1].btn[0].justReleased & 0x4000)
             {
                 visible = (manager->visibleRows > manager->entryCount) ? manager->entryCount : manager->visibleRows;
                 manager->cursor++;
@@ -2706,7 +2703,7 @@ void* K_SceneDraw_UpdateKskListBoxTask(KwlnTask* task)
                     }
                 }
             }
-            else if (D_007E0952 & 0x2000)
+            else if (gPads[HPAD_PORT_1].btn[0].justReleased & 0x2000)
             {
                 entry = func_001a4330(task, func_001a4510(task));
                 if (entry != NULL)
@@ -2736,7 +2733,7 @@ void* K_SceneDraw_UpdateKskListBoxTask(KwlnTask* task)
                     }
                 }
             }
-            else if (D_007E0952 & 0x8000)
+            else if (gPads[HPAD_PORT_1].btn[0].justReleased & 0x8000)
             {
                 entry = func_001a4330(task, func_001a4510(task));
                 if (entry != NULL)
@@ -2766,7 +2763,7 @@ void* K_SceneDraw_UpdateKskListBoxTask(KwlnTask* task)
                     }
                 }
             }
-            else if (D_007E0952 & 8)
+            else if (gPads[HPAD_PORT_1].btn[0].justReleased & 8)
             {
                 entry = func_001a4330(task, func_001a4510(task));
                 if (entry != NULL)
@@ -2796,7 +2793,7 @@ void* K_SceneDraw_UpdateKskListBoxTask(KwlnTask* task)
                     }
                 }
             }
-            else if (D_007E0952 & 4)
+            else if (gPads[HPAD_PORT_1].btn[0].justReleased & 4)
             {
                 entry = func_001a4330(task, func_001a4510(task));
                 if (entry != NULL)
@@ -2826,7 +2823,7 @@ void* K_SceneDraw_UpdateKskListBoxTask(KwlnTask* task)
                     }
                 }
             }
-            else if (D_007E0952 & 2)
+            else if (gPads[HPAD_PORT_1].btn[0].justReleased & 2)
             {
                 entry = func_001a4330(task, func_001a4510(task));
                 step = 1;
@@ -2861,7 +2858,7 @@ void* K_SceneDraw_UpdateKskListBoxTask(KwlnTask* task)
                     }
                 }
             }
-            else if (D_007E0952 & 1)
+            else if (gPads[HPAD_PORT_1].btn[0].justReleased & 1)
             {
                 entry = func_001a4330(task, func_001a4510(task));
                 step = 1;
@@ -2896,7 +2893,7 @@ void* K_SceneDraw_UpdateKskListBoxTask(KwlnTask* task)
                     }
                 }
             }
-            else if (D_007E094E & 0x40)
+            else if (gPads[HPAD_PORT_1].btn[0].justPressed & 0x40)
             {
                 entry = func_001a4330(task, func_001a4510(task));
                 if (entry != NULL && entry->callback != NULL)

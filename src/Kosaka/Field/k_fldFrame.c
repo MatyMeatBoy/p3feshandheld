@@ -561,14 +561,13 @@ void func_001a8fe0(KwlnTask* task)
     RwFree(task->workData);
 }
 
-/* W389: nd 10, obj 524/528 before and after; absolute rwGlobals+0x184 call fixed the retail load form, declaration swap was neutral. Remaining nd10 is loop register colouring (base/index a2/a3 swap) plus commutative addu. */
 // FUN_001a9080
 KwlnTask* func_001a9080(KwlnTask* parent, const char* path, u32 state, HCdvd* cdvd)
 {
     KwlnTask* task;
-    u32* work;
+    KClumpStreamWork* work;
 
-    work = (u32*)RwCalloc(1, 0xb4, 0x40000);
+    work = (KClumpStreamWork*)RwCalloc(1, 0xb4, 0x40000);
     if (work == NULL)
     {
         return NULL;
@@ -578,15 +577,15 @@ KwlnTask* func_001a9080(KwlnTask* parent, const char* path, u32 state, HCdvd* cd
                           (KwlnTaskDestroyFunc)func_001a8fe0, work);
     if (cdvd == NULL)
     {
-        work[1] = (u32)H_Cdvd_Request(path, 0);
+        work->cdvd = H_Cdvd_Request(path, 0);
     }
     else
     {
-        work[1] = (u32)cdvd;
-        work[3] = 1;
+        work->cdvd = cdvd;
+        work->fromMemory = 1;
     }
-    work[2] = state;
-    strcpy((char*)&work[0x1d], path);
+    work->duration = state;
+    strcpy(work->path, path);
     return task;
 }
 
@@ -644,12 +643,12 @@ s32 func_001a91b0(KwlnTask* task, void* data)
 // FUN_001a92d0
 void func_001a92d0(KwlnTask* task, s32 index, void* data)
 {
-    u32* work = (u32*)task->workData;
+    KClumpStreamWork* work = (KClumpStreamWork*)task->workData;
     void* stream;
 
     if (index >= 0)
     {
-        stream = (void*)work[9 + index];
+        stream = work->queuedStreams[index];
         if (stream != NULL)
         {
             mdlEffectSetChildPositionVec(stream, data);
@@ -657,19 +656,19 @@ void func_001a92d0(KwlnTask* task, s32 index, void* data)
     }
     else
     {
-        mdlEffectSetChildPositionVec((void*)work[5], data);
+        mdlEffectSetChildPositionVec(work->stream, data);
     }
 }
 
 // FUN_001a9330
 void func_001a9330(KwlnTask* task, s32 index, void* data)
 {
-    u32* work = (u32*)task->workData;
+    KClumpStreamWork* work = (KClumpStreamWork*)task->workData;
     void* stream;
 
     if (index >= 0)
     {
-        stream = (void*)work[9 + index];
+        stream = work->queuedStreams[index];
         if (stream != NULL)
         {
             mdlEffectSetMatrixPose(stream, data);
@@ -677,7 +676,7 @@ void func_001a9330(KwlnTask* task, s32 index, void* data)
     }
     else
     {
-        mdlEffectSetMatrixPose((struct MdlEffectNode*)work[5], data);
+        mdlEffectSetMatrixPose((struct MdlEffectNode*)work->stream, data);
     }
 }
 
@@ -702,30 +701,30 @@ void func_001a9390(KwlnTask* task, s32 index, u16 value)
 // FUN_001a93d0
 u32 func_001a93d0(const KwlnTask* task, s32 index)
 {
-    u32* work = (u32*)task->workData;
+    const KClumpStreamWork* work = (const KClumpStreamWork*)task->workData;
     if (index >= 0)
     {
-        return work[0x11 + index];
+        return work->queuedValues[index];
     }
-    return work[6];
+    return work->current;
 }
 
 // FUN_001a9400
 void func_001a9400(KwlnTask* task, s32 index)
 {
-    u32* work = (u32*)task->workData;
+    KClumpStreamWork* work = (KClumpStreamWork*)task->workData;
     if (index >= 0)
     {
-        if (work[9 + index] != 0)
+        if (work->queuedStreams[index] != NULL)
         {
-            FUN_0034fcf0((void*)work[9 + index]);
-            work[9 + index] = 0;
-            work[8]--;
+            FUN_0034fcf0(work->queuedStreams[index]);
+            work->queuedStreams[index] = NULL;
+            work->count--;
         }
     }
     else
     {
-        work[4] = 0;
+        work->mode = 0;
     }
 }
 
@@ -763,21 +762,10 @@ void func_001a9470(KwlnTask* task)
 // FUN_001a9500
 s32 func_001a9500(KwlnTask* task)
 {
-    typedef struct KClumpSoundUpdateWork
-    {
-        s32 state;
-        s32 delay;
-        s32 timer;
-        s32 count;
-        u32 values[8];
-        RwV3d positions[8];
-        u32 sounds[8];
-        u32 flags[8];
-    } KClumpSoundUpdateWork;
-    KClumpSoundUpdateWork* work;
+    KClumpSoundWork* work;
     s32 i;
 
-    work = (KClumpSoundUpdateWork*)task->workData;
+    work = (KClumpSoundWork*)task->workData;
     switch (work->state)
     {
     case 0:
@@ -829,10 +817,10 @@ void func_001a9690(KwlnTask* task)
 // FUN_001a96c0
 KwlnTask* func_001a96c0(KwlnTask* parent)
 {
-    u32* work;
+    KClumpSoundWork* work;
     KwlnTask* task;
 
-    work = (u32*)RwCalloc(1, 0xd0, 0x40000);
+    work = (KClumpSoundWork*)RwCalloc(1, 0xd0, 0x40000);
     if (work == NULL)
     {
         return NULL;
@@ -840,7 +828,7 @@ KwlnTask* func_001a96c0(KwlnTask* parent)
     task = kwlnTaskCreateWithAutoPriority(parent, 10, sEplDelayKosakaTaskName,
                                           (KwlnTaskUpdateFunc)func_001a9500,
                                           (KwlnTaskDestroyFunc)func_001a9690, work);
-    work[1] = 0x14;
+    work->delay = 0x14;
     return task;
 }
 
@@ -849,15 +837,6 @@ extern char sKEplSourceFile;
 // FUN_001a9760
 void func_001a9760(KwlnTask* task, u32 value, const RwV3d* position, u32 sound, u32 flags)
 {
-    typedef struct KClumpSoundWork
-    {
-        s32 header[3];
-        s32 count;
-        u32 values[8];
-        RwV3d positions[8];
-        u32 sounds[8];
-        u32 flags[8];
-    } KClumpSoundWork;
     KClumpSoundWork* work;
 
     if (task == NULL)

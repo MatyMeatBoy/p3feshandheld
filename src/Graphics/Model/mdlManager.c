@@ -343,6 +343,10 @@ extern f32 DAT_009571c0 __attribute__((section(".bss")));
 extern f32 DAT_009571c4 __attribute__((section(".bss")));
 extern f32 gSinPolyC3A;
 extern f32 sBtlCameraSinC9B;
+/* The x^13 sine coefficient (1.589691e-10) sits in three retail slots, read by different slerp copies (docs/tu_split.md section 11). */
+extern f32 sMdlManagerSinC13A; /* 0x007CAE3C: the first from/to weight pair of func_00311730 */
+extern f32 sMdlManagerSinC13B; /* 0x007CAE48: the second weight pair of func_00311730 */
+extern f32 sMdlManagerSinC13C; /* 0x007CAF10: func_003151d0 */
 
 /* Hierarchy pose update: RpHAnimHierarchyUpdateMatrices with the mdl look-at controller spliced in.
  * The node with id MDL_HANIM_NODE_ID_LOOKAT has its rotation driven by MdlLookAt instead of the
@@ -638,7 +642,7 @@ u32 func_00311730(RpHAnimHierarchy* hierarchy, MdlAnimSlot* slot, MdlLookAt* loo
                                 fromWeight = fromWeight * interpolation.omega;
                                 {
                                     const f32 z = fromWeight * fromWeight;
-                                    f32 polynomial = 1.589691e-10f * z + (-2.505076e-08f);
+                                    f32 polynomial = sMdlManagerSinC13A * z + (-2.505076e-08f);
 
                                     polynomial = z * polynomial + sBtlCameraSinC9B;
                                     polynomial = z * polynomial + (-0.0001984127f);
@@ -653,7 +657,7 @@ u32 func_00311730(RpHAnimHierarchy* hierarchy, MdlAnimSlot* slot, MdlLookAt* loo
                                 toWeight = toWeight * interpolation.omega;
                                 {
                                     const f32 z = toWeight * toWeight;
-                                    f32 polynomial = 1.589691e-10f * z + (-2.505076e-08f);
+                                    f32 polynomial = sMdlManagerSinC13A * z + (-2.505076e-08f);
 
                                     polynomial = z * polynomial + sBtlCameraSinC9B;
                                     polynomial = z * polynomial + (-0.0001984127f);
@@ -716,7 +720,7 @@ u32 func_00311730(RpHAnimHierarchy* hierarchy, MdlAnimSlot* slot, MdlLookAt* loo
                                     fromWeight = fromWeight * interpolation.omega;
                                     {
                                         const f32 z = fromWeight * fromWeight;
-                                        f32 polynomial = 1.589691e-10f * z + (-2.505076e-08f);
+                                        f32 polynomial = sMdlManagerSinC13B * z + (-2.505076e-08f);
 
                                         polynomial = z * polynomial + sBtlCameraSinC9B;
                                         polynomial = z * polynomial + (-0.0001984127f);
@@ -731,7 +735,7 @@ u32 func_00311730(RpHAnimHierarchy* hierarchy, MdlAnimSlot* slot, MdlLookAt* loo
                                     toWeight = toWeight * interpolation.omega;
                                     {
                                         const f32 z = toWeight * toWeight;
-                                        f32 polynomial = 1.589691e-10f * z + (-2.505076e-08f);
+                                        f32 polynomial = sMdlManagerSinC13B * z + (-2.505076e-08f);
 
                                         polynomial = z * polynomial + sBtlCameraSinC9B;
                                         polynomial = z * polynomial + (-0.0001984127f);
@@ -2095,7 +2099,7 @@ void func_003151d0(Model* mdl)
                     fromWeight = fromWeight * cache.omega;
                     {
                         const f32 z = fromWeight * fromWeight;
-                        f32 polynomial = 1.58969102e-10f * z + -2.50507597e-08f;
+                        f32 polynomial = sMdlManagerSinC13C * z + -2.50507597e-08f;
 
                         polynomial = z * polynomial + 2.75573143e-06f;
                         polynomial = z * polynomial + -0.000198412701f;
@@ -2110,7 +2114,7 @@ void func_003151d0(Model* mdl)
                     toWeight = toWeight * cache.omega;
                     {
                         const f32 z = toWeight * toWeight;
-                        f32 polynomial = 1.58969102e-10f * z + -2.50507597e-08f;
+                        f32 polynomial = sMdlManagerSinC13C * z + -2.50507597e-08f;
 
                         polynomial = z * polynomial + 2.75573143e-06f;
                         polynomial = z * polynomial + -0.000198412701f;

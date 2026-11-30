@@ -1,6 +1,7 @@
 #ifndef K_CLUMP_H
 #define K_CLUMP_H
 
+#include "rw/rwcore.h"
 #include "Utils.h"
 
 typedef struct RpMaterial RpMaterial;
@@ -52,6 +53,20 @@ typedef struct KClumpStreamWork
     char path[0x40];      // 0x74
 } KClumpStreamWork;
 typedef char KClumpStreamWorkSizeCheck[(sizeof(KClumpStreamWork) == 0xb4) ? 1 : -1];
+
+/* 0xd0 bytes. The delayed sound task's work: sounds queued with func_001a9760, started one per `delay` frames by func_001a9500. */
+typedef struct KClumpSoundWork
+{
+    s32 state;        // 0x00
+    s32 delay;        // 0x04. Frames between two sounds
+    s32 timer;        // 0x08
+    s32 count;        // 0x0c
+    u32 values[8];    // 0x10
+    RwV3d positions[8]; // 0x30
+    u32 sounds[8];    // 0x90
+    u32 flags[8];     // 0xb0
+} KClumpSoundWork;
+typedef char KClumpSoundWorkSizeCheck[(sizeof(KClumpSoundWork) == 0xd0) ? 1 : -1];
 
 void func_001a8140(void* object, u32 mode);
 void func_001a7b50(void* stateData, u32 mode);

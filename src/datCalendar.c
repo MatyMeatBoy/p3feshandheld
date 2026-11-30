@@ -14,8 +14,6 @@
 #include "Main/Battle/Result/br_friend.h"
 
 KwlnTask* func_00188640(void);
-extern const u16 D_007E0952; // 007e0952. Pad buttons pressed this frame
-extern const u16 D_007E094E;
 #include "Event/Comu/comuFunction.h"
 #include "Main/admini.h"
 #include "Main/g_data.h"
@@ -765,7 +763,7 @@ void* clndUpdateTask(KwlnTask* clndTask)
 
         case CLNDTASK_STATE_DEBUG_UPDATE:
         {
-            padState = D_007E0952;
+            padState = gPads[HPAD_PORT_1].btn[0].justReleased;
             if (padState & 0x8000)
             {
                 daysSinceApr5 = datGetDaysSinceApr5() - 1;
@@ -857,7 +855,7 @@ void* clndUpdateTask(KwlnTask* clndTask)
                     }
                 }
             }
-            else if (D_007E094E & 0x40)
+            else if (gPads[HPAD_PORT_1].btn[0].justPressed & 0x40)
             {
                 datSetFlag(0x141d, false);
                 work->state = CLNDTASK_STATE_DEBUG_WAIT_OPEN;

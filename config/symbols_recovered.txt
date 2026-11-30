@@ -2416,3 +2416,6 @@ gShowRasterResult = 0x007ce110; // type:data size:0x4
 gShowRasterImage = 0x007ce104; // type:data size:0x4
 gShowRasterCurrentCount = 0x007ce100; // type:data size:0x4
 gShowRasterUpdatePending = 0x007ce0f8; // type:data size:0x4
+sMdlManagerSinC13A = 0x007cae3c; // type:data (sine series coefficient 1.589691e-10, mdlManager copy A)
+sMdlManagerSinC13B = 0x007cae48; // type:data (sine series coefficient 1.589691e-10, mdlManager copy B)
+sMdlManagerSinC13C = 0x007caf10; // type:data (sine series coefficient 1.589691e-10, mdlManager copy C)

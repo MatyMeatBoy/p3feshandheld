@@ -331,5 +331,11 @@ known; the copies are separate small-data const objects of the original, not the
 the slerp functions evaluate; they replace the placeholder `fGpffff....` names and the pooled literals of those values. All functions link from C
 (`link_report --explain src/Battle/btlCamera.c`: nothing to explain, 26 demotions).
 
+The same value (the x^13 sine coefficient `0x2F2EC9D3`, 1.589691e-10) recurs in `mdlManager.c`: `func_00311730` evaluates two from/to weight pairs and reads
+`0x007CAE3C` for the first and `0x007CAE48` for the second, `func_003151d0` reads `0x007CAF10`; the pooled literal made `link_report` demote both ("static section
+`.lit4__10`: its references imply different retail addresses"). They are `sMdlManagerSinC13A/B/C` (registered like the btlCamera copies, declared once in
+`mdlManager.c`, each reader using its own); `link_report --explain src/Graphics/Model/mdlManager.c` is clean and the link is back to 4 demotions. The other coefficients of
+that polynomial are shared slots of the unit (`0x7CAD38`, `0x7CAD40`, `0x7CAD44`, `sBtlCameraSinC9B`, `gSinPolyC3A`) and stay as they were.
+
 Routine addition: when `--explain` reports `.lit4__N: its references imply different retail addresses`, list the slots with
 `lwc1 off($gp)` per function and compare the reader groups before cutting; a cut is justified only if the groups are contiguous in address.

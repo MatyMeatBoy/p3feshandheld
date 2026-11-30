@@ -429,12 +429,12 @@ void bpRoot001fdd60(void)
 // FUN_001FDDA0
 void FUN_001FDDA0(void)
 {
-    u32* work;
+    BpRootWork* work;
 
-    work = (u32*)sBtlPanelTask->workData;
+    work = (BpRootWork*)sBtlPanelTask->workData;
     FUN_001FFC60();
-    work[0] &= ~4u;
-    work[0] &= ~8u;
+    work->flags &= ~4u;
+    work->flags &= ~8u;
 }
 
 
@@ -443,7 +443,7 @@ u32 FUN_001FDDF0(void)
 {
     u32 flags;
 
-    flags = *(u32*)sBtlPanelTask->workData;
+    flags = ((BpRootWork*)sBtlPanelTask->workData)->flags;
     if (flags & 4)
     {
         if (flags & 0x200)
@@ -595,14 +595,14 @@ void bpRoot001fe1a0(void)
 // FUN_001FE220
 u32 FUN_001FE220(void)
 {
-    u32* work;
+    BpRootWork* work;
     u32 result;
 
-    work = (u32*)sBtlPanelTask->workData;
+    work = (BpRootWork*)sBtlPanelTask->workData;
     result = bcmIsCommandInputReady() != 0;
     if (!result)
     {
-        result = (*work & 0x10000) != 0;
+        result = (work->flags & 0x10000) != 0;
     }
     return result;
 }
@@ -719,7 +719,7 @@ void bpRoot001fe5f0(void)
 // FUN_001fe630
 u32 bpRoot001fe630(void)
 {
-    return *(u32*)sBtlPanelTask->workData & 0x400;
+    return ((BpRootWork*)sBtlPanelTask->workData)->flags & 0x400;
 }
 
 
@@ -764,20 +764,20 @@ void bpRoot001fe7f0(u32 unitId)
 // FUN_001FE810
 void FUN_001FE810(s32 id)
 {
-    u32* work;
+    BpRootWork* work;
 
-    work = (u32*)sBtlPanelTask->workData;
+    work = (BpRootWork*)sBtlPanelTask->workData;
     if (id == -1)
     {
         func_002453d0(0);
         func_002441b0(1);
-        work[0] |= 0x10000;
+        work->flags |= 0x10000;
     }
     else
     {
         func_002453d0((u16)id);
         func_002441b0(0);
-        work[0] |= 0x10000;
+        work->flags |= 0x10000;
     }
     if (id == 0x14f || id == 0x144)
     {
@@ -872,20 +872,20 @@ u32 bpRoot001fea90(void)
 void FUN_001FEAB0(void)
 {
     u16* values;
-    u32* work;
+    BpRootWork* work;
 
-    work = (u32*)sBtlPanelTask->workData;
+    work = (BpRootWork*)sBtlPanelTask->workData;
     values = (u16*)func_0030c0c0();
     K_ASSERT(values != NULL, 0x371);
     func_00249420(values[0], values[1], values[2]);
-    work[0] |= 0x1000;
+    work->flags |= 0x1000;
 }
 
 
 // FUN_001feb30
 u32 bpRoot001feb30(void)
 {
-    return *(u32*)sBtlPanelTask->workData & 0x1000;
+    return ((BpRootWork*)sBtlPanelTask->workData)->flags & 0x1000;
 }
 
 

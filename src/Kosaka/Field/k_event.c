@@ -1296,7 +1296,6 @@ extern s32 D_007CE210;
 extern void* D_007CE23C;
 extern s32 D_007CE238;
 extern s32 D_007CE27C;
-extern u16 D_007E094E __attribute__((section(".bss")));
 extern FldEventWeaponTiming* DAT_007ce294;
 static const RwV3d sFldEventSwingAxis = { 0.0f, 1.0f, 0.0f }; // 00683740
 extern void func_00396f50(s32 arg);
@@ -1544,7 +1543,7 @@ void* K_FldEvent_UpdateFldEventTask(KwlnTask* fldEventTask)
                     mdlAnimSet(work->target->mdl, 0, 3, 0, 0);
                     work->eventType = 4;
                 }
-            } else if ((D_007E094E & 0x80) && func_001c6080() == 1) {
+            } else if ((gPads[HPAD_PORT_1].btn[0].justPressed & 0x80) && func_001c6080() == 1) {
                 sdkSndStartStream(0, 0, 0, 0);
                 work->objScrTask = scrCreateTaskFromHeader(0xa, gFldScrMemory, 2);
                 func_0035c1a0(work->objScrTask, 0);
@@ -1564,7 +1563,7 @@ void* K_FldEvent_UpdateFldEventTask(KwlnTask* fldEventTask)
                     func_0018eb30(K_Field_Get()->footstepOwner, 0);
                 }
                 work->eventType = 2;
-            } else if (datGetFlag(0x171) == 0 && (D_007E094E & 0x10)) {
+            } else if (datGetFlag(0x171) == 0 && (gPads[HPAD_PORT_1].btn[0].justPressed & 0x10)) {
                 if (K_Field_Get()->playerPadTask != NULL) {
                     kwlnTaskDestroyWithHierarchy(K_Field_Get()->playerPadTask);
                     K_Field_Get()->playerPadTask = NULL;
@@ -1615,7 +1614,7 @@ void* K_FldEvent_UpdateFldEventTask(KwlnTask* fldEventTask)
                 work->weaponType = datCalcGetHeldWeaponType(gFldUnitsPc[0].genusBase->unit) & 0xff;
                 work->weaponTiming = &DAT_007ce294[work->weaponType];
                 work->target = func_001c6a20(&gFldUnitsPc[0], work->weaponTiming->hitRange, 180.0f);
-                if (D_007E094E & 0x40) {
+                if (gPads[HPAD_PORT_1].btn[0].justPressed & 0x40) {
                     if (work->target != NULL) {
                         goto swing; /* direct jump: retail 0x001C8DCC -> 0x001CA5A8 (into the swing); b210 does not thread (tools/jump_thread_lab.py); structured forms measured: the || block with a second pad test 17 edits, a state value 648, a flag set per arm 22, an inline predicate 20 */
                     }
@@ -1625,7 +1624,7 @@ void* K_FldEvent_UpdateFldEventTask(KwlnTask* fldEventTask)
                     if (work->target == NULL) {
                         work->promptShown = 1;
                     }
-                    if (D_007E094E & 0x40) {
+                    if (gPads[HPAD_PORT_1].btn[0].justPressed & 0x40) {
                         work->objScrTask = scrCreateTaskFromScriptMemory(0xa, K_FldDungeon_GetScrMemory(), K_FldDungeon_GetScrSize(), 0);
                         func_001e1300(K_Field_Get()->playerPadTask, 1);
                         func_001d8c60(1);
@@ -1651,7 +1650,7 @@ void* K_FldEvent_UpdateFldEventTask(KwlnTask* fldEventTask)
                     if (work->target == NULL) {
                         work->promptShown = 1;
                     }
-                    if (D_007E094E & 0x40) {
+                    if (gPads[HPAD_PORT_1].btn[0].justPressed & 0x40) {
                         work->objScrTask = scrCreateTaskFromScriptMemory(0xa, K_FldDungeon_GetScrMemory(), K_FldDungeon_GetScrSize(), 1);
                         func_001e1300(K_Field_Get()->playerPadTask, 1);
                         func_001d8c60(1);
@@ -1680,7 +1679,7 @@ void* K_FldEvent_UpdateFldEventTask(KwlnTask* fldEventTask)
                         if (work->target == NULL) {
                             work->promptShown = 1;
                         }
-                        if (D_007E094E & 0x40) {
+                        if (gPads[HPAD_PORT_1].btn[0].justPressed & 0x40) {
                             object->triggered = 1;
                             work->objScrTask = scrCreateTaskFromScriptMemory(0xa, gFldScrMemory, gFldScrSize, 0);
                             func_001e1300(K_Field_Get()->playerPadTask, 1);
@@ -1708,7 +1707,7 @@ void* K_FldEvent_UpdateFldEventTask(KwlnTask* fldEventTask)
                 work->interactableNpc = npc;
                 if (npc != NULL && npc->talkKind != 0) {
                     work->promptShown = 1;
-                    if ((D_007E094E & 0x40) && work->unk_fc == 0) {
+                    if ((gPads[HPAD_PORT_1].btn[0].justPressed & 0x40) && work->unk_fc == 0) {
                         work->promptShown = 0;
                         talkKind = work->interactableNpc->talkKind;
                         if (talkKind == 1) {
@@ -1919,7 +1918,7 @@ void* K_FldEvent_UpdateFldEventTask(KwlnTask* fldEventTask)
                         work->promptShown = 1;
                     }
                     if (K_Field_Get()->tableData[hitIndex].scriptIndex == 0xffff) {
-                        if (K_Field_Get()->tableData[hitIndex].showPrompt == 0 || (D_007E094E & 0x40)) {
+                        if (K_Field_Get()->tableData[hitIndex].showPrompt == 0 || (gPads[HPAD_PORT_1].btn[0].justPressed & 0x40)) {
                             work->fldHitModel = NULL;
                             if (K_Field_Get()->tableData[hitIndex].npcResId != 0) {
                                 work->fldHitModel = (ResrcModelFld*)MT_Scene_GetResListHead(0xa);
@@ -1944,7 +1943,7 @@ void* K_FldEvent_UpdateFldEventTask(KwlnTask* fldEventTask)
                             work->eventType = 3;
                             func_001e1300(K_Field_Get()->playerPadTask, 1);
                         }
-                    } else if (K_Field_Get()->tableData[hitIndex].showPrompt == 0 || (D_007E094E & 0x40)) {
+                    } else if (K_Field_Get()->tableData[hitIndex].showPrompt == 0 || (gPads[HPAD_PORT_1].btn[0].justPressed & 0x40)) {
                         work->objScrTask = scrCreateTaskFromScriptMemory(0xa, K_Field_Get()->fieldBuffer, K_Field_Get()->fieldBufferSize, K_Field_Get()->tableData[hitIndex].scriptIndex);
                         func_001d8c60(1);
                         func_001da000(K_Field_Get()->unk_20, 1);
@@ -1976,7 +1975,7 @@ noFldHit:
                     if (work->target == NULL) {
                         work->promptShown = 1;
                     }
-                    if (D_007E094E & 0x40) {
+                    if (gPads[HPAD_PORT_1].btn[0].justPressed & 0x40) {
                         work->objScrTask = scrCreateTaskFromHeader(0xa, partyUnit->unk_1b4, 9);
                         func_001e1300(K_Field_Get()->playerPadTask, 1);
                         func_001d8c60(1);

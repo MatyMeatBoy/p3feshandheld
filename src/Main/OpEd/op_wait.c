@@ -88,54 +88,54 @@ void opWait0026dd60(void)
 // FUN_0026DDC0
 void opWait0026ddc0(void)
 {
-    s32* work;
+    OpWaitWork* work;
 
     K_ASSERT(sOpWait != NULL, 0xdb);
-    work = (s32*)sOpWait;
-    if ((~*work & 1) == 0)
+    work = sOpWait;
+    if ((~work->flags & 1) == 0)
     {
-        work[3]++;
-        work[3] %= 0x5a;
-        work[4]++;
-        work[4] %= 0x32;
-        work[5]++;
-        work[5] %= 0x1e;
-        work[6]++;
-        work[6] %= 0x2b2;
-        work[7]++;
-        work[7] %= 0x46;
-        work[8]++;
-        work[8] %= 0x2b2;
-        work[9]++;
-        work[9] %= 0x400;
-        work[11]++;
-        work[11] %= 0x168;
-        work[12]++;
-        work[12] %= 0x400;
+        work->counters[0]++;
+        work->counters[0] %= 0x5a;
+        work->counters[1]++;
+        work->counters[1] %= 0x32;
+        work->counters[2]++;
+        work->counters[2] %= 0x1e;
+        work->counters[3]++;
+        work->counters[3] %= 0x2b2;
+        work->counters[4]++;
+        work->counters[4] %= 0x46;
+        work->counters[5]++;
+        work->counters[5] %= 0x2b2;
+        work->counters[6]++;
+        work->counters[6] %= 0x400;
+        work->counters[8]++;
+        work->counters[8] %= 0x168;
+        work->counters[9]++;
+        work->counters[9] %= 0x400;
 
-        if ((*work & 8) != 0)
+        if ((work->flags & 8) != 0)
         {
-            if (work[10] < 0xbe)
-                work[10]++;
+            if (work->counters[7] < 0xbe)
+                work->counters[7]++;
             else
-                *work &= ~8;
+                work->flags &= ~8;
         }
 
-        if ((*work & 4) != 0)
+        if ((work->flags & 4) != 0)
         {
-            switch (work[1])
+            switch (work->mode)
             {
                 case 0:
-                    if (work[2] < 0xdc)
-                        work[2]++;
+                    if (work->timer < 0xdc)
+                        work->timer++;
                     else
-                        *work &= ~4;
+                        work->flags &= ~4;
                     break;
                 case 1:
-                    if (work[2] < 0xdc)
-                        work[2]++;
+                    if (work->timer < 0xdc)
+                        work->timer++;
                     else
-                        *work &= ~4;
+                        work->flags &= ~4;
                     break;
             }
         }

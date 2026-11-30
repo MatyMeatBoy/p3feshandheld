@@ -1300,16 +1300,16 @@ void func_001f0eb0(KwlnTask *task)
 // FUN_001f0f40
 void func_001f0f40(KwlnTask *task)
 {
-    u32 *work = (u32 *)task->workData;
-    if ((~work[2] & 4) != 0) {
-        K_ASSERT((~work[1] & 4) != 0, 0x59f);
+    BrRootWork *work = (BrRootWork *)task->workData;
+    if ((~work->completedFlags & 4) != 0) {
+        K_ASSERT((~work->requestFlags & 4) != 0, 0x59f);
         brRes00233b20();
-        work[1] |= 4;
-        work[4] = 0;
+        work->requestFlags |= 4;
+        work->phase = 0;
     } else {
         func_001f0ff0();
     }
-    work[3] = 8;
+    work->state = 8;
 }
 
 // FUN_001f0fd0
@@ -1696,14 +1696,14 @@ void brRoot001f1df0(u16* outIds, s32* count)
 // FUN_001f1e90
 void brRoot001f1e90(KwlnTask *task)
 {
-    u32 *work = (u32 *)task->workData;
-    K_ASSERT((~work[1] & 4) != 0, 0x79c);
-    K_ASSERT((~work[2] & 4) != 0, 0x79d);
+    BrRootWork *work = (BrRootWork *)task->workData;
+    K_ASSERT((~work->requestFlags & 4) != 0, 0x79c);
+    K_ASSERT((~work->completedFlags & 4) != 0, 0x79d);
     brRes00233b20();
-    work[0] |= 0x400000;
-    work[1] |= 4;
-    work[14] = 0;
-    work[3] = 9;
+    work->flags |= 0x400000;
+    work->requestFlags |= 4;
+    work->subState38 = 0;
+    work->state = 9;
 }
 
 // FUN_001F1F40

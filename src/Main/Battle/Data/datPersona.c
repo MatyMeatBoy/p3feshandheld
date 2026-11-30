@@ -2177,33 +2177,33 @@ const char* func_001778b0(s16 pcId)
 }
 
 
-/* measured: func_001779a0 nd 121 -> 30 with opt_loop_invariants (W161 measured 121 -> 14 on an earlier untyped draft). */
+/* measured: func_001779a0 nd 121 -> 30 with opt_loop_invariants (W161 measured 121 -> 14 on an earlier untyped draft); 21 -> 12 with opt_lifetimes on and one `j` for both inner loops
+ * (retail colours the two slot counters differently: two webs of one variable). */
 /* W389 classification: register-colouring/loop-index allocation floor; six singles and all 15 knob pairs were neutral, declaration-order trial nd19 vs baseline nd14. */
 #pragma opt_loop_invariants on
+#pragma opt_lifetimes on
 // FUN_001779A0 NONMATCHING
-#ifdef NON_MATCHING
 void func_001779a0(void)
 {
-    // Residual: nd 30 (39/39 insns), pure colouring: retail keeps the hoisted &gPcs[2] in $a0, the row in $a2, the two slot counters in $a3 and $a1 and the pc counter in $t0 (loaded before the base); ours colours them $a1/$a0/$a2 and the pc counter $a3. 168 local-order and pointer-form variants did not move it.
+    // Residual: 12 edits of 39 (pure colouring). Retail keeps the pc counter in $t0 (initialised before the hoisted &gPcs[2]), the base in $a0, the row in $a2, the first slot
+    // counter in $a3 and the second in $a1; ours takes the base in $a1 and the row-offset temporary and second counter in $a0. With `i = 0;` ahead of `pcs = &gPcs[2]` and a
+    // `while`/`for (;;)` the order matches and 10 edits remain (the base/temporary exchange); direct `gPcs[i + 2]` folds 0x6C8 into the load displacement (2 edits, wrong form);
+    // a row pointer local 25; declaration order is flat (3 declarations).
     DatPc *pcs;
     s32 i;
     s32 j;
-    s32 k;
 
     pcs = &gPcs[2];
     for (i = 0; i < 10; i++) {
         for (j = 0; j < 4; j++) {
             pcs[i].savedEquipments[j].id = 0;
         }
-        for (k = 0; k < 4; k++) {
-            pcs[i].slotFlags[k] = 0;
+        for (j = 0; j < 4; j++) {
+            pcs[i].slotFlags[j] = 0;
         }
     }
 }
-#else
-void func_001779a0(void);
-INCLUDE_ASM("Main/Battle/Data/datPersona", func_001779a0);
-#endif
+#pragma opt_lifetimes reset
 #pragma opt_loop_invariants reset
 // FUN_00177A40
 u8 func_00177a40(u32 pcId, s32 slot)

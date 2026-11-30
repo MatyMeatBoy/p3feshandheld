@@ -113,30 +113,30 @@ static inline void h_campQueueResourceTaskForCurrent(struct HSfdAsyncEntry* entr
 // FUN_00134a10
 void* FUN_00134a10(KwlnTask* task)
 {
-    u32* work;
+    CampCommuPortraitWork* work;
     u32 archiveSize;
     s32 i;
     void* resource;
     u32 resourceSize;
     void* source;
 
-    work = (u32*)task->workData;
-    switch (work[0]) {
+    work = task->workData;
+    switch (work->state) {
     case 0:
-        work[0x30] = (u32)H_Cdvd_Request("camp/camp_comu.pak", 1);
-        work[0] = 1;
+        work->archive = H_Cdvd_Request("camp/camp_comu.pak", 1);
+        work->state = 1;
         break;
     case 1:
-        if (H_Cdvd_IsFileLoaded((HCdvd*)work[0x30])) {
+        if (H_Cdvd_IsFileLoaded(work->archive)) {
             {
                 s32 index;
                 for (index = 0; index < 0x0b; index++) {
-                    source = H_Cdvd_ArchiveGetFile((HCdvd*)work[0x30],
+                    source = H_Cdvd_ArchiveGetFile(work->archive,
                                                     index, &archiveSize);
-                    work[0x34 + index] = (u32)func_00112420(source);
+                    work->sprites[index] = func_00112420(source);
                 }
             }
-            work[0] = 2;
+            work->state = 2;
         }
         break;
     case 2:
@@ -145,7 +145,7 @@ void* FUN_00134a10(KwlnTask* task)
             s32 index;
             ready = 1;
             for (index = 0; index < 0x0b; index++) {
-                if (!H_Maestro_00111f30((s16*)work[0x34 + index])) {
+                if (!H_Maestro_00111f30((s16*)work->sprites[index])) {
                     ready = 0;
                 }
             }
@@ -154,30 +154,30 @@ void* FUN_00134a10(KwlnTask* task)
                     s32 copyIndex;
                     for (copyIndex = 0; copyIndex < 0x0b; copyIndex++) {
                         gCampComuSprites[copyIndex] =
-                            (void*)work[0x34 + copyIndex];
+                            work->sprites[copyIndex];
                     }
                 }
-                H_Cdvd_Destroy((HCdvd*)work[0x30]);
-                work[0x30] = 0;
-                work[0] = 3;
+                H_Cdvd_Destroy(work->archive);
+                work->archive = NULL;
+                work->state = 3;
             }
         }
         break;
     case 3:
-        work[0x30] = (u32)H_Cdvd_Request("camp/camp_card.pak", 1);
-        work[0] = 4;
+        work->archive = H_Cdvd_Request("camp/camp_card.pak", 1);
+        work->state = 4;
         break;
     case 4:
-        if (H_Cdvd_IsFileLoaded((HCdvd*)work[0x30])) {
+        if (H_Cdvd_IsFileLoaded(work->archive)) {
             {
                 s32 index;
                 for (index = 0; index < 0x17; index++) {
-                    work[2 + index] = (u32)func_0010c1a0(
+                    work->requests[index] = func_0010c1a0(
                         0, gCampSmallCardPaths[index], 0, 0, 0, 0, 0, 0,
                         0, 0, "_h_camp_comu.c", 0xcb);
                 }
             }
-            work[0] = 5;
+            work->state = 5;
         }
         break;
     case 5:
@@ -186,29 +186,29 @@ void* FUN_00134a10(KwlnTask* task)
             s32 index;
             ready = 1;
             for (index = 0; index < 0x17; index++) {
-                if (work[0x19 + index] == 0) {
-                    resource = func_0010c3a0((void*)work[2 + index],
+                if (work->textures[index] == NULL) {
+                    resource = func_0010c3a0(work->requests[index],
                                             &resourceSize, 0);
-                    work[0x19 + index] = (u32)resource;
+                    work->textures[index] = resource;
                     if (resourceSize == 0) {
                         ready = 0;
-                        work[0x19 + index] = 0;
+                        work->textures[index] = NULL;
                         gCampCardTextures[index] = NULL;
                     } else {
-                        work[2 + index] = 0;
+                        work->requests[index] = NULL;
                         gCampCardTextures[index] =
-                            (void*)work[0x19 + index];
+                            work->textures[index];
                         printf("#!#!#!#! comu card tex end %d\n", index);
                     }
                 }
             }
             if (ready != 0) {
-                work[1] = 0x17;
+                work->currentRequest = 0x17;
                 printf("camp comu free\n");
-                H_Cdvd_Destroy((HCdvd*)work[0x30]);
-                work[0x30] = 0;
+                H_Cdvd_Destroy(work->archive);
+                work->archive = NULL;
                 printf("camp comu free end \n");
-                work[0] = 9;
+                work->state = 9;
             }
         }
         break;
@@ -357,48 +357,35 @@ void FUN_00135120(KwlnTask* task)
 // FUN_00135460
 void FUN_00135460(KwlnTask* task)
 {
-    u32* work;
+    CampCommuRootWork* work;
     void* resource;
     void* oldRequest;
-    void* record;
-    KwlnTask* queued;
     s8 cardType;
     s16 selected;
 
-    work = (u32*)task->workData;
+    work = task->workData;
     sCampCardTextureB = NULL;
-    resource = (void*)work[0x5a];
+    resource = work->streamRequests[1];
     if (resource != NULL) {
-        oldRequest = (void*)work[0x57];
-        record = RwCalloc(1, 8, 0x40000);
-        if (record != NULL) {
-            queued = kwlnTaskCreate(NULL, "CampPersonaDispCtlFree", 0x18bf,
-                                    FUN_00133c40, FUN_00133d00, record);
-            if (queued != NULL) {
-                if (oldRequest != NULL) {
-                    printf("*** REQ KEY RELEASE = %s \n", ((HCdvd*)oldRequest)->path);
-                }
-                ((u32*)record)[0] = (u32)resource;
-                ((u32*)record)[1] = (u32)oldRequest;
-            }
-        }
-        work[0x5a] = 0;
-        work[0x57] = 0;
+        oldRequest = work->cardArchives[1];
+        h_campQueueResourceTaskForCurrent(resource, oldRequest);
+        work->streamRequests[1] = NULL;
+        work->cardArchives[1] = NULL;
     } else {
-        oldRequest = (void*)work[0x57];
+        oldRequest = work->cardArchives[1];
         if (oldRequest != NULL) {
             H_Cdvd_Destroy((HCdvd*)oldRequest);
-            work[0x57] = 0;
+            work->cardArchives[1] = NULL;
         }
-        resource = (void*)work[0x5c];
+        resource = work->cardTextures[1];
         if (resource != NULL) {
             RwTextureDestroy(resource);
-            work[0x5c] = 0;
+            work->cardTextures[1] = NULL;
         }
     }
-    selected = (s16)work[work[1] + work[2] + 8];
+    selected = (s16)work->linkIds[work->selected + work->firstVisible];
     cardType = (s8)func_0016df30(selected);
-    work[0x57] = (u32)H_Cdvd_Request(gCampBigCardPaths[(s32)cardType], 0);
+    work->cardArchives[1] = H_Cdvd_Request(gCampBigCardPaths[(s32)cardType], 0);
 }
 
 void* h_campComuUpdateDrawTask(KwlnTask* task);
@@ -3973,12 +3960,10 @@ void FUN_00141590(CampEquipmentWork* work)
 
 
 
-/* Residual (measured 16 edits, 593 of 593 instructions as retail): retail forms each slot's address as `row * 0x2a8` (a shift and add chain on the
- * row, once per branch) and stores through that base; the typed index `(row * 10 + k)` multiplies by the 0x44 record size after the row. Measured
- * byte-exact variant (0 edits; the banned raw-offset form, not used): `*(u32 *)(work->drawBuffer + row * 0x2a8 + 0x950) = 0;` and `+ 0x994` in the
- * `row < visibleCount` branch, and `index = row * 0x2a8;` then `*(u32 *)(work->drawBuffer + index + 0x7fc / 0x840 / 0x884 / 0x8c8 / 0x90c / 0x950 / 0x994) = 0;`
- * in the other. A row view (`typedef CampMenuDrawItem Row[10]` over record 30, with or without a row or slot pointer local) measured 27 to 37 edits. */
-// FUN_00141660 NONMATCHING
+/* The `active` flags of the slot records are written as `[row * 10 + k]` rather than through the `index = row * 10` local the draw calls use: retail forms the
+ * slot address as `row * 0x2a8` (a shift and add chain on the row, once per branch) and stores through that base; with the product held in `index` the
+ * compiler multiplies by the 0x44 record size after the row (16 edits). */
+// FUN_00141660
 
 void FUN_00141660(CampEquipmentPanelWork* work)
 {
@@ -4095,17 +4080,17 @@ void FUN_00141660(CampEquipmentPanelWork* work)
       pairC8.x -= 50.0f;
       func_0018bc10((void*)(work->drawBuffer + (index + 0x22) * 0x44), 0, 2, 1, pairC8,
                     pair, 0, 0, 100.0f, 3, 10);
-      campEquipmentDrawItems(work)[index + 0x23].active = 0;
-      campEquipmentDrawItems(work)[index + 0x24].active = 0;
+      campEquipmentDrawItems(work)[row * 10 + 0x23].active = 0;
+      campEquipmentDrawItems(work)[row * 10 + 0x24].active = 0;
     } else {
       index = row * 10;
-      campEquipmentDrawItems(work)[index + 0x1e].active = 0;
-      campEquipmentDrawItems(work)[index + 0x1f].active = 0;
-      campEquipmentDrawItems(work)[index + 0x20].active = 0;
-      campEquipmentDrawItems(work)[index + 0x21].active = 0;
-      campEquipmentDrawItems(work)[index + 0x22].active = 0;
-      campEquipmentDrawItems(work)[index + 0x23].active = 0;
-      campEquipmentDrawItems(work)[index + 0x24].active = 0;
+      campEquipmentDrawItems(work)[row * 10 + 0x1e].active = 0;
+      campEquipmentDrawItems(work)[row * 10 + 0x1f].active = 0;
+      campEquipmentDrawItems(work)[row * 10 + 0x20].active = 0;
+      campEquipmentDrawItems(work)[row * 10 + 0x21].active = 0;
+      campEquipmentDrawItems(work)[row * 10 + 0x22].active = 0;
+      campEquipmentDrawItems(work)[row * 10 + 0x23].active = 0;
+      campEquipmentDrawItems(work)[row * 10 + 0x24].active = 0;
     }
   }
 
