@@ -84,3 +84,25 @@ paths repository-relative. `python tools/progress.py --validate-dir progress` ch
 committed snapshots, and `--readme README.md` with it checks the byte figures the README table
 quotes; CI runs it on a clean checkout. Treat the numbers as a snapshot and rerun
 the commands rather than trusting a table or a badge's cached text.
+
+## The progress site
+
+`.github/workflows/progress-pages.yml` publishes <https://megami-decomps.github.io/p3fes-decomp/>
+on every push to `main` (and on demand). CI has no compiler and no retail image, so the page is
+built from the committed `progress/` snapshots, never from a build: refresh `progress/` with the
+commands above, commit it, and the page follows.
+
+```sh
+python tools/progress_site.py --out build/site     # then open build/site/index.html
+```
+
+`tools/progress_site.py` validates the snapshots first, then writes `index.html` (the headline
+figures, the history chart, the vendor categories and a table by directory and file),
+`badges/{game_code,executable,matching,linked}.json` (the shields.io endpoints the README
+badges read, copied from `progress/`), `metrics.json` and `history.json`. The per-file rows
+read each function's file from its `// FUN_` marker and its weight from
+`tools/slus21621_functions.json`; whether it matches or links comes from the address lists in
+`metrics.json`. The totals equal the snapshot's, and the page says so when the sources have moved
+on since `progress/` was last regenerated. `--history FILE` takes the `history.json` of the
+previous deployment: the workflow fetches it from the live site, adds the current commit (replacing
+an entry for the same commit) and starts a new history when the site answers 404.

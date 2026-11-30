@@ -1,45 +1,63 @@
-name: Publish progress metrics
+name: Progress site
 
-# Optional. The README progress badges read progress/*.json straight from the
-# repository, so they do not depend on this workflow. Run it manually to also
-# publish the same files to GitHub Pages, which requires Pages to be enabled
-# for the repository with "GitHub Actions" as the source. It is not triggered
-# on push, because the deploy job fails on a repository without Pages.
+# Publishes the progress page and the README badges to GitHub Pages
+# (https://megami-decomps.github.io/p3fes-decomp/) on every push to main.
+#
+# CI has neither the compiler nor the retail image, so the site is built from the
+# snapshots committed in progress/ (written by tools/progress.py from a real verify),
+# never from a build here. Refresh progress/ with the commands in docs/progress.md
+# and push; the page follows.
+#
+# One-time setup: Settings > Pages > Build and deployment > Source: "GitHub Actions".
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
+# Read-only token: the build job runs repository scripts.
 permissions:
   contents: read
 
+# The site extends the history.json its last deployment served, so runs publish
+# one at a time and none is cancelled midway.
 concurrency:
-  group: "progress-pages"
+  group: progress-pages
   cancel-in-progress: false
 
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v7
       - uses: actions/configure-pages@v6
       - uses: actions/setup-python@v7
         with:
-          python-version: "3.11"
-      - name: Validate progress snapshot
-        run: python tools/progress.py --validate-dir progress
-      - name: Stage progress data
+          python-version: "3.12"
+      - name: Validate the progress snapshots
+        run: python tools/progress.py --validate-dir progress --readme README.md
+      # A 404 means nothing has been published yet and the history starts here.
+      # Any other failure stops the publish rather than resetting the history.
+      - name: Build the site
+        env:
+          REPO_NAME: ${{ github.event.repository.name }}
         run: |
-          test -f progress/metrics.json
-          test -f progress/matching.json
-          test -f progress/linked.json
-          mkdir -p _site/progress
-          cp progress/metrics.json progress/matching.json progress/linked.json _site/progress/
+          url="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${REPO_NAME}/history.json"
+          status=$(curl -sSL -o previous-history.json -w '%{http_code}' "$url")
+          case "$status" in
+            200) history=(--history previous-history.json) ;;
+            404) history=() ;;
+            *) echo "fetching $url failed: HTTP $status" >&2; exit 1 ;;
+          esac
+          python tools/progress_site.py --out build/site --commit "$GITHUB_SHA" "${history[@]}"
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: _site
+          path: build/site
 
+  # Kept apart from the build so the job that runs repository scripts never
+  # holds a token that can write anything.
   deploy:
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     permissions:
       pages: write
       id-token: write
