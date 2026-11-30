@@ -1,4 +1,28 @@
-# Publication audit: third-party text in the tree
+# Vendor code
+
+Persona 3 FES links four kinds of vendor code: the RenderWare Graphics 3.7 library, the CRI ADX/Sofdec
+middleware, the Sony SDK libraries and the compiler runtime archives. This repository is published under
+CC0, so it carries none of their source or headers, and nothing copied from them:
+
+- **Excluded: the vendors' headers.** The RenderWare 3.7 SDK headers and the CRI Middleware SDK headers are the
+  vendors' text. Where a unit needs a declaration it has our own, written from what the binary calls and passes
+  (`include/rw/rwlibtypes.h`, `include/cri/recvx-decomp-cri/**`).
+- **Excluded: the vendors' source, including ports of it.** The RenderWare 3.7 library functions (`src/rw/b119`, 157
+  functions) keep their `// FUN_` marker, name and prototype, but their bodies are `INCLUDE_ASM`: they link from
+  retail's bytes, **pending a clean-room decompilation from the binary**. The earlier bodies came from a
+  Persona 4 port of SDK-style source with its debug macros and the vendor developers' prose.
+- **Excluded: retail itself.** No executable, disc image, asset or SDK archive is tracked
+  ([Retail bytes and data](#retail-bytes-and-data)).
+- **Kept: our reconstructions.** C we decompiled from the binary for the CRI middleware, the Sony libraries and the
+  RenderWare glue, including the reconstructions imported from the author's Persona 4 decompilation (CC0 as well,
+  see [Checked and kept](#checked-and-kept-class-a)). They carry no SDK debug macro, vendor prose or Japanese
+  development comment, and every string literal in them is in the retail image.
+
+The cost is measured: the 157 RenderWare functions and two CRI callers that matched only through vendor-shaped source are
+`NONMATCHING` now ([Net effect](#what-the-audit-found-and-what-was-done)); the progress figures count them as unmatched.
+The audit below records what was checked before publication and what each finding became.
+
+## How it was checked
 
 Scope: every tracked file under `include/`, `src/`, `tools/`, `config/`, `docs/` and `tests/`. Method: vendor banners and SDK
 doc-comment styles (`Criterion`, `RenderWare(TM)`, `CRI Middleware SDK`, `\ingroup`, `Module  :`), the commit that added each

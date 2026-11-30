@@ -31,11 +31,13 @@ Create the machine-local config (gitignored) at `tools/verify_config.local.json`
 }
 ```
 
-`P3_MWCC` and `P3_RETAIL_ELF` override the same two paths. A few units were built by other
-compilers (the RenderWare block with `mwcc-b119`, the CRI ADX middleware with ee-gcc 2.96);
+`P3_MWCC` and `P3_RETAIL_ELF` override the same two paths. A few units were built by another
+compiler (the CRI ADX middleware with ee-gcc 2.96);
 they are listed with their evidence in `config/compilers.txt`, and
-`python tools/verify.py --skip-nondefault-units` skips them on a machine that lacks those
-binaries.
+`python tools/verify.py --skip-nondefault-units` skips them on a machine that lacks that
+compiler. The RenderWare 3.7 library functions (`src/rw/b119`) are `INCLUDE_ASM` pending a
+clean-room decompilation from the binary ([vendor-code.md](vendor-code.md)); no unit is built
+with their compiler.
 
 ```sh
 python configure.py    # extracts image.bin, runs splat, writes build.ninja

@@ -11,7 +11,7 @@ translation unit, identified from the binary, not guessed.
 | Code | Toolchain |
 |---|---|
 | Atlus game and engine code | MWCCPS2 3.0.1 b210 (060308), `-O2 -Iinclude` (the default) |
-| RenderWare Graphics 3.7 block (`src/rw/b119/**`, ported from P4's `src/renderware/**`) | MWCCPS2 3.0.1 b119 (040914), `-O4,p -inline auto -DRWBUILDNUMBER=55`, against the vendored RW 3.7 headers |
+| RenderWare Graphics 3.7 library (`src/rw/b119/**`) | MWCCPS2 3.0.1 b119 (040914), `-O4,p -inline auto -DRWBUILDNUMBER=55` (evidence below). Its functions are `INCLUDE_ASM` (retail's bytes) pending a clean-room decompilation from the binary: [vendor-code.md](vendor-code.md) |
 | CRI ADX / Sofdec middleware (`src/cri/**`) | ee-gcc 2.96 (`2.96-ee-001003-1`), `-O2 -G0`, assembled by GNU as (R5900, EABI64) |
 | Sony SDK libraries, libc | prebuilt archives, identified by signature matching |
 | `.vutext` | VU1 microcode, kept as binary |
@@ -40,7 +40,8 @@ Evidence (measured on this repository's retail image, `image.bin`):
   auto` reproduces inlined same-unit callees; `-DRWBUILDNUMBER=55` is the build
   number written into every chunk header (`addiu $t0, 0x37` before
   `_rwStreamWriteVersionedChunkHeader`). These are Persona 4's measured values
-  (its `config/version_flags.txt`); each P3 unit entry cites the P4 twin.
+  (its `config/version_flags.txt`). No unit here is built with b119 while the library functions are
+  `INCLUDE_ASM`; the values are kept for the clean-room decompilation.
 - **Twins.** A P3 function is a *twin* of a P4 function when their bytes are equal
   after masking J/JAL targets, LUI immediates, GP-relative immediates and the
   low halves paired with a LUI. Persona 4 matched its twins with the vendor's own
@@ -68,7 +69,7 @@ added. A unit in neither table compiles exactly as before.
 | Compiler id | Binary | Used for |
 |---|---|---|
 | `mwcc-b210` | `mwcc` (`P3_MWCC`) | default |
-| `mwcc-b119` | `compilers["mwcc-b119"]` / `P3_CC_MWCC_B119` | RenderWare block |
+| `mwcc-b119` | `compilers["mwcc-b119"]` / `P3_CC_MWCC_B119` | no unit at present: the RenderWare library functions are `INCLUDE_ASM`; the id is kept for their clean-room decompilation |
 | `ee-gcc2.96` | `compilers["ee-gcc2.96"]` / `P3_CC_EE_GCC2_96` (the root holding `bin/` and `lib/`) | CRI |
 
 The id -> binary mapping lives in one place, `tools/toolchain.py`, and the
@@ -79,7 +80,6 @@ binaries in the machine-local `tools/verify_config.local.json` (gitignored):
   "mwcc": "<path>/mwcps2-3.0.1b210-060308/mwccps2.exe",
   "retail_elf": "<path>/SLUS_216.21",
   "compilers": {
-    "mwcc-b119": "<path>/mwcps2-3.0.1b119/mwccps2.exe",
     "ee-gcc2.96": "<path>/ee-gcc-2.96"
   }
 }
@@ -90,7 +90,7 @@ silent fallback to b210 (that would score its functions against the wrong
 compiler). `python tools/verify.py --skip-nondefault-units` omits such units on a
 machine without the extra compilers.
 
-* **b119** needs the FLEXlm DLLs next to it on Windows (copy `LMGR326B.DLL` and
+* **b119** (unused at present) needs the FLEXlm DLLs next to it on Windows (copy `LMGR326B.DLL` and
   `LMGR8C.DLL` from the b210 install).
 * **ee-gcc 2.96** is a 32-bit Linux binary. On Windows it runs in WSL (Debian by
   default, `P3_WSL_DISTRO`); `tools/eegcc_shim.py` stages the toolchain and the
@@ -248,8 +248,6 @@ export P4_ROOT=<Persona4 checkout>                  # read only
 python tools/verify.py --json build/before.json     # statuses to pick candidates from
 python tools/port_p4.py --p3-report build/before.json --src src/cri/cri_adx.c \
     --family gcc --register --vendor-headers          # CRI units, ee-gcc 2.96
-python tools/port_p4.py --p3-report build/before.json --src src/rw/rwcore.c --src src/rw/rwplcore.c \
-    --family b119 --register --vendor-headers         # RenderWare units, mwcc b119
 python tools/verify.py src/cri/re4/adx_bsc.c        # the claim is verify's, not the tool's
 python tools/verify.py --json build/after.json      # zero-regression check
 python tools/port_p4.py --prune-headers             # drop vendored headers nothing reaches
@@ -257,7 +255,9 @@ python tools/port_p4.py --prune-headers             # drop vendored headers noth
 
 * `--family gcc|b119|default|any` picks which P4 twins to take: units P4 builds with
   ee-gcc, with b119, or with b210 (`default`, where P4's speed units become `-O2,p`
-  units); `--range LO-HI` and `--limit N` bound a batch.
+  units); `--range LO-HI` and `--limit N` bound a batch. Do not land `--family b119` output: it lifts P4's
+  RenderWare sources, which are in the vendor's own source style ([vendor-code.md](vendor-code.md)); the
+  RenderWare library functions stay `INCLUDE_ASM` until a clean-room decompilation.
 * The P3 unit mirrors the P4 source path (`src/cri/re4/adx_bsc.c` stays, P4's
   `src/renderware/core/baframe.c` becomes `src/rw/b119/core/baframe.c`: RenderWare lives
   under `src/rw`); P4's `promoted` and `middleware` units land in `src/cri/p4/`,
@@ -299,7 +299,7 @@ Skipped or dropped functions stay `NONMATCHING` where they were.
 | Family | Candidates | Matched-C twin and plausible | `verify.py` MATCH | Units |
 |---|---|---|---|---|
 | CRI, ee-gcc 2.96 (`src/cri/cri_adx.c`) | 2690 | 814 (first pass) | **768**, then **851** after the repairs below | 150 (`src/cri/{libadxe,re4,p4}`) |
-| RenderWare, mwcc b119 (`src/rw/*.c`) | 1436 | 200 | **157** | 40 (`src/rw/b119/**`) |
+| RenderWare, mwcc b119 (`src/rw/*.c`) | 1436 | 200 | **157**, since replaced by `INCLUDE_ASM` ([vendor-code.md](vendor-code.md)) | 40 (`src/rw/b119/**`) |
 | RenderWare, b210 `-O2,p` / default | 1436 | 18 | **9** | 11 (`src/rw/p4/*`) |
 
 Full verify: MATCH 8233 -> 9167, no function lost. Not landed: 1786 CRI functions and
@@ -382,10 +382,11 @@ object, a use hidden in a macro, or a type that cannot be reconciled.
 * ee-gcc 2.96 output can depend on the C library it runs against and on include
   path strings (P4 found a delay slot that depends on them). The shim reproduces
   P4's staging; a different WSL image may flip a function.
-* b119's prologue scheduling is unit-state dependent: the same body can match in a
+* b119's prologue scheduling is unit-state dependent (measured on the P4 twins, and relevant to the
+  clean-room decompilation of the RenderWare library): the same body can match in a
   whole unit and not in a fresh one. Whole-unit ports are more reliable than
   carving single functions.
-* ee-gcc and b119 units are never link-eligible yet: their retail assembly stays
+* ee-gcc units are never link-eligible yet: their retail assembly stays
   in the image until they can be placed (data placement, gcc object sections).
 
 ## Cleaning grandfathered functions from their twins

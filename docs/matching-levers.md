@@ -5,6 +5,10 @@ What to change in the source when a function is close but not exact, indexed by 
 filters it through the Megami-Decomps matching rules (`dds-decomp/docs/CONTRIBUTING.md`, "Matching rules"). [`docs/matching.md`](matching.md)
 is the older, shorter page; each lever here is tagged **[in matching.md]**, **[new]**, or **[corrects matching.md]**.
 
+Several entries cite traces from `mwccps2-debugger`, an optional external tool (<https://github.com/Raikaru/mwccps2-debugger>, the same
+author's compiler-stage debugger). It is not included in this repository and nothing here needs it to build or verify; see
+[`mwccps2-debugger.md`](mwccps2-debugger.md).
+
 Read the retail instructions first and ask which symptom this is; guessing at source shapes costs more than reading. Every lever is
 per-function: it helped the cited P4 function and can hurt the next one. Only `tools/verify.py` reporting `MATCH` for the whole owning file
 counts.
@@ -755,7 +759,7 @@ them. F.2/F.3 say "declaration order", but that is only the *numbering* of virtu
 for a reduced function it can be read directly instead of guessed. **Recipe**
 1. Reduce the function into a standalone `.c` (typedefs and `extern` prototypes it needs; offsets and field widths must match). Real `P3`
    units also work but a whole unit under GDB takes about a minute.
-2. `python tools/regalloc_order.py FUNC reduced.c [variant.c ...] [--pcode]` (needs the `mwccps2-debugger` checkout, `--debugger DIR` or
+2. `python tools/regalloc_order.py FUNC reduced.c [variant.c ...] [--pcode]` (needs a checkout of the optional external `mwccps2-debugger`, `--debugger DIR` or
    `P3_MWCC_DEBUGGER`; the experiment runner is `mwccps2_experiment.py`, the colour replay `decomp/register_allocation.py`). Every variant must
    define `FUNC` with the same signature. It prints the colouring order with each vreg's register, and for the call-crossing nodes the
    interference degree, `spill_score` and owner flag (`0x42` = declared local with an owner, `0x02` = temporary).
@@ -812,7 +816,7 @@ is coloured before every frontend temporary (the aged-box flash `$v0`/`$v1` swap
 - *Declaration order of two loop variables* (`clndFindAndExecSiteibiEvents`, `datCalendar.c`): when both are surviving locals (multiple
   definitions) their numbers are the declaration numbers, so `u32 enabled; u32 i;` swaps `$s3`/`$s4`. This one is *not* closed (below).
 
-**Other measured facts from the same lane**
+**Other measured facts from the same recoveries**
 - *A static same-unit callee keeps argument registers live across the call* (C.7): `FUN_00361270` holds `node`, the cursor and the list pointer in
   `$a0`/`$a1`/`$a3` across `jal FUN_00361140`; this needs `FUN_00361140` to be `static` (its only retail callers, here and `FUN_00361350`, are in the
   same original unit; nd 170 without it) and the other call in the loop expanded inline. `static` alone does not help while a `jal` to a
@@ -873,7 +877,7 @@ after the level-2 scan is exhausted, with the declared order read from retail's 
 file scope broke 9 of that unit's 19 other functions and the functions next to it by address got worse, so it was one function, not a
 region (a run of adjacent functions that all want it would be stronger evidence, and a unit question, section K). The `measured` note
 must sit within three lines above the pragma for `decomp_lint` H003. Do not scan the undocumented knobs with `on`: several loop forever
-in the compiler (kill the hung compiler by its PID, never by image name: other lanes are compiling).
+in the compiler (kill the hung compiler by its PID, never by image name: other compiles are running).
 
 ### F.14 Read the frontend IR: `tools/irdump.py` **[measured P3]**
 `python tools/irdump.py UNIT.c [--candidate CAND.c] --func func_XXXXXXXX [--after PASS]` compiles the unit (or an edited whole-file
@@ -1281,7 +1285,8 @@ P4's middleware block is RenderWare Graphics 3.7 built with MWCCPS2 3.0.1 **buil
 a plain `while` to bottom-tested, retail's loops are top-tested, and levels 3/4 keep verbatim SDK source exact. 360 functions fingerprinted
 byte-exact against the 3.7.0.2 sources at `-O4,p` (259 at `-O3,p`, 130 at `-O2,p`). P3's `rw/` group shows the same signatures (K.1-K.3), so a
 top-tested loop or filled slot in `src/rw/` is a unit property. P4's caution: b119 prologue scheduling is unit-state dependent; keep whole
-units rather than carving single functions.
+units rather than carving single functions. Status here: the RenderWare 3.7 library functions are `INCLUDE_ASM` pending a clean-room
+decompilation from the binary ([vendor-code.md](vendor-code.md)); these findings are the starting point for it.
 
 ## L. Do not port (BANNED constructs found in P4 bodies)
 
@@ -1348,7 +1353,7 @@ into two locals in the flat-header experiment. Do not use that assignment chain 
 
 **Typed allocation, measured in `mdlEffect.c`:** `003398c0`, `0033a4d0` and `0033b1c0` allocate a state header and a flexible array of their actual particle type. Allocate the enclosing type, take the header address, initialize its array pointer from the member and its owner from the allocation, then publish the live state. Scoped `opt_propagation off` preserves the initialization and live views (nd 3 → 0 each). `00332070` closes the same two-word floor with its typed header and sample array; only the descriptor-sized parameter and work blobs that follow use byte storage.
 
-### M.2 One callee, two argument widths: the alias family was the ABI **[new; btlCamera lane]**
+### M.2 One callee, two argument widths: the alias family was the ABI **[new]**
 
 `FUN_002a3e80` (btlCamera.c, `0x002a3e80`) exists in the tree under six names: the real one plus
 `_ab330`, `_side`, `_action`, `_b280`, `_call`, each a `#pragma alias` with a different parameter list.
@@ -1388,7 +1393,7 @@ Net −1 (`105` vs `106` MATCH for the file), so the change was reverted. The or
 closes `002b1cf0`, but the width and the constant-float scheduling are separate floors; the family
 needs all three settled together before it can be collapsed. Recorded rather than landed.
 
-### M.4 Per-arm epilogues: the goto is the shared-exit spelling **[new; btlBoss lane]**
+### M.4 Per-arm epilogues: the goto is the shared-exit spelling **[new]**
 
 `func_002facc0` (`btlBoss.c`, the boss-mode packet factory) is a 21-arm `switch` over the encounter id
 where most arms are `return btlBossCreateModePacket(n);`, three arms call the packet builder, discard
@@ -1412,7 +1417,7 @@ Check before accepting: whether an arm-local `result` copy that the allocator la
 "inverse" case) can be forced by making the discard arms call a helper that returns the value into a
 second name — not tried.
 
-### M.3 A callee whose callers pass a stale register **[new; btlCamera lane]**
+### M.3 A callee whose callers pass a stale register **[new]**
 
 `FUN_002b4db0` (`btlCamera.c:8842`) is defined `(int cameraAddress, float scaleFactor)` and reads
 parameter 1 as a `BtlCamera *` (`camera->focus.position.x`, `camera->fovRad`,
@@ -1512,10 +1517,10 @@ Ported (this repository, `tools/`; they import `tools/verify.py` and never modif
 Still to port: per-unit compiler and flag plumbing in `verify.py`/`build.py` (another contributor owns those files; P3's census shows 1,434 `rw/`
 and 2,705 `cri/` NONMATCHING functions with unit-level signatures); `pragma_audit.py`/`pragma_scope_audit.py` (leaked-pragma audit; `pragma_sweep.py`
 prints the in-force state per function); `opclass.py`, `tail_classify.py`, `switch_probe.py`, `table_order.py`, `solve_signedness.py`,
-`gate_audit.py`, `floorboard.py`. Not ported on purpose (need the `mwccps2-debugger` checkout that `docs/mwccps2-debugger.md` references):
+`gate_audit.py`, `floorboard.py`. Not ported on purpose (they need the optional external `mwccps2-debugger`, which is not part of this repository; see `docs/mwccps2-debugger.md`):
 `regalloc_whatif.py`, `regalloc_order_search.py`, `spill_costs.py`, `b210_irdump.py`, `b210_micro.py`.
 
-## P. Plausible-source cleanups: measured findings (s2 lane)
+## P. Plausible-source cleanups: measured findings
 
 Measured on `btlSound.c`, `mt_evtLoadSave.c`, `fclMisc.c`, `fclShopMisc.c` and `h_camp.c` while rewriting grandfathered bodies. `mwccps2 -O2 -S` prints the
 object's disassembly, which is the fastest loop for a reduced test.
@@ -1559,7 +1564,7 @@ object's disassembly, which is the fastest loop for a reduced test.
 - **Dispatch through a function-pointer macro emits `jalr`.** `#define f(...) ((T (*)(...))f)(...)` over a function defined in the same unit calls
   indirectly (`lui/addiu/jalr`); `#undef` the macro around the definition and its direct callers instead of calling through an alias.
 
-## Q. Model files: measured findings (s2 lane, `mdlFile.c`, `mdlManager.c`, `mdlEffect.c`)
+## Q. Model files: measured findings (`mdlFile.c`, `mdlManager.c`, `mdlEffect.c`)
 
 - **Operand-order and temp lever for twin ports.** A named `difference` temp, or `record = base; record += i;`, fixed several `mdlFile` ports where
   the twin's expression order loaded or scaled in the other order (`probe_variants --subs` finds it in one run).
@@ -1613,7 +1618,7 @@ object's disassembly, which is the fastest loop for a reduced test.
   The `(u32)` widening cast in `TrackRefresh`/`TrackApplyWidth` is then unnecessary.
 - **`mdlEffect.c` has no grandfathered entries left.** The 20 colour-modulate callbacks and `FUN_0034D150`/`FUN_0034FE80` are NONMATCHING with plausible bodies.
 
-## R. Panel files: offset macros to structs (s2 lane, `bp_tex.c`, `bcm_main.c`)
+## R. Panel files: offset macros to structs (`bp_tex.c`, `bcm_main.c`)
 
 - **A quad of 0x40-byte vertices is `BpTexVertex quad[4]`** (`include/Main/Battle/Panel/bp_tex.h`): `BP_TEX_F32(dst, 0x40 + 0x10)` is `quad[1].u`. All 11 vertex writers, the
   texture accessors (`BpTexTexture`, `BpTexFrameData`) and the two `BcmPanel` field stores went exact with no temporaries. Two details: the colour copies must stay unrolled (a loop
@@ -1634,7 +1639,7 @@ object's disassembly, which is the fastest loop for a reduced test.
   call sites, and the per-unit `#define`/`_buffirst_subb` scaffolding removed. The record is in the
   [census appendix](tu_census.md#appendix-a-h_campc-unit-shape-and-per-callee-prototypes).
 
-## S. Twin-port findings: `k_clump.c`, `btlTarget.c` (s2 lane)
+## S. Twin-port findings: `k_clump.c`, `btlTarget.c`
 
 - **Local RW layouts for a unit that includes only the thin `rw/rpworld.h`.** `RpAtomic` (`object` 0x00, `geometry` 0x18, `renderCallBack` 0x48) and `RpWorld` (`matList` at 0x10) are declared at the top of
   `k_clump.c` "with the fields this unit touches", like its existing `RpMaterial`; the callback contexts become `KClumpAtomicSearch` / `KClumpIntSearchContext`. `*(void**)(o + 4)` is `((RwObject*)o)->parent`.
@@ -1650,7 +1655,7 @@ object's disassembly, which is the fastest loop for a reduced test.
 - **Demoted with typed bodies:** `btlTargetSpawnActionProc` (retail shares one `result = 0` block between the first-call return and the final test, 10 edits), `btlTargetSmoothStep` (retail loads in source order; without
   `volatile` the scheduler moves the first load, 2 edits), `btlTargetFindInRange` (`&camera->viewMatrix` is scheduled after the other two arguments, the integer form `(uintptr_t)camera + 0x20` before them, 2 edits).
 
-## T. Retiring `#pragma alias` second names (gate rule: any use of an alias name is `typed_alias`) (s2 lane)
+## T. Retiring `#pragma alias` second names (gate rule: any use of an alias name is `typed_alias`)
 
 mwcc ignores `#pragma alias X Y`; `X` is only a second extern for the same retail object with a different declared type. The 25 MATCH claims in
 `k_clump`, `mdlManager`, `mdlFile` and `mdlEffect` that leaned on one are now clean, and so are 130 more grandfathered entries in the same files,
@@ -1719,7 +1724,7 @@ retail has, while `s16` forces an extra `dsll32`/`dsra32` pair per use). `FUN_00
 is the worked example: `window` is assigned only in the second loop, and the first loop's test
 reads the register — that is a real bug in the game's code, so reproduce it rather than "fix" it.
 
-## U. Call-order aliases, `_abs` handles and short strings (s2 lane, `btlSound.c`, `fclMisc.c`, `fclShopMisc.c`, `h_camp.c`)
+## U. Call-order aliases, `_abs` handles and short strings (`btlSound.c`, `fclMisc.c`, `fclShopMisc.c`, `h_camp.c`)
 
 50 more grandfathered entries are gone (`btlSound` 12, `fclMisc` 10, `fclShopMisc` 8, `h_camp` 20), and two `fclShopMisc` near-misses became MATCH. What replaced each family of second names, with the byte result:
 
@@ -1755,7 +1760,7 @@ reads the register — that is a real bug in the game's code, so reproduce it ra
   differ in other ways (system menu prelude, `_persona` externs); one prototype means re-spelling every call and measuring each (the TU-boundary note). `bcm_main.c` `00201880/00206170/00207010`: with
   the real `FUN_003a5540` prototype the two argument loads (`lw $t1,0x7790($s0); lw $t2,0x24($s0)`) are scheduled ahead of the constant moves instead of after them (nd 25), with or without a local for the handle.
 
-## W. One unit, several call shapes (s2 lane, `h_camp.c`)
+## W. One unit, several call shapes (`h_camp.c`)
 
 `h_camp.c` is one retail translation unit (`docs/tu_split.md`), so the last three grandfathered entries cleared by giving each callee one prototype, not by splitting.
 
@@ -1875,13 +1880,13 @@ names the exact winner; `--apply WINNER` lands it wrapped in `push`/knob/`pop` +
 `measured:` comment and drops the `NONMATCHING` tag and residual. Two sweeps:
 
 1. **By residual text** - the 20 functions whose `// Residual:` mentions base-first, index-first,
-   `addu` or address/operand order (excluding `mdlEffect.c` and the benchmark-lane functions):
+   `addu` or address/operand order (excluding `mdlEffect.c` and the benchmark functions):
    **0 recovered**. Ten of the 20 were already `MATCH` 0 (their residual was stale text left by an
    earlier fix), and the ten that were really non-matching did not improve under any knob -
    `itfMesManager 003ace60/003ad030/003ade70` stay at nd 123/104/77, `datCalendar 0018db20` at 2
    with `opt_propagation off` making it far worse (480).
 2. **By near-miss, regardless of residual** - every `NONMATCHING` function with nd <= 10 outside
-   the CRI/gcc units and the lanes: 96 probed, **7 recovered**.
+   the CRI/gcc units and the files then under edit: 96 probed, **7 recovered**.
 
 | unit | function | winner | nd |
 |---|---|---|---|

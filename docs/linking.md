@@ -80,8 +80,8 @@ required.
    baseline, including the demotions, not just the checksum. At the end, repeat the gates with a
    fresh full verifier report and compare all rows to the baseline.
 
-The units the model applies to are the ones an mwcc built: the b210 default and the b119 RenderWare
-objects (`link_supported`). An ee-gcc unit (the CRI ADX middleware, `src/cri/libadxe`) compiles to one
+The units the model applies to are the ones an mwcc built: the b210 default (`link_supported` also
+accepts the b119 RenderWare id, which no unit uses while the library functions are `INCLUDE_ASM`). An ee-gcc unit (the CRI ADX middleware, `src/cri/libadxe`) compiles to one
 `.text` for the whole file and stays on retail's assembly; its functions are verified but not linked.
 
 ## What a unit needs to link
@@ -279,8 +279,8 @@ that offset links to a different word than retail's. The text after the words sa
   (`name = 0xADDR; // type:func|data`; `python tools/infer_symbols.py` proposes the address from the matched
   functions' own instructions), or call the registered name;
 - one name for several retail addresses (`initBootChainStart` in `mdlEffect.c` is called for nine different
-  functions; `textureTKList`, `sectorTKList`, `cameraTKList` and the like in the b119 RenderWare files are
-  each a `static` registry of a different retail unit that the merged file calls by one name): there is no
+  functions; `textureTKList`, `sectorTKList`, `cameraTKList` and the like in the RenderWare library sources (before
+  they became `INCLUDE_ASM`) were each a `static` registry of a different retail unit that the merged file calls by one name): there is no
   address to register. Give each retail function its real name, or split the file by retail unit so each
   static is defined where retail defines it;
 - a compiler built-in (`__builtin_unreachable`): the source should not contain the call; leave the
@@ -336,17 +336,17 @@ unit does not link or the audit demoted it; the gap between the two is the work 
 | statics, strings and fields fixed in `h_snd`/`h_cdvd`/`h_pad`/`h_sndcom`/`h_sfdply`/`h_camp`; three rotated loops merged (`frFont`, `itfMesManager`); splat edge at `0x100230` | 259 | 8030 |
 
 (The last row also counts the units merged from other branches since the previous one: `h_perefect2`,
-`h_sndcom`, `uttmx`, and the split of `bp_tex`/`op_title`.)
+`h_sndcom`, `uttmx`, and the split of `bp_tex`/`op_title`. The b119 row is the point at which the
+RenderWare library units linked as C; their 157 functions are `INCLUDE_ASM` now, pending a clean-room
+decompilation from the binary, see [vendor-code.md](vendor-code.md).)
 
 `python tools/link_report.py` prints the current picture from `build/elig/*.json` and `build/plan.json`:
 how many units link, which do not and why, and every demoted function with its reason (the field guide
-above says what each reason means and what fixes it). All 259 candidate units link. Of the matched
-functions, 35 are demoted (linked from retail). What is left out of the image:
+above says what each reason means and what fixes it). All 251 candidate units link. Of the matched
+functions, 4 are demoted (linked from retail). What is left out of the image:
 
-- **demoted matched functions** (35): `mdlEffect.c` calls `initBootChainStart` for nine different retail
-  functions (nine), `uty_tmr` (a jump table in a function window, and a bogus callee name; two), the
-  b119 RenderWare files (22: statics such as `textureTKList` that each name several retail registries,
-  and three helpers no marker names) and `rwplcore.c` (`__builtin_unreachable`; two);
+- **demoted matched functions** (4): `uty_tmr` (a jump table in a function window, and a bogus callee
+  name; two) and `rwplcore.c` (`__builtin_unreachable`; two);
 - **code retail has and no C**: functions with no marker (`gap_<address>`), the ee-gcc CRI units.
 
 ## Working with it

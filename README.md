@@ -52,7 +52,8 @@ Progress is counted in bytes: the share of the retail function bytes whose funct
 The rest of the executable is vendor code: the RenderWare library, the CRI ADX/Sofdec
 middleware, the SDK and the compiler runtime archives. 8.44% of its bytes match. The
 RenderWare library units (`src/rw/b119`) keep every function's name and signature but link
-from retail's bytes; they are to be re-decompiled from the binary. Of the 8,289 essential
+from retail's bytes, pending a clean-room decompilation from the binary
+([vendor code](docs/vendor-code.md)). Of the 8,289 essential
 Persona-specific functions 8,170 match (98.564%) and 8,169 are linked from C (98.552%);
 across the whole executable 9,324 of 14,048 functions are linked from C (66.372%). The badges
 above read the generated snapshots in `progress/`, published to
@@ -115,7 +116,7 @@ changes elsewhere), `ninja plausibility`, `ninja lint`, `ninja reloc`, `ninja li
 The [documentation index](docs/README.md) lists every reference, including
 [reading progress](docs/progress.md), the [matching levers](docs/matching-levers.md), the
 [recovery playbook](docs/recovery_playbook.md), [linking](docs/linking.md), the
-[translation units](docs/tu_split.md) and the [publication audit](docs/publication-audit.md).
+[translation units](docs/tu_split.md) and the [vendor code](docs/vendor-code.md) policy.
 [AGENTS.md](AGENTS.md) holds the working rules for automated contributors;
 [CLAUDE.md](CLAUDE.md) points at it.
 

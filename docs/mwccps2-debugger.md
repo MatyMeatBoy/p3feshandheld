@@ -1,13 +1,15 @@
 # Optional MWCCPS2 compiler debugger
 
-> The MWCCPS2 debugger lives in a separate repository and is optional. It is not required
+> The MWCCPS2 debugger is an optional external tool. It is **not included in this repository**; it lives in its own
+> repository, <https://github.com/Raikaru/mwccps2-debugger> (the same author's project). It is not required
 > for this repository's build, link, or verification commands.
 
 The separate `mwccps2-debugger` project can capture selected internal stages of the exact
 CodeWarrior PS2 compiler used by this decompilation. Use it to diagnose compiler-artifact
 differences after the C implementation is semantically credible and compiles successfully.
 
-If both repositories are checked out under `source/`, they appear as siblings. The sibling
+To use it, clone it next to this repository so the two are siblings (the tools default to
+`../mwccps2-debugger`; `P3_MWCC_DEBUGGER` or `--debugger DIR` points elsewhere). The debugger
 repository contains the full debugger documentation, including getting started, experiment,
 P3 workflow, architecture, and troubleshooting guides.
 

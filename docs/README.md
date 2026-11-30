@@ -18,7 +18,7 @@ See the [project README](../README.md) for the supported version and the quickst
 - [Recovery notes](notes/README.md): measurements, residuals and levers recorded while functions were recovered.
 - [Name provenance](naming.md): where every first-party function and global name came from.
 - [Prefixes](prefixes.md): the developer prefixes in the game's credits and the files they own.
-- [Publication audit](publication-audit.md): the third-party-text audit and what it changed.
+- [Vendor code](vendor-code.md): what third-party code is excluded and why, and what the audit before publication changed.
 - [Linking](linking.md): when a unit links as a real C object, what blocks it, and what a
   demoted function keeps.
 - [SDK symbol tools](sdk-symbols.md): optional matching against a user-supplied SDK archive
