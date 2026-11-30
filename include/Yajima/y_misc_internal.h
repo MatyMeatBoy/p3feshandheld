@@ -376,18 +376,19 @@ typedef struct FclCmbEffCameraRes {
     RwMatrix *matrix;           /* 0x108 */
 } FclCmbEffCameraRes;
 
-/* Runtime state of one running command; payload of a 0x8c node. */
+/* Runtime state of one running command (0x70 bytes); FUN_0041b5c0 allocates
+ * sizeof(FclCmbEffCmdNode) + sizeof(FclCmbEffCmd) (0x8c) and points `cmd` at the
+ * trailing copy (`(FclCmbEffCmd *)(cmdNode + 1)`). */
 typedef struct FclCmbEffCmdNode {
-    FclCmbEffCmd *cmd;          /* 0x00 points at cmdCopy */
+    FclCmbEffCmd *cmd;          /* 0x00 points at the trailing FclCmbEffCmd copy */
     FclCmbEffItem *item;        /* 0x04 */
     u32 (*update)();            /* 0x08 */
     s32 frame;                  /* 0x0c */
     s32 freeCamera;             /* 0x10 free-camera toggle of the debug camera command */
-    u8 unk_14[0xc];             /* 0x14 */
+    /* 0x14..0x1f: 12-byte alignment padding for RwMatrix (16-byte aligned) */
     RwMatrix matrix;            /* 0x20 */
     RwV3d base;                 /* 0x60 */
-    u8 pad_6c[4];
-    FclCmbEffCmd cmdCopy;       /* 0x70 */
+    /* 0x6c..0x6f: 4-byte trailing struct padding -> sizeof == 0x70 */
 } FclCmbEffCmdNode;
 
 /* One file of the fusion effect load list (FUN_004177e0). */

@@ -3285,14 +3285,9 @@ KwlnTask *h_campSystemCreateConfigMenuDrawTask(KwlnTask *parent)
     return task;
 }
 
-// FUN_0015C520 NONMATCHING
+// FUN_0015C520
 void FUN_0015C520(CampSkillEntryPool* pool, s32 target)
 {
-    // Residual (7 edit instructions): retail narrows the skill id at every FUN_0017b860 / FUN_0017bc20 call (`andi $a2, $s0, 0xFFFF` into the
-    // argument register each time); these (u16) casts compute it once into a saved register. With the u16 parameter form of both functions (Main/datSkill.h)
-    // this body is exact (0 edits), but _h_camp_comu.c's FUN_0013BE50, in the same unit, only matches with the wide form (see the block after
-    // Main/g_data.h in h_camp.c).
-
     s32 index;
     u32 skillId;
     s16 priorPersona;
@@ -3305,16 +3300,16 @@ void FUN_0015C520(CampSkillEntryPool* pool, s32 target)
     FUN_00175200((s16)pool->items[index].personaIndex);
     if (FUN_0017b660(1, skillId) == 0) {
         if (target == -2) {
-            FUN_0017b860(1, 1, (u16)skillId, 0);
+            FUN_0017b860(1, 1, skillId, 0);
             for (slot = 0; slot < 3; slot++) {
                 if (datGetPartyId(slot) != 0 && K_FldEvent_IsCharNearHeroBeforeBtl(datGetPartyId(slot)) != 0 &&
-                    FUN_0017bc20(1, datGetPartyId(slot), (u16)skillId, 0) == 0) {
-                    FUN_0017b860(1, datGetPartyId(slot), (u16)skillId, 0);
+                    FUN_0017bc20(1, datGetPartyId(slot), skillId, 0) == 0) {
+                    FUN_0017b860(1, datGetPartyId(slot), skillId, 0);
                 }
             }
         } else if (target == 0) {
-            if (K_FldEvent_IsCharNearHeroBeforeBtl(1) != 0 && FUN_0017bc20(1, 1, (u16)skillId, 0) == 0) {
-                FUN_0017b860(1, 1, (u16)skillId, 0);
+            if (K_FldEvent_IsCharNearHeroBeforeBtl(1) != 0 && FUN_0017bc20(1, 1, skillId, 0) == 0) {
+                FUN_0017b860(1, 1, skillId, 0);
             }
         } else {
             counted = 0;
@@ -3323,8 +3318,8 @@ void FUN_0015C520(CampSkillEntryPool* pool, s32 target)
                     counted++;
                     if (target == counted) {
                         if (K_FldEvent_IsCharNearHeroBeforeBtl(datGetPartyId(slot)) != 0 &&
-                            FUN_0017bc20(1, datGetPartyId(slot), (u16)skillId, 0) == 0) {
-                            FUN_0017b860(1, datGetPartyId(slot), (u16)skillId, 0);
+                            FUN_0017bc20(1, datGetPartyId(slot), skillId, 0) == 0) {
+                            FUN_0017b860(1, datGetPartyId(slot), skillId, 0);
                         }
                         break;
                     }
@@ -4643,7 +4638,7 @@ void* h_campSystemUpdateNewCampSkillDrawTask(KwlnTask* task)
                 if (work->selectedKind == 0) {
                     s32 member = work->partyIds[oldCursor];
                     if (K_FldEvent_IsCharNearHeroBeforeBtl(member) != 0 &&
-                        FUN_0017bc20(1, member, (u16)skillId, 0) == 0) {
+                        FUN_0017bc20(1, member, skillId, 0) == 0) {
                         sdkSndStartStream(1, 0, 3, 1);
                         FUN_0015C520(work->entryPool, work->cursor);
                         work->state = 10;
@@ -4658,7 +4653,7 @@ void* h_campSystemUpdateNewCampSkillDrawTask(KwlnTask* task)
                         s32* idSlot = &work->partyIds[memberIndex];
                         s32 member = *idSlot;
                         if (K_FldEvent_IsCharNearHeroBeforeBtl(member) != 0 &&
-                            FUN_0017bc20(1, member, (u16)skillId, 0) == 0) {
+                            FUN_0017bc20(1, member, skillId, 0) == 0) {
                             available = 1;
                         }
                     }

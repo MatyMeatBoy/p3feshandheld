@@ -6,7 +6,7 @@
 #include "Main/g_data.h"
 #include "libm.h"
 #include "Main/Battle/Panel/sfl_data.h"
-extern f32 gPooledFloat_n3p84; // 007cb024, -3.84f
+extern f32 gSflDataLowerY; // 007cb024, -3.84f
 
 typedef struct PanelUv {
     f32 u;
@@ -1063,7 +1063,7 @@ void sflDataSetupFramePanel(void* work)
     outerLowerRight.z = 0.0f;
     ((PscModel *)panel)->u.m01.b0[1].dir = outerLowerRight;
     outerLowerLeft.x = -3.0f;
-    lowerY = gPooledFloat_n3p84;
+    lowerY = gSflDataLowerY;
     outerLowerLeft.y = lowerY;
     outerLowerLeft.z = 0.0f;
     ((PscModel *)panel)->u.m01.b0[2].dir = outerLowerLeft;
@@ -1208,12 +1208,12 @@ void sflDataSetupQuadPanel(void* work)
     ((PscModel *)panel)->u.w170[1].dir = lowerRight;
 
     lowerLeft.x = -3.0f;
-    lowerLeft.y = gPooledFloat_n3p84;
+    lowerLeft.y = gSflDataLowerY;
     lowerLeft.z = 0.0f;
     ((PscModel *)panel)->u.w170[2].dir = lowerLeft;
 
     upperLeft.x = 3.0f;
-    upperLeft.y = gPooledFloat_n3p84;
+    upperLeft.y = gSflDataLowerY;
     upperLeft.z = 0.0f;
     ((PscModel *)panel)->u.w170[3].dir = upperLeft;
 

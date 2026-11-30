@@ -61,7 +61,6 @@ extern int memcmp(const void* left, const void* right, u32 size);
 extern void qsort(void* base, u32 count, u32 width, int (*compare)(const void*, const void*));
 extern int printf(const char* fmt, ...);
 extern int sprintf(char* dst, const char* fmt, ...);
-extern char gp0xffff9388[1];
 extern s16 FUN_00403740(s16 id);
 extern u32 FUN_00403920(s16 id, s16 value);
 extern void FUN_003eff00(s32 index, void* out);
@@ -401,7 +400,7 @@ void FUN_00179030(u32 saveType, void* stream, s32 streamSize)
         memset(gDatNameWork.fullName, 0, 0x24);
         memcpy(gDatNameWork.firstName, gGlobalWork.heroName, 0x12);
         memcpy(gDatNameWork.secondName, &gGlobalWork.heroName[0x12], 0x12);
-        sprintf(gDatNameWork.fullName, gp0xffff9388, gDatNameWork.secondName, gDatNameWork.firstName);
+        sprintf(gDatNameWork.fullName, "%s %s", gDatNameWork.secondName, gDatNameWork.firstName);
     }
 }
 

@@ -185,13 +185,8 @@ typedef void (*HmallocReleaser)(void*);
 typedef s32 (*HmallocStepCallback)(void);
 
 extern u8 D_00846F00[];
-extern const char D_005E4C80[];
-extern const char D_005E4C60[];
-extern const char D_005E4CA0[];
-extern const char D_005E4CC0[];
 extern u8 D_0083BB30[];
 extern u8 gCalendarScenarioTable[];
-extern const char D_005E4CE0[];
 #define HMALLOC_ENGINE_ALLOC(count, size, flags) \
     RwCalloc((count), (size), (flags))
 #define HMALLOC_ENGINE_FREE(memory) \
@@ -411,7 +406,7 @@ static s32 hmallocTaskUpdateA(KwlnTask* task)
     switch (work->state)
     {
         case 0:
-            work->resourceA = H_Cdvd_Request((void*)D_005E4C60, 0);
+            work->resourceA = H_Cdvd_Request((void*)"event/itemtbl.bin", 0);
             work->state += 1;
             break;
         case 1:
@@ -456,7 +451,7 @@ KwlnTask* hmallocCreateTaskA(KwlnTask* parent)
     {
         return NULL;
     }
-    task = kwlnTaskCreateWithAutoPriority(parent, 0x106f, D_005E4C80, (KwlnTaskUpdateFunc)hmallocTaskUpdateA, (KwlnTaskDestroyFunc)hmallocTaskDestroyA, work);
+    task = kwlnTaskCreateWithAutoPriority(parent, 0x106f, "HonpenItemTblDataRead", (KwlnTaskUpdateFunc)hmallocTaskUpdateA, (KwlnTaskDestroyFunc)hmallocTaskDestroyA, work);
     if (task == NULL)
     {
         return NULL;
@@ -479,8 +474,8 @@ static s32 hmallocTaskUpdateB(KwlnTask* task)
     switch (work->state)
     {
         case 0:
-            work->resourceA = H_Cdvd_Request((void*)D_005E4CA0, 0);
-            work->resourceB = H_Cdvd_Request((void*)D_005E4CC0, 0);
+            work->resourceA = H_Cdvd_Request((void*)"event/AEGIS_itemtbl.bin", 0);
+            work->resourceB = H_Cdvd_Request((void*)"event/AEGIS_seq.bin", 0);
             work->state += 1;
             break;
         case 1:
@@ -538,7 +533,7 @@ KwlnTask* hmallocCreateTaskB(KwlnTask* parent)
     {
         return NULL;
     }
-    task = kwlnTaskCreateWithAutoPriority(parent, 0x106f, D_005E4CE0, (KwlnTaskUpdateFunc)hmallocTaskUpdateB, (KwlnTaskDestroyFunc)hmallocTaskDestroyB, work);
+    task = kwlnTaskCreateWithAutoPriority(parent, 0x106f, "GojitudanItemTblDataRead", (KwlnTaskUpdateFunc)hmallocTaskUpdateB, (KwlnTaskDestroyFunc)hmallocTaskDestroyB, work);
     if (task == NULL)
     {
         return NULL;

@@ -127,8 +127,6 @@ void FUN_003a8530(void);
 
 extern s16 DAT_006a2080[];
 
-extern char DAT_007cd520[4];
-extern char gp0xffffa830;
 extern u8 LAB_003a9170[];
 extern u8 LAB_003a9230[];
 extern u8 LAB_003a92d0[];
@@ -4536,7 +4534,7 @@ s32 FUN_003ac820(u32 arg, ItfMesCmdCtx* ctx)
     const char* name;
 
     name = func_00177670(1);
-    sprintf(text, (char*)&DAT_007cd520, name);
+    sprintf(text, "%s", name);
     FUN_003b22a0(ctx);
     FUN_003b2020(text, ctx);
     return 0;
@@ -4549,7 +4547,7 @@ s32 FUN_003ac890(u32 arg, ItfMesCmdCtx* ctx)
     const char* name;
 
     name = func_00177790(1);
-    sprintf(text, (char*)&DAT_007cd520, name);
+    sprintf(text, "%s", name);
     FUN_003b22a0(ctx);
     FUN_003b2020(text, ctx);
     return 0;
@@ -4565,7 +4563,7 @@ s32 FUN_003ac900(u32 arg, ItfMesCmdCtx* ctx)
     flag = datGetScenarioMode();
     if (flag == 0) {
         name = func_00177790(1);
-        sprintf(text, &gp0xffffa830, name);
+        sprintf(text, "%s", name);
         FUN_003b22a0(ctx);
         FUN_003b2020(text, ctx);
         text[0] = 0x83;
@@ -4574,12 +4572,12 @@ s32 FUN_003ac900(u32 arg, ItfMesCmdCtx* ctx)
         FUN_003b22a0(ctx);
         FUN_003b2020(text, ctx);
         name = func_00177670(1);
-        sprintf(text, &gp0xffffa830, name);
+        sprintf(text, "%s", name);
         FUN_003b22a0(ctx);
         FUN_003b2020(text, ctx);
     } else {
         name = func_00177670(1);
-        sprintf(text, &gp0xffffa830, name);
+        sprintf(text, "%s", name);
         FUN_003b22a0(ctx);
         FUN_003b2020(text, ctx);
     }

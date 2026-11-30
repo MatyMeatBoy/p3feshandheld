@@ -7,7 +7,6 @@
 typedef struct KwlnTask KwlnTask;
 typedef struct KSceneListNode KSceneListNode;
 typedef struct RwRGBAReal RwRGBAReal;
-typedef struct RwMatrixTag RwMatrix;
 typedef struct RwTexture RwTexture;
 
 KwlnTask* K_SceneDraw_CreateTasks(KwlnTask* rootProcTask);

@@ -37,7 +37,6 @@
  * unit's DatUnit*, which a prototype rejects. */
 extern u32 datCalc00308ba0();
 /* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
-extern u8 D_007cc6e8;
 
 
 
@@ -357,7 +356,7 @@ void btlFormationFormatName(u16 value, char *destination)
     }
     else
     {
-        sprintf(destination, "%s%03X.BED", &D_007cc6e8, value);
+        sprintf(destination, "%s%03X.BED", "skill/", value);
     }
 }
 

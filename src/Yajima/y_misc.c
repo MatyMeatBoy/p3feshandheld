@@ -3220,10 +3220,10 @@ u32 FUN_0041b5c0(FclCmbEffWork *work, const FclCmbEffScript *script)
             effect = FUN_003c4b50(pool->self, &pool->self->list, key);
             if (effect != NULL) {
                 item = effect->data;
-                created = FUN_003c4910(pool->cmds, pool->cmds->list.count + 1, sizeof(FclCmbEffCmdNode));
+                created = FUN_003c4910(pool->cmds, pool->cmds->list.count + 1, sizeof(FclCmbEffCmdNode) + sizeof(FclCmbEffCmd));
                 cmdNode = created->data;
-                cmdNode->cmd = &cmdNode->cmdCopy;
-                memcpy(&cmdNode->cmdCopy, cmd, sizeof(FclCmbEffCmd));
+                cmdNode->cmd = (FclCmbEffCmd *)(cmdNode + 1);
+                memcpy(cmdNode->cmd, cmd, sizeof(FclCmbEffCmd));
                 cmdNode->item = item;
                 cmdNode->update = updaters[cmd->handler];
             }

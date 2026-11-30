@@ -173,7 +173,6 @@ typedef struct {
 extern PolyMovieData DAT_006a0cd0;
 extern PolyMovieBlock DAT_006a0cf0;
 extern PolyMovieData DAT_006a0d50;
-extern u8 gp0xffffa768;
 extern u8 DAT_006a0d70[0x20];
 extern u8 DAT_006a0da0[0x20];
 extern u8 DAT_006a0dd0[0x20];
@@ -604,13 +603,13 @@ void FUN_00394e70(int eventNo,int partNo,u8 *pm1Path,u8 *pm2Path,u8 *pm3Path)
     }
     groupNo = ((int)eventNo / 10) * 10;
     FUN_00523ac8(path,&DAT_006a0d70,groupNo,eventNo,partNo);
-    FUN_00523ac8(pm1Path,&gp0xffffa768);
+    FUN_00523ac8(pm1Path,"hdd:/");
     FUN_00523e68(pm1Path,path);
     FUN_00523ac8(path,&DAT_006a0da0,groupNo,eventNo,partNo);
-    FUN_00523ac8(pm2Path,&gp0xffffa768);
+    FUN_00523ac8(pm2Path,"hdd:/");
     FUN_00523e68(pm2Path,path);
     FUN_00523ac8(path,&DAT_006a0dd0,groupNo,eventNo,partNo);
-    FUN_00523ac8(pm3Path,&gp0xffffa768);
+    FUN_00523ac8(pm3Path,"hdd:/");
     FUN_00523e68(pm3Path,path);
     return;
 }

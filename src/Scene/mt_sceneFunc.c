@@ -1461,9 +1461,13 @@ void MT_Scene_OffsetPointByRotation(float *input, float scale, float angle_y, fl
 #pragma opt_propagation off
 // FUN_003BB620 NONMATCHING
 void FUN_003bb620(RwV3d *outVec, ResrcType07* anchor, float scale)
-{    // Residual (nd 161, honest form): `matrixCopy = matrix` is a RwMatrix struct copy, which mwcc emits as four 16-byte lq/sq pairs (the type is 16-byte
-    // aligned); retail copies eight 8-byte halves, the alignment the *(SceneMatrixWords *) word view downgraded to (that view is not an honest type).
-    // Measured: RwMatrixCopy(&matrixCopy, &matrix) folds back to lq/sq (14). mwcc emits the 8-byte loop only when the copy's source is not a plain local: a pointer deref, an array element (`RwMatrix matrices[2]`: copy loop right, 8 edits left because the `direction = matrices[1].right` read then loses its ld/sd) or a struct member; retail's destination is a plain local (ld/sd on its .right), so the original's `matrix` was one of those, which this body cannot show without an alias or an invented container.
+{
+    // Residual (14 edit instructions of 93): `matrixCopy = matrix` is a RwMatrix struct copy, which mwcc emits as four 16-byte lq/sq pairs (a local copied to a local);
+    // retail copies with the eight-iteration lw/lw/sw/sw loop (0x003bb6b4), which mwcc emits when the source is reached through a pointer, an array element or a struct
+    // member (alignment unknown) and the destination is still a plain local (its `.right` is then read with ld/sd). Measured 0-edit spelling, refused as a one-use alias
+    // temporary: `RwMatrix *matrixPointer = &matrix; ... matrixCopy = *matrixPointer;` (under the function's opt_propagation off the pointer survives and the copy becomes
+    // the lw loop). RwMatrixCopy(&matrixCopy, &matrix) folds back to lq/sq (14); `RwMatrix matrices[2]` gives the loop but 8 edits (the `.right` read loses its ld/sd).
+    // The former `directionPointer = &direction` local is gone: it changed nothing (14 edits with and without).
 
   RwV3d base;
   RwV3d axis;
@@ -1473,7 +1477,6 @@ void FUN_003bb620(RwV3d *outVec, ResrcType07* anchor, float scale)
   RwMatrix matrixCopy;
   RwMatrix matrix;
   Resrc* camera;
-  RwV3d *directionPointer;
 
   base = anchor->base.position;
   axis = anchor->base.rotation;
@@ -1486,9 +1489,8 @@ void FUN_003bb620(RwV3d *outVec, ResrcType07* anchor, float scale)
       scale = anchor->value104;
       MT_Scene_BuildResMatrix((u32 *)&matrix, &base, &axis);
       matrixCopy = matrix;
-      directionPointer = &direction;
       direction = matrixCopy.right;
-      RwV3dNormalize(&normalized, directionPointer);
+      RwV3dNormalize(&normalized, &direction);
       base.x = base.x - 15.0f * normalized.x;
       base.z = base.z - 15.0f * normalized.z;
     }
@@ -1842,10 +1844,10 @@ float MT_Scene_GetCurveLength(ScenePath* path)
     segmentLength = 0.0f;
     for (step = 0; step < 0x14; step = step + 1) {
       float t0 = (float)step;
-      t0 *= gPooledFloat_0p05;
+      t0 *= gSceneCurveStep;
       segmentLength = segmentLength +
           MT_Scene_GetCurveSegmentLength(t0,
-                                         (float)(step + 1) * gPooledFloat_0p05,
+                                         (float)(step + 1) * gSceneCurveStep,
                                          cx, cy, cz, start, end);
     }
     total = total + segmentLength;
@@ -2018,9 +2020,9 @@ float FUN_003bc730(ScenePathSample* path, int limit)
       z0[index] = (*point)[2];
     }
     for (step = 0; step < 0x14; step = step + 1) {
-      MT_Scene_EvalCubicBezier((float)step * gPooledFloat_0p05, x0, y0, z0,
+      MT_Scene_EvalCubicBezier((float)step * gSceneCurveStep, x0, y0, z0,
                    &firstX, &firstY, &firstZ);
-      MT_Scene_EvalCubicBezier((float)(step + 1) * gPooledFloat_0p05, x0, y0, z0,
+      MT_Scene_EvalCubicBezier((float)(step + 1) * gSceneCurveStep, x0, y0, z0,
                    &secondX, &secondY, &secondZ);
       delta.x = secondX - firstX;
       delta.y = secondY - firstY;

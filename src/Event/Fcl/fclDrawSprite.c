@@ -670,7 +670,7 @@ void FUN_0040e3c0_i(s32, s32, float, u8, s32, s32);
 
 /* FUSION_GLOBALS */
 
-float gPooledFloat_0p82;
+float gFclShopPanelAlphaScale;
 
 
 

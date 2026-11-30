@@ -477,20 +477,15 @@ extern void func_00117470(KwlnTask* task);
 
 /* W420 collateral from twin ABI reorder: nd4399,obj6732/window7296 (rate 0.653446) -> nd4404,obj6736/window7296 (rate 0.653800); retained for the twin improvement. */
 #pragma push
+/* measured: h_perefect2UpdatePerEfect2DrawTask 684 -> 0 edits: opt_loop_invariants on hoists the 320/224
+ * ring-vertex constants; opt_lifetimes on splits the reused i/j counters (as in same-TU sibling
+ * func_001107d0) so the inner loop counter pushes before the CSE row pointer (v71 -> $s3, task -> $s4). */
 #pragma opt_loop_invariants on
-/* measured: h_perefect2UpdatePerEfect2DrawTask fnalign edit instructions 684 -> 131: opt_loop_invariants hoists the 320/224 constants of the ring-vertex loop into its preheader (opt_propagation off, opt_lifetimes on and opt_pulloutconstants off all measure worse); retained */
-// FUN_00117540 NONMATCHING
+#pragma opt_lifetimes on
+// FUN_00117540
 void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
 {
-    // Residual (12 edit instructions, registers only; the opcode stream is retail's): `task` (the first virtual register, live to the end) takes
-    // $s3 where retail has $s4, and the short-lived row pointer CSE'd for the resource task setup takes $s4 where retail has $s3; ra_whatif finds no
-    // renumbering of the counters or the rows that reaches that order (it is a push-order difference). The record pointer is written through
-    // `work->recordPointers[i]` at each use (the `slot` pointer local it replaces cost 5 edits).
-    // `n` is one integer reused as the readiness flag and as the ring and teardown counters: retail keeps all of them in $s2 (opt_lifetimes
-    // off). Each case has its own counters (function-scope i/j/k: 58 edits; a case-1 block `n` as well: 41).
-
     MaestroPerEffectWork* work;
-    RwRenderStateSetFunc* setState;
     char path[256];
     u32 size;
     u32 effectSize;
@@ -502,21 +497,22 @@ void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
     RwV2d points[4];
     f32 angle0;
     f32 angle1;
-    s32 n;
+    s32 ready;
+    s32 i;
+    s32 j;
     s32 radius;
     s32 alpha;
     s32 age;
 
     work = (MaestroPerEffectWork*)task->workData;
     kwlnGetMainCamera();
-    setState = &rwGlobals.device.setRenderState;
-    (*setState)(rwRENDERSTATEZTESTENABLE, (void*)1);
-    (*setState)(rwRENDERSTATESHADEMODE, (void*)rwSHADEMODEGOURAUD);
-    (*setState)(rwRENDERSTATEZWRITEENABLE, (void*)1);
-    (*setState)(rwRENDERSTATETEXTUREFILTER, (void*)rwFILTERNEAREST);
-    (*setState)(rwRENDERSTATEVERTEXALPHAENABLE, (void*)1);
-    (*setState)(rwRENDERSTATEDESTBLEND, (void*)rwBLENDINVSRCALPHA);
-    (*setState)(rwRENDERSTATESRCBLEND, (void*)rwBLENDSRCALPHA);
+    RwRenderStateSet(rwRENDERSTATEZTESTENABLE, (void*)1);
+    RwRenderStateSet(rwRENDERSTATESHADEMODE, (void*)rwSHADEMODEGOURAUD);
+    RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, (void*)1);
+    RwRenderStateSet(rwRENDERSTATETEXTUREFILTER, (void*)rwFILTERNEAREST);
+    RwRenderStateSet(rwRENDERSTATEVERTEXALPHAENABLE, (void*)1);
+    RwRenderStateSet(rwRENDERSTATEDESTBLEND, (void*)rwBLENDINVSRCALPHA);
+    RwRenderStateSet(rwRENDERSTATESRCBLEND, (void*)rwBLENDSRCALPHA);
 
     switch (work->state) {
     case 0: {
@@ -606,18 +602,14 @@ void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
         work->state = 1;
         break;
     }
-    case 1: {
-        s32 i;
-        s32 j;
-        s32 k;
-
-        n = 1;
+    case 1:
+        ready = 1;
         for (i = 0; i < 9; i++) {
             if (work->cdvd[i] != NULL && H_Cdvd_IsFileLoaded(work->cdvd[i]) == 0) {
-                n = 0;
+                ready = 0;
             }
         }
-        if (n != 0) {
+        if (ready != 0) {
             for (i = 0; i < work->effectCount + 1; i++) {
                 memcpy(&work->recordData[i], H_Cdvd_ArchiveGetFile(work->cdvd[0], i + 1, &size), sizeof(MaestroArchiveHeader));
                 header = H_Cdvd_ArchiveGetFile(work->cdvd[0], i + 1, &size);
@@ -634,17 +626,17 @@ void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
                     }
                 }
                 work->resourceTasks[i] = uttmxCreateCutInDrawTask(task, 0x18c0, work->recordPointers[i], work->recordData[i].resourceCount);
-                for (k = 0; k < 3; k++) {
+                for (j = 0; j < 3; j++) {
                     s16 index;
-                    if (k == 2) {
+                    if (j == 2) {
                         index = 1;
-                    } else if (k == 0) {
+                    } else if (j == 0) {
                         index = 3;
                     } else {
                         index = 4;
                     }
-                    func_00110620(work->resourceTasks[i], index, work->recordData[i].coordinate[0][k],
-                                  work->recordData[i].coordinate[1][k], work->recordData[i].coordinate[2][k]);
+                    func_00110620(work->resourceTasks[i], index, work->recordData[i].coordinate[0][j],
+                                  work->recordData[i].coordinate[1][j], work->recordData[i].coordinate[2][j]);
                 }
             }
             work->blob = func_00112420(H_Cdvd_ArchiveGetFile(work->cdvd[0], 0, &effectSize));
@@ -656,8 +648,8 @@ void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
                     } else {
                         sprintf(path, "battle/cutin/c71_c80_L_L_1/a_%03X.tmx", work->effectIds[0]);
                     }
-                    work->streams[0] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0xf6);
-                    work->streams[1] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0xf7);
+                    work->streams[0] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0xf6);
+                    work->streams[1] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0xf7);
                     for (i = 0; i <= 0; i++) {
                         work->archive[i].fileMemory = H_Cdvd_ArchiveGetFile(work->cdvd[0], i + 3, &work->archive[i].fileSize);
                         func_00102720("battle/cutin/", work->archive[i].fileMemory);
@@ -674,15 +666,15 @@ void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
                     } else {
                         sprintf(path, "battle/cutin/c71_c80_L_L_1/a_%03X.tmx", work->effectIds[0]);
                     }
-                    work->streams[0] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x10c);
-                    work->streams[1] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x10d);
+                    work->streams[0] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x10c);
+                    work->streams[1] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x10d);
                     if (work->effectIds[1] == 9) {
                         sprintf(path, "battle/cutin/c71_c80_L_L_1/AGS_a_%03X.tmx", work->effectIds[1]);
                     } else {
                         sprintf(path, "battle/cutin/c71_c80_L_L_1/a_%03X.tmx", work->effectIds[1]);
                     }
-                    work->streams[2] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x113);
-                    work->streams[3] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x115);
+                    work->streams[2] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x113);
+                    work->streams[3] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x115);
                     for (i = 0; i <= 0; i++) {
                         work->archive[i].fileMemory = H_Cdvd_ArchiveGetFile(work->cdvd[0], i + 4, &work->archive[i].fileSize);
                         func_00102720("battle/cutin/", work->archive[i].fileMemory);
@@ -699,22 +691,22 @@ void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
                     } else {
                         sprintf(path, "battle/cutin/c71_c80_L_L_1/a_%03X.tmx", work->effectIds[0]);
                     }
-                    work->streams[0] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x12b);
-                    work->streams[1] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x12c);
+                    work->streams[0] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x12b);
+                    work->streams[1] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x12c);
                     if (work->effectIds[1] == 9) {
                         sprintf(path, "battle/cutin/c71_c80_L_L_1/AGS_a_%03X.tmx", work->effectIds[1]);
                     } else {
                         sprintf(path, "battle/cutin/c71_c80_L_L_1/a_%03X.tmx", work->effectIds[1]);
                     }
-                    work->streams[2] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x132);
-                    work->streams[3] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x133);
+                    work->streams[2] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x132);
+                    work->streams[3] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x133);
                     if (work->effectIds[2] == 9) {
                         sprintf(path, "battle/cutin/c71_c80_L_L_1/AGS_a_%03X.tmx", work->effectIds[2]);
                     } else {
                         sprintf(path, "battle/cutin/c71_c80_L_L_1/a_%03X.tmx", work->effectIds[2]);
                     }
-                    work->streams[4] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x139);
-                    work->streams[5] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x13a);
+                    work->streams[4] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x139);
+                    work->streams[5] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x13a);
                     for (i = 0; i <= 0; i++) {
                         work->archive[i].fileMemory = H_Cdvd_ArchiveGetFile(work->cdvd[0], i + 5, &work->archive[i].fileSize);
                         func_00102720("battle/cutin/", work->archive[i].fileMemory);
@@ -730,8 +722,8 @@ void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
                 switch (work->effectCount) {
                 case 0:
                     sprintf(path, "battle/cutin/c71_c80_L_L_1/a_%03X.tmx", work->effectIds[0]);
-                    work->streams[0] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x14d);
-                    work->streams[1] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x14e);
+                    work->streams[0] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x14d);
+                    work->streams[1] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x14e);
                     for (i = 0; i <= 0; i++) {
                         work->archive[i].fileMemory = H_Cdvd_ArchiveGetFile(work->cdvd[0], i + 3, &work->archive[i].fileSize);
                         func_00102720("battle/cutin/", work->archive[i].fileMemory);
@@ -744,11 +736,11 @@ void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
                     break;
                 case 1:
                     sprintf(path, "battle/cutin/c71_c80_L_L_1/a_%03X.tmx", work->effectIds[0]);
-                    work->streams[0] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x15e);
-                    work->streams[1] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x15f);
+                    work->streams[0] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x15e);
+                    work->streams[1] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x15f);
                     sprintf(path, "battle/cutin/c71_c80_L_L_1/a_%03X.tmx", work->effectIds[1]);
-                    work->streams[2] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x161);
-                    work->streams[3] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x162);
+                    work->streams[2] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x161);
+                    work->streams[3] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x162);
                     for (i = 0; i <= 0; i++) {
                         work->archive[i].fileMemory = H_Cdvd_ArchiveGetFile(work->cdvd[0], i + 4, &work->archive[i].fileSize);
                         func_00102720("battle/cutin/", work->archive[i].fileMemory);
@@ -761,14 +753,14 @@ void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
                     break;
                 case 2:
                     sprintf(path, "battle/cutin/c71_c80_L_L_1/a_%03X.tmx", work->effectIds[0]);
-                    work->streams[0] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x172);
-                    work->streams[1] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x174);
+                    work->streams[0] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x172);
+                    work->streams[1] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x174);
                     sprintf(path, "battle/cutin/c71_c80_L_L_1/a_%03X.tmx", work->effectIds[1]);
-                    work->streams[2] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x176);
-                    work->streams[3] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x178);
+                    work->streams[2] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x176);
+                    work->streams[3] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x178);
                     sprintf(path, "battle/cutin/c71_c80_L_L_1/a_%03X.tmx", work->effectIds[2]);
-                    work->streams[4] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x17a);
-                    work->streams[5] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "battle/cutin/", 0x17c);
+                    work->streams[4] = func_0010c1a0(0, path, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x17a);
+                    work->streams[5] = func_0010c1a0(0, "battle/cutin/c71_c80_L_L_1/back00.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL, "h_perefect2.c", 0x17c);
                     for (i = 0; i <= 0; i++) {
                         work->archive[i].fileMemory = H_Cdvd_ArchiveGetFile(work->cdvd[0], i + 5, &work->archive[i].fileSize);
                         func_00102720("battle/cutin/", work->archive[i].fileMemory);
@@ -784,20 +776,17 @@ void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
             work->state = 2;
         }
         break;
-    }
-    case 2: {
-        s32 i;
-
-        n = 1;
+    case 2:
+        ready = 1;
         if (H_Maestro_00111f30(&work->blob->state) == 0) {
-            n = 0;
+            ready = 0;
         }
         for (i = 0; i < 6; i++) {
             if (work->loadedResources[i] == NULL) {
                 if (work->streams[i] != NULL) {
                     work->loadedResources[i] = func_0010c3a0(work->streams[i], &wasReady, NULL);
                     if (wasReady == 0) {
-                        n = 0;
+                        ready = 0;
                     } else {
                         work->streams[i] = NULL;
                     }
@@ -806,10 +795,10 @@ void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
         }
         for (i = 0; i < 3; i++) {
             if (work->resourceTasks[i] != NULL && func_001104b0(work->resourceTasks[i]) == 0) {
-                n = 0;
+                ready = 0;
             }
         }
-        if (n != 0 && func_001114b0(work->streamTask) != 0) {
+        if (ready != 0 && func_001114b0(work->streamTask) != 0) {
             switch (work->effectCount) {
             case 0:
                 resource = work->loadedResources[0];
@@ -857,7 +846,6 @@ void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
             work->state = 3;
         }
         break;
-    }
     case 3:
         break;
     case 4:
@@ -879,10 +867,7 @@ void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
         h_perefect2CreateSMark2SprDrawTask(task, work->effectCount, work->blob);
         work->state = 5;
         break;
-    case 5: {
-        s32 i;
-        s32 corner;
-
+    case 5:
         if (work->frame >= 10) {
             age = work->frame - 10;
             if (age < 30) {
@@ -898,9 +883,9 @@ void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
                     return KWLNTASK_STOP;
                 }
                 radius = age * 360 / 10;
-                for (n = 0; n < 24; n++) {
-                    angle0 = (f32)(n * 400 / 24);
-                    angle1 = (f32)((n + 1) * 400 / 24);
+                for (i = 0; i < 24; i++) {
+                    angle0 = (f32)(i * 400 / 24);
+                    angle1 = (f32)((i + 1) * 400 / 24);
                     angle0 = (3.1415927f * angle0) / 180.0f;
                     angle1 = (3.1415927f * angle1) / 180.0f;
                     points[0].x = 1000.0f * cosf(angle0);
@@ -911,9 +896,9 @@ void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
                     points[2].y = (f32)radius * sinf(angle0);
                     points[3].x = (f32)radius * cosf(angle1);
                     points[3].y = (f32)radius * sinf(angle1);
-                    for (corner = 0; corner < 4; corner++) {
-                        points[corner].x += 320.0f;
-                        points[corner].y += 224.0f;
+                    for (j = 0; j < 4; j++) {
+                        points[j].x += 320.0f;
+                        points[j].y += 224.0f;
                     }
                     func_00115350(100.0f, 0x0f3956ff, points[0], points[1], points[2], points[3], 0xff, 0xff, 0xff, 0xff);
                 }
@@ -926,15 +911,14 @@ void* h_perefect2UpdatePerEfect2DrawTask(KwlnTask* task)
             }
         }
         if (work->frame >= work->completionCounts[0]) {
-            for (n = 0; n < 3; n++) {
-                if (work->resourceTasks[n] != NULL) {
-                    kwlnTaskDestroyWithHierarchy(work->resourceTasks[n]);
-                    work->resourceTasks[n] = NULL;
+            for (i = 0; i < 3; i++) {
+                if (work->resourceTasks[i] != NULL) {
+                    kwlnTaskDestroyWithHierarchy(work->resourceTasks[i]);
+                    work->resourceTasks[i] = NULL;
                 }
             }
         }
         break;
-    }
     default:
         break;
     }

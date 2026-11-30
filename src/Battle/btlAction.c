@@ -2340,12 +2340,12 @@ void btlActionUpdateStateReady(BtlAction* action)
 /* Retail algorithm: target distance/facing, helper-offset chain, camera dispatch, and move-speed packet; implemented 1976/2112 bytes (94%); remaining register/layout differences. */
 extern s32 func_002d63b0(BtlUnit* persona, s16 id, s32 mode);
 extern void func_0027f940(BtlUnit* persona, BtlUnit* unit, BtlUnit* target, s16 id, RwV3d* out, s32 first, s32 second);
-/* Residual: 32 edits at 526/526 instructions (was 203): retail spills `usesUnit` (a word at 0xCC) and keeps the placement mode in $fp, this body the
- * reverse (the mode is spilled and reloaded); the persona branch's one `mula.s` sits one word later. Moved it: the camera-state pair with its own
- * packet tail per arm, `moveSlot` (the skill-flag test) and `unitId` formed before the genus switch, `moveFlags |= 8`, the distance-minus-radii
- * chain as two statements (`gap = distance - a; gap -= b;`; the other two chains as `gap += a; gap += b;` / `scale = 300.0f; scale += ...`)
- * so each radius pair loads right before its fused op, the skill id as `s16`, then a declaration-order climb. Measured, not kept: a narrow
- * `usesUnit` or `doMove` (u16/u8) makes the allocator spill the flag instead of the mode (18-21 edits) but the slot is then a halfword where retail's is a word. */
+/* Residual: 2 edits at 527/527 instructions (was 32): the two flags are initialised in retail's order, `doMove = 1; usesUnit = 1;` (the second variable is
+ * the register copy of the first, so the first one keeps the saved register and the copy is the spilled word at 0xCC: this alone took 32 to 9), and the
+ * persona branch's reach is `scale = a * b; scale += c * d; scale += reach; scale += 50.0f;` (each radius product loads right before its fused op,
+ * variable-first adds: 9 to 2). Left: retail loads `action->target.targetedActions[0]` (`lw $v0,0x38`) one instruction before `unit = action->unit` in the
+ * persona arm; writing `targetUnit` first swaps the colours of the two units (17). Earlier moves kept: the camera-state pair with its own packet tail per
+ * arm, `moveSlot` and `unitId` formed before the genus switch, `moveFlags |= 8`, the distance-minus-radii chain as two statements, the skill id as `s16`. */
 // FUN_0028df00 NONMATCHING
 void btlActionInitStateMoveTarget(BtlAction* action)
 {
@@ -2382,8 +2382,8 @@ void btlActionInitStateMoveTarget(BtlAction* action)
     BtlUnit* targetUnit;
 
     specific = action->target.specificId;
-    usesUnit = 1;
     doMove = 1;
+    usesUnit = 1;
     closeIn = 0;
     special = 0;
     packet = btlUnitCreateLookAtUnitPacket(NULL, action->unit, 3);
@@ -2521,7 +2521,10 @@ void btlActionInitStateMoveTarget(BtlAction* action)
                 offset.z = center.z - targetCenter.z;
                 offset.y = 0.0f;
                 RwV3dNormalize(&offset, &offset);
-                scale = unit->sphereRadius * unit->scale + targetUnit->sphereRadius * targetUnit->scale + reach + 50.0f;
+                scale = unit->sphereRadius * unit->scale;
+                scale += targetUnit->sphereRadius * targetUnit->scale;
+                scale += reach;
+                scale += 50.0f;
                 offset.x *= scale;
                 offset.y *= scale;
                 offset.z *= scale;

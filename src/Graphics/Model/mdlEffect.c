@@ -127,7 +127,7 @@ static float _fStack_50;
 static u8 *puGpffffbd04;
 extern u16 sGpffffb880;
 /* Retail's VU0 colour-modulate kernel (COP2 macro mode + MMI pack).
-   Unpacks two packed RGBA u32s to floats, scales each by gOneOver255Alt
+   Unpacks two packed RGBA u32s to floats, scales each by gColorByteScale
    (1/255), multiplies, rescales by 255.0f, converts back and packs.
    VU macro-mode and MMI parallel ops cannot be expressed in C. */
 static __inline u32 mdlVuModulate(const u32 *pc1, const u32 *pc2, f32 inv255)
@@ -1441,7 +1441,7 @@ typedef struct MdlEffectFlareParams {
 } MdlEffectFlareParams;
 typedef struct MdlEffectBeamWork {
     u8 header[0x18]; /* cleared with sqc2 $vf0 */
-    RwMatrix matrix; /* +0x18 */
+    f32 matrix[4][4]; /* +0x18: unaligned 0x40-byte payload (RwMatrix is 16-byte aligned) */
     EffMultipartBlock *model; /* +0x58 */
 } MdlEffectBeamWork;
 typedef struct MdlEffectDistortOwner {
@@ -5299,7 +5299,7 @@ void FUN_003275d0(int particle, float scale)
         func_00474640(atomic, &rotationLock, 0x20, 0x40000000);
         if ((emitter->flags & 1) == 0) {
             plainIndex = 0;
-            angleStep = gTwoPi2;
+            angleStep = gFullTurnRadians;
             upperAngle = gPI;
             lowerAngle = gEffectArcLowerA;
             while (plainIndex < particleCount) {
@@ -7086,7 +7086,7 @@ void EffWaveUpdate(u8 *emitterData)
     one = 1.0f;
     half = 0.5f;
     two = 2.0f;
-    angleScale = gTwoPi2;
+    angleScale = gFullTurnRadians;
     while (index < count) {
         if (particle->age >= lifetime) {
         if (emissionDuration != 0) {
@@ -7406,7 +7406,7 @@ void EffMotionEmitterUpdate(u8 *emitterData)
     two = 2.0f;
     one = 1.0f;
     zero = 0.0f;
-    angleScale = gTwoPi2;
+    angleScale = gFullTurnRadians;
     negativeOne = -1.0f;
     while (index < count) {
         sampleParticle = particle;
@@ -7712,7 +7712,7 @@ void mdlEffectUpdateHelixEmitter(u8 *emitterData)
     }
     index = 0;
     one = 1.0f;
-    angleScale = gTwoPi2;
+    angleScale = gFullTurnRadians;
     zero = 0.0f;
     negativeOne = -1.0f;
     half = 0.5f;
@@ -8037,7 +8037,7 @@ void mdlEffectUpdateOrbitEmitter(u8 *emitterData)
     half = 0.5f;
     two = 2.0f;
     tiltScale = 3.1415927f;
-    angleScale = gTwoPi2;
+    angleScale = gFullTurnRadians;
     negativeOne = -1.0f;
     while (index < count) {
         sampleParticle = particle;
@@ -8330,7 +8330,7 @@ void EffConeEmitterUpdate(u8 *emitterData)
     half = 0.5f;
     two = 2.0f;
     zero = 0.0f;
-    angleScale = gTwoPi2;
+    angleScale = gFullTurnRadians;
     negativeOne = -1.0f;
     while (index < count) {
         sampleParticle = particle;
@@ -8633,7 +8633,7 @@ void EffConeAngleEmitterUpdate(u8 *emitterData)
     angleOffset = gHalfPi;
     one = 1.0f;
     zero = 0.0f;
-    randomAngleScale = gTwoPi2;
+    randomAngleScale = gFullTurnRadians;
     negativeOne = -1.0f;
     while (index < count) {
         sampleParticle = particle;
@@ -8968,7 +8968,7 @@ void EffBezierEmitterUpdate(u8 *emitterData)
     degreeScale = gEffectDegToRad;
     one = 1.0f;
     zero = 0.0f;
-    spinScale = gTwoPi2;
+    spinScale = gFullTurnRadians;
     negativeOne = -1.0f;
     thousand = 1000.0f;
     three = 3.0f;
@@ -9437,7 +9437,7 @@ void mdlEffectUpdateFloorEmitter(u8 *emitterData)
     half = 0.5f;
     two = 2.0f;
     zero = 0.0f;
-    angleScale = gTwoPi2;
+    angleScale = gFullTurnRadians;
     negativeOne = -1.0f;
     while (index < count) {
         sampleParticle = particle;
@@ -9710,7 +9710,7 @@ void mdlEffectUpdateBoundedEmitter(u8 *emitterData)
     two = 2.0f;
     one = 1.0f;
     zero = 0.0f;
-    spin = gTwoPi2;
+    spin = gFullTurnRadians;
     negativeOne = -1.0f;
     swayRange = 0.075f;
     while (index < count) {
@@ -10010,7 +10010,7 @@ void mdlEffectUpdateSwirlEmitter(u8 *emitterData)
     angleRange = 3.1415927f;
     one = 1.0f;
     half = 0.5f;
-    phaseRange = gTwoPi2;
+    phaseRange = gFullTurnRadians;
     reverseAngle = -1.0f;
     zero = 0.0f;
     while (index < count) {
@@ -10305,7 +10305,7 @@ void FUN_00331650(u8 *emitterBytes)
     one = 1.0f;
     half = 0.5f;
     two = 2.0f;
-    angleRange = gTwoPi2;
+    angleRange = gFullTurnRadians;
     reverseAngle = -1.0f;
     while (index < count) {
     if (particle->age >= lifetime) {
@@ -12176,7 +12176,7 @@ void ThunderBoltUpdateStrip(u8 *effect)
 
 
 
-// W408 measurement: splitting the VU asm block around `inv255 = gOneOver255Alt` fixes the load order (nd19 -> nd12; object 612/624 unchanged).
+// W408 measurement: splitting the VU asm block around `inv255 = gColorByteScale` fixes the load order (nd19 -> nd12; object 612/624 unchanged).
 // Negative probes: direct global input regressed to nd224; volatile-cast load stayed nd19; pointer-cast with the split also stayed nd12.
 // The remaining six rows are the same register-colouring family as FUN_003377f0 (nd43), a confirmed b210 floor; this is a LOAD-ORDER fix, not a register fix.
 // FUN_00335180
@@ -18908,7 +18908,7 @@ void FunnelWindUpdateStrip(WindEffect *effect)
     vStep = config->vStep;
     index = 0;
     one = 1.0f;
-    spin = gTwoPi2;
+    spin = gFullTurnRadians;
     half = 0.5f;
     zero = 0.0f;
     quarter = 0.25f;
@@ -19415,7 +19415,7 @@ void FallingFunnelWindUpdateStrip(WindEffect *effect)
     vStep = config->vStep;
     index = 0;
     one = 1.0f;
-    spin = gTwoPi2;
+    spin = gFullTurnRadians;
     ten = 10.0f;
     half = 0.5f;
     quarter = 0.25f;
@@ -19905,7 +19905,7 @@ void SpiralWindUpdateStrip(WindEffect *effect)
     half = 0.5f;
     two = 2.0f;
     spread = 3.1415927f;
-    spin = gTwoPi2;
+    spin = gFullTurnRadians;
     quarter = 0.25f;
     zero = 0.0f;
     for (; index < particleCount; index++, entry++) {
@@ -20653,7 +20653,7 @@ u32 FUN_00347170(u32 matrixAddress)
     memset((void *)raw, 0, sizeof(MdlEffectBeamWork));
     work = (MdlEffectBeamWork *)raw;
     __asm__ volatile ("sqc2 vf0, 0(%0)" : : "r"(work) : "memory");
-    memcpy(&work->matrix, (void *)matrixAddress, sizeof(RwMatrix));
+    memcpy(&work->matrix, (void *)matrixAddress, sizeof(work->matrix));
     model = FUN_00323e10(0xd, 4, 2, 4, kEffectQuadIndicesZOrder, 0x4c);
     work->model = model;
     model->kind = model->kind & 0xfffe;
@@ -24338,8 +24338,8 @@ void DistortParticleSeedRecord(int particle, float *record)
 
     sizeVariation = header->sizeVariation;
     sizeFactor = (1.0f - sizeVariation) + sizeVariation * effMiscRandFloat(0);
-    entry->xPhase = gTwoPi2 * effMiscRandFloat(0);
-    entry->yPhase = gTwoPi2 * effMiscRandFloat(0);
+    entry->xPhase = gFullTurnRadians * effMiscRandFloat(0);
+    entry->yPhase = gFullTurnRadians * effMiscRandFloat(0);
     entry->xStep = header->phaseStep * (0.5f + 0.5f * effMiscRandFloat(0));
     entry->yStep = header->phaseStep * (0.5f + 0.5f * effMiscRandFloat(0));
     entry->xAmplitude = sizeFactor * (header->xAmplitude * (0.7f + 0.3f * effMiscRandFloat(0)));
@@ -24584,8 +24584,8 @@ void DistortParticleUpdateRecords(int particle)
             if (source->state == 0) {
                 sizeVariation = header->sizeVariation;
                 sizeFactor = (1.0f - sizeVariation) + sizeVariation * effMiscRandFloat(0);
-                entry->xPhase = gTwoPi2 * effMiscRandFloat(0);
-                entry->yPhase = gTwoPi2 * effMiscRandFloat(0);
+                entry->xPhase = gFullTurnRadians * effMiscRandFloat(0);
+                entry->yPhase = gFullTurnRadians * effMiscRandFloat(0);
                 entry->xStep = header->phaseStep * (0.5f + 0.5f * effMiscRandFloat(0));
                 entry->yStep = header->phaseStep * (0.5f + 0.5f * effMiscRandFloat(0));
                 entry->xAmplitude = sizeFactor * (header->xAmplitude * (0.7f + 0.3f * effMiscRandFloat(0)));
@@ -26494,7 +26494,7 @@ void FUN_00352f70(BtlEplEffect *effect)
                 node->mdl->unk_388 |= 3;
                 node->mdl->unk_388 &= 0xFB;
                 node->mdl->lookAtParamA = 0.15f;
-                node->mdl->lookAtParamB = gTwoPi2;
+                node->mdl->lookAtParamB = gFullTurnRadians;
                 btlUnitGetSphereWorldCenter(node, &center);
                 if (hasPos) {
                     eye = pos;

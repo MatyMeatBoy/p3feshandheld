@@ -106,6 +106,7 @@ def use_patterns(name: str):
     return [
         re.compile(cast + r"\([ \t]*%s[ \t]*([+-])[ \t]*%s[ \t]*\)" % (name, CONST)),
         re.compile(cast + r"%s\b(?![ \t]*[\[+-])" % name),
+        re.compile(cast + r"&[ \t]*%s\b(?![ \t]*[\[+-])" % name),
         re.compile(r"\b%s[ \t]*([+-])[ \t]*%s\b(?![ \t]*\[)" % (name, CONST)),
         re.compile(r"(?<![\w)\]])&[ \t]*%s\b(?![ \t]*[\[+-])" % name),
     ]

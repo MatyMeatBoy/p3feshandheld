@@ -153,8 +153,15 @@ typedef enum
     rwMATRIXINTERNALIDENTITY = 0x00020000
 } RwMatrixFlag;
 
-// 64 bytes
-typedef struct RwMatrixTag
+#ifndef RWALIGN
+#define RWALIGN(type, x) type __attribute__((aligned(x)))
+#endif
+#ifndef rwMATRIXALIGNMENT
+#define rwMATRIXALIGNMENT 16
+#endif
+
+// 64 bytes (16-byte aligned as in RenderWare 3.7 PS2 SDK sky2/rwplcore.h)
+struct RwMatrixTag
 {
     RwV3d right;    // 0x00
     RwUInt32 flags; // 0x0c
@@ -167,7 +174,8 @@ typedef struct RwMatrixTag
     
     RwV3d pos;      // 0x30
     RwUInt32 pad3;  // 0x3c
-} RwMatrix;
+};
+typedef struct RwMatrixTag RWALIGN(RwMatrix, rwMATRIXALIGNMENT);
 
 // 12 bytes
 typedef struct RwMatrixTolerance

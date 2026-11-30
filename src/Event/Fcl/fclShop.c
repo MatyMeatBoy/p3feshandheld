@@ -37,12 +37,12 @@ void* FUN_003c5470(NmNode* node);
 
 void* FUN_003c5460();
 
-float gPooledFloat_0p8;
-float gPooledFloat_0p55;
-float gPooledFloat_1p079;
+float gFloat0p8;
+float gFclShopDimAlphaScale;
+float gFclShopZoomInRise;
 float gFldShadowFarScale;
-float gPooledFloat_n0p08;
-float gPooledFloat_1p08;
+float gFclShopZoomSettleDrop;
+float gFclShopZoomSettleFrom;
 extern u8 *pbGpffffabe8;
 extern u32 uGpffffabec;
 u32 uGpffffabf4;
@@ -227,8 +227,8 @@ DatPersonaWork *datGetPersonaByCompendium(s32 idx);
 u32 DAT_006aedc0[];
 
 
-float gPooledFloat_0p55;
-float gPooledFloat_0p82;
+float gFclShopDimAlphaScale;
+float gFclShopPanelAlphaScale;
 float gDegToRad;
 s32 DAT_007cd8f4;
 u32 DAT_007cda00;

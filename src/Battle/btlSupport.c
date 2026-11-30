@@ -65,7 +65,6 @@ typedef struct BtlVoiceRequest
 } BtlVoiceRequest;
 
 u32 FUN_002e2a60(BtlVoiceRequest* request);
-extern char gp0xffff9c90[5];
 /* Unlock flag id per voice line (-1 when always available). */
 extern code DAT_00697c10[];
 extern char LAB_002dd8b0[];
@@ -1205,7 +1204,7 @@ u32 btlSoundLoadStream(BtlSoundStreamWork* work)
 {
     char path[512];
 
-    sprintf(path, gp0xffff9c90, "SOUND2\\BATTLE\\", work->name);
+    sprintf(path, "%s%s", "SOUND2\\BATTLE\\", work->name);
     func_0010a370((s16)work->channel, path);
     return 1;
 }

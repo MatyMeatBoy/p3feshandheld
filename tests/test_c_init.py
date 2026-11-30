@@ -98,9 +98,11 @@ class CInitTests(unittest.TestCase):
         img = image(0x100900, struct.pack("<3h", 7, 4568, -1))
         self.assertEqual(self.render("Window", img, 0x100900, 1), "{\n    { 7, 4568, -1 },\n}")
 
+    def test_bitfields_are_decoded_from_the_lowest_bit_with_their_sign(self):
+        img = image(0x100A00, struct.pack("<2H", (5 << 4) | 13, 0xFFFF))
+        self.assertEqual(self.render("Bits", img, 0x100A00, 2), "{" + chr(10) + "    { -3, 5 }," + chr(10) + "    { -1, -1 }," + chr(10) + "}")
+
     def test_what_cannot_be_written_truthfully_is_refused(self):
-        with self.assertRaises(ValueError):
-            CI.type_node("Bits", self.defs)
         with self.assertRaises(ValueError):
             CI.type_node("Either", self.defs)
         with self.assertRaises(ValueError):

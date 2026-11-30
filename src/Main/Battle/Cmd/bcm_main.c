@@ -57,7 +57,6 @@ extern char gBcmWaitOff[12];
 extern char gBcmWaitOn[11];
 extern char gBcmOperationOff[17];
 extern char gBcmOperationOn[16];
-extern u8 gp0xffff972c;
 u32 FUN_002055F0(u32 id);
 void func_00208570(void* descriptor);
 void FUN_00208860(u16 id);
@@ -3558,7 +3557,7 @@ void FUN_002063F0(void)
     switch (id)
     {
     case 7:
-        printf((const char*)&gp0xffff972c);
+        printf("");
         bseRequestSelection(0);
         func_002085e0();
         work->unk_001C = 1;

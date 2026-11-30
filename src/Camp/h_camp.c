@@ -66,16 +66,17 @@ extern int sprintf(char* buffer, const char* format, ...);
 #include "Kernel/Kwln/kwln.h"
 #include "Main/g_data.h"
 /* Skill functions of g_data_2.c (Main/datSkill.h has the definitions' forms, which this unit does not include: a skill id is a u16 parameter).
- * FUN_0017b860 / FUN_0017bc20 keep a wide id here: _h_camp_comu.c's FUN_0013BE50 (MATCH) passes the u16 field `card->skillId` and retail loads it
- * ahead of the constant arguments (`lhu $a2, 8($s0)` at 0x13bec0), which a u16 parameter does not do; the same unit's FUN_0015C520 narrows the id at
- * every call (`andi $a2, $s0, 0xFFFF`, i.e. the u16 form), so it stays NONMATCHING (its Residual has the measurement). */
+ * FUN_0017b860 / FUN_0017bc20 take the u16 id of their definitions. _h_camp_comu.c's FUN_0013BE50 passes `card->skillId`, a u32 word of the skill card
+ * (DatCalcSkillCard, 0x08): the narrowing to the u16 parameter is a conversion node, so retail loads it ahead of the constant arguments
+ * (`lhu $a2, 8($s0)` at 0x13bec0), and FUN_0015C520 narrows its u32 id at every call (`andi $a2, $s0, 0xFFFF`). With a u16 card field neither gets
+ * a conversion and the first needed the wide parameter instead (F.30). */
 s16 FUN_0017b480(u16 skillId);
 s32 dat0017b4e0(u16 skillId);
 s32 FUN_0017b660(s16 player, u16 id);
-s32 FUN_0017b860(s16 player, s16 sourcePlayer, s32 skillId, u32 extra);
+s32 FUN_0017b860(s16 player, s16 sourcePlayer, u16 skillId, u32 extra);
 s32 FUN_0017bb40(u16 id);
 s32 FUN_0017bbb0(u16 id);
-s32 FUN_0017bc20(s16 player, s16 sourcePlayer, u32 skillId, u32 extra);
+s32 FUN_0017bc20(s16 player, s16 sourcePlayer, u16 skillId, u32 extra);
 #include "Main/Battle/Data/datUnit.h"
 #include "Main/Battle/Data/datPersona.h"
 #include "h_cdvd.h"
@@ -135,7 +136,6 @@ extern void func_001958a0(void* source, KwlnTask* destination);
 extern void func_001957b0(KwlnTask* source, KwlnTask* destination);
 extern void sdkSndStartStream(s32 bank, s32 cue, s32 variant, s32 pan);
 extern u32 func_0018b700(void* animation);
-extern void* DAT_00833B90[];
 
 /* One name per level 1..6; the seventh slot repeats the sixth. Retail indexes these with `level - 1`. */
 static const char* sCourageLevels[7] = {
@@ -4243,11 +4243,8 @@ extern KwlnTask* campStatusCreatePersonaChild(KwlnTask* parent,
                                               u32 priority, u32 personaId,
                                               u32 mode, f32 alpha);
 extern void FUN_00133b80(KwlnTask* task, u32 personaId, u32 mode);
-extern void* DAT_00833B90[];
-extern void* DAT_00833B98[];
 extern f32 sinf(f32 angle);
 extern f32 cosf(f32 angle);
-extern void* DAT_00833B88[];
 extern void FUN_00124e60(CampVec2 position, f32 alpha, void* persona,
                          s32 fade);
 extern void FUN_00124fd0(CampVec2 position, f32 alpha, void* persona,
@@ -4332,7 +4329,6 @@ void h_campStatusDrawSp(CampVec2 position, f32 alpha, s32 pcId,
 
 
 
-extern void* DAT_00833B98[];
 
 typedef s32 (*CampStatusRawSpriteFn)(void* parent, void* resource,
                                      s32 frame, u32 alpha, f32 x, f32 y,
@@ -4343,7 +4339,7 @@ static inline void campStatusDrawBar(f32 scale, f32 x, f32 y, u8 alpha,
 {
     MaestroRenderNode* sprite;
 
-    sprite = campD8MakeSprite(0, DAT_00833B98[0], frame);
+    sprite = campD8MakeSprite(0, gCampResources[10], frame);
     sprite->depth = scale;
     sprite->x = x;
     sprite->y = y;
@@ -4412,7 +4408,6 @@ typedef struct CampStatusVertex
 } CampStatusVertex;
 
 extern void (*jtbl_007B5B60[9])();
-extern void* DAT_00833B98[];
 /* The real callee returns u8 but its callers test the full word (no andi after the call). */
 extern u32 func_001fc230(DatPersonaWork* persona);
 

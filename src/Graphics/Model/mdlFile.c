@@ -200,7 +200,6 @@ extern void *RpClumpForAllAtomics(void *clump, void *callback, void *data);
 extern u32 gMdlCueCacheUseCounter;
 extern MdlScalarSample gMdlScalarSample0; /* 0x007ce530: time, value */
 extern MdlScalarSample gMdlScalarSample1; /* 0x007ce538: time, value */
-extern u8 gp0xffff9d30;
 extern u8 LAB_003209a8;
 typedef void (*MdlVoidFn)(...);
 #include "rw/rpworld.h"
@@ -230,7 +229,6 @@ typedef struct MdlAnimResourceEntry
 } MdlAnimResourceEntry;
 typedef int (*code)(...);
 typedef u8 bool;
-extern u8 gp0xffff9d20;
 /* Remap of one NPC model id to another while a story flag is set: flag, source id, replacement id. */
 typedef struct MdlNpcModelRemap {
     u16 flag;
@@ -312,14 +310,14 @@ void func_0031b4a0(char* dst, u16 id)
     if (seasonal == 1) {
         days = datGetDaysSinceApr5();
         if (days < 0x39) {
-            sprintf(dst, "%snpc/n%05db.RMD", &gp0xffff9d20, modelId);
+            sprintf(dst, "%snpc/n%05db.RMD", "model/", modelId);
         } else if (days < 0xb3) {
-            sprintf(dst, "%snpc/n%05da.RMD", &gp0xffff9d20, modelId);
+            sprintf(dst, "%snpc/n%05da.RMD", "model/", modelId);
         } else {
-            sprintf(dst, "%snpc/n%05db.RMD", &gp0xffff9d20, modelId);
+            sprintf(dst, "%snpc/n%05db.RMD", "model/", modelId);
         }
     } else {
-        sprintf(dst, "%snpc/n%05d.RMD", &gp0xffff9d20, modelId);
+        sprintf(dst, "%snpc/n%05d.RMD", "model/", modelId);
     }
 }
 #pragma pop
@@ -791,7 +789,7 @@ u32 func_0031c1d0(Model* mdl)
 /* Ghidra stack/global temporaries that are referenced before a matching local declaration. */
 
 /* Retail's VU0 colour-modulate kernel (COP2 macro mode + MMI pack).
-   Unpacks two packed RGBA u32s to floats, scales each by gOneOver255Alt
+   Unpacks two packed RGBA u32s to floats, scales each by gColorByteScale
    (1/255), multiplies, rescales by 255.0f, converts back and packs.
    VU macro-mode and MMI parallel ops cannot be expressed in C. */
 
@@ -2940,7 +2938,7 @@ void *mdlMatAnimCollectMaterial(void *material, void *context)
     while (arrayIndex < arrayCount) {
         userData = RpMaterialGetUserDataArray(material, arrayIndex);
         name = RpUserDataArrayGetName(userData);
-        if (strcmp(name, (char *)&gp0xffff9d30) == 0) {
+        if (strcmp(name, "name") == 0) {
             dataCount = func_0048ef30(userData);
             dataIndex = 0;
             while (dataIndex < dataCount) {
@@ -3015,7 +3013,7 @@ void *mdlMatAnimCountAtomicMatch(void *atomic, void *context)
         j = 0;
         while (j < arrayCount) {
             userData = RpMaterialGetUserDataArray(material, j);
-            if (strcmp((char *)RpUserDataArrayGetName(userData), (char *)&gp0xffff9d30) == 0) {
+            if (strcmp((char *)RpUserDataArrayGetName(userData), "name") == 0) {
                 dataCount = func_0048ef30(userData);
                 k = 0;
                 while (k < dataCount) {

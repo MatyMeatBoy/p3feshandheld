@@ -13,7 +13,6 @@ u32 RpRandom(void);
 
 
 
-extern char gp0xffffaad0;
 extern void (*PTR_LAB_007bb900[])();
 /* 006A6B20: two motion presets per shop result slot. */
 typedef FclAnimationResultRecord FclShopResultPresets[18][2];
@@ -781,7 +780,7 @@ void fclCombineList003db650(FclResultStream* stream, FclDb650Result* result,
         }
         rank = (u16)FUN_00175410() - 4;
         rankValue = (f32)rank;
-        scaleStep = gPooledFloat_0p2;
+        scaleStep = gFloat0p2;
         scale = 1.0f + scaleStep * rankValue;
         FUN_0040e3f0(x + 0x16c + rank * 5, y + 0x88 + rank * 6,
                      0.0f, (s16)frameAlpha, 0x2e, 0, 0, 0, 0.0f, scale, scale);
@@ -805,7 +804,7 @@ void fclCombineList003db650(FclResultStream* stream, FclDb650Result* result,
         zoom = (0.4f * (255 - alpha)) / 255.0f;
         rank = count - 4;
         rankValue = (f32)rank;
-        scaleStep = gPooledFloat_0p2;
+        scaleStep = gFloat0p2;
         scale = 1.0f + scaleStep * rankValue;
         scale += zoom;
         drawX = (f32)(x + 0x16c + rank * 5) - 25.0f * zoom;
@@ -1199,7 +1198,7 @@ void fclCombineList003dcfb0(FclResultStream *unused, FclDrawResult *result, FclD
     FclList *work;
 
     if (selected == 0) {
-        alpha = (s16)((f32)alpha * gPooledFloat_0p8);
+        alpha = (s16)((f32)alpha * gFloat0p8);
     }
     work = record->owner->mgr->work;
     if (work->mode >= 2) {
@@ -2704,7 +2703,7 @@ void FUN_003e0950(s32 mode)
     main->mode = mode;
     main->result = FUN_003dfeb0(main);
     main->state = 1;
-    printf(&gp0xffffaad0, "fclShop.c", 0x1a9);
+    printf("[%s:%d]", "fclShop.c", 0x1a9);
     printf((char*)sShopTypeFmt, mode);
     H_Dbprt_FmtLog((char*)sShopTypeFmt, mode);
 }

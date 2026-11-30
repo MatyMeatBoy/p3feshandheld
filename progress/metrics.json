@@ -4,16 +4,16 @@
     "executable": {
       "bytes": 4864220,
       "functions": 14047,
-      "matching": 10184,
-      "matching_bytes": 3561556,
-      "percent": 73.219
+      "matching": 10187,
+      "matching_bytes": 3575092,
+      "percent": 73.498
     },
     "game_code": {
       "bytes": 3533252,
       "functions": 8245,
-      "matching": 8177,
-      "matching_bytes": 3449188,
-      "percent": 97.621
+      "matching": 8180,
+      "matching_bytes": 3462724,
+      "percent": 98.004
     },
     "vendor": {
       "bytes": 1330968,
@@ -27,7 +27,7 @@
     "complete": false,
     "label": "Essential Persona-specific functions",
     "name": "essential_functions",
-    "remaining": 110,
+    "remaining": 107,
     "requires_every_function_to_match": true,
     "whole_executable_identity_is_separate": true
   },
@@ -284,6 +284,7 @@
       "00117440",
       "00117470",
       "00117490",
+      "00117540",
       "001191c0",
       "001192b0",
       "00119380",
@@ -522,6 +523,7 @@
       "0015b330",
       "0015b430",
       "0015c460",
+      "0015c520",
       "0015c840",
       "0015ce50",
       "0015d8e0",
@@ -4992,7 +4994,6 @@
       "00314d30",
       "00315010",
       "00315090",
-      "003151d0",
       "00315c20",
       "00315ed0",
       "00315f50",
@@ -8216,8 +8217,8 @@
       "0045eba0",
       "00780800"
     ],
-    "count": 8178,
-    "percent": 98.661
+    "count": 8179,
+    "percent": 98.673
   },
   "matching": {
     "addresses": [
@@ -8468,6 +8469,7 @@
       "00117440",
       "00117470",
       "00117490",
+      "00117540",
       "001191c0",
       "001192b0",
       "00119380",
@@ -8706,6 +8708,7 @@
       "0015b330",
       "0015b430",
       "0015c460",
+      "0015c520",
       "0015c840",
       "0015ce50",
       "0015d8e0",
@@ -13147,6 +13150,7 @@
       "003115a0",
       "00311610",
       "00311640",
+      "00311730",
       "00312c70",
       "00312d40",
       "00312e80",
@@ -16401,11 +16405,11 @@
       "007807e0",
       "00780800"
     ],
-    "count": 8179,
+    "count": 8182,
     "duplicate_rows": 0,
     "known_rows": 8289,
-    "matched_body_bytes": 3401504,
-    "percent": 98.673,
+    "matched_body_bytes": 3415020,
+    "percent": 98.709,
     "unique_known_addresses": 8289
   },
   "schema_version": 1,
@@ -24712,11 +24716,11 @@
     "raw_rows": 14047,
     "scope_ignored_unknown_rows": 0,
     "scope_rows": 8289,
-    "verifier_report": "build\\merged515.json"
+    "verifier_report": "build\\merged516.json"
   },
   "status_counts": {
-    "MATCH": 8179,
-    "NONMATCHING": 109,
+    "MATCH": 8182,
+    "NONMATCHING": 106,
     "SIZE_MISMATCH": 1
   },
   "total": 8289,
@@ -24972,6 +24976,7 @@
         "00117440",
         "00117470",
         "00117490",
+        "00117540",
         "001191c0",
         "001192b0",
         "00119380",
@@ -25210,6 +25215,7 @@
         "0015b330",
         "0015b430",
         "0015c460",
+        "0015c520",
         "0015c840",
         "0015ce50",
         "0015d8e0",
@@ -29680,7 +29686,6 @@
         "00314d30",
         "00315010",
         "00315090",
-        "003151d0",
         "00315c20",
         "00315ed0",
         "00315f50",
@@ -34057,8 +34062,8 @@
         "005a1ce0",
         "00780800"
       ],
-      "count": 9333,
-      "percent": 66.437
+      "count": 9334,
+      "percent": 66.444
     },
     "matching": {
       "addresses": [
@@ -34311,6 +34316,7 @@
         "00117440",
         "00117470",
         "00117490",
+        "00117540",
         "001191c0",
         "001192b0",
         "00119380",
@@ -34549,6 +34555,7 @@
         "0015b330",
         "0015b430",
         "0015c460",
+        "0015c520",
         "0015c840",
         "0015ce50",
         "0015d8e0",
@@ -38990,6 +38997,7 @@
         "003115a0",
         "00311610",
         "00311640",
+        "00311730",
         "00312c70",
         "00312d40",
         "00312e80",
@@ -44247,16 +44255,16 @@
         "007807e0",
         "00780800"
       ],
-      "count": 10184,
+      "count": 10187,
       "duplicate_rows": 0,
       "known_rows": 14047,
-      "matched_body_bytes": 3510108,
-      "percent": 72.494,
+      "matched_body_bytes": 3523624,
+      "percent": 72.516,
       "unique_known_addresses": 14047
     },
     "status_counts": {
-      "MATCH": 10184,
-      "NONMATCHING": 3860,
+      "MATCH": 10187,
+      "NONMATCHING": 3857,
       "SIZE_MISMATCH": 1,
       "STUB": 2
     },

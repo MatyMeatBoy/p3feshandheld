@@ -56,7 +56,6 @@ extern void func_00321fe0(s32 mode);
 
 extern RwMatrix* FUN_004c2f30(RwMatrix* dst, const RwMatrix* left, const RwMatrix* right);
 extern s32 K_Clump_CountIntUsrData(void* object, const char* name);
-extern char DAT_007cca08[1];
 extern const char DAT_0069b210[];
 #define MDL_PATH_FORMAT(addr) (DAT_0069b210 + ((addr) - 0x69b210))
 void func_001a7710(void* object);
@@ -125,7 +124,6 @@ u64 RpClumpForAllAtomics(void *param_1,void *param_2,void *param_3);
 typedef int (*code)(...);
 #define CONCAT44(hi, lo) ((((u64)(hi)) << 32) | (u32)(lo))
 #define CONCAT11(hi, lo) ((u16)((((u16)(u8)(hi)) << 8) | (u8)(lo)))
-extern char gp0xffff9d10;
 extern u8 LAB_0031b594;
 extern s32 func_0048ef30(RpUserDataArray* array);
 extern char* func_0048ef80(RpUserDataArray* array, s32 index);
@@ -350,25 +348,18 @@ extern f32 sBtlCameraSinC9B;
  * The node with id MDL_HANIM_NODE_ID_LOOKAT has its rotation driven by MdlLookAt instead of the
  * animation: aim at the target within the pitch and yaw limits, then slerp the controller's rotation
  * toward it (func_004be310 builds the slerp cache, the weights use the sine polynomial).
- * measured: opt_loop_invariants on + opt_propagation off + opt_pulloutconstants off, together, bring it to
- * 5 edit instructions (any one removed: 492 / 40 / 751 more). Residual: the spill slot of the matrix
- * parameter, 0x118($sp) against retail's 0x110 (five instructions, `sw`/`lw` of $a3). Retail's pointer
- * parameter has a 16-byte aligned home object (measured: a pointee typedef carrying aligned(16), i.e. the
- * SDK's RwMatrix with rwMATRIXALIGNMENT, gives exactly 0x110 and nd 0). The game units cannot see an
- * aligned RwMatrix: sizeof(MdlEffectBeamWork) is 0x5c with the matrix at 0x18, sizeof(FclCmbEffCmdNode)
- * is 0x8c and FldrcFieldConfig keeps one at 0x3c. Measured with RwMatrix aligned(16) tree-wide: this function
- * reaches nd 0, but FldrcFieldConfigSizeCheck breaks and FUN_00347170 (mdlEffect.c) and FUN_0041b5c0 (y_misc.c)
- * fall from MATCH to MISMATCH, so no global or per-unit alignment is used. */
+ * measured: opt_loop_invariants on + opt_propagation off + opt_pulloutconstants off, together, match
+ * retail (any one removed: 492 / 40 / 751 edit instructions); RwMatrix uses the PS2 RenderWare 3.7
+ * SDK's 16-byte alignment (RWALIGN(RwMatrix, rwMATRIXALIGNMENT) in rw/rwplcore.h), placing the
+ * spilled parentMatrix parameter at retail's 0x110($sp). */
 #pragma push
 #pragma opt_loop_invariants on
 #pragma opt_propagation off
 #pragma opt_pulloutconstants off
-// FUN_00311730 NONMATCHING
-#ifdef NON_MATCHING
+// FUN_00311730
 u32 func_00311730(RpHAnimHierarchy* hierarchy, MdlAnimSlot* slot, MdlLookAt* lookAt,
                   RwMatrix* parentMatrix)
 {
-    // Residual: the spill slot of parentMatrix ($a3) is 0x118($sp), retail 0x110 (5 instructions); see the note above. TU check (tools/tu_pools.py 0x311000 0x31c000): no pooled literal is used by 0x311310..0x315c20, the first string of the unit's pool (per3modelMatColor, 0x69aba0) is first used at 0x315f50 and the unit's file-name literal (mdlManager.c, 0x69abc8) at 0x319970, datScript.c's pool ends at 0x311250: the unit's start lies somewhere in 0x311250..0x315f50 and no boundary can be shown at 0x311730, so it cannot be moved into an SDK-side unit.
     s32 keyFrameSize;
     RtAnimKeyFrameApplyCallBack applyKeyFrame;
     s32 limitRotation;
@@ -848,10 +839,6 @@ u32 func_00311730(RpHAnimHierarchy* hierarchy, MdlAnimSlot* slot, MdlLookAt* loo
     }
     return 1;
 }
-#else
-u32 func_00311730(RpHAnimHierarchy* hierarchy, MdlAnimSlot* slot, MdlLookAt* lookAt, RwMatrix* parentMatrix);
-INCLUDE_ASM("Graphics/Model/mdlManager", func_00311730);
-#endif
 #pragma opt_loop_invariants reset
 #pragma pop
 
@@ -1566,7 +1553,7 @@ u32 mdlGetFrameNameUserData(void* frame)
     while (arrayIndex < arrayCount) {
         userData = RpMaterialGetUserDataArray(frame, arrayIndex);
         arrayName = RpUserDataArrayGetName(userData);
-        if (strcmp(arrayName, DAT_007cca08) == 0) {
+        if (strcmp(arrayName, "name") == 0) {
             valueCount = func_0048ef30(userData);
             valueIndex = 0;
             while (valueIndex < valueCount) {
@@ -1607,7 +1594,7 @@ void mdlSetupNamedFrameAnims(u8* control, RpClump* clump)
                  framesEnd = (u32*)func_004c21e0(animationControl->resource->objects),
                  frameEntry != framesEnd; frameEntry = frameEntry + 1) {
                 userData = mdlGetFrameNameUserData((void*)*frameEntry);
-                if (userData != 0 && strncmp(userData, &gp0xffff9d10, 5) == 0) {
+                if (userData != 0 && strncmp(userData, "step_", 5) == 0) {
                     animation = func_004b97b0(*frameEntry, 0);
                     if (animation != 0) {
                         func_004b7010(animation, mdlAnimLoopCallback, 0);
@@ -1773,7 +1760,7 @@ void func_00314850(RpClump* clump, MdlAnimControl* state, s16 id, u16 blendFrame
                     ((MdlAnimResourceEntry*)(entryOffset + (s32)state->resource->entries))->resource, /* addu order: typed entries[id].resource is base-first (nd 53); retail adds the scaled offset first */
                     name);
                 if (animation != NULL) {
-                    special = strncmp(name, &gp0xffff9d10, 5) == 0;
+                    special = strncmp(name, "step_", 5) == 0;
                     interpolator = func_004b97b0(*object, 1);
                     if (interpolator != NULL) {
                         func_004b92d0(interpolator->pCurrentAnim);

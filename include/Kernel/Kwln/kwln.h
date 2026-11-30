@@ -46,25 +46,25 @@ extern f32 gUnk_007cadd0;
 extern f32 gRadToDegFactor2;
 extern f32 gAspectRatio;
 
-/* Pooled single-precision constants (the float literal pool entries retail code reads through gp; an inlined literal does not
- * reproduce their addresses), named by value. */
-extern f32 gPooledFloat_0p8;              // 007cad74
-extern f32 gPooledFloat_0p55;             // 007cad80
-extern f32 gPooledFloat_0p35;             // 007cad88
-extern f32 gOneOver255Alt;                // 007cae4c
-extern f32 gTwoPi2;                       // 007cae50
-extern f32 gNegPI;                        // 007caeac
-extern f32 gNegHalfPi;                    // 007caeec
-extern f32 gPooledFloat_0p82;             // 007caef0
-extern f32 gFltMax;                       // 007caefc
-extern f32 gDegToRad;                     // 007caf14
-extern f32 gPooledFloat_1p079;            // 007caf20
-extern f32 gPooledFloat_n0p08;            // 007caf28
-extern f32 gPooledFloat_1p08;             // 007caf2c
-extern f32 gRadToDegFactor3;              // 007cafa0
-extern f32 gPooledFloat_0p2;              // 007cafec
-extern f32 gPooledFloat_0p05;             // 007cb0b8
-extern f32 gPooledFloat_0p787;            // 007cb164
+/* Pooled single-precision constants. Retail reads these through gp (tools/float_inline.py refuses to inline them: the literal would not sit
+ * at the pool entry's address). Named by role where the readers agree on one; the generic ones keep their value. */
+extern f32 gNegPI;                          // 007caeac. -pi
+extern f32 gNegHalfPi;                      // 007caeec. -pi / 2
+extern f32 gFullTurnRadians;                // 007cae50. 2 * pi: one full turn (effect angle step), a second pooled copy beside gTwoPi
+extern f32 gDegToRad;                       // 007caf14. pi / 180
+extern f32 gRadToDegFactor3;                // 007cafa0. 180 / pi, a third pooled copy
+extern f32 gFltMax;                         // 007caefc. FLT_MAX
+extern f32 gColorByteScale;                 // 007cae4c. 1 / 255: unpacked RGBA bytes to unit floats (effect vertex colours)
+extern f32 gBtlCameraFocusRatio;            // 007cad88. 0.35: the battle camera's focus point sits this share of the way to the target
+extern f32 gSceneCurveStep;                 // 007cb0b8. 0.05: parameter step of the scene camera curves
+extern f32 gFclShopDimAlphaScale;           // 007cad80. 0.55: alpha share of a dimmed shop list row
+extern f32 gFclShopPanelAlphaScale;         // 007caef0. 0.82: alpha share of the shop panels
+extern f32 gFclShopZoomInRise;              // 007caf20. 1.079: scale rise of the shop window pop-in (5 steps)
+extern f32 gFclShopZoomSettleFrom;          // 007caf2c. 1.08: scale the pop-in overshoots to
+extern f32 gFclShopZoomSettleDrop;          // 007caf28. -0.08: the settle back over 4 steps
+extern f32 gFloat0p8;                       // 007cad74. 0.8: shop unselected-row alpha and damage formula factors (no single role)
+extern f32 gFloat0p2;                       // 007cafec. 0.2: voice timer step and fusion list rank scale step (no single role)
+extern f32 gFloat0p787;                     // 007cb164. 0.787: read by bp_persona through an alias, no role known
 
 void kwlnMain();
 void kwlnInitGameData();

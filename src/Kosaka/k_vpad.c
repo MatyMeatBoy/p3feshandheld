@@ -242,7 +242,6 @@ static const KWindowEntryDescriptor sVpadMainMenuDescriptors[11] = // 00683e10
 // cannot serve both reading sites (lit_accept: the references imply two addresses); these two stay addresses.
 extern char D_007CC300;
 extern char D_007CC304;
-extern char D_007CC308;
 extern u32 func_001a3f20(void* task, const char* name);
 extern s32 func_004c3880(void* matrix);
 extern RuntimeWork* func_001ee2e0(const void* data);
@@ -1195,7 +1194,7 @@ void* K_VPad_UpdateFieldEditorTask(KwlnTask* task)
                     case 1:
                         if (func_001e2bd0((s16)work->selection) == 1)
                         {
-                            func_001a1540((s32)task, 0, 0x190, &D_007CC308);
+                            func_001a1540((s32)task, 0, 0x190, "saved..");
                         }
                         else
                         {

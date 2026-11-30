@@ -5068,7 +5068,7 @@ u32 func_002ecf80(void* data)
       func_00283c50(gBtl->voiceTimer,slotUnit);
       slotUnit = gBtl->bossSlots[1].unit;
       func_00283c50(gBtl->voiceTimer,slotUnit);
-      gBtl->voiceTimer = gBtl->voiceTimer + gPooledFloat_0p2;
+      gBtl->voiceTimer = gBtl->voiceTimer + gFloat0p2;
       if (gBtl->voiceTimer > 3.0f) {
         gBtl->voiceTimer = 3.0f;
       }

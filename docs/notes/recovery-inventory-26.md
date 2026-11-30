@@ -23,6 +23,19 @@
 | `FUN_003c9570` | `fclMisc.c` | 4 -> 4 | `s32 window` (itfMesCallees.h's prototype; the Fcl unity declared `u64`). |
 | `FUN_003aea50` | `frTagTable.c` | 7 -> 7 | returns `u32` (it returned `u64`, no user). |
 
+## Fresh-draft round (m2c from the retail asm, rewritten with the file's types)
+
+`tools/setup_m2c.py` installs m2c; for functions already carved out of the split asm (the Fcl unity) `tools/retail_asm.py NAME HEXADDR` writes an m2c-readable `.s` from the retail bytes (rabbitizer, R5900) and `m2c_decompile.py - NAME --asm FILE` decompiles it. Per function (edits before -> after):
+
+| Function | Edits | Result |
+|---|---|---|
+| `btlActionInitStateMoveTarget` | 32 -> 2 | the draft's `var_s3 = 1; spCC = 1;` gave the flag order (`doMove = 1; usesUnit = 1;`: 32 -> 9) and the persona reach written as accumulate statements (9 -> 2); the last two are a load order (`targetedActions[0]` before `unit`) whose swap moves the unit colours (17). F.39 |
+| `FUN_003f33d0` | 64 -> 9 | one shared scan cursor (64 -> 19; the draft shows `sp7C` as one memory slot), `opt_loop_invariants` + `opt_lifetimes` on with a measured note (11), the two `if ((other = ...) != NULL)` tests (9); the nine left are the three frame slots (retail has a third memory slot for the catalogue cursor). F.39 |
+| `FUN_003f39a0` | 37 -> 37 landed | a struct local `{ date; reserved; index }` gives 14 (frame and count equal retail's); a steering wrapper, recorded in the Residual |
+| `func_002e58a0` | 36 -> 36 | the draft has the current flow; a local `action` closes the count (545/545) but takes `$s1` (40); reloaded in the loop condition it takes `$a0` as retail but drops the two arm reloads (544, 36); retail's reloads need a second vreg for `camera` (the banned alias) |
+| `FUN_00401de0`, `FUN_00401a00` | 181, 45 | the drafts show the current structure (the open-card list copied into a by-value slot inside the loop); the stack-slot order floor is unchanged |
+| `FUN_00403970` | 21 -> 19 | `switch (type = func_00171250(packed))` (earlier this round) |
+
 ## Measured with the F.13-F.32 levers (edits before -> after)
 
 | Function | Edits | Result |

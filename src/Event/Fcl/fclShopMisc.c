@@ -177,14 +177,13 @@ u32 RpRandom(void);
 u32 datSocialLinkLevelIsNotZero(s16 socialLink);
 void func_0016e2b0(s16 socialLink, s32 amount);
 void func_0016dfb0(s16 socialLink);
-extern char DAT_007cd954;
 s32 FUN_00172660(s32 socialLink);
 
-float gPooledFloat_0p8;
-float gPooledFloat_0p55;
-float gPooledFloat_1p079;
-float gPooledFloat_n0p08;
-float gPooledFloat_1p08;
+float gFloat0p8;
+float gFclShopDimAlphaScale;
+float gFclShopZoomInRise;
+float gFclShopZoomSettleDrop;
+float gFclShopZoomSettleFrom;
 FclShopPersonaSkill *gFclShopPersonaSkills;
 s32 gFclShopPersonaSkillCount;
 FclShopSlot *gFclShopSlots;
@@ -1927,8 +1926,8 @@ typedef struct {
 extern FclShopStockConfig PTR_DAT_006ad4a0;
 /* Retail keeps this format as a four-byte writable small-data object. */
 static char sFclStockCountFormat[4] = "%d";
-float gPooledFloat_0p55;
-float gPooledFloat_0p82;
+float gFclShopDimAlphaScale;
+float gFclShopPanelAlphaScale;
 float gDegToRad;
 extern s32 DAT_007cd8f4;
 extern u32 func_0017d7b0(void);
@@ -3641,11 +3640,14 @@ s32 FUN_003f3280(const void *leftEntry, const void *rightEntry)
 }
 
 // Retail sibling begins at 0x3f3280; comparator body reconstructed from 0x3f3280-0x3f33c8.
-/* measured: FUN_003f33d0 edits 111 -> 64 by declaration order (358/358 instructions). */
+/* measured: FUN_003f33d0 edits 111 -> 64 by declaration order (358/358 instructions), 19 with one shared scan cursor, 11 with opt_loop_invariants and opt_lifetimes on (the tier loop's bound and the cursor webs; 14 and 16 with either alone). */
+#pragma push
+#pragma opt_loop_invariants on
+#pragma opt_lifetimes on
 // FUN_003F33D0 NONMATCHING
 NmContext *FUN_003f33d0(s32 mode, u32 options)
 {
-    // Residual: 64 edits, all from one cause: retail keeps the catalogue cursor in memory (sp+0x134) through the inlined step, so it needs one saved register fewer ($fp here) and a 0x140 frame (ours 0x150). The static helper lets the compiler keep the cursor in a register; see FUN_003f39a0.
+    // Residual: 9 edits (64 before the scans shared one cursor, 19 then, 11 with opt_loop_invariants and opt_lifetimes on, 9 with the two result tests written as `if ((other = ...) != NULL)`, which tests the call's `$v0` as retail does): all nine are the frame slots. The shared cursor `index` stays in memory because its address reaches FUN_003f00d0 (the stock steps and the first-stock lookup), at 0x13C; retail has three slots (catalogue cursor 0x134, first-stock index 0x138, stock cursor 0x13C), the catalogue cursor's address never taken. No scalar local gives the third slot (a local struct grouping the cursors does: the FUN_003f39a0 Residual).
     // With options bit 2 the retail result is the 0/1 of FUN_003f3e60 (g_data_2.c tests it against NULL), hence the cast.
     NmContext *owner;
     u32 flags = 0;
@@ -3654,9 +3656,7 @@ NmContext *FUN_003f33d0(s32 mode, u32 options)
     FclShopListWork *work;
     FclShopStockRow *stock;
     FclShopCatalogRow *catalog;
-    s32 first;
     s32 index;
-    s32 stockIndex;
     s32 count;
     u32 queryFlags;
     NmContext *other;
@@ -3675,13 +3675,13 @@ NmContext *FUN_003f33d0(s32 mode, u32 options)
     work = owner->mgr->work;
     work->unk_04 = mode;
     work->mode = mode;
-    stock = FUN_003f00d0(&shop->regularStock, 1, &first);
+    stock = FUN_003f00d0(&shop->regularStock, 1, &index);
     if (stock == NULL) {
-        first = 0;
-        stock = FUN_003f00d0(&shop->regularStock, 0, &first);
+        index = 0;
+        stock = FUN_003f00d0(&shop->regularStock, 0, &index);
     }
     if (stock != NULL) {
-        DAT_007ce698 = (u8)first;
+        DAT_007ce698 = (u8)index;
         FUN_003f25e0(owner, stock, flags | 0x2000);
     }
     index = 0;
@@ -3695,17 +3695,17 @@ NmContext *FUN_003f33d0(s32 mode, u32 options)
         DAT_007ce698 = (u8)index | 0x100;
         FUN_003f2940(owner, catalog->entries, catalog->itemCount, queryFlags);
     }
-    stockIndex = 0;
-    while ((stock = fclShopNextStock(&shop->stock[1], &stockIndex)) != NULL) {
-        DAT_007ce698 = (u8)stockIndex | 0x200;
+    index = 0;
+    while ((stock = fclShopNextStock(&shop->stock[1], &index)) != NULL) {
+        DAT_007ce698 = (u8)index | 0x200;
         FUN_003f25e0(owner, stock, flags | 0x2001);
     }
     count = FUN_003f03e0(mode);
-    for (stockIndex = 1; stockIndex <= count; stockIndex++) {
-        FclShopTier *tier = &shop->data->tier[stockIndex];
+    for (index = 1; index <= count; index++) {
+        FclShopTier *tier = &shop->data->tier[index];
 
         if (tier != NULL) {
-            DAT_007ce698 = (stockIndex & 0xff) | 0x300;
+            DAT_007ce698 = (index & 0xff) | 0x300;
             FUN_003f2940(owner, tier->entries, tier->itemCount, queryFlags);
         }
     }
@@ -3720,8 +3720,7 @@ NmContext *FUN_003f33d0(s32 mode, u32 options)
         if ((options & 4) != 0) {
             NmContext *result = NULL;
 
-            other = FUN_003f39a0(mode, 1, options);
-            if (other != NULL) {
+            if ((other = FUN_003f39a0(mode, 1, options)) != NULL) {
                 result = (NmContext *)FUN_003f3e60(owner, other);
                 FUN_003c5a20(other);
             }
@@ -3729,8 +3728,7 @@ NmContext *FUN_003f33d0(s32 mode, u32 options)
             return result;
         }
         FUN_0017d610(mode);
-        other = FUN_003f3970(mode, options);
-        if (other != NULL) {
+        if ((other = FUN_003f3970(mode, options)) != NULL) {
             FUN_003f3dc0(owner, other);
             FUN_003c5a20(other);
         }
@@ -3762,7 +3760,7 @@ NmContext *FUN_003f33d0(s32 mode, u32 options)
     owner->mgr->fadeOutFrames = 10;
     return owner;
 }
-
+#pragma pop
 
 // FUN_003F3970
 NmContext *FUN_003f3970(s32 title, u32 flags)
@@ -3776,7 +3774,7 @@ NmContext *FUN_003f3970(s32 title, u32 flags)
 // FUN_003F39A0 NONMATCHING
 NmContext *FUN_003f39a0(s32 title, s32 alt, u32 options)
 {
-    // Residual: 37 edits (255/260 instructions). Retail keeps the catalogue cursor in memory (sp+0x7C, shared with the tier counter) and the date stamp at sp+0x70; the static helper lets the compiler keep the cursor in a register. Inlining the global FUN_003f0350 (auto_inline at its definition) keeps it in memory at 30 edits but adds that function's cursor assertion, which retail does not have here.
+    // Residual: 37 edits (255/260 instructions). Retail keeps the catalogue cursor in memory (sp+0x7C, shared with the tier counter) and the date stamp at sp+0x70; the static helper lets the compiler keep the cursor in a register. Inlining the global FUN_003f0350 (auto_inline at its definition) keeps it in memory at 30 edits but adds that function's cursor assertion, which retail does not have here. Measured (not landed): a local struct `{ FclShopDateStamp date; u32 reserved; s32 index; }` keeps the cursor in memory with no address taken (an aggregate whose date member is passed to a call is not promoted), closes the frame (cursor at sp+0x7C) and the count (261/261) and, with `index > dateIndex`, scores 14 edits; it is a steering wrapper, and retail hoists `offerRank` out of the tier loop, which needs the cursor and the date stamp to be separate objects.
     NmContext *owner;
     u32 queryFlags;
     u32 saved;
@@ -4136,7 +4134,7 @@ s32 FUN_003f4a90(s32 x, s32 y, s32 alpha, s32 style, NmContext *unused, const Fc
 
     x += pose->x;
     y += pose->y;
-    faded = gPooledFloat_0p82 * (f32)alpha;
+    faded = gFclShopPanelAlphaScale * (f32)alpha;
     opacity = (s32)(faded * (f32)pose->alpha / 255.0f);
     switch (style) {
     case 0:
@@ -4406,7 +4404,7 @@ void FUN_003f55b0(s32 x, s32 y, s32 alpha, FclShopListOwner *owner, FclShopListL
         }
     }
     if ((mode & 4) == 0 && (entry->flags & 0x10) != 0) {
-        alpha = (s32)((f32)alpha * gPooledFloat_0p55);
+        alpha = (s32)((f32)alpha * gFclShopDimAlphaScale);
     }
     if ((entry->flags & 0x80) != 0) {
         FUN_0040e3c0(x, y, 0.0f, originalAlpha, 1, 0);
@@ -4448,7 +4446,7 @@ void FUN_003f5830(s32 x, s32 y, s32 alpha, FclShopListOwner *owner, FclShopListL
         row = 1;
     }
     if ((node->flags & 0x10) != 0) {
-        alpha = (s32)((f32)alpha * gPooledFloat_0p55);
+        alpha = (s32)((f32)alpha * gFclShopDimAlphaScale);
     }
     FUN_0040e3c0(x, y, 0.0f, alpha, 0x85, row << 1);
     FUN_0040e3c0(x, y, 0.0f, alpha, 0x86, row << 1);
@@ -4770,7 +4768,7 @@ void FUN_003f6f20(s32 x, s32 y, s32 alpha, NmContext *unused, NmNode *node)
     char text[16];
     FclShopListNode *entry = ((FclShopListMeta *)node->obj)->data;
     s32 category = (s32)(entry->item.attrs & 0xf00) >> 8;
-    f32 panelAlpha = gPooledFloat_0p82 * (f32)alpha;
+    f32 panelAlpha = gFclShopPanelAlphaScale * (f32)alpha;
     s32 detailAlpha;
 
     FUN_0040e3c0(x, y, 0.0f, (u8)panelAlpha, 0x75, 0);
@@ -4868,7 +4866,7 @@ void FUN_003f7730(int x,int y,u32 alpha,FclShopListOwner *owner,FclShopListLink 
   FUN_0040e3c0(x, y, 0.0f, alpha, sprites[work->unk_04 * 3], 0);
   FUN_0040e3c0(x, y, 0.0f, alpha, sprites[work->unk_04 * 3 + 1], 0);
   FUN_0040e3c0(x, y, 0.0f, alpha, sprites[work->unk_04 * 3 + 2], 0);
-  sprintf((char *)text,(const char *)&DAT_007cd954,(short)node->item.count);
+  sprintf((char *)text,"%2d",(short)node->item.count);
   FUN_0040eb50(x + 0x8b, y + 0xc, 0.0f, alpha, 1, text, 1);
 }
 
@@ -5766,14 +5764,14 @@ void FUN_003fa210(FclShopListOwner* owner)
             step = frame - 8;
             if (step < 6) {
                 work->scaleAlpha = 0xff;
-                work->scale = gFldShadowFarScale + (gPooledFloat_1p079 * (f32)step) / 5.0f;
+                work->scale = gFldShadowFarScale + (gFclShopZoomInRise * (f32)step) / 5.0f;
             }
         }
         if (frame >= 0xd) {
             step = frame - 0xd;
             if (step < 5) {
                 work->tilt = (s16)(s32)((f32)(step * -3) / 4.0f + 3.0f);
-                work->scale = gPooledFloat_1p08 + (gPooledFloat_n0p08 * (f32)step) / 4.0f;
+                work->scale = gFclShopZoomSettleFrom + (gFclShopZoomSettleDrop * (f32)step) / 4.0f;
             }
         }
         break;
@@ -5829,14 +5827,14 @@ void FUN_003fa520(FclShopListOwner* owner)
                 step = frame - 8;
                 if (step < 6) {
                     work->scaleAlpha = 0xff;
-                    work->scale = gFldShadowFarScale + (gPooledFloat_1p079 * (f32)step) / 5.0f;
+                    work->scale = gFldShadowFarScale + (gFclShopZoomInRise * (f32)step) / 5.0f;
                 }
             }
             if (frame >= 0xd) {
                 step = frame - 0xd;
                 if (step < 5) {
                     work->tilt = (s16)(s32)((f32)(step * -3) / 4.0f + 3.0f);
-                    work->scale = gPooledFloat_1p08 + (gPooledFloat_n0p08 * (f32)step) / 4.0f;
+                    work->scale = gFclShopZoomSettleFrom + (gFclShopZoomSettleDrop * (f32)step) / 4.0f;
                 }
             }
             break;
@@ -5889,14 +5887,14 @@ void FUN_003fa800(FclShopListOwner* owner)
                 step = frame - 8;
                 if (step < 6) {
                     work->scaleAlpha = 0xff;
-                    work->scale = gFldShadowFarScale + (gPooledFloat_1p079 * (f32)step) / 5.0f;
+                    work->scale = gFldShadowFarScale + (gFclShopZoomInRise * (f32)step) / 5.0f;
                 }
             }
             if (frame >= 0xd) {
                 step = frame - 0xd;
                 if (step < 5) {
                     work->tilt = (s16)(s32)((f32)(step * -3) / 4.0f + 3.0f);
-                    work->scale = gPooledFloat_1p08 + (gPooledFloat_n0p08 * (f32)step) / 4.0f;
+                    work->scale = gFclShopZoomSettleFrom + (gFclShopZoomSettleDrop * (f32)step) / 4.0f;
                 }
             }
             break;
@@ -5949,14 +5947,14 @@ void FUN_003faae0(FclShopListOwner* owner)
                 step = frame - 8;
                 if (step < 6) {
                     work->scaleAlpha = 0xff;
-                    work->scale = gFldShadowFarScale + (gPooledFloat_1p079 * (f32)step) / 5.0f;
+                    work->scale = gFldShadowFarScale + (gFclShopZoomInRise * (f32)step) / 5.0f;
                 }
             }
             if (frame >= 0xd) {
                 step = frame - 0xd;
                 if (step < 5) {
                     work->tilt = (s16)(s32)((f32)(step * -3) / 4.0f + 3.0f);
-                    work->scale = gPooledFloat_1p08 + (gPooledFloat_n0p08 * (f32)step) / 4.0f;
+                    work->scale = gFclShopZoomSettleFrom + (gFclShopZoomSettleDrop * (f32)step) / 4.0f;
                 }
             }
             break;
@@ -6014,14 +6012,14 @@ void FUN_003fadc0(FclShopListOwner* owner)
             step = frame - 1;
             if (step < 6) {
                 work->scaleAlpha = 0xff;
-                work->scale = gFldShadowFarScale + (gPooledFloat_1p079 * (f32)step) / 5.0f;
+                work->scale = gFldShadowFarScale + (gFclShopZoomInRise * (f32)step) / 5.0f;
             }
         }
         if (!(frame < 6)) {
             step = frame - 5;
             if (step < 4) {
                 work->tilt = (s16)(s32)((f32)(step * -3) / 3.0f + 3.0f);
-                work->scale = gPooledFloat_1p08 + (gPooledFloat_n0p08 * (f32)step) / 3.0f;
+                work->scale = gFclShopZoomSettleFrom + (gFclShopZoomSettleDrop * (f32)step) / 3.0f;
             }
         }
         break;
@@ -8084,7 +8082,7 @@ void FUN_00400a90(s32 x, s32 y, s32 alpha, FclShopListOwner* owner, FclShopListL
         drawAlpha = 0xff;
     }
     if ((row->flags & 1) != 0) {
-        drawAlpha = (s32)((f32)drawAlpha * gPooledFloat_0p55);
+        drawAlpha = (s32)((f32)drawAlpha * gFclShopDimAlphaScale);
     }
     x += xOffset;
     scale = 1.0f;
@@ -8109,7 +8107,7 @@ static inline void FclShopDrawBadge(s32 x, s32 y, s32 alpha, FclShopListOwner* o
         selected = 1;
     }
     if ((row->flags & 1) != 0) {
-        alpha = (s32)((f32)alpha * gPooledFloat_0p55);
+        alpha = (s32)((f32)alpha * gFclShopDimAlphaScale);
     }
     scale = 1.0f;
     sprite = marker->id;
@@ -10272,7 +10270,7 @@ void FUN_00406aa0(int x,int y,u32 alpha)
 
   sprintf((char *)text,(const char *)&sFclStockCountFormat,dateValue);
 
-  scaledAlpha = gPooledFloat_0p8 * (float)(int)alpha;
+  scaledAlpha = gFloat0p8 * (float)(int)alpha;
 
   timeSlot = (u32)scaledAlpha;
   drawAlpha = timeSlot | 0xffffff00;
@@ -10354,7 +10352,7 @@ void FUN_00406ca0(FclResultStream *stream, FclAnimationNode *node, void *userDat
         if ((work->flags & 1) == 0) {
             break;
         }
-        dimmed = (f32)alpha * gPooledFloat_0p8;
+        dimmed = (f32)alpha * gFloat0p8;
         if (owner->list.cursor != record->link) {
             f32 opacity = dimmed;
             f32 rate = 0.5f;
@@ -10969,7 +10967,7 @@ void FUN_0040a7f0(FclResultStream *unused, FclShopSpriteNode *sprite, FclShopDra
             if (work->mode == -8) {
                 if (selected == 0) {
                     f32 opacity = (f32)alpha;
-                    opacity *= gPooledFloat_0p8;
+                    opacity *= gFloat0p8;
                     alpha = (s32)opacity;
                 }
                 if (selected != 0) {
@@ -10980,7 +10978,7 @@ void FUN_0040a7f0(FclResultStream *unused, FclShopSpriteNode *sprite, FclShopDra
             } else {
                 if (selected == 0) {
                     f32 opacity = (f32)alpha;
-                    opacity *= gPooledFloat_0p8;
+                    opacity *= gFloat0p8;
                     alpha = (s32)opacity;
                 }
                 if (selected != 0) {

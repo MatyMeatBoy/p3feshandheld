@@ -46,7 +46,7 @@ QUAL = re.compile(r"\b(?:const|volatile|register|static|extern)\b")
 
 @dataclass
 class Node:
-    kind: str                    # int | float | ptr | struct | array
+    kind: str                    # int | float | ptr | struct | array | bits
     size: int
     align: int
     name: str = ""
@@ -56,6 +56,8 @@ class Node:
     elem: "Node | None" = None   # array
     count: int = 0               # array
     char: bool = False           # a `char` element (an array of them is a string)
+    shift: int = 0               # bits: the bitfield's lowest bit inside its storage unit (little endian, first member lowest)
+    width: int = 0               # bits: its width
 
 
 def load_defs(extra_texts=()) -> dict:
@@ -131,6 +133,10 @@ def type_node(type_str: str, defs: dict, depth: int = 0) -> Node:
     raise ValueError("type not understood: " + bare)
 
 
+def _only_bits(node: Node) -> bool:
+    return node.kind == "bits" or (node.kind == "struct" and bool(node.fields) and all(_only_bits(f) for _n, f, _o in node.fields))
+
+
 def _union(body: str, defs: dict, depth: int) -> Node:
     """A union is written through its first member (what a brace initialiser does) when every other member is a bitfield view of
     the same bytes (a packed word and the bit layout the code decodes it with): the first member must cover the union. A union
@@ -141,11 +147,13 @@ def _union(body: str, defs: dict, depth: int) -> Node:
     first = _aggregate("struct", members[0] + ";", defs, depth + 1)
     for member in members[1:]:
         try:
-            _aggregate("struct", member + ";", defs, depth + 1)
+            view = _aggregate("struct", member + ";", defs, depth + 1)
         except ValueError as exc:
             if "bitfield" in str(exc):
                 continue
             raise
+        if _only_bits(view):
+            continue                                   # a bitfield view of the same bytes
         raise ValueError("a union cannot be written as an initialiser (give the field one type): " + member[:40])
     return first
 
@@ -156,9 +164,28 @@ def _aggregate(kind: str, body: str, defs: dict, depth: int) -> Node:
     fields: list = []
     offset = 0
     align = 1
+    unit = None                       # the open bitfield storage unit: [start, size, bits used]
     for member in [m.strip() for m in CL.split_top(CL.strip_comments(body), ";") if m.strip()]:
         if ":" in re.sub(r"::", "", member.split("{")[0]) and "(" not in member:
-            raise ValueError("bitfield member: " + member[:40])
+            bm = re.match(r"^(?P<type>[A-Za-z_][\w ]*?)\s+(?P<name>\w+)\s*:\s*(?P<w>\d+)$", member)
+            if bm is None:
+                raise ValueError("bitfield member: " + member[:40])
+            base = type_node(bm.group("type"), defs, depth + 1)
+            width = int(bm.group("w"))
+            if base.kind != "int" or width < 1 or width > base.size * 8:
+                raise ValueError("bitfield member: " + member[:40])
+            if unit is not None and unit[1] == base.size and unit[2] + width <= base.size * 8:
+                start, shift = unit[0], unit[2]
+                unit[2] += width
+            else:
+                start = _round(offset, base.align)
+                shift = 0
+                unit = [start, base.size, width]
+                offset = start + base.size
+                align = max(align, base.align)
+            fields.append((bm.group("name"), Node("bits", base.size, base.align, signed=base.signed, shift=shift, width=width), start))
+            continue
+        unit = None
         nested = re.match(r"^((?:struct|union)\s*\w*)\s*\{", member)
         decls: list = []              # (name, Node)
         if nested:
@@ -286,6 +313,12 @@ def render_value(node: Node, image: bytes, off: int, resolver, path: str = ""):
         if node.size == 4 and ADDRESS_RANGE[0] <= value & 0xFFFFFFFF < ADDRESS_RANGE[1]:
             raise ValueError(f"{path}: word {value & 0xFFFFFFFF:#x} looks like an address (type the member as a pointer)")
         return int_text(value, node.signed)
+    if node.kind == "bits":
+        raw = int.from_bytes(image[off:off + node.size], "little")
+        value = (raw >> node.shift) & ((1 << node.width) - 1)
+        if node.signed and value >= 1 << (node.width - 1):
+            value -= 1 << node.width
+        return str(value)
     if node.kind == "float":
         value = struct.unpack_from("<f", image, off)[0]
         if value != value or value in (float("inf"), float("-inf")):

@@ -2520,7 +2520,7 @@ void btlCameraFrameActionTargeting(BtlCamera* camera, s32 unused)
         delta.x = branchGroundPoint.x - groupCenter.x;
         delta.y = branchGroundPoint.y - groupCenter.y;
         delta.z = branchGroundPoint.z - groupCenter.z;
-        scale = gPooledFloat_0p35 * RwV3dNormalize(&delta, &delta);
+        scale = gBtlCameraFocusRatio * RwV3dNormalize(&delta, &delta);
         x = delta.x * scale;
         focus.x = x;
         y = delta.y * scale;
@@ -2536,7 +2536,7 @@ void btlCameraFrameActionTargeting(BtlCamera* camera, s32 unused)
     delta.x = groundPoint.x - groupCenter.x;
     delta.y = groundPoint.y - groupCenter.y;
     delta.z = groundPoint.z - groupCenter.z;
-    scale = gPooledFloat_0p35 * RwV3dNormalize(&delta, &delta);
+    scale = gBtlCameraFocusRatio * RwV3dNormalize(&delta, &delta);
     x = delta.x * scale;
     focus.x = x;
     y = delta.y * scale;
@@ -3123,7 +3123,7 @@ void btlCameraFrameActionResult(BtlCamera* camera, int notify, int distinctPoses
     direction.z = unitCenter.z - targetCenter.z;
     centerDistance = RwV3dNormalize(&direction, &direction);
     {
-        f32 focusScale = gPooledFloat_0p35 * centerDistance;
+        f32 focusScale = gBtlCameraFocusRatio * centerDistance;
         focus.x = direction.x * focusScale;
         focus.y = direction.y * focusScale;
         focus.z = direction.z * focusScale;
@@ -3464,7 +3464,7 @@ void func_002aa2b0(BtlCamera* camera, int notify, int distinctPoses)
     delta.x = actorCenter.x - groupCenter.x;
     delta.y = actorCenter.y - groupCenter.y;
     delta.z = actorCenter.z - groupCenter.z;
-    scale = gPooledFloat_0p35 * RwV3dNormalize(&delta, &delta);
+    scale = gBtlCameraFocusRatio * RwV3dNormalize(&delta, &delta);
     focus.x = delta.x * scale;
     focus.y = delta.y * scale;
     focus.z = delta.z * scale;
@@ -3824,7 +3824,7 @@ void func_002ab330(BtlCamera* camera, int notify, int distinctPoses)
         directionDistance = RwV3dNormalize(&direction, &direction);
         initialDistance = directionDistance;
         {
-            f32 focusScale = gPooledFloat_0p35 * directionDistance;
+            f32 focusScale = gBtlCameraFocusRatio * directionDistance;
             focus.x = direction.x * focusScale;
             focus.y = direction.y * focusScale;
             focus.z = direction.z * focusScale;
@@ -3851,7 +3851,7 @@ void func_002ab330(BtlCamera* camera, int notify, int distinctPoses)
         directionDistance = RwV3dNormalize(&direction, &direction);
         initialDistance = directionDistance;
         {
-            f32 focusScale = gPooledFloat_0p35 * directionDistance;
+            f32 focusScale = gBtlCameraFocusRatio * directionDistance;
             focus.x = direction.x * focusScale;
             focus.y = direction.y * focusScale;
             focus.z = direction.z * focusScale;
@@ -3957,7 +3957,7 @@ void func_002ab330(BtlCamera* camera, int notify, int distinctPoses)
         direction.z = actorCenter.z - targetCenter.z;
         directionDistance = RwV3dNormalize(&direction, &direction);
         {
-            f32 focusScale = gPooledFloat_0p35 * directionDistance;
+            f32 focusScale = gBtlCameraFocusRatio * directionDistance;
             focus.x = direction.x * focusScale;
             focus.y = direction.y * focusScale;
             focus.z = direction.z * focusScale;
@@ -4099,7 +4099,7 @@ void func_002ab330(BtlCamera* camera, int notify, int distinctPoses)
         snapshotCenter.y = 0.0f + snapshotCenter.y + 0.1f * (selectedUnit->unk_8c * selectedUnit->scale);
         btlCameraLookAtQuat(&frames[0].rot, &frames[1].pos, &snapshotCenter, &gBtlAxisY);
         {
-            f32 focusScale = gPooledFloat_0p35 * cameraDistance;
+            f32 focusScale = gBtlCameraFocusRatio * cameraDistance;
             direction.x = direction.x * focusScale;
             direction.y = direction.y * focusScale;
             direction.z = direction.z * focusScale;
@@ -4327,7 +4327,7 @@ void func_002ac920(BtlCamera* camera, s32 unused)
     geometry.horizontal.y = camera->pos.z - actorPosition.z;
     RwV2dNormalize(&geometry.horizontal, &geometry.horizontal);
 
-    scale = gPooledFloat_0p35 * length;
+    scale = gBtlCameraFocusRatio * length;
     focus.x = direction.x * scale;
     focus.y = direction.y * scale;
     focus.z = direction.z * scale;
@@ -6544,7 +6544,7 @@ void FUN_002b21f0(BtlCamera *camera, f32 duration, int initialize)
         basePosition = actorPosition;
         sideRadius = 1.25f * (actor->sphereRadius * actor->scale);
         radiusFactor = 1.35f;
-        focusScale = gPooledFloat_0p35 * length;
+        focusScale = gBtlCameraFocusRatio * length;
         focus.x = direction.x * focusScale;
         focus.y = direction.y * focusScale;
         focus.z = direction.z * focusScale;
@@ -6555,7 +6555,7 @@ void FUN_002b21f0(BtlCamera *camera, f32 duration, int initialize)
         selectedUnit = target;
         otherUnit = actor;
         basePosition = targetPosition;
-        sideRadius = gPooledFloat_0p35 * (target->sphereRadius * target->scale);
+        sideRadius = gBtlCameraFocusRatio * (target->sphereRadius * target->scale);
         radiusFactor = 2.5f;
         actorPosition.y = (actorPosition.y + 0.0f) - 0.25f * (target->unk_8c * target->scale);
         if (actorPosition.y < 100.0f) actorPosition.y = 100.0f;
@@ -7323,7 +7323,7 @@ void btlCameraInitStateOrder(BtlCamera* camera)
   scratch.direction.y = scratch.target.y - scratch.target.y;
   scratch.direction.z = scratch.center.z - scratch.endpoint.z;
   length = RwV3dNormalize(&scratch.direction, &scratch.direction);
-  factor = gPooledFloat_0p35;
+  factor = gBtlCameraFocusRatio;
   factor = factor * length;
   length = factor;
   scratch.direction.x = scratch.direction.x * length;

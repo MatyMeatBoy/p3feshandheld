@@ -33,8 +33,8 @@ typedef char DatCalcWeaponSizeCheck[(sizeof(DatCalcWeapon) == 0x28) ? 1 : -1];
 typedef struct DatCalcSkillCard
 {
     u8 unk_00[8];   // 0x00
-    u16 skillId;    // 0x08
-    u8 unk_0a[0x12]; // 0x0a
+    u32 skillId;    // 0x08
+    u8 unk_0c[0x10]; // 0x0c
 } DatCalcSkillCard;
 
 typedef char DatCalcSkillCardSizeCheck[(sizeof(DatCalcSkillCard) == 0x1c) ? 1 : -1];

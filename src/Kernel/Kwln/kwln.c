@@ -137,7 +137,6 @@ extern KwlnVideoMode gKwlnVideoMode;
 #define KWLN_LIGHT_AT(address) (*(RpLight* *)(address))
 extern void* DAT_007cc10c;
 extern void* DAT_007cc110;
-extern char DAT_007cc118;
 extern const RwRGBAReal D_006784C0;
 extern const RwV3d D_006784D0;
 extern const RwV3d D_006784E0;
@@ -982,7 +981,7 @@ void kwlnInitRenderer(void)
     }
     if (callbackSuccess == 0)
     {
-        K_Abort("Cannot register image file format", &DAT_007cc118, 0x4c8);
+        K_Abort("Cannot register image file format", "kwln.c", 0x4c8);
     }
 }
 

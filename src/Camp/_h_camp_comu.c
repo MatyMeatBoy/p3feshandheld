@@ -436,7 +436,7 @@ static inline KwlnTask* campCommuCreateFileSetupTask(KwlnTask* parent)
 #pragma opt_lifetimes on
 void* h_campComuUpdateDrawTask(KwlnTask* task)
 {
-    // Residual: nd 113, 1020 of 1020 instructions, 8 edits in the L1 handler of case 11. Retail's `== 1` test is the one read of `selected` that the global common-subexpression temp (the load at 00136110 for `current`) does not serve: a fresh lw at 00136184, which the final decrement then reuses through local load forwarding, while the `== 0` test still uses the temp. A read leaves that temp only when its base pointer carries a cast node (a same-type cast on `work` measures 0 edits and is a steering cast, as are a void* copy, an inline taking void* and another struct's member at +4); no plain spelling (field, snapshot local, *&, [0], a typed second pointer, a typed inline getter), statement order, switch or non-compound decrement reproduces it, and no store or call lies between the two loads (matching-levers E.3a). Floor by project ruling.
+    // Residual: nd 113, 1020 of 1020 instructions, 8 edits in the L1 handler of case 11. Retail's `== 1` test is the one read of `selected` not served by the global CSE temp @47 (loaded at 001360c0 for `current`): a fresh lw $a0,4($s1) at 001361e0, reused by the final decrement at 00136270 through backend local load forwarding, while the `== 0` test at 00136224 still tests @47 ($v0). Disassembly of mwccps2.exe IRO_CommonSubs (0x5a5060), IRO_BuildExpr (0x58bc70), IRO_CanDoCSE (0x4d06a0), IRO_ExprsEqual (0x567770) and IRO_TypesEqual (0x56f5f0) confirms that with no intervening store/call in this tree CFG, an EINDIRECT at +4 leaves @47 only via: (1) volatile (banned), (2) Q_CONST in node->qual (breaks CSE via const pointer/cast/inline but also blocks backend local load forwarding at selected--, leaving an extra lw), (3) IRO_TypesEqual mismatch (*(u32*)&work->selected == 1, 0 edits, banned pun), or (4) an ETYPCON wrapper on the base pointer (((CampCommuRootWork*)work)->selected, ((s32*)work)[1], void* copy/inline, (&work->state)[1], all 0 edits and banned). All plain spellings (field, snapshot local, *&, [0], +0, nested/sub-struct, array cursor, local s32*/Cursor* pointer, typed/pointer inline getters, unsigned/signed/range/switch comparisons) and pragma_sweep --levels --extra stay >= 8 edits (matching-levers E.3a). Compiler-proven floor.
     /* The ready flag of func_0010c3a0; the L1 handler also stores 1 to it (sw v1,0x17C(sp) at 001361f0), a write nothing reads. */
     u32 flag;
     CampPair origin;
@@ -816,7 +816,6 @@ typedef struct CampCardWork
 extern s32 gCampBackdropScrollY __attribute__((section(".sdata")));
 extern s32 iGpffffb2a0;
 extern const char* gCampLinkLevelNames[][10];
-extern void* DAT_00833BA4[4];
 
 extern void hCampMainDrawSprite7(void* parent, void* resource, s32 frame,
                                  u32 alpha, f32 x, f32 y, f32 scale);
@@ -1896,8 +1895,8 @@ static inline void campDetailFooter(f32 alpha, CampPair position, s32 fade)
 
     func_001159f0(sprite, gCampComuSprites[10], 0, 36.0f + position.x, 415.0f + position.y, fade, alpha - 4.0f);
     func_001159f0(sprite, gCampComuSprites[10], 7, 52.0f + position.x, 415.0f + position.y, fade, alpha - 4.0f);
-    func_001159f0(sprite, DAT_00833BA4[0], 3, 561.0f + position.x, 415.0f + position.y, fade, alpha - 4.0f);
-    func_001159f0(sprite, DAT_00833BA4[0], 8, 427.0f + position.x, 415.0f + position.y, fade, alpha - 4.0f);
+    func_001159f0(sprite, gCampResources[13], 3, 561.0f + position.x, 415.0f + position.y, fade, alpha - 4.0f);
+    func_001159f0(sprite, gCampResources[13], 8, 427.0f + position.x, 415.0f + position.y, fade, alpha - 4.0f);
 }
 
 static inline void campDetailPortrait(f32 alpha, CampPair position, s32 level, s32 portrait, s32 fade)

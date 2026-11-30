@@ -485,7 +485,6 @@ static inline const BtlFormationEntry* btlFormationEntryAt(u32 index)
     return &D_00694F10[index];
 }
 
-extern const char D_00696410[];
 extern u32 FUN_002b64d0(BtlCamera* camera, struct B64CameraWork* work);
 extern u32 btlCameraIsEnabled(int param_1);
 typedef struct BtlCameraPoseLocal {
@@ -956,7 +955,7 @@ s16 func_002b7060(void)
     FUN_002b6de0(vals);
     if (((3 < vals[2]) || ((vals[2] == 3 && ((0 < vals[1] || (0 < vals[0])))))) ||
         ((vals[2] == 2 && ((1 < vals[1] || (2 < vals[0])))))) {
-        sprintf(buf,D_00696410,gBtl->startInfo.enmUnits->encountId,vals[2]
+        sprintf(buf,"FORM:%X[L:%d M:%d S:%d]\n",gBtl->startInfo.enmUnits->encountId,vals[2]
                      ,vals[1],vals[0]);
         K_Abort(buf,"btlFormation.c",0x16e);
     }
@@ -1004,7 +1003,7 @@ void FUN_002b71e0(void)
         FUN_002b6de0(vals);
         if (((3 < vals[2]) || ((vals[2] == 3 && ((0 < vals[1] || (0 < vals[0])))))) ||
             ((vals[2] == 2 && ((1 < vals[1] || (2 < vals[0])))))) {
-            sprintf(buf, D_00696410, gBtl->startInfo.enmUnits->encountId, vals[2], vals[1], vals[0]);
+            sprintf(buf, "FORM:%X[L:%d M:%d S:%d]\n", gBtl->startInfo.enmUnits->encountId, vals[2], vals[1], vals[0]);
             K_Abort(buf, "btlFormation.c", 0x16e);
         }
         entryIndex = FUN_002b6f70(vals);

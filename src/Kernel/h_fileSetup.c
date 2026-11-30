@@ -33,14 +33,6 @@ u32 gHeapCursor;         // 007ce040
 typedef void (*HmallocReleaser)(void*);
 typedef KwlnTask* (*HmallocStepCallback)();
 
-extern const char D_005E4D10[];
-extern const char D_005E4D30[];
-extern const char D_005E4D60[];
-extern const char D_005E4E20[];
-extern const char D_005E4E38[];
-extern const char D_005E4E48[];
-extern const char D_005E4E58[];
-extern const char D_005E4E70[];
 extern const u16 D_007E094E[];
 extern const u16 D_007E0952[];
 #define HMALLOC_ENGINE_ALLOC(count, size, flags) RwCalloc((count), (size), (flags))
@@ -162,7 +154,7 @@ static void* hmallocCreateTaskC(void)
     {
         return NULL;
     }
-    task = kwlnTaskCreateWithAutoPriority(NULL, 0x106f, D_005E4D10, (KwlnTaskUpdateFunc)hmallocTaskUpdateC, (KwlnTaskDestroyFunc)hmallocTaskDestroyC, work);
+    task = kwlnTaskCreateWithAutoPriority(NULL, 0x106f, "HonpenFileSetup", (KwlnTaskUpdateFunc)hmallocTaskUpdateC, (KwlnTaskDestroyFunc)hmallocTaskDestroyC, work);
     if (task == NULL)
     {
         return NULL;
@@ -215,7 +207,7 @@ static void* hmallocCreateTaskD(void)
     {
         return NULL;
     }
-    task = kwlnTaskCreateWithAutoPriority(NULL, 0x106f, D_005E4D30, (KwlnTaskUpdateFunc)hmallocTaskUpdateD, (KwlnTaskDestroyFunc)hmallocTaskDestroyD, work);
+    task = kwlnTaskCreateWithAutoPriority(NULL, 0x106f, "GojitudanFileSetup", (KwlnTaskUpdateFunc)hmallocTaskUpdateD, (KwlnTaskDestroyFunc)hmallocTaskDestroyD, work);
     if (task == NULL)
     {
         return NULL;
@@ -255,7 +247,7 @@ static s32 hmallocTaskUpdateE(KwlnTask* task)
                         else
                         {
                             created = kwlnTaskCreateWithAutoPriority(
-                                NULL, 0x106f, D_005E4D10,
+                                NULL, 0x106f, "HonpenFileSetup",
                                 (KwlnTaskUpdateFunc)hmallocTaskUpdateC,
                                 (KwlnTaskDestroyFunc)hmallocTaskDestroyC, workMemory);
                             if (created == NULL)
@@ -278,7 +270,7 @@ static s32 hmallocTaskUpdateE(KwlnTask* task)
                         else
                         {
                             created = kwlnTaskCreateWithAutoPriority(
-                                NULL, 0x106f, D_005E4D30,
+                                NULL, 0x106f, "GojitudanFileSetup",
                                 (KwlnTaskUpdateFunc)hmallocTaskUpdateD,
                                 (KwlnTaskDestroyFunc)hmallocTaskDestroyD, workMemory);
                             if (created == NULL)
@@ -341,7 +333,7 @@ void* hmallocCreateTaskE(void)
     {
         return NULL;
     }
-    task = kwlnTaskCreateWithAutoPriority(NULL, 0x106f, D_005E4D60, (KwlnTaskUpdateFunc)hmallocTaskUpdateE, (KwlnTaskDestroyFunc)hmallocTaskDestroyE, work);
+    task = kwlnTaskCreateWithAutoPriority(NULL, 0x106f, "ChoiceDataFileSetup", (KwlnTaskUpdateFunc)hmallocTaskUpdateE, (KwlnTaskDestroyFunc)hmallocTaskDestroyE, work);
     if (task == NULL)
     {
         return NULL;
@@ -504,7 +496,7 @@ static s32 hmallocStartController(void)
     else
     {
         task = kwlnTaskCreateWithAutoPriority(
-            NULL, 0x106f, D_005E4E20,
+            NULL, 0x106f, "HikitugiDataProc",
             hmallocTaskUpdateF,
             (KwlnTaskDestroyFunc)hmallocTaskDestroyF, work);
         if (task == NULL)
@@ -584,7 +576,7 @@ static s32 hmallocTaskUpdateG(KwlnTask* task)
                     if (status == 0x14)
                     {
                         work->pending = 0;
-                        file = func_00509ed0(D_005E4E38);
+                        file = func_00509ed0("cdrom0:\\");
                         if (file >= 0)
                         {
                             work->entryCount = 0;
@@ -593,7 +585,7 @@ static s32 hmallocTaskUpdateG(KwlnTask* task)
                                 if (func_0050a100(file, entryA) > 0)
                                 {
                                     work->entryCount += 1;
-                                    if (strcmp(D_005E4E48,
+                                    if (strcmp("SLPM_664.45;1",
                                                       (const char*)entryB) == 0)
                                     {
                                         work->found = 1;
@@ -644,7 +636,7 @@ static s32 hmallocTaskUpdateG(KwlnTask* task)
                 if (status == 0x14)
                 {
                     work->pending = 0;
-                    file = func_00509ed0(D_005E4E38);
+                    file = func_00509ed0("cdrom0:\\");
                     if (file >= 0)
                     {
                         work->entryCount = 0;
@@ -653,7 +645,7 @@ static s32 hmallocTaskUpdateG(KwlnTask* task)
                             if (func_0050a100(file, entryA) > 0)
                             {
                                 work->entryCount += 1;
-                                if (strcmp(D_005E4E58,
+                                if (strcmp("SLPM_666.89;1",
                                                   (const char*)entryB) == 0)
                                 {
                                     work->found = 1;
@@ -701,7 +693,7 @@ static void* hmallocCreateTaskG(void* parent)
     {
         return NULL;
     }
-    task = kwlnTaskCreateWithAutoPriority(parent, 0x106f, D_005E4E70, (KwlnTaskUpdateFunc)hmallocTaskUpdateG, (KwlnTaskDestroyFunc)hmallocTaskDestroyG, work);
+    task = kwlnTaskCreateWithAutoPriority(parent, 0x106f, "H_TstDvdChkDraw", (KwlnTaskUpdateFunc)hmallocTaskUpdateG, (KwlnTaskDestroyFunc)hmallocTaskDestroyG, work);
     if (task == NULL)
     {
         return NULL;
