@@ -226,7 +226,6 @@ typedef struct RuntimeCommandWork
 
 
 
-extern s32* gMtScene;
 extern RuntimeWork* func_001eeb90();
 extern void func_001eee40(RuntimeWork* work);
 void AfPackListAppend(void* node);

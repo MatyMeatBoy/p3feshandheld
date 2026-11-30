@@ -31,7 +31,7 @@ typedef struct MdlEffectVectorInstance {
 typedef char MdlEffectVectorInstanceSizeCheck[sizeof(MdlEffectVectorInstance) == 0x50 ? 1 : -1];
 
 /* Kind-specific record dispatch uses 0x1C-byte entries; DAT_0069c85c is an
- * interior alias for the record constructor column of the DAT_0069c850 table. */
+ * interior alias for the record constructor column of the gEffFlashQuadKinds table. */
 typedef struct MdlEffectRecordConstructor {
     s32 (*constructor)(u8 *source);
     u8 pad4[0x18];

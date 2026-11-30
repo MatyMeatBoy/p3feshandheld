@@ -66,8 +66,6 @@ extern int func_0031b680(u16 param_1,u16 param_2,u32 *param_3,int *param_4);
 extern u32 MT_Scene_SetResActive(int param_1,int param_2);
 extern EvtMenuData *PTR_DAT_007cca5c; // layout data: ten value slots at 0x320
 extern u8 *PTR_s_SAVE_PROJ_;
-extern u8 gp0xffff9d98;
-extern u8 gp0xffff9db8;
 extern u8 gp0xffff9dd0;
 extern u8 gp0xffff9dd8;
 extern u8 gp0xffff9df8;
@@ -101,8 +99,6 @@ extern u8 gp0xffffa150;
 extern u8 gp0xffffa350;
 extern u8 gp0xffffa3b8;
 extern u8 gp0xffffa460;
-extern u8 gp0xffffa498;
-extern u8 gp0xffffa4a0;
 extern u8 gp0xffffa4a8;
 extern u8 gp0xffffa4b0;
 extern u8 gp0xffffa4c0;
@@ -2463,16 +2459,10 @@ static inline void evtBuildLightMatrix(RwMatrix* out, f32 pitch, f32 yaw)
 #pragma push
 #pragma opt_loop_invariants on
 #pragma opt_lifetimes on
-/* measured: FUN_0038cc10 nd 1,505 -> 214 edits with opt_loop_invariants on (the slot table address is formed once per scan) and opt_lifetimes on (242 -> 214). */
-// FUN_0038CC10 NONMATCHING
+/* measured: FUN_0038cc10 nd 1,505 -> 214 edits with opt_loop_invariants on (the slot table address is formed once per scan) and opt_lifetimes on (242 -> 214); 214 -> 96 with `npc` for the NPC arm's resource (no shared `resource + 0x12C` temporary), 96 -> 0 with the slot angles read into `pitch` and `yaw` before the matrix helper (retail loads both ahead of the identity stores). */
+// FUN_0038CC10
 void FUN_0038cc10(EvtMiscWork *work, Resrc *resource, Resrc *source)
 {
-    // Residual: 214 edit instructions of 595 (instruction counts equal): retail keeps the resource in $s3 and the reload flag in $s0, ours the reverse;
-    // retail reads the node colours for the scene-light copy straight from `$s3 + 0x12C/0x13C/0x150` after the three light calls, ours forms those
-    // addresses (`resource + 0x12C`, `+ 0x13C`) before the colour stores and keeps them in saved registers (a common subexpression of the stores and the
-    // struct copies); opt_common_subs off removes it but also the shared `lhu` (179 edits, 634 instructions), field-wise copies, typed arm pointers
-    // and reordered copies measured the same or worse. The matrix build is the inline `evtBuildLightMatrix(out, pitch, yaw)`: retail loads the slot pitch
-    // into $f20 before the first rotation, which a pointer-taking helper does not do.
     SceneLightSlot* slot;
     s32 index;
     s32 found;
@@ -2480,6 +2470,9 @@ void FUN_0038cc10(EvtMiscWork *work, Resrc *resource, Resrc *source)
     RwRGBAReal* ambient;
     RwRGBAReal* directional;
     RwMatrix* matrix;
+    f32 pitch;
+    f32 yaw;
+    ResrcModelNpc* npc;
 
     found = -1;
     reload = 0;
@@ -2549,22 +2542,25 @@ void FUN_0038cc10(EvtMiscWork *work, Resrc *resource, Resrc *source)
         reload = 1;
     }
     if (RESRC_GET_TYPE(resource->resTypeId) == RESRC_TYPE_MODELNPC) {
-        ((ResrcModelNpc*)resource)->ambientColor.r = gSceneLightSlots[found].firstColor.x;
-        ((ResrcModelNpc*)resource)->ambientColor.g = gSceneLightSlots[found].firstColor.y;
-        ((ResrcModelNpc*)resource)->ambientColor.b = gSceneLightSlots[found].firstColor.z;
-        ((ResrcModelNpc*)resource)->ambientColor.a = 0.0f;
-        ((ResrcModelNpc*)resource)->customDirColor.r = gSceneLightSlots[found].secondColor.x;
-        ((ResrcModelNpc*)resource)->customDirColor.g = gSceneLightSlots[found].secondColor.y;
-        ((ResrcModelNpc*)resource)->customDirColor.b = gSceneLightSlots[found].secondColor.z;
-        ((ResrcModelNpc*)resource)->customDirColor.a = 0.0f;
-        evtBuildLightMatrix(&((ResrcModelNpc*)resource)->customDirMat, gSceneLightSlots[found].angles.x, gSceneLightSlots[found].angles.y);
+        npc = (ResrcModelNpc*)resource;
+        npc->ambientColor.r = gSceneLightSlots[found].firstColor.x;
+        npc->ambientColor.g = gSceneLightSlots[found].firstColor.y;
+        npc->ambientColor.b = gSceneLightSlots[found].firstColor.z;
+        npc->ambientColor.a = 0.0f;
+        npc->customDirColor.r = gSceneLightSlots[found].secondColor.x;
+        npc->customDirColor.g = gSceneLightSlots[found].secondColor.y;
+        npc->customDirColor.b = gSceneLightSlots[found].secondColor.z;
+        npc->customDirColor.a = 0.0f;
+        pitch = gSceneLightSlots[found].angles.x;
+        yaw = gSceneLightSlots[found].angles.y;
+        evtBuildLightMatrix(&npc->customDirMat, pitch, yaw);
         if (reload == 1) {
             ambient = func_001a0d00();
             directional = func_001a0d40();
             matrix = func_001a0d80();
-            *ambient = ((ResrcModelNpc*)resource)->ambientColor;
-            *directional = ((ResrcModelNpc*)resource)->customDirColor;
-            *matrix = ((ResrcModelNpc*)resource)->customDirMat;
+            *ambient = npc->ambientColor;
+            *directional = npc->customDirColor;
+            *matrix = npc->customDirMat;
         }
     } else if (RESRC_GET_TYPE(resource->resTypeId) == RESRC_TYPE_MODELCHAR) {
         ((ResrcModelChar*)resource)->ambientColor.r = gSceneLightSlots[found].firstColor.x;
@@ -2575,7 +2571,9 @@ void FUN_0038cc10(EvtMiscWork *work, Resrc *resource, Resrc *source)
         ((ResrcModelChar*)resource)->customDirColor.g = gSceneLightSlots[found].secondColor.y;
         ((ResrcModelChar*)resource)->customDirColor.b = gSceneLightSlots[found].secondColor.z;
         ((ResrcModelChar*)resource)->customDirColor.a = 0.0f;
-        evtBuildLightMatrix(&((ResrcModelChar*)resource)->customDirMat, gSceneLightSlots[found].angles.x, gSceneLightSlots[found].angles.y);
+        pitch = gSceneLightSlots[found].angles.x;
+        yaw = gSceneLightSlots[found].angles.y;
+        evtBuildLightMatrix(&((ResrcModelChar*)resource)->customDirMat, pitch, yaw);
     } else if (RESRC_GET_TYPE(resource->resTypeId) == RESRC_TYPE_FLD) {
         ((ResrcFld*)resource)->ambLightColor.r = gSceneLightSlots[found].firstColor.x;
         ((ResrcFld*)resource)->ambLightColor.g = gSceneLightSlots[found].firstColor.y;
@@ -2585,7 +2583,9 @@ void FUN_0038cc10(EvtMiscWork *work, Resrc *resource, Resrc *source)
         ((ResrcFld*)resource)->dirLightColor.g = gSceneLightSlots[found].secondColor.y;
         ((ResrcFld*)resource)->dirLightColor.b = gSceneLightSlots[found].secondColor.z;
         ((ResrcFld*)resource)->dirLightColor.a = 0.0f;
-        evtBuildLightMatrix(&((ResrcFld*)resource)->dirLightMat, gSceneLightSlots[found].angles.x, gSceneLightSlots[found].angles.y);
+        pitch = gSceneLightSlots[found].angles.x;
+        yaw = gSceneLightSlots[found].angles.y;
+        evtBuildLightMatrix(&((ResrcFld*)resource)->dirLightMat, pitch, yaw);
     }
 }
 #pragma pop

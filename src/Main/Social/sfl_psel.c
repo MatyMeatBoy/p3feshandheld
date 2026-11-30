@@ -16,7 +16,7 @@
 #include "Main/Social/sfl_persona.h"
 #include "nmCmdList.h"
 
-static u32* sSflPsel; // puGpffffb688
+static u32* sSflPsel; // gSflPsel2Work
 void sflPselDrawFrame();
 extern char D_007cc424[4]; /* "%d"; sized so it is gp-relative small data, as in retail */
 extern void func_0021d8e0(void* destination, const f32* rect);

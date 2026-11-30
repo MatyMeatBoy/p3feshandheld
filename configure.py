@@ -242,6 +242,9 @@ def write_ninja(args, build, units: list[Path], picked: list[Path]) -> bool:
                   "call and callback relocation gate", [f"{BUILD}/verify.json"]),
         "literals": (f"{py} tools/literal_audit.py --report {BUILD}/verify.json --gate --unmarked",
                      "literal content gate (MATCH rows' data, and every string of every unit against retail's image)", [f"{BUILD}/verify.json"]),
+        "data": (f"{py} tools/data_audit.py --gate",
+                 "data audit gate (every static table with a retail address, as the compiler laid it out, equals retail's bytes)",
+                 [f"{BUILD}/SLUS_216.21.ok"] if plan is not None else []),   # the objects of the units the image is built from
         "defuse": (f"{py} tools/defuse_check.py --gate",
                    "call sites agree with matched definitions (arity, void used)", []),
         "lint": (f"{py} tools/decomp_lint.py --severity error", "decomp lint gate (error tier)", []),

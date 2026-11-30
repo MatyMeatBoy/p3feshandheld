@@ -1,4 +1,5 @@
 #include "itfMesCmd.h"
+#include "Kernel/Kwln/kwln.h"
 #include "comuSasoi.h"
 #include "Yajima/y_misc_callees.h"
 #include "Battle/btlVoice.h"
@@ -219,7 +220,6 @@ extern f32 DAT_00699250[];
 extern f32 DAT_0069925c[];
 extern f32 DAT_00699268[];
 extern f32 gSflPanelGlowPulse;
-extern f32 DAT_007cafec;
 extern BtlVoiceEntry* gDatFusionSpellRecipes;
 extern u32 iGpffffb810;
 extern u32 uGpffffb21c;
@@ -5068,7 +5068,7 @@ u32 func_002ecf80(void* data)
       func_00283c50(gBtl->voiceTimer,slotUnit);
       slotUnit = gBtl->bossSlots[1].unit;
       func_00283c50(gBtl->voiceTimer,slotUnit);
-      gBtl->voiceTimer = gBtl->voiceTimer + DAT_007cafec;
+      gBtl->voiceTimer = gBtl->voiceTimer + gPooledFloat_0p2;
       if (gBtl->voiceTimer > 3.0f) {
         gBtl->voiceTimer = 3.0f;
       }

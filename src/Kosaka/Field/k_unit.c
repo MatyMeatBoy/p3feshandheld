@@ -43,8 +43,6 @@ static const char sFldPartyScriptPaths[11][0x20] = // 006837b0
 #include "Yajima/y_misc.h"
  
 
-extern u16* puGpffffa850;
-extern s32* piGpffffa850;
 extern const char sFldPartyScriptPaths[][0x20]; /* the party members' field script paths, by pcId */
 extern s32 iGpffffb598;
 extern f32 gPI2;
@@ -1150,7 +1148,7 @@ void func_001d03f0(u16 charId)
         unit->unk_168 = marker;
     }
 
-    if (func_001a0310() == 1 || (piGpffffa850[0] == 8 && piGpffffa850[1] == 3))
+    if (func_001a0310() == 1 || (gMtScene->fldMajorId == 8 && gMtScene->fldMinorId == 3))
     {
         for (i = 0; i < 3; i++)
         {
@@ -1879,7 +1877,9 @@ void func_001d1fa0(void)
     area = K_FldDungeon_GetCurrentFloor();
     memset(gFldObjects, 0, sizeof(gFldObjects));
     iGpffffb598 = 0;
-    count = func_001d77d0(*puGpffffa850, puGpffffa850[2], area);
+    /* Retail reads these two fields mostly as words (lw 00177DE4, 00177DF0) and in a few functions as halfwords (lhu 001B16B8, 001B16BC):
+     * the u16 casts are those halfword reads, not a steer. */
+    count = func_001d77d0((u16)gMtScene->fldMajorId, (u16)gMtScene->fldMinorId, area);
     switch (func_001c0040())
     {
         case 0:
@@ -1899,7 +1899,7 @@ void func_001d1fa0(void)
     index = 0;
     while ((spawn = func_001d2300(index, count)) != NULL)
     {
-        work = (FldObjectWork*)func_001d78c0(*puGpffffa850, puGpffffa850[2], area);
+        work = (FldObjectWork*)func_001d78c0((u16)gMtScene->fldMajorId, (u16)gMtScene->fldMinorId, area);
         if (work == NULL)
         {
             K_Assert(sKUnitSourceFile, 0x85c);
@@ -2543,7 +2543,7 @@ u32 func_001d3790(KwlnTask* task)
     s32* work;
 
     work = (s32*)task->workData;
-    if (piGpffffa850[0] == 0xe && piGpffffa850[1] == 5)
+    if (gMtScene->fldMajorId == 0xe && gMtScene->fldMinorId == 5)
     {
         return 1;
     }
@@ -2737,8 +2737,8 @@ void* K_FldUnit_UpdateBadstatCtlTask(KwlnTask* task)
 
     status = datGetBadStatusNoDown(work->unit->charId);
     if ((status & 0x80) != 0 &&
-        !(piGpffffa850[0] == 0x20 && piGpffffa850[1] == 2) &&
-        !(piGpffffa850[0] == 0x27 && piGpffffa850[1] == 3))
+        !(gMtScene->fldMajorId == 0x20 && gMtScene->fldMinorId == 2) &&
+        !(gMtScene->fldMajorId == 0x27 && gMtScene->fldMinorId == 3))
     {
         if (work->effectShown == 0)
         {

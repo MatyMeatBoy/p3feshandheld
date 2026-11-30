@@ -17,7 +17,6 @@ include/Yajima/y_misc_callees.h FUN_00521250 memcpy legacy declaration kept for 
 include/itfMesCallees.h FUN_00191a10 H_Free legacy declaration kept for the unit(s) that still spell it: itfMesManager.c
 include/itfMesCmd.h FUN_0010a2e0 func_0010a2e0 legacy declaration kept for the unit(s) that still spell it: btlSupport.c, btlVoice.c, itfMesManager.c
 src/Battle/btlEffect.c func_00300580 datCalcChkBadStatus dropping the unit's own declaration of datCalcChkBadStatus changes the status of a MATCH function (unify drops 1 decl: 1 compile error(s...)
-src/Battle/btlEfficacy.c iGpffffb6fc gBtl dropping the unit's own declaration of gBtl changes the status of a MATCH function (002db420 MATCH->MISMATCH)
 src/Battle/btlFormation.c func_002b8dc0 btlFormation002b8dc0 the real prototype of btlFormation002b8dc0 rejects the unit's call sites (1990: if ((work->flags & 1) != 0) { | not a struct/union/class)
 src/Battle/btlFormation.c func_00300580 datCalcChkBadStatus dropping the unit's own declaration of datCalcChkBadStatus changes the status of a MATCH function (unify drops 1 decl: 1 compile error(s...)
 src/Battle/btlSupport.c FUN_0010a2e0 func_0010a2e0 the real prototype of func_0010a2e0 rejects the unit's call sites (4583: func_0010a2e0(gBtl->voicePlayback.bank,4,voice & 0xffff); | illegal implicit conv...)

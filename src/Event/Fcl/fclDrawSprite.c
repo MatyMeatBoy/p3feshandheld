@@ -605,11 +605,8 @@ u32 FUN_0040fb90(FclShopTitleWork *unused, FclShopTitleRow *row, const FclShopTi
 
 
 void H_Maestro_00111c50(KwlnTask* hmaestroTask);
-float gRadToDegFactor2;
-float gHalfPi;
-float fGpffff8168;
-float fGpffff81fc;
-extern f32 fGpffff8168;
+float gPI;
+float gNegHalfPi;
 extern f32 gHalfPi;
 
 /* FUSION_EXACT_PROTOS */
@@ -672,10 +669,8 @@ void FUN_0040e3c0_i(s32, s32, float, u8, s32, s32);
 
 
 /* FUSION_GLOBALS */
-float gRadToDegFactor2;
 
-float gTwoPi;
-float DAT_007caef0;
+float gPooledFloat_0p82;
 
 
 
@@ -863,9 +858,9 @@ u32 FUN_00410a10(u32 unused, FclShopBgObject *object)
     FUN_0040e3f0(x, y, 0.0f, (u8)alpha, 0x55, 0, originX, originY,
                  gRadToDegFactor2 * (gHalfPi - angle), scale, scale);
     FUN_0040e3f0(x, y, 0.0f, (u8)alpha, 0x55, 0, originX, originY,
-                 gRadToDegFactor2 * (fGpffff81fc - angle), scale, scale);
+                 gRadToDegFactor2 * (gNegHalfPi - angle), scale, scale);
     FUN_0040e3f0(x, y, 0.0f, (u8)alpha, 0x55, 0, originX, originY,
-                 gRadToDegFactor2 * (fGpffff8168 - angle), scale, scale);
+                 gRadToDegFactor2 * (gPI - angle), scale, scale);
     return 0;
 }
 

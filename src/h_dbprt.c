@@ -1393,12 +1393,14 @@ void H_Chrdsp_Main(void)
 #pragma opt_loop_invariants on
 /* W377 six-knob/pair probe: opt_dead_assignments off improved H_Chrdsp_UpdateWork from nd2476/object3180 to nd2469/object3160; window=3456. */
 #pragma opt_dead_assignments off
-// Retail draws the middle quad only while alphaPhase is nonzero, duplicates the six-step timer update for both phases, and then draws the top quad; 4 bytes remain (3452/3456 bytes, 99.9%).
-// FUN_001059B0 NONMATCHING
-#ifdef NON_MATCHING
+/* measured: H_Chrdsp_UpdateWork 138 -> 60 edit instructions (0 with the shiftY term) with opt_lifetimes on (the quad, vertex and overlay loop counters each get their own register, as retail) and opt_pulloutconstants off (the 512.0f, 2.0f and 64.0f constants are formed where retail forms them); both are scoped to this function. */
+#pragma push
+#pragma opt_lifetimes on
+#pragma opt_pulloutconstants off
+// Retail draws the middle quad only while alphaPhase is nonzero, duplicates the six-step timer update for both phases, and then draws the top quad.
+// FUN_001059B0
 void H_Chrdsp_UpdateWork(HChrdspWork* work)
 {
-    // Residual: 157 edit instructions of 861 (853 here; 602 -> 157 raw): retail adds a literal-looking `+ 0.0f` that mwcc does not fold away to the y of the main quads (`... - halfHeight + 0.0f`, the `mtc1 $zero, $f6` hoisted ahead of the quad loop) and, after `+ overlayYOffset`, to the middle overlay's y; a `+ 0.0f` literal is dropped by the compiler, a variable that is assigned 0.0f (0, 0, 64.0f for the three layers) reproduces it (137 edits) but is a dummy local, so it is not kept; it also moves the 512.0f/2.0f constant formation, which is the other open block per overlay. What moved this body: the overlay colour copies are the plain `(f32)work->color.r` (the hand-written unsigned-int conversion matched only by instruction count; retail's is the compiler's own lbu/bltz diamond), the loop counters are s16 (the work pointer then lands in $s0 as retail), `case 5` replaces the `default` of the six-step alphaTimer switch (jump table), the overlay's character offsets are the if-else chain with the second `characterId == 9` test and `111.0f` then the variant test for 5, each quad stores positions then UVs from once-computed half extents, and the top overlay's y ends `+ 155.0f + 64.0f` with the `- 1.0f` last.
     RwIm2DVertex overlayVertices[4];
     char archivePath[256];
     const char* archiveEntry;
@@ -1407,12 +1409,13 @@ void H_Chrdsp_UpdateWork(HChrdspWork* work)
     RwV2d position;
     f32 recipZ;
     f32 overlayYOffset;
+    f32 shiftY;
     f32 halfWidth;
     f32 halfHeight;
     s32 colorComponent;
     f32 colorValue;
-    s16 quadIndex;
     s16 vertexIndex;
+    s16 quadIndex;
     u32 isReady;
     switch (work->state)
     {
@@ -1487,6 +1490,8 @@ void H_Chrdsp_UpdateWork(HChrdspWork* work)
             position.y += 48.0f;
         }
 
+        /* Retail keeps a compile-time zero added to the y of the main quads (0x00105e20, `mtc1 $zero` hoisted at 0x00105c5c) and to the middle layer (0x00106264); a literal `+ 0.0f` folds away, a plainly assigned variable does not. */
+        shiftY = 0.0f;
         for (quadIndex = 0; quadIndex < HCHRDP_QUAD_COUNT; quadIndex++)
         {
             for (vertexIndex = 0; vertexIndex < 4; vertexIndex++)
@@ -1509,19 +1514,19 @@ void H_Chrdsp_UpdateWork(HChrdspWork* work)
             work->vertices[quadIndex][0].u.els.scrVertex.x =
                 position.x + 256.0f - halfWidth;
             work->vertices[quadIndex][0].u.els.scrVertex.y =
-                position.y + 256.0f - halfHeight;
+                position.y + 256.0f - halfHeight + shiftY;
             work->vertices[quadIndex][1].u.els.scrVertex.x =
                 position.x + 256.0f + halfWidth - 1.0f;
             work->vertices[quadIndex][1].u.els.scrVertex.y =
-                position.y + 256.0f - halfHeight;
+                position.y + 256.0f - halfHeight + shiftY;
             work->vertices[quadIndex][2].u.els.scrVertex.x =
                 position.x + 256.0f - halfWidth;
             work->vertices[quadIndex][2].u.els.scrVertex.y =
-                position.y + 256.0f + halfHeight - 1.0f;
+                position.y + 256.0f + halfHeight - 1.0f + shiftY;
             work->vertices[quadIndex][3].u.els.scrVertex.x =
                 position.x + 256.0f + halfWidth - 1.0f;
             work->vertices[quadIndex][3].u.els.scrVertex.y =
-                position.y + 256.0f + halfHeight - 1.0f;
+                position.y + 256.0f + halfHeight - 1.0f + shiftY;
             work->vertices[quadIndex][0].u.els.u = 0.0f;
             work->vertices[quadIndex][0].u.els.v = 0.0f;
             work->vertices[quadIndex][1].u.els.u = 1.0f;
@@ -1534,11 +1539,8 @@ void H_Chrdsp_UpdateWork(HChrdspWork* work)
         RwRenderStateSet(rwRENDERSTATETEXTURERASTER, ((HChrdspTexture*)work->resources[0])->raster);
         RwIm2DRenderPrimitive(rwPRIMTYPETRISTRIP, work->vertices[0], 4);
 
-        if ((work->resourceIndex < 2) || (work->color.a != 255) ||
-            (work->drawMiddleLayer == 0))
+        if ((work->resourceIndex >= 2) && (work->color.a == 255) && (work->drawMiddleLayer != 0))
         {
-            break;
-        }
 
 
 
@@ -1625,22 +1627,22 @@ void H_Chrdsp_UpdateWork(HChrdspWork* work)
             position.x + 256.0f - halfWidth;
         overlayVertices[0].u.els.scrVertex.y =
             position.y + 32.0f - halfHeight +
-            overlayYOffset;
+            overlayYOffset + shiftY;
         overlayVertices[1].u.els.scrVertex.x =
             position.x + 256.0f + halfWidth - 1.0f;
         overlayVertices[1].u.els.scrVertex.y =
             position.y + 32.0f - halfHeight +
-            overlayYOffset;
+            overlayYOffset + shiftY;
         overlayVertices[2].u.els.scrVertex.x =
             position.x + 256.0f - halfWidth;
         overlayVertices[2].u.els.scrVertex.y =
             position.y + 32.0f + halfHeight + overlayYOffset -
-            1.0f;
+            1.0f + shiftY;
         overlayVertices[3].u.els.scrVertex.x =
             position.x + 256.0f + halfWidth - 1.0f;
         overlayVertices[3].u.els.scrVertex.y =
             position.y + 32.0f + halfHeight + overlayYOffset -
-            1.0f;
+            1.0f + shiftY;
         overlayVertices[0].u.els.u = 0.0f;
         overlayVertices[0].u.els.v = 0.0f;
         overlayVertices[1].u.els.u = 1.0f;
@@ -1656,7 +1658,7 @@ void H_Chrdsp_UpdateWork(HChrdspWork* work)
         {
             work->alphaPhase = 0;
             work->alphaIndex++;
-            if (work->alphaIndex >= 6)
+            if (work->alphaIndex > 5)
             {
                 work->alphaIndex = 0;
             }
@@ -1690,7 +1692,7 @@ void H_Chrdsp_UpdateWork(HChrdspWork* work)
         {
             work->alphaPhase = 1;
             work->alphaIndex++;
-            if (work->alphaIndex >= 6)
+            if (work->alphaIndex > 5)
             {
                 work->alphaIndex = 0;
             }
@@ -1715,6 +1717,7 @@ void H_Chrdsp_UpdateWork(HChrdspWork* work)
                 work->alphaTimer = 80;
                 break;
             }
+        }
         }
         }
 
@@ -1773,10 +1776,7 @@ void H_Chrdsp_UpdateWork(HChrdspWork* work)
         break;
     }
 }
-#else
-void H_Chrdsp_UpdateWork(HChrdspWork* work);
-INCLUDE_ASM("h_dbprt", H_Chrdsp_UpdateWork);
-#endif
+#pragma pop
 #pragma opt_dead_assignments reset
 #pragma opt_loop_invariants reset
 

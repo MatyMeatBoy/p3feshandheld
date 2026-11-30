@@ -387,6 +387,25 @@ BtlPacket* btlCreateRemoveFlagsPacket(u32 flags);
 
 /* Unit axis vectors the battle camera, unit and action code rotate by quaternions (retail 0x00697870..0x006978a0). */
 extern RwV3d gBtlAxisX;
+/* 76 bytes. The party record of a character (indexed by charId): btlAction reads the guard flag, the camera blends between the
+ * per character hand/aim offset pairs: the state pair is chosen from the unit's motion state, the default pair is the fallback. */
+typedef struct BtlPartyRecord
+{
+    u8 flags;      // 0x00. Bit 0: guard
+    u8 unk_01[3];  // 0x01
+    RwV3d unk_04;  // 0x04. Fallback pair
+    RwV3d unk_10;  // 0x10
+    RwV3d unk_1c;  // 0x1c. Pair used for motion states 3 and 0x11
+    RwV3d unk_28;  // 0x28
+    RwV3d unk_34;  // 0x34. Pair used for motion state 9
+    RwV3d unk_40;  // 0x40
+} BtlPartyRecord;
+
+typedef char BtlPartyRecordSizeCheck[(sizeof(BtlPartyRecord) == 0x4c) ? 1 : -1];
+
+/* The party records: btlAction and btlCamera read them by character id. */
+extern BtlPartyRecord* gBtlPartyRecords;     // 007ce404
+
 extern RwV3d gBtlAxisY;
 extern RwV3d gBtlAxisZ;
 extern RwV3d gBtlAxisNegZ;

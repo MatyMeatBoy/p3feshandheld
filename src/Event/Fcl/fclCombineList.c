@@ -1,3 +1,4 @@
+#include "Kernel/Kwln/kwln.h"
 
 
 
@@ -12,8 +13,6 @@ u32 RpRandom(void);
 
 
 
-extern float DAT_007caf14;
-extern s32 iGpffffb998;
 extern char gp0xffffaad0;
 extern void (*PTR_LAB_007bb900[])();
 /* 006A6B20: two motion presets per shop result slot. */
@@ -181,7 +180,6 @@ byte datGetLevel(s16);
 /* The fusion list has a separate GP format at 007CD798. */
 static char sFclFusionLevelFormat[4] = "%d";
 static char fclShopTaskName[] = "fclShop";
-extern float DAT_007cad74;
 
 
 
@@ -783,7 +781,7 @@ void fclCombineList003db650(FclResultStream* stream, FclDb650Result* result,
         }
         rank = (u16)FUN_00175410() - 4;
         rankValue = (f32)rank;
-        scaleStep = fGpffff82fc;
+        scaleStep = gPooledFloat_0p2;
         scale = 1.0f + scaleStep * rankValue;
         FUN_0040e3f0(x + 0x16c + rank * 5, y + 0x88 + rank * 6,
                      0.0f, (s16)frameAlpha, 0x2e, 0, 0, 0, 0.0f, scale, scale);
@@ -807,7 +805,7 @@ void fclCombineList003db650(FclResultStream* stream, FclDb650Result* result,
         zoom = (0.4f * (255 - alpha)) / 255.0f;
         rank = count - 4;
         rankValue = (f32)rank;
-        scaleStep = fGpffff82fc;
+        scaleStep = gPooledFloat_0p2;
         scale = 1.0f + scaleStep * rankValue;
         scale += zoom;
         drawX = (f32)(x + 0x16c + rank * 5) - 25.0f * zoom;
@@ -1201,7 +1199,7 @@ void fclCombineList003dcfb0(FclResultStream *unused, FclDrawResult *result, FclD
     FclList *work;
 
     if (selected == 0) {
-        alpha = (s16)((f32)alpha * DAT_007cad74);
+        alpha = (s16)((f32)alpha * gPooledFloat_0p8);
     }
     work = record->owner->mgr->work;
     if (work->mode >= 2) {
@@ -2147,7 +2145,7 @@ void fclCombineList003df220(FclAnimationNode *node, s32 value, s32 preset,
         node->target_z = direction;
         node->current_z = direction;
         node->divisor = 10;
-        radians = DAT_007caf14 * (f32)node->requested_z;
+        radians = gDegToRad * (f32)node->requested_z;
         x = 464.0f * cosf(radians);
         y = 464.0f * sinf(radians);
         node->interpolated_x = (s16)(320.0f + x);
@@ -2166,7 +2164,7 @@ void fclCombineList003df220(FclAnimationNode *node, s32 value, s32 preset,
         node->target_z = node->current_z;
         node->requested_z = direction;
         node->divisor = 10;
-        radians = DAT_007caf14 * (f32)node->requested_z;
+        radians = gDegToRad * (f32)node->requested_z;
         x = 464.0f * cosf(radians);
         y = 464.0f * sinf(radians);
         node->interpolated_x = (s16)(320.0f + x);
@@ -2272,7 +2270,7 @@ s32 FUN_003df4a0(NmContext *owner, NmNode *link)
         displacement = (f32)(node->requested_z - start);
         node->current_z = (s16)((f32)start + displacement * step);
         angle = node->current_z;
-        radians = DAT_007caf14 * (f32)angle;
+        radians = gDegToRad * (f32)angle;
         x = 464.0f * cosf(radians);
         y = 464.0f * sinf(radians);
         node->current_x = (s16)(x + 320.0f);
@@ -2354,7 +2352,7 @@ void FUN_003dfae0(FclNodeListContext *context, FclAnimationNode *node)
                 offsetX = -34.0f * scale;
                 offsetY = 42.0f - 41.0f * scale;
             }
-            radians = DAT_007caf14 * (f32)-angle;
+            radians = gDegToRad * (f32)-angle;
             rotatedX = offsetX * cosf(radians) + offsetY * sinf(radians);
             rotatedY = -offsetX * sinf(radians) + offsetY * cosf(radians);
             {
@@ -2791,11 +2789,11 @@ void FUN_003e0950(s32 mode)
 {
     FclShopMain* main;
 
-    if (iGpffffb998 != 0) {
+    if (gFclShopContext != 0) {
         return;
     }
-    iGpffffb998 = FUN_003c5180((s32)FUN_003e6e80, 0x9c);
-    main = (FclShopMain*)FUN_003c5460(iGpffffb998);
+    gFclShopContext = (NmContext *)FUN_003c5180((s32)FUN_003e6e80, 0x9c);
+    main = (FclShopMain*)FUN_003c5460(gFclShopContext);
     main->mode = mode;
     main->result = FUN_003dfeb0(main);
     main->state = 1;
@@ -2853,11 +2851,11 @@ void FUN_003e0a10(s32 unused0)
 // FUN_003E0B70
 void FUN_003e0b70(void)
 {
-    if (iGpffffb998 != 0) {
-        FUN_003e0a10(iGpffffb998);
-        FUN_003c5220((NmContext*)iGpffffb998);
+    if (gFclShopContext != 0) {
+        FUN_003e0a10((s32)gFclShopContext);
+        FUN_003c5220(gFclShopContext);
     }
-    iGpffffb998 = 0;
+    gFclShopContext = 0;
 }
 
 // FUN_003E0BB0
@@ -2869,7 +2867,7 @@ u32 FUN_003e0bb0(void)
 
 {
 
-  return iGpffffb998 != 0;
+  return gFclShopContext != 0;
 
 }
 

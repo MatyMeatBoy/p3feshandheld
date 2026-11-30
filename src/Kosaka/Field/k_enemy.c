@@ -40,11 +40,8 @@ HCdvd* K_FldEnemy_RequestTable(void)
  
  
 
-extern u16* puGpffffa850;
-extern s32* piGpffffa850;
 extern s32 iGpffffb598;
 extern f32 gPI2;
-extern u8 gp0xffff95d0[8];
 
 
 FldUnitMdl gFldUnitsPcMdl[FLDUNIT_PC_MAX]; // 00871ea0

@@ -1,4 +1,5 @@
 #include "Main/Battle/Data/datCalc.h"
+#include "Main/Battle/Data/datPersonaTypes.h"
 #include "Main/Battle/Data/datPersona.h"
 #include "Main/Battle/Data/datPersonaGetByPcId.h"
 #include "Main/Battle/Panel/bp_tex.h"
@@ -30,7 +31,6 @@ typedef unsigned int ulong;
 extern u32* DAT_007ce320;
 #define sBpcWork DAT_007ce320
 
-extern const char (*gDatCharNames)[0x13];
 extern u32 func_002d20a0(const RwV3d *projected, RwV2d *screen);
 extern const char* func_001775a0(s16 id);
 
@@ -591,7 +591,7 @@ void func_002441b0(u32 mode)
             name = func_001775a0(unit->datUnit->id);
             break;
         case 1:
-            name = gDatCharNames[unit->datUnit->id];
+            name = gDatCharNames[unit->datUnit->id].text;
             break;
         }
         frFontSetFlagBits(1);
@@ -870,7 +870,7 @@ void bpcSelectUnit(u32 unitId)
         break;
     case 1:
         charId = unit->datUnit->id;
-        resource = gDatCharNames[charId];
+        resource = gDatCharNames[charId].text;
         break;
     }
     frFontSetFlagBits(1);

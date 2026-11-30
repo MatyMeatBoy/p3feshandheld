@@ -75,7 +75,6 @@ extern const RwV3d DAT_006a2ef8 __attribute__((aligned(8)));
 extern const RwV3d DAT_006a2f08 __attribute__((aligned(8)));
 extern const RwV3d DAT_006a2f48;
 extern f32 gBtlUnitArcScaleLimit[1];
-extern f32 DAT_007cb0b8;
 extern u32 DAT_0095b000[];
 
  
@@ -1843,10 +1842,10 @@ float MT_Scene_GetCurveLength(ScenePath* path)
     segmentLength = 0.0f;
     for (step = 0; step < 0x14; step = step + 1) {
       float t0 = (float)step;
-      t0 *= DAT_007cb0b8;
+      t0 *= gPooledFloat_0p05;
       segmentLength = segmentLength +
           MT_Scene_GetCurveSegmentLength(t0,
-                                         (float)(step + 1) * DAT_007cb0b8,
+                                         (float)(step + 1) * gPooledFloat_0p05,
                                          cx, cy, cz, start, end);
     }
     total = total + segmentLength;
@@ -2019,9 +2018,9 @@ float FUN_003bc730(ScenePathSample* path, int limit)
       z0[index] = (*point)[2];
     }
     for (step = 0; step < 0x14; step = step + 1) {
-      MT_Scene_EvalCubicBezier((float)step * DAT_007cb0b8, x0, y0, z0,
+      MT_Scene_EvalCubicBezier((float)step * gPooledFloat_0p05, x0, y0, z0,
                    &firstX, &firstY, &firstZ);
-      MT_Scene_EvalCubicBezier((float)(step + 1) * DAT_007cb0b8, x0, y0, z0,
+      MT_Scene_EvalCubicBezier((float)(step + 1) * gPooledFloat_0p05, x0, y0, z0,
                    &secondX, &secondY, &secondZ);
       delta.x = secondX - firstX;
       delta.y = secondY - firstY;

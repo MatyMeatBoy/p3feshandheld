@@ -49,4 +49,33 @@ now counts as third-party together with `src/lib/`.
 - `FUN_00420a20`, `FUN_0041f370`: retail passes the id table to `FUN_003b2cb0` with `lb` (an `s8` argument); making the shared prototype `s8`
  regresses 95 other MATCH functions, so it is not the prototype for the other callers. Both also have colouring/CSE differences.
 - `FUN_00423790`: the back cell's address is formed after the null test in retail, before it in every spelling tried.
-- `FUN_00422ce0`: one exchange of the `work` and loop-counter registers carries most of the 164 edits (`ra_want` needs the structure closed first).
+- `FUN_00422ce0`: 15 edits left, all one state-6 register exchange (cell index/frame, selected y/own y); `ra_want` calls it a single vreg-order swap that no declaration or statement order reached.
+
+## Second pass (near-miss drafts)
+
+Levers that moved earlier drafts a long way, in order of payoff:
+
+- **Look at the structural (register-masked) diff before the register diff.** `fnalign --dump` then a SequenceMatcher over the instructions with
+  registers, offsets and displacements normalised shows the handful of real shape differences; the hundreds of "edits" around them are colouring
+  that follows once the shape is closed (`FUN_00422ce0` 164 -> 15, `H_Chrdsp_UpdateWork` 602 -> 157).
+- **`opt_loop_invariants on`** closes "retail forms the loop constants ahead of the loop" (`FUN_00422ce0` 164 -> 35 in one line).
+- **An early `return` where the draft `break`s to a shared exit** (`FUN_00422ce0` 35 -> 26): retail's `daddu $v0,$zero,$zero; b epilogue` is a
+  `return NULL` in the arm.
+- **Declare the struct temporary once per loop that uses it** (`YajimaVec2 result` in each ease loop): retail's frame has a slot for each.
+- **Positions first, then UVs** in every extension/quad block (`campD8SetSprite` 83 -> 13, `H_Chrdsp_UpdateWork` quads): interleaving each
+  vertex's x, y, u, v makes the scheduler hold the UV loads across the corner stores.
+- **Never hand-write a compiler lowering.** The `(x >> 1) | (x & 1)` unsigned-int-to-float diamond in `H_Chrdsp_UpdateWork` matched only by
+  instruction count; the plain `(f32)work->color.r` is what mwcc turns into retail's `lbu; bltz; srl/andi/or; add.s`.
+- **A switch that retail compiles to a jump table has an explicit `case` for every value, no `default`** (six-step alphaTimer: `default:` -> `case 5:`).
+  A char-id chain that retail tests `bne`-by-`bne` is an `if`/`else if` chain, repeated tests included (`characterId == 9` twice).
+- **`s16` loop counters change the register colouring** (the work pointer then lands in `$s0`): retail's `dsll32/dsra32` after each increment is the tell.
+- **A `static inline` boolean predicate shared by every wrap loop** (`kwlnDegreesWithinHalfTurn`, Kernel/Kwln/kwln.h): retail's `xori` on
+  `(f32)a > 180.0f` appears in `datCalendar` `func_001875f0` (both loops) and `campD8SetSprite`; a stored flag local was ruled out as boolean
+  normalisation, the shared inline reproduces it (`func_001875f0` MATCH).
+
+Floors found: `func_00185980` (retail reads `position.x` from its stack home at each of two sums, ours CSEs it into `$f20` under every pragma
+and spelling), `func_0010c5f0` (one `b` where the do-while gives `bnez`: for/while/do and the case-3 tail spellings all give 1 or 13), `func_001f1c90`
+(the stored zero is reloaded under `opt_common_subs off`; propagation on changes the loop instead), `FUN_003aea50` (the fifth halfword's two
+temporaries colour opposite ways), `H_Chrdsp_UpdateWork` (retail adds a non-folded `0.0f` to the y of the main quads and the middle overlay,
+`mtc1 $zero` hoisted ahead of the quad loop; a literal `+ 0.0f` is folded away by the compiler and only a dummy variable reproduces it), `FUN_0041f370`
+(the location search is `for` with the fallback after the loop in retail; every one-site spelling is 49-77 edits).

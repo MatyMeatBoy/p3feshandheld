@@ -203,8 +203,6 @@ extern const KWindowEntryDescriptor DAT_006a0730[2];
 extern f32 PTR_s_COMSE_007cd3d4_f32;
 extern u8 gp0xffffa2d0;
 extern u8 *PTR_s_START_0069e100[];
-extern s16 gp0xffff9d78;
-extern s16 gp0xffff9d7c;
 extern u8 gp0xffff9dd0;
 extern u8 gp0xffff9dd8;
 extern u8 gp0xffff9df8;
@@ -2583,14 +2581,14 @@ void FUN_00374d30(s32 column, s32 row, u32 index, EvtEventWork* menu)
     depth = FUN_0038a220(menu->menuArg);
     evtMenuDrawText(column * 0xc, y, depth, 0xe, (const char *)&gp0xffffa168);
     depth = FUN_0038a220(menu->menuArg);
-    evtMenuDrawText((column + 8) * 0xc, y, depth, style, (const char *)&gp0xffffa170, (u32)gp0xffff9d78);
+    evtMenuDrawText((column + 8) * 0xc, y, depth, style, (const char *)&gp0xffffa170, (u32)gEvtMajorNo);
     break;
   case 1:
     y = row * 0xc;
     depth = FUN_0038a220(menu->menuArg);
     evtMenuDrawText(column * 0xc, y, depth, 0xe, (const char *)&gp0xffffa178);
     depth = FUN_0038a220(menu->menuArg);
-    evtMenuDrawText((column + 8) * 0xc, y, depth, style, (const char *)&gp0xffffa180, (u32)gp0xffff9d7c);
+    evtMenuDrawText((column + 8) * 0xc, y, depth, style, (const char *)&gp0xffffa180, (u32)gEvtMinorNo);
     break;
   case 2:
     break;

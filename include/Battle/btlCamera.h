@@ -260,21 +260,6 @@ void btlCameraInitStateSkillExecPc(BtlCamera* camera);
 void btlCameraFrameAllUnits(BtlCamera* camera);
 
 BtlPacket* btlCameraCreateSetStatePacket(BtlAction* action, u16 state);
-/* 76 bytes. Per character hand/aim offset pairs the camera blends between.
- * The state pair is chosen from the unit's motion state; the default pair is the fallback. */
-typedef struct BtlCameraHandOffsets
-{
-    u32 unk_00;    // 0x00
-    RwV3d unk_04;  // 0x04. Fallback pair
-    RwV3d unk_10;  // 0x10
-    RwV3d unk_1c;  // 0x1c. Pair used for motion states 3 and 0x11
-    RwV3d unk_28;  // 0x28
-    RwV3d unk_34;  // 0x34. Pair used for motion state 9
-    RwV3d unk_40;  // 0x40
-} BtlCameraHandOffsets;
-
-typedef char BtlCameraHandOffsetsSizeCheck[(sizeof(BtlCameraHandOffsets) == 0x4c) ? 1 : -1];
-
 /* One point on a camera curve: a world position and the orientation that looks
  * along the curve. The slerp frame builder fills the position, the look-at in
  * front of it, or both, depending on the caller. */

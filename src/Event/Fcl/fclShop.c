@@ -33,19 +33,17 @@ u32 FUN_003c82e0(s32 mode);
 
 u32 datSocialLinkLevelIsNotZero(s16 socialLink);
 s32 FUN_00172660(s32 socialLink);
-extern u32 gp0xffffac10;
 extern u32 gp0xfffface0;
 void* FUN_003c5470(NmNode* node);
 
 void* FUN_003c5460();
 
-float fGpffff8084;
-float fGpffff8090;
-float gHalfPi;
-float fGpffff8230;
+float gPooledFloat_0p8;
+float gPooledFloat_0p55;
+float gPooledFloat_1p079;
 float gFldShadowFarScale;
-float fGpffff8238;
-float fGpffff823c;
+float gPooledFloat_n0p08;
+float gPooledFloat_1p08;
 extern u8 *pbGpffffabe8;
 extern u32 uGpffffabec;
 u32 uGpffffabf4;
@@ -230,10 +228,9 @@ DatPersonaWork *datGetPersonaByCompendium(s32 idx);
 u32 DAT_006aedc0[];
 
 
-extern float DAT_007cad74;
-float DAT_007cad80;
-float DAT_007caef0;
-float DAT_007caf14;
+float gPooledFloat_0p55;
+float gPooledFloat_0p82;
+float gDegToRad;
 s32 DAT_007cd8f4;
 u32 DAT_007cda00;
 u32 LAB_003eff84[];
@@ -284,6 +281,7 @@ typedef struct {
 } FclShopLoadStack;
 
 #include "Main/Battle/Data/datEquipment.h"
+#include "Kernel/Kwln/kwln.h"
 
 typedef struct FclShopDelivery {
     u32 unk_00;
@@ -6752,9 +6750,8 @@ void FUN_00521408(void *destination,s32 value,u32 size);
 
 
 
-float gRadToDegFactor2;
-float fGpffff8168;
-float fGpffff81fc;
+float gPI;
+float gNegHalfPi;
 
 extern f32 sinf_fclShop(f32);
 extern f32 cosf_fclShop(f32);
@@ -6816,9 +6813,7 @@ extern f32 cosf_fclShop(f32);
 
 
 /* FUSION_GLOBALS */
-float gRadToDegFactor2;
 
-float gTwoPi;
 
 
 

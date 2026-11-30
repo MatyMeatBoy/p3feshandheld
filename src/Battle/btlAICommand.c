@@ -1,4 +1,5 @@
 #include "Battle/btlEffect.h"
+#include "Main/Battle/Data/datPersonaTypes.h"
 #include "Battle/btlFormation.h"
 #include "Battle/btlAction.h"
 #include "Battle/btlFade.h"
@@ -80,7 +81,6 @@ extern u8 DAT_007cc740;
 extern u8* DAT_007ce41c;
 extern u8* DAT_007ce4cc;
 extern u8* DAT_007ce4d0;
-extern char* gDatCharNames;
 
 
 /* Target forward declarations. */
@@ -702,7 +702,7 @@ u32 func_002c6f50(BtlAction* action, BtlTarget* target, ScrHeader* script, u32 p
             name = func_001778b0(unit->charId);
             break;
         case UNIT_GENUS_EC:
-            name = gDatCharNames + unit->charId * 0x13;
+            name = gDatCharNames[unit->charId].text;
             break;
         }
         FUN_003a4220(scr->mesHandleIdx, 0, name);

@@ -112,9 +112,9 @@ static inline uintptr_t MdlFile_AddOffsetFirst(uintptr_t offset, uintptr_t base)
 {
   return offset + base;
 }
-static u64 _DAT_0069c4a0;
+static u64 gEffectVuOnes;
 static float _fStack_50;
-static u8 bGpffffb854, bGpffffb855, bGpffffb856, bGpffffb857;
+static u8 gEffectTint, bGpffffb855, bGpffffb856, bGpffffb857;
 u32 func_0031d6b0(void);
 void mdlFileEffectListClear(u32 *list);
 void func_0031dc80(u8 **list, s32 *color);
@@ -791,7 +791,7 @@ u32 func_0031c1d0(Model* mdl)
 /* Ghidra stack/global temporaries that are referenced before a matching local declaration. */
 
 /* Retail's VU0 colour-modulate kernel (COP2 macro mode + MMI pack).
-   Unpacks two packed RGBA u32s to floats, scales each by DAT_007cae4c
+   Unpacks two packed RGBA u32s to floats, scales each by gOneOver255Alt
    (1/255), multiplies, rescales by 255.0f, converts back and packs.
    VU macro-mode and MMI parallel ops cannot be expressed in C. */
 

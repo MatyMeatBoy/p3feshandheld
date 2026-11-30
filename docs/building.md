@@ -77,6 +77,7 @@ directory like `C:/some dir/Persona 3 Decomp`.
 | `ninja names` | `python tools/name_audit.py --gate` — every first-party name has provenance in `config/name_sources.txt`, and no address is registered under two names (`tools/name_dupes.py --gate`, `config/name_dupes_allowlist.txt`) ([naming](naming.md)) |
 | `ninja reloc` | `python tools/reloc_audit.py --report build/verify.json --gate` |
 | `ninja literals` | `python tools/literal_audit.py --report build/verify.json --gate` |
+| `ninja data` | `python tools/data_audit.py --gate` (after the objects of the image are built) |
 | `ninja lint` | `python tools/decomp_lint.py --severity error`; the source-honesty gate, any error-tier finding fails it |
 | `ninja test` | `python -m unittest discover -s tests` |
 

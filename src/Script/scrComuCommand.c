@@ -110,8 +110,6 @@ typedef struct {
 extern void mtEvtInsertPriorityNode(int *node, MtEvtNodeList *list);
 extern void mtEvtCreateMainTask(u64 taskArg,u32 mode);
 extern u8 *PTR_s_SAVE_PROJ_;
-extern u8 gp0xffff9d98;
-extern u8 gp0xffff9db8;
 extern u8 gp0xffff9dd0;
 extern u8 gp0xffff9dd8;
 extern u8 gp0xffff9df8;
@@ -145,8 +143,6 @@ extern u8 gp0xffffa150;
 extern u8 gp0xffffa350;
 extern u8 gp0xffffa3b8;
 extern u8 gp0xffffa460;
-extern u8 gp0xffffa498;
-extern u8 gp0xffffa4a0;
 extern u8 gp0xffffa4a8;
 extern u8 gp0xffffa4b0;
 extern u8 gp0xffffa4c0;

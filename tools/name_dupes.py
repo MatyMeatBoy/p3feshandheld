@@ -19,7 +19,7 @@ The rule (docs/naming.md, "One name per address") is one name per function or da
     python tools/name_dupes.py --json F        # the full census (names, files, uses, canonical choice)
     python tools/name_dupes.py --plan          # the rename and delete plan, one line per extra name
     python tools/name_dupes.py --gate          # exit 1 when an address has more than one registered name
-    python tools/name_dupes.py --statics       # report: one retail object declared as a file-local `static` in two or more files
+    python tools/name_dupes.py --statics       # report: one retail object declared as a file-local `static` in two or more files (--gate fails on it too)
     python tools/name_dupes.py --prune-stale   # delete the allowlist lines whose unit no longer spells the legacy name
     python tools/name_dupes.py --apply ADDR... # rename the extras in src/ and include/, drop their lines
     python tools/name_dupes.py --twins         # list address-spelled names that are two spellings of one name (--case-twins)
@@ -722,9 +722,15 @@ def gate(root=REPO, out=sys.stdout):
             print("  " + problem, file=out)
         if len(problems) > 20:
             print(f"  ... {len(problems) - 20} more", file=out)
-    if not dupes and not names and not problems and not twins and not twin_stale:
+    statics = static_dupes(root)
+    if statics:
+        print(f"name gate: {len(statics)} retail object(s) declared as a file-local static in two or more files "
+              "(python tools/name_dupes.py --statics lists them)", file=out)
+        for addr, kind, rows in statics[:10]:
+            print(f"  {addr:08x} ({kind}): " + ", ".join(f"{rel}:{name}" for rel, name, _uses in rows), file=out)
+    if not dupes and not names and not problems and not twins and not twin_stale and not statics:
         print("name gate: every registered address has one name", file=out)
-    return 1 if dupes or names or problems or twins or twin_stale else 0
+    return 1 if dupes or names or problems or twins or twin_stale or statics else 0
 
 
 # ---------------------------------------------------------------- command line

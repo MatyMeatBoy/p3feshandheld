@@ -12,6 +12,38 @@
 | `FUN_003f0d60` | `fclShopMisc.c` | 344 | `long amount/socialLink/selected`, `(s64)amount` (nd 23) | the real cause was `func_0016e2b0` being implicitly declared in the Fcl unity: a K&R call takes no argument conversion, which is why the `(s16)`/`(s64)` casts were needed. With `void func_0016e2b0(s16 socialLink, s32 amount);` (the signature the other four files declare) the locals are `s32`, the casts go and the function returns `amount`. |
 | `FUN_0040b910` | `fclShopMisc.c` | 2,116 | 16 edits (`long closingSide = 1`, left from the u64 callee) | `if (locked == 1) { FUN_004072d0(owner, 11, 1); ...`: the literal needs no local once the callee takes `s32 side`. |
 
+| `FUN_003d74f0` | `fclCombineMisc.c` | 336 | 8 edits (pick-loop cursor `$s2` / index `$s3` exchanged) | the candidate insertion is written through the function's own `node` (`node = FUN_003c4910(candidates, 0, 0); node->key = skill;`): with `opt_lifetimes on` the pick loops' cursor is then a later web of `node`, numbered after the later web of `i` (F.19). |
+| `func_002c0070` | `btlEffect.c` | 515 | 20 edits (two sorts' index/bound registers exchanged) | the bound is `count - 1` in the loop test (no `last` local) and the sorts reuse the quad loop's `i` as their index under `opt_lifetimes` (matching-levers F.32); `selection->count <= 1` is D.8's early-return spelling; the dummy `j` is gone. |
+
+## Improved, still NONMATCHING
+
+| Address | Source | Edits | Fix |
+|---|---|---|---|
+| `FUN_003d5510` | `fclCombineMisc.c` | 23 -> 2 | the slot bit is `fclCombineSlotBit(u32 slot) { return 1u << slot; }` (matching-levers F.15: the unsigned parameter turns the narrowing of the `s16` slot counter into a conversion of its own, retail's second `dsll32/dsra32`); `FUN_003d8260`/`FUN_003d8370` (`mask |= fclCombineSlotBit(i)`) are the helper's other users and stay MATCH; the dummy `one` local is gone. Left: retail orders narrow, `lhu` of the persona id, shift; ours puts the `lhu` first (the bit before the id load gives the same 2). `FUN_003d5a40`, the third `1 << j` site, breaks with the helper (221) and keeps its own spelling. |
+| `FUN_003c9570` | `fclMisc.c` | 4 -> 4 | `s32 window` (itfMesCallees.h's prototype; the Fcl unity declared `u64`). |
+| `FUN_003aea50` | `frTagTable.c` | 7 -> 7 | returns `u32` (it returned `u64`, no user). |
+
+## Measured with the F.13-F.32 levers (edits before -> after)
+
+| Function | Edits | Result |
+|---|---|---|
+| `func_002c0070` | 20 -> 0 | MATCH, F.32 (+ D.8) |
+| `FUN_003d74f0` | 8 -> 0 | MATCH, F.19 (a later web of `node`) |
+| `FUN_003d5510` | 23 -> 2 | F.15 accessor with real second users |
+| `btlActionInitStateMoveTarget` | 32 -> 32 | `decl_order` (two more seeds, 300 steps) flat; `reachKind` merged into `mode` 40; `ra_sim`: retail spills `usesUnit` (`v42`, degree 114, pushed late) where ours spills `mode` (`v49`, degree 31) and `v138`; the push order puts low-degree nodes first, so `usesUnit` would have to stall earlier |
+| `mdlEffectUpdateParticleTrail` (0032a890) | 21 -> 21 | not MATCH-eligible: VU `volatile` asm and `*(EffectVuVector *)` casts in the body; the first differences are E.5 `addu` orders |
+| `func_0031aad0` | 4 -> 4 | narrowed-index spellings: `(u16)narrowed` 68, `(u16)map` 37, `u16 narrowed` 19, `(s16)map` 4 |
+| `func_002f2b90` | 32 -> 32 | `ra_want`: v32 (the parameter copy) numbered above v36 and v38 below it: needs the parameter to be a later web; no honest reuse of `action` exists |
+| `func_002e58a0` | 36 -> 36 | structure open (544 of 545 instructions, five non-register differences); the 1-edit form is the banned `cameraWork = camera` alias |
+| `func_002eba50` | 10 -> 10 | `ra_want` blocked (2 opcode differences); defaults `first = dead[0]; second = dead[1]` before the formation call (to number `second` first): 80 edits, the dead branch stores change the structure |
+| `func_002f14a0` | 14 -> 14 | `count` declared first, a second definition (`count = 0; ... = count`): flat; the index would have to be a later web with no earlier use |
+| `func_002ecc60` | 3 -> 3 | unchanged (direction-block load order) |
+| `func_002ba3a0` | 8 -> 8 | `decl_order` with every declaration movable: flat; `counter` (`v58`) would have to be numbered between the parameter and the first local |
+| `FUN_00401a00`, `FUN_00401de0`, `FUN_003f33d0`, `FUN_003f39a0` | 45, 181, 64, 37 | `decl_order` (all declarations movable, 250-300 steps): flat |
+| `FUN_0015C520` (Camp) | 7 -> 7 | `opt_common_subs off` 27; the u16 callee parameter closes it but `FUN_0013BE50` in the same unit needs the wide one |
+| `func_001cf940` (Kosaka) | 11 -> 11 | `decl_order` flat |
+| `func_00271230` (op_wait) | 26 -> 26 | a second definition of `primaryClock` before the third use (a second web, to stop the `-primaryClock` CSE): 35-46, the compiler adds instructions |
+
 ## Measured, not landed
 
 - **`FUN_00173040` (`g_data.c`)**: two single-use element pointers (`&record->entryIds[i]`, `&record->entryValues[i]`) give 0 edits, ruled a steering temporary (project): the typed subscripts stay, 2 edits, the Residual records the pointer form.
@@ -22,6 +54,7 @@
 - **`func_001779a0`, `func_0016ddd0`, `FUN_001729d0`**: unchanged floors (`gPcs[i + 2]`/`DatPc *` forms 19 to 25 edits against 21; the two `gGlobalWork` byte members need a second object at the member address).
 - **`func_001f1c90` (`br_root.c`, 1 edit)**: retail `move $v0,$zero; ori $v0,$v0,1` for the `params[0] |= 1` the earlier stored zero feeds; a `setupFlags` local gives 4 to 5.
 - **`FUN_003aea50` (`frTagTable.c`)**: the return is now `u32` (it was `u64`; `return 0`, no user, same 7 edits); the fifth decoded halfword inline in the call is 22.
+- **`effAfterRunCommands` (`k_vpad.c`, 72 edits)**: the idiom is not a union accident. Retail reads the six-byte record's 32-bit duration three times (case 1 twice, case 0x202 once) with the same sequence each time: `addiu $3,$17,2; srl 1; andi 1` (bit 1 of the field address), halfword arm `lhu 2($17) -> sh 0($sp+0x4c)`, `lhu 4($17) -> sh 2(..)`, word arm `lwr 2($17); lwl 5($17); sw 0x4c($sp)`, then `lw 0x4c($sp)`. A pack(2) struct member (`#pragma pack(2)`, `{ u16 opcode; u32 duration; }`, 6 bytes) compiles to the `lwr/lwl` pair by itself (build/s40d lab); the runtime test and the halfword arm are hand-written in the original, so the spelling is a small unaligned-read helper with a `union { u32 value; u16 halves[2]; }` temp, which `plausibility_audit --unions2` now accepts as a packed word when its opening line carries `/* packed: <evidence> */` with two retail addresses (whole-width `lw 0x1ebbd8`, field-width `sh 0x1ebb50`). Not written: the helper body needs `(u32)&cursor[1] >> 1 & 1` (an address reduced: exempt) and the pack(2) overlay or `*(u32 *)(cursor + 1)` (a cast deref the gates flag); measured once: an inline `RuntimeRecordDuration(const u16 *)` with the packed union, the `(u32)&timed->duration >> 1 & 1` test and the existing `RuntimeDurationCommand` pack(2) member read is 52 edits (174 of 191 instructions): the compiler deletes the first read (a dead assignment in the `flags & 1` arm) that retail keeps, and addresses the halfword arm through a register (`addiu $a0,$sp,0x4c`) rather than the frame offset, so the idiom needs more than the helper.
 - **`FUN_0029ea60` / `FUN_0029ec80` / `FUN_0029ec00`**, **`func_0017fd30` / `func_0017fe10`**, **`FUN_00141660`**, **`func_0010cdd0`**: the raw 0-edit spellings are flat cursors or `(u8 *)` sums (retail forms `table + 8` / `pcId * 0x30 - 0x60` as its own `addiu`/displacement); no typed form measured below the recorded counts.
 
 ## Levers (matching-levers F.30, F.31)

@@ -304,14 +304,11 @@ typedef u32 int3;
 #endif
 extern RwV4d DAT_006a2af0[6];
 
-extern u32 *PTR_DAT_007cd540_u32;
 extern s32 adminiGetNowSeqId(void);
 extern void func_001b3c90(void* param_1);
 extern void func_001c80c0(void);
 extern void func_004c43b0(void);
 
-static MtScene sMtScene;       // 0095afc0
-MtScene* gMtScene = &sMtScene; // 007cd540
 extern u32 FUN_003b50d0(u32 resManager, u16 resTypeId);
 extern u32 FUN_00530da0_mt_scene(f32 param_1);
 extern f32 FUN_005318a0_mt_scene(u32 param_1);

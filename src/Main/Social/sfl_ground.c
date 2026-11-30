@@ -110,7 +110,7 @@ typedef char SflGroundWorkSize[(sizeof(SflGroundWork) == 0x8780) ? 1 : -1];
 
 /* The Ground task owns this 0x8780-byte Social work area. */
 static SflGroundWork* sSflGround; // puGpffffb624 / DAT_007ce314
-/* 0x0023D7A0 onward is Panel: it switches to DAT_007CE318 and sfl_panel.c asserts. */
+/* 0x0023D7A0 onward is Panel: it switches to gSflPanelWork and sfl_panel.c asserts. */
 
 
 typedef void (*SflGroundTickCallback)(void* owner);

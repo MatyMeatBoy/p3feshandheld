@@ -1,4 +1,5 @@
 #include "Kosaka/k_assert.h"
+#include "Main/Battle/Data/datPersonaTypes.h"
 #include "include_asm.h"
 #include "temporary.h"
 #include "fr_font_internal.h"
@@ -44,8 +45,6 @@ extern ItfMesEntry* DAT_00958be8[];
 typedef char ItfMesName[0x20];
 extern ItfMesName DAT_00959870[];
 extern ItfMesName DAT_00958bf0[];
-extern char (*gp0xffffb7f8)[0x13];
-extern char (*gp0xffffb800)[0x15];
 extern s8 DAT_00959eb0[];
 
 extern void thunk_FUN_003a6334();
@@ -999,10 +998,10 @@ void FUN_003a4010(s32 index, s32 slot, s32 value, u32 format)
         FUN_003a4220(index, slot, buffer);
         break;
     case 16:
-        FUN_003a4220(index, slot, gp0xffffb7f8[value]);
+        FUN_003a4220(index, slot, gDatCharNames[value].text);
         break;
     case 8:
-        FUN_003a4220(index, slot, gp0xffffb800[value]);
+        FUN_003a4220(index, slot, gDatArcanaNames[value].text);
         break;
     case 3:
         FUN_003a4220(index, slot, func_00171110((s16)(value & 0xffff), 2));

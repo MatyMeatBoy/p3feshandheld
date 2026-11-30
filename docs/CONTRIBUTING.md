@@ -298,7 +298,7 @@ Rules for a change:
 
 ## Merge gates
 
-Every change must pass all seven. Run them before you report a function as matched.
+Every change must pass all eight. Run them before you report a function as matched.
 Run verification while that checkout is stable: `verify.py` rejects a report if its
 source, configuration or header inputs change during the scan. Other worktrees can
 verify concurrently; each run uses separate temporary object files.
@@ -310,6 +310,7 @@ verify concurrently; each run uses separate temporary object files.
 | Source lint | `ninja lint` (`python tools/decomp_lint.py --severity error`) | no error-tier finding of `tools/decomp_lint.py` in `src/` and `include/`: a banned pragma (`optimization_level 0/1`, `schedule off`, `opt_common_subs off`, `opt_rebuildconditionals`) or a `volatile` with no `measured` note within three lines (or above the marker), a pragma state left on or off at the end of a unit, an `INCLUDE_ASM` fallback behind a `MATCH` marker, a symbol declared twice with different signatures, mixed line endings |
 | Relocations | `ninja reloc` | masked relocation fields name the right symbols, including `lui`/`addiu` function-address pairs |
 | Literals | `ninja literals` | the strings, floats, tables and statics a matched function reads, and the strings its pointer tables name, are retail's bytes at the address retail's instruction reaches |
+| Data tables | `ninja data` (`python tools/data_audit.py --gate`, after the objects are built) | every initialised `static` table with a retail address in its comment, as the compiler laid it out, equals retail's bytes: relocated words resolve to the retail address of their targets, pooled strings are compared by text, the extent is retail's; this reaches tables only another table points to, which the literal audit cannot |
 | Call shapes | `ninja defuse` | every call site passes the argument count its matched definition takes and only uses a value the definition returns (a K&R `f();` declaration is the truthful form when retail leaves the extra registers unset; a narrower local prototype is not; calls and definitions are compared by retail address, so spelling `FUN_` against `func_` does not dodge it; reviewed exceptions: `config/defuse_allowlist.txt`, which may only shrink) |
 | Image | `python configure.py && ninja` | the spliced `build/SLUS_216.21` matches the retail SHA-1 |
 
@@ -336,6 +337,13 @@ image; a suffix-merged tail counts. A finding reads `unit section+off symbol: st
 retail image`: fix the text to retail's, delete the dead copy, or, for a string whose retail
 counterpart is not found yet, list it in `config/literal_unmarked_allowlist.txt`
 (`unit | escaped string | reason`; the list may only shrink and a stale line fails the gate).
+
+A table `tools/data_define.py` wrote (a `static` with the retail address in its trailing comment) is reached by those audits only
+through the function that reads it: a list-entry array behind a stock row behind the shop entry table is not. `python
+tools/data_audit.py [--gate]` (after `ninja`) closes that gap: it takes every such table as the compiler laid it out, resolves the
+relocated words to the retail addresses of their targets (another audited table, a registered name, a pooled string whose text is
+compared with the text retail's pointer reaches) and compares the bytes with the retail image. A mismatch, a wrong extent or an
+unresolvable pointer is reported; the tree is at zero (346 tables).
 Both `ninja reloc` and `ninja literals` read a current `build/verify.json`
 (`python tools/verify.py --json build/verify.json`).
 

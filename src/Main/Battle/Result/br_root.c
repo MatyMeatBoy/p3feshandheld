@@ -205,7 +205,6 @@ typedef struct RuntimeCommandWork
     u16 reserved1a;
     u32 duration;
 } RuntimeCommandWork;
-extern s32* gMtScene;
 extern RuntimeWork* func_001ee2e0(const void* data);
 extern RuntimeWork* func_001eeb90(RuntimeWork* input);
 extern void func_001eee40(RuntimeWork* work);

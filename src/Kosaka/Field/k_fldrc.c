@@ -104,15 +104,11 @@ extern u32 FUN_001ba5f0(u32 parentTask, u16 majorId, u16 minorId,
                         u8 param8, u8 param9, s16 param10,
                         s32 param11, s32 param12, s32 param13, s32 param14);
 extern s32 iGpffffb470;
-extern u32 gp0xffff9538;
-extern u32 gp0xffff9540;
-extern u32 gp0xffff9548;
 
 static HCdvd* sFldFpcCdvd; // 007ce160. "field/pack/f%03d_%03d.fpc"
 static HCdvd* sFldPacCdvd; // 007ce15c. "field/pack/f%03d_%03d.pac"
 
 extern MtScene* gMtScene;
-extern s32* piGpffffa850;
 extern char gFldRcMajorFormat[5];
 extern char gFldRcMinorFormat[6];
 extern char gFldRcResourceSuffix[5];
@@ -2430,8 +2426,8 @@ u32 K_Fldrc_ApplyEnv(HCdvd* request, s32 archiveEntry)
     }
     else
     {
-        sprintf(path, "field/pack/f%03d_%03d.ENV", *piGpffffa850, archiveEntry);
-        current = *piGpffffa850;
+        sprintf(path, "field/pack/f%03d_%03d.ENV", gMtScene->fldMajorId, archiveEntry);
+        current = gMtScene->fldMajorId;
         if (current >= 0x33 && current <= 0x3A)
         {
             sprintf(path, "field/pack/f%03d_%03d.ENV", current - 0x1E, 0);

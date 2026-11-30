@@ -42,6 +42,26 @@ extern f32 gUnk_007cadd0;
 extern f32 gRadToDegFactor2;
 extern f32 gAspectRatio;
 
+/* Pooled single-precision constants (the float literal pool entries retail code reads through gp; an inlined literal does not
+ * reproduce their addresses), named by value. */
+extern f32 gPooledFloat_0p8;              // 007cad74
+extern f32 gPooledFloat_0p55;             // 007cad80
+extern f32 gPooledFloat_0p35;             // 007cad88
+extern f32 gOneOver255Alt;                // 007cae4c
+extern f32 gTwoPi2;                       // 007cae50
+extern f32 gNegPI;                        // 007caeac
+extern f32 gNegHalfPi;                    // 007caeec
+extern f32 gPooledFloat_0p82;             // 007caef0
+extern f32 gFltMax;                       // 007caefc
+extern f32 gDegToRad;                     // 007caf14
+extern f32 gPooledFloat_1p079;            // 007caf20
+extern f32 gPooledFloat_n0p08;            // 007caf28
+extern f32 gPooledFloat_1p08;             // 007caf2c
+extern f32 gRadToDegFactor3;              // 007cafa0
+extern f32 gPooledFloat_0p2;              // 007cafec
+extern f32 gPooledFloat_0p05;             // 007cb0b8
+extern f32 gPooledFloat_0p787;            // 007cb164
+
 void kwlnMain();
 void kwlnInitGameData();
 void kwlnInitPS2Systems();

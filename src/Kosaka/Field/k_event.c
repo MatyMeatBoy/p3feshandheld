@@ -1,4 +1,5 @@
 #include "rw/rwcore.h"
+#include "Kernel/Kwln/kwln.h"
 #include "Kosaka/Field/k_event.h"
 #include "Kosaka/Field/k_fldObject.h"
 #include "include_asm.h"
@@ -45,7 +46,6 @@
 #include "Graphics/Model/mdlEffect.h"
 #include "h_permixefc.h"
 extern f32 gPI2;
-extern u8 gp0xffff95d0[8];
 extern u8* gUnitRadiusTable;
 extern u32 DAT_007ce288;
 extern u8* DAT_007ce294_y2;
@@ -105,13 +105,11 @@ typedef struct FldUnitNode
 KwlnTask* K_FldEvent_CreateDrawCmdTask(KwlnTask* fldEventTask);
 
 extern f32 acosf(f32 x);
-extern f32 D_007CAFA0;
 
 static const s16 sFldEventAverageThresholds[8] = // 006836b0
 {
     10, 3, 20, 4, 100, 5, -1, -1,
 };
-extern f32 DAT_007caefc;
 extern s32 func_001c6dd0(const FldUnit* unit, f32 maxDist);
 u32 K_FldEvent_IsPosWithinFov(const RwMatrix* viewerMat,
                                const RwV3d* targetPos,
@@ -228,7 +226,7 @@ u32 K_FldEvent_IsPosWithinFov(const RwMatrix* viewerMat, const RwV3d* targetPos,
     targetDir.z = targetPos->z - viewerMat->pos.z;
     RwV3dNormalize(&targetDir, &targetDir);
 
-    viewAngle = D_007CAFA0 * acosf((viewDir.x * forward.x) +
+    viewAngle = gRadToDegFactor3 * acosf((viewDir.x * forward.x) +
                                          (viewDir.y * forward.y) +
                                          (viewDir.z * forward.z));
     if (viewDir.x < 0.0f)
@@ -237,7 +235,7 @@ u32 K_FldEvent_IsPosWithinFov(const RwMatrix* viewerMat, const RwV3d* targetPos,
     }
     viewAngle += 180.0f;
 
-    targetAngle = D_007CAFA0 * acosf((targetDir.x * forward.x) +
+    targetAngle = gRadToDegFactor3 * acosf((targetDir.x * forward.x) +
                                            (targetDir.y * forward.y) +
                                            (targetDir.z * forward.z));
     if (targetDir.x < 0.0f)
@@ -398,7 +396,7 @@ FldUnit* func_001c6720(const FldUnit* unit, f32 maxDist)
     FldUnit** cell;
 
     result = NULL;
-    nearest = DAT_007caefc;
+    nearest = gFltMax;
     viewerPos = &mdlGetMatrix(unit->mdl)->pos;
     x = 0;
     if (K_Scene_001a0250() != false)
@@ -474,7 +472,7 @@ void* func_001c6a20(const FldUnit* unit, f32 maxDist, f32 fov)
     FldUnit** cell;
 
     result = NULL;
-    nearest = DAT_007caefc;
+    nearest = gFltMax;
     viewerPos = &mdlGetMatrix(unit->mdl)->pos;
     x = 0;
     if (K_Scene_001a0250() != false)
@@ -555,7 +553,7 @@ s32 func_001c6dd0(const FldUnit* unit, f32 maxDist)
     s32 i;
     s32 nearestIndex;
 
-    nearest = DAT_007caefc;
+    nearest = gFltMax;
     nearestIndex = -1;
     for (i = 0; i < FLDUNIT_PC_MAX; i++)
     {
@@ -620,7 +618,7 @@ FldUnit* func_001c6f50(const FldUnit* unit, f32 fov, f32 maxDist)
     s32 i;
     FldUnit* result;
 
-    nearest = DAT_007caefc;
+    nearest = gFltMax;
     result = NULL;
     for (i = 0; i < FLDUNIT_PC_MAX; i++)
     {

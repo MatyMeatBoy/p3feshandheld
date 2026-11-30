@@ -1,4 +1,5 @@
 #include "rw/rwplcore.h"
+#include "Main/Battle/Data/datPersonaTypes.h"
 #include "rw/rwcore.h"
 #include "Utils.h"
 #include "include_asm.h"
@@ -16,7 +17,6 @@
 #include "Main/Battle/Data/datCalcAffinity.h"
 #include "h_snd.h"
 
-extern const char (*gDatCharNames)[0x13];
 
 void FUN_0017b1e0(u32 id);
 
@@ -111,7 +111,7 @@ void bsaMainBeginAnalyze(BsaWork* work, s32 mode, u32 unitId)
         FrFontLineLayout* resource;
 
         resource = FUN_003b0970(
-            gDatCharNames[work->voice.enemyId],
+            gDatCharNames[work->voice.enemyId].text,
             2, 6, 0, NULL);
         frFontClearFlagBits(1);
         frFontSetFlagBits(2);

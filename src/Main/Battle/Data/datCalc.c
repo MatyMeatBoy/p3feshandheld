@@ -1,4 +1,5 @@
 #include "Main/Battle/Data/datCalc.h"
+#include "Kernel/Kwln/kwln.h"
 #include "Main/g_data.h"
 #include "Main/Battle/Data/datPersonaGetByPcId.h"
 #include "Battle/btlSkillData.h"
@@ -112,7 +113,6 @@ void FUN_0030f9c0(void);
 void FUN_0030faf0(void);
 u32 FUN_0030fdc0(void);
 extern f32 FUN_0030fdf0(u32 term, s32 parameter);
-extern f32 DAT_007cad74;
 extern u32 gBtl;
 extern DatCalcRecipeRow* gDatFusionSpellRecipes;
 // 3 bytes. Rate of one buff-level step (-1, 0, +1) from the table at gDatBuffRateTable.
@@ -5380,7 +5380,7 @@ void FUN_0030c520(void)
       value *= (float)FUN_0030fdf0(0x17, 0);
     } else {
       value = (float)FUN_0030fdf0(0x20, 0) / 2.0f;
-      value = DAT_007cad74 *
+      value = gPooledFloat_0p8 *
               ((float)FUN_0030fdf0(0xe, 2) * 2.0f + value / 2.0f);
       value = ((float)FUN_0030fdf0(0x13, 0) * 30.0f) / (value * 5.0f);
       value *= (float)FUN_0030fdf0(0xd, 0) / 5.0f;
@@ -5399,7 +5399,7 @@ void FUN_0030c520(void)
       value *= (float)FUN_0030fdf0(0x17, 0);
     } else {
       value = (float)FUN_0030fdf0(0x20, 0) / 2.0f;
-      value = DAT_007cad74 *
+      value = gPooledFloat_0p8 *
               ((float)FUN_0030fdf0(0xe, 2) * 2.0f + value / 2.0f);
       value = ((float)FUN_0030fdf0(0x13, 0) * 30.0f) / (value * 5.0f);
       value *= (float)FUN_0030fdf0(0xd, 0) / 5.0f;
@@ -5435,7 +5435,7 @@ void FUN_0030c930(void)
     factor = result * factor + (float)FUN_0030fdf0(0x19, 0);
   } else {
     value = (float)FUN_0030fdf0(0x20, 0) / 2.0f;
-    value = DAT_007cad74 *
+    value = gPooledFloat_0p8 *
             ((float)FUN_0030fdf0(0xe, 2) * 2.0f + value / 2.0f);
     value = ((float)FUN_0030fdf0(0x13, 0) * 30.0f) / (value * 5.0f);
     value *= (float)FUN_0030fdf0(0xd, 1) / 5.0f;
@@ -5528,7 +5528,7 @@ void FUN_0030cdb0(void)
     ratio = ratio / divisor;
     product = (float)FUN_0030fdf0(0x14,0);
     product = product * ratio;
-    result = DAT_007cad74 * product;
+    result = gPooledFloat_0p8 * product;
   }
   datScriptSetCalculationResult((int)result);
   return;
@@ -5694,7 +5694,7 @@ void FUN_0030d4e0(void)
   value *= (float)FUN_0030fdf0(0x17, 0);
   value *= (float)FUN_0030fdf0(0x1b, 0);
   value *= (float)FUN_0030fdf0(0x21, 0);
-  datScriptSetCalculationResult((int)(value * DAT_007cad74));
+  datScriptSetCalculationResult((int)(value * gPooledFloat_0p8));
 }
 
 
@@ -5722,7 +5722,7 @@ void datCalcFormulaRatioOfProducts(void)
     product *= (float)FUN_0030fdf0(0x10,0);
     product *= (float)FUN_0030fdf0(0xd,4) + 100.0f;
     ratio = product / ((float)FUN_0030fdf0(0xe,4) + 100.0f);
-    result = DAT_007cad74 * ratio;
+    result = gPooledFloat_0p8 * ratio;
   }
   datScriptSetCalculationResult((int)result);
   return;
@@ -5754,7 +5754,7 @@ void FUN_0030d760(void)
       value = 1.3f * product;
     } else {
       value = (float)FUN_0030fdf0(0x20, 0) / 2.0f;
-      value = DAT_007cad74 *
+      value = gPooledFloat_0p8 *
               ((float)FUN_0030fdf0(0xe, 2) * 2.0f + value / 2.0f);
       value = ((float)FUN_0030fdf0(0x13, 0) * 30.0f) / (value * 5.0f);
       value *= (float)FUN_0030fdf0(0xd, 0) / 5.0f;
@@ -5774,7 +5774,7 @@ void FUN_0030d760(void)
       value = 1.3f * product;
     } else {
       value = (float)FUN_0030fdf0(0x20, 0) / 2.0f;
-      value = DAT_007cad74 *
+      value = gPooledFloat_0p8 *
               ((float)FUN_0030fdf0(0xe, 2) * 2.0f + value / 2.0f);
       value = ((float)FUN_0030fdf0(0x13, 0) * 30.0f) / (value * 5.0f);
       value *= (float)FUN_0030fdf0(0xd, 0) / 5.0f;
@@ -5811,7 +5811,7 @@ void FUN_0030db80(void)
     factor *= 1.3f;
   } else {
     value = (float)FUN_0030fdf0(0x20, 0) / 2.0f;
-    value = DAT_007cad74 *
+    value = gPooledFloat_0p8 *
             ((float)FUN_0030fdf0(0xe, 2) * 2.0f + value / 2.0f);
     value = ((float)FUN_0030fdf0(0x13, 0) * 30.0f) / (value * 5.0f);
     value *= (float)FUN_0030fdf0(0xd, 1) / 5.0f;
@@ -6084,7 +6084,7 @@ void FUN_0030e760(void)
   value = 2.0f * product;
   value *= (float)FUN_0030fdf0(0x1b, 0);
   value *= (float)FUN_0030fdf0(0x21, 0);
-  datScriptSetCalculationResult((int)(value * DAT_007cad74));
+  datScriptSetCalculationResult((int)(value * gPooledFloat_0p8));
 }
 
 
@@ -6149,7 +6149,7 @@ void FUN_0030ea00(void)
       value *= (float)FUN_0030fdf0(0x17, 0);
     } else {
       value = (float)FUN_0030fdf0(0x20, 0) / 2.0f;
-      value = DAT_007cad74 *
+      value = gPooledFloat_0p8 *
               ((float)FUN_0030fdf0(0xe, 2) * 2.0f + value / 2.0f);
       value = ((float)FUN_0030fdf0(0x13, 0) * 30.0f) / (value * 5.0f);
       value *= (float)FUN_0030fdf0(0xd, 0) / 5.0f;
@@ -6168,7 +6168,7 @@ void FUN_0030ea00(void)
       value *= (float)FUN_0030fdf0(0x17, 0);
     } else {
       value = (float)FUN_0030fdf0(0x20, 0) / 2.0f;
-      value = DAT_007cad74 *
+      value = gPooledFloat_0p8 *
               ((float)FUN_0030fdf0(0xe, 2) * 2.0f + value / 2.0f);
       value = ((float)FUN_0030fdf0(0x13, 0) * 30.0f) / (value * 5.0f);
       value *= (float)FUN_0030fdf0(0xd, 0) / 5.0f;
@@ -6204,7 +6204,7 @@ void FUN_0030ee10(void)
     factor = result * factor + (float)FUN_0030fdf0(0x19, 0);
   } else {
     value = (float)FUN_0030fdf0(0x20, 0) / 2.0f;
-    value = DAT_007cad74 *
+    value = gPooledFloat_0p8 *
             ((float)FUN_0030fdf0(0xe, 2) * 2.0f + value / 2.0f);
     value = ((float)FUN_0030fdf0(0x13, 0) * 30.0f) / (value * 5.0f);
     value *= (float)FUN_0030fdf0(0xd, 1) / 5.0f;
@@ -6325,7 +6325,7 @@ void FUN_0030f290(void)
     ratio = ratio / divisor;
     product = (float)FUN_0030fdf0(0x14,0);
     product = product * ratio;
-    result = DAT_007cad74 * product;
+    result = gPooledFloat_0p8 * product;
   }
   datScriptSetCalculationResult((int)result);
   return;
@@ -6498,7 +6498,7 @@ void FUN_0030f9c0(void)
   value *= (float)FUN_0030fdf0(0x17, 0);
   value *= (float)FUN_0030fdf0(0x1b, 0);
   value *= (float)FUN_0030fdf0(0x21, 0);
-  datScriptSetCalculationResult((int)(value * DAT_007cad74));
+  datScriptSetCalculationResult((int)(value * gPooledFloat_0p8));
 }
 
 

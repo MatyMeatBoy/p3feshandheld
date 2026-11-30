@@ -22,7 +22,7 @@ void FUN_0040e3f0(s32 x, s32 y, f32 depth, u8 alpha, s32 spriteId, s32 flags,
                   s32 originX, s32 originY, f32 rotation, f32 scaleX, f32 scaleY);
 
 /* Fill a rectangle with a colour. */
-void FUN_0040d5e0(f32 depth, s32 x, s32 y, s32 width, s32 height, u32 color);
+void FUN_0040d5e0(s32 x, s32 y, f32 depth, s32 width, s32 height, u32 color);
 
 /* Draw a triangle of three radii around (x, y), turned by angleDegrees. */
 void FUN_0040dcc0(s32 x, s32 y, f32 depth, s32 firstRadius, s32 secondRadius, s32 thirdRadius, u32 color, s32 angleDegrees, s32 preserveState);

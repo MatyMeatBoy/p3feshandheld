@@ -42,10 +42,7 @@ void func_00106730(s16 id);
 
 extern void (*PTR_LAB_007bb510[])();
 extern const NmNodeDesc sFclBankManagerLoadNodeDesc;
-extern u8 PTR_FUN_006a46b0_abs[];
-extern u8 PTR_FUN_006a4620_abs[];
 extern u8 PTR_FUN_006a46e0_abs[];
-extern u8 PTR_FUN_006a4870_abs[];
 extern char gp0xffffaa60[];
 extern char gp0xffffaa68;
 extern char gp0xffffaa70[];

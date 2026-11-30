@@ -51,7 +51,6 @@ extern s16 btlUnit00282c30(BtlUnit* unit);
 extern s16 btlUnitGetAnimFrame(BtlUnit* unit);
 u32 FUN_002a3820(BtlCamera* camera);
 u32 FUN_002a3850(BtlCamera* camera);
-extern f32 gp0xffff80e0;
 /* Target-local ABI aliases for btlCameraInitStateWin. */
 void FUN_002a42a0(void);
 void btlCameraBuildLookAtFrame(RwMatrix* frame, RwV3d* eye, RwV3d* target, RwV3d* up);
@@ -76,13 +75,10 @@ extern f32 gBtlCurveKeyPeriod;
 extern u32 btlMainCurveAppendKeyframe(u16* camera, f32* pos, f32* rot);
 extern void FUN_002a1e00(f32* out, f32* start, f32* end, f32 t);
 extern f32 tanf(f32 angle);
-extern f32 fGpffff8098;
 extern f32 func_002d1de0(RtQuat* out, const RwV3d* a, const RwV3d* b);
 extern f32 gBtlCameraWideRadiusScale;
 extern void FUN_002a3160(BtlCamera* camera, float duration);
 extern f32 gFldShadowViewScale;
-extern u8 DAT_006978A0_arr[];
-extern u8 DAT_00697880_arr[];
 extern f32 func_002d1f30(const RtQuat *first, const RtQuat *second);
 
 
@@ -195,7 +191,6 @@ static const BtlCameraStateEntry sCameraStateEntries[] =
 
 extern BtlActorGeometry *func_002fc520(BtlUnit *unit);
 
-extern BtlCameraHandOffsets* gp0xffffb714; // Per character offset table, indexed by charId
 
 // FUN_002a31b0
 void btlCameraUpdate(BtlCamera* camera)
@@ -2525,7 +2520,7 @@ void btlCameraFrameActionTargeting(BtlCamera* camera, s32 unused)
         delta.x = branchGroundPoint.x - groupCenter.x;
         delta.y = branchGroundPoint.y - groupCenter.y;
         delta.z = branchGroundPoint.z - groupCenter.z;
-        scale = fGpffff8098 * RwV3dNormalize(&delta, &delta);
+        scale = gPooledFloat_0p35 * RwV3dNormalize(&delta, &delta);
         x = delta.x * scale;
         focus.x = x;
         y = delta.y * scale;
@@ -2541,7 +2536,7 @@ void btlCameraFrameActionTargeting(BtlCamera* camera, s32 unused)
     delta.x = groundPoint.x - groupCenter.x;
     delta.y = groundPoint.y - groupCenter.y;
     delta.z = groundPoint.z - groupCenter.z;
-    scale = fGpffff8098 * RwV3dNormalize(&delta, &delta);
+    scale = gPooledFloat_0p35 * RwV3dNormalize(&delta, &delta);
     x = delta.x * scale;
     focus.x = x;
     y = delta.y * scale;
@@ -3128,7 +3123,7 @@ void btlCameraFrameActionResult(BtlCamera* camera, int notify, int distinctPoses
     direction.z = unitCenter.z - targetCenter.z;
     centerDistance = RwV3dNormalize(&direction, &direction);
     {
-        f32 focusScale = fGpffff8098 * centerDistance;
+        f32 focusScale = gPooledFloat_0p35 * centerDistance;
         focus.x = direction.x * focusScale;
         focus.y = direction.y * focusScale;
         focus.z = direction.z * focusScale;
@@ -3350,7 +3345,6 @@ extern f32 D_00694E9C[3];
 extern RwV3d D_00694ED0;
 extern RwV3d D_00694EDC;
 extern float gBtlCameraFovDefault;
-extern float fGpffff8098;
 extern u8 D_00694EB0[];
 extern u8 D_00694EBC[];
 extern u8 D_00694EF0[];
@@ -3470,7 +3464,7 @@ void func_002aa2b0(BtlCamera* camera, int notify, int distinctPoses)
     delta.x = actorCenter.x - groupCenter.x;
     delta.y = actorCenter.y - groupCenter.y;
     delta.z = actorCenter.z - groupCenter.z;
-    scale = fGpffff8098 * RwV3dNormalize(&delta, &delta);
+    scale = gPooledFloat_0p35 * RwV3dNormalize(&delta, &delta);
     focus.x = delta.x * scale;
     focus.y = delta.y * scale;
     focus.z = delta.z * scale;
@@ -3830,7 +3824,7 @@ void func_002ab330(BtlCamera* camera, int notify, int distinctPoses)
         directionDistance = RwV3dNormalize(&direction, &direction);
         initialDistance = directionDistance;
         {
-            f32 focusScale = fGpffff8098 * directionDistance;
+            f32 focusScale = gPooledFloat_0p35 * directionDistance;
             focus.x = direction.x * focusScale;
             focus.y = direction.y * focusScale;
             focus.z = direction.z * focusScale;
@@ -3857,7 +3851,7 @@ void func_002ab330(BtlCamera* camera, int notify, int distinctPoses)
         directionDistance = RwV3dNormalize(&direction, &direction);
         initialDistance = directionDistance;
         {
-            f32 focusScale = fGpffff8098 * directionDistance;
+            f32 focusScale = gPooledFloat_0p35 * directionDistance;
             focus.x = direction.x * focusScale;
             focus.y = direction.y * focusScale;
             focus.z = direction.z * focusScale;
@@ -3963,7 +3957,7 @@ void func_002ab330(BtlCamera* camera, int notify, int distinctPoses)
         direction.z = actorCenter.z - targetCenter.z;
         directionDistance = RwV3dNormalize(&direction, &direction);
         {
-            f32 focusScale = fGpffff8098 * directionDistance;
+            f32 focusScale = gPooledFloat_0p35 * directionDistance;
             focus.x = direction.x * focusScale;
             focus.y = direction.y * focusScale;
             focus.z = direction.z * focusScale;
@@ -4105,7 +4099,7 @@ void func_002ab330(BtlCamera* camera, int notify, int distinctPoses)
         snapshotCenter.y = 0.0f + snapshotCenter.y + 0.1f * (selectedUnit->unk_8c * selectedUnit->scale);
         btlCameraLookAtQuat(&frames[0].rot, &frames[1].pos, &snapshotCenter, &gBtlAxisY);
         {
-            f32 focusScale = fGpffff8098 * cameraDistance;
+            f32 focusScale = gPooledFloat_0p35 * cameraDistance;
             direction.x = direction.x * focusScale;
             direction.y = direction.y * focusScale;
             direction.z = direction.z * focusScale;
@@ -4333,7 +4327,7 @@ void func_002ac920(BtlCamera* camera, s32 unused)
     geometry.horizontal.y = camera->pos.z - actorPosition.z;
     RwV2dNormalize(&geometry.horizontal, &geometry.horizontal);
 
-    scale = fGpffff8098 * length;
+    scale = gPooledFloat_0p35 * length;
     focus.x = direction.x * scale;
     focus.y = direction.y * scale;
     focus.z = direction.z * scale;
@@ -6550,7 +6544,7 @@ void FUN_002b21f0(BtlCamera *camera, f32 duration, int initialize)
         basePosition = actorPosition;
         sideRadius = 1.25f * (actor->sphereRadius * actor->scale);
         radiusFactor = 1.35f;
-        focusScale = fGpffff8098 * length;
+        focusScale = gPooledFloat_0p35 * length;
         focus.x = direction.x * focusScale;
         focus.y = direction.y * focusScale;
         focus.z = direction.z * focusScale;
@@ -6561,7 +6555,7 @@ void FUN_002b21f0(BtlCamera *camera, f32 duration, int initialize)
         selectedUnit = target;
         otherUnit = actor;
         basePosition = targetPosition;
-        sideRadius = fGpffff8098 * (target->sphereRadius * target->scale);
+        sideRadius = gPooledFloat_0p35 * (target->sphereRadius * target->scale);
         radiusFactor = 2.5f;
         actorPosition.y = (actorPosition.y + 0.0f) - 0.25f * (target->unk_8c * target->scale);
         if (actorPosition.y < 100.0f) actorPosition.y = 100.0f;
@@ -6927,7 +6921,7 @@ void btlCameraFrameSlerpTarget(BtlCamera* camera, BtlCameraCurveFrame* frame)
       work.blend.imag.z = work.blend.imag.z + work.values[6] * factor;
       work.blend.real = work.values[3] * inverse + work.values[7] * factor;
     }
-    RtQuatTransformVectors(&work.transformed, (const RwV3d *)DAT_006978A0_arr, 1, &work.blend);
+    RtQuatTransformVectors(&work.transformed, &gBtlAxisNegZ, 1, &work.blend);
     work.output[0] = work.helper.x + work.transformed.x;
     work.output[1] = work.helper.y + work.transformed.y;
     work.output[2] = work.helper.z + work.transformed.z;
@@ -7329,7 +7323,7 @@ void btlCameraInitStateOrder(BtlCamera* camera)
   scratch.direction.y = scratch.target.y - scratch.target.y;
   scratch.direction.z = scratch.center.z - scratch.endpoint.z;
   length = RwV3dNormalize(&scratch.direction, &scratch.direction);
-  factor = fGpffff8098;
+  factor = gPooledFloat_0p35;
   factor = factor * length;
   length = factor;
   scratch.direction.x = scratch.direction.x * length;
@@ -7582,22 +7576,22 @@ void btlCameraInitStateAnalyze(BtlCamera* camera)
   state = unit->unk_9e0;
   switch (state) {
   case 3:
-    *(RwV3d*)scratch.sourceFirst = gp0xffffb714[unit->charId].unk_1c;
-    *(RwV3d*)scratch.sourceSecond = gp0xffffb714[unit->charId].unk_28;
+    *(RwV3d*)scratch.sourceFirst = gBtlPartyRecords[unit->charId].unk_1c;
+    *(RwV3d*)scratch.sourceSecond = gBtlPartyRecords[unit->charId].unk_28;
     break;
   case 9:
-    *(RwV3d*)scratch.sourceFirst = gp0xffffb714[unit->charId].unk_34;
-    *(RwV3d*)scratch.sourceSecond = gp0xffffb714[unit->charId].unk_40;
+    *(RwV3d*)scratch.sourceFirst = gBtlPartyRecords[unit->charId].unk_34;
+    *(RwV3d*)scratch.sourceSecond = gBtlPartyRecords[unit->charId].unk_40;
     break;
   case 0x11:
     if (datCalcEnemyHasTableFlag(unit->datUnit) != 0) {
-      *(RwV3d*)scratch.sourceFirst = gp0xffffb714[unit->charId].unk_1c;
-      *(RwV3d*)scratch.sourceSecond = gp0xffffb714[unit->charId].unk_28;
+      *(RwV3d*)scratch.sourceFirst = gBtlPartyRecords[unit->charId].unk_1c;
+      *(RwV3d*)scratch.sourceSecond = gBtlPartyRecords[unit->charId].unk_28;
       break;
     }
   default:
-    *(RwV3d*)scratch.sourceFirst = gp0xffffb714[unit->charId].unk_04;
-    *(RwV3d*)scratch.sourceSecond = gp0xffffb714[unit->charId].unk_10;
+    *(RwV3d*)scratch.sourceFirst = gBtlPartyRecords[unit->charId].unk_04;
+    *(RwV3d*)scratch.sourceSecond = gBtlPartyRecords[unit->charId].unk_10;
     break;
   }
 

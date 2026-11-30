@@ -3477,12 +3477,6 @@ void btlActionInitStateSkill(BtlAction* action)
 
 
 /* Skill state externs. */
-typedef struct BtlPartyRecord
-{
-    u8 flags; // 0x00
-    u8 unk_01[0x4b];
-} BtlPartyRecord;
-extern BtlPartyRecord* gBtlPartyRecords;
 extern BtlPacket* btlUnit00284f50(BtlUnit* unit, s32 first, s32 second, f32 speed);
 extern BtlPacket* btlUnit002857f0(BtlUnit* unit);
 extern BtlPacket* btlUnit002860b0(BtlUnit* unit);

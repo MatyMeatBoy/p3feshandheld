@@ -93,8 +93,8 @@ definitions by address too, so a differently spelled call can no longer dodge th
 One retail object is one C object. A file-local `static` is an object of that translation unit only, so two files that each declare
 `static X* sWork; // 007ce2f4` give one retail address two C objects (the second one is usually the file that physically holds the
 module's init or destroy function). `python tools/name_dupes.py --statics` reports every address that two or more files declare as a
-`static` (the declaration's trailing comment names it: `007ce2f4`, `DAT_007ce2f4`, `uGpffffb59c`, `GP -0x49D4`); `--gate` makes it
-exit 1. A *dead* copy (one file uses it, the others only declare it) is deleted; a *shared* object (two files use it) becomes one
+`static` (the declaration's trailing comment names it: `007ce2f4`, `DAT_007ce2f4`, `uGpffffb59c`, `GP -0x49D4`); `name_dupes.py --gate`
+(so `ninja names`) fails on it. A *dead* copy (one file uses it, the others only declare it) is deleted; a *shared* object (two files use it) becomes one
 registered global named by its owner module (`gBppMainWork`), declared once in the owner's header with the owner's type, and the other
 file's init/destroy uses it. The first scan found 38 dead copies and 14 shared objects, all fixed; the tree is at zero.
 

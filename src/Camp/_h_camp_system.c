@@ -4753,7 +4753,7 @@ extern KwlnTask* iGpffffb28c;
 /* Data bridge globals initialized by FUN_0016C010/FUN_0016C2F0. */
 typedef struct CampDataBridgeRoot CampDataBridgeRoot;
 extern CampDataBridgeRoot* gCampDataBridge;
-#define DAT_007cdfb0 gCampDataBridge
+#define gCampDataBridge gCampDataBridge
 extern char DAT_005dc020[];
 extern char DAT_005dbc60[];
 extern const void* gp0xffff8998;

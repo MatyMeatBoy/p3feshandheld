@@ -601,7 +601,7 @@ void func_00249c10(void* work)
 
 
 /* The Ground task owns this 0x8780-byte Social work area. */
-/* 0x0023D7A0 onward is Panel: it switches to DAT_007CE318 and sfl_panel.c asserts. */
+/* 0x0023D7A0 onward is Panel: it switches to gSflPanelWork and sfl_panel.c asserts. */
 
 
 

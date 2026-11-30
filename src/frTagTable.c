@@ -72,7 +72,6 @@ extern FrFontLineLayout* DAT_0095ae60[];
 extern u8 DAT_0095ae24[];
 extern u8 DAT_0095ae28[];
 extern u8 DAT_0095ae64[];
-extern u32 gp0xffffa808;
 extern const char* PTR_s_Go_home_006a25c0[];
 
 #ifndef CONCAT44

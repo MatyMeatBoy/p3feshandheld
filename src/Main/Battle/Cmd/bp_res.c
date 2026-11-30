@@ -8,7 +8,7 @@
 #include "Kosaka/k_assert.h"
 #include "rw/rwplcore.h"
 
-static u32* sBpRes; // puGpffffb614 / DAT_007ce304
+static u32* sBpRes; // gBpResWork / gBpResWork
 void func_0021c7e0(void);
 extern char sSndBencPanelAgsBpAllBinPath[];
 extern char sSndBencPanelAgs2BpAllBinPath[];

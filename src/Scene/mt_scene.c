@@ -29,7 +29,6 @@ typedef u32 int3;
 #define CONCAT44_F32(hi,lo) ((((u64)(*(u32 *)&(hi))) << 32) | *(u32 *)&(lo))
 extern RwV3d DAT_006a2dc8;
 
-extern u32 *PTR_DAT_007cd540_u32;
 extern s32 adminiGetNowSeqId(void);
 extern void func_001b3c90(void* param_1);
 extern void func_001c80c0(void);

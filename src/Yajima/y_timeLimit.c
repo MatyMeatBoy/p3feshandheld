@@ -76,12 +76,10 @@ typedef struct YPositionWork {
   u8 pad_0f0[4];
   s16 counter1;
 } YPositionWork;
-extern u8 *iGpffffb9fc_ptr;
 extern f32 gHalfPi;
 extern f32 gPI2;
 extern char gp0xffffae24[4];
-extern u32 gp0xffffb9f7;
-extern u32 iGpffffb418;
+extern u32 gFrameCount;
 extern YTimerPulseCell gYTimerPulseCells[9]; // 006b4b80
 /* One two-byte glyph of a typed name and its terminator: the text FUN_0045ce90 hands to the font (0x007ce6fc). */
 extern char gNameEntryGlyphText[4];
@@ -804,8 +802,7 @@ extern u32 gSmapMarkers;
 extern f32 gHalfPi;
 extern f32 gPI2;
 extern char gp0xffffae24[4];
-extern u32 gp0xffffb9f7;
-extern u32 iGpffffb418;
+extern u32 gFrameCount;
 extern char getCopCondition(int,int);
 
 
@@ -1836,9 +1833,9 @@ void FUN_0045a430(char enabled)
         work = gYTimerTask->workData;
         work->enabled = enabled;
         if (enabled == '\0') {
-            work->stopTime = iGpffffb418 - work->unk_5c;
+            work->stopTime = gFrameCount - work->unk_5c;
         } else {
-            work->unk_5c = iGpffffb418 - work->stopTime;
+            work->unk_5c = gFrameCount - work->stopTime;
         }
     }
 }
@@ -1957,7 +1954,7 @@ void FUN_0045ace0(void)
         work = gYTimerTask->workData;
         if (gYTimerTask != NULL) {
             if (work->enabled == 0 && work->seconds != 0) {
-                work->pulsePhase = iGpffffb418 - work->stopTime;
+                work->pulsePhase = gFrameCount - work->stopTime;
             }
             for (i = 0; i < 9; i++) {
                 if (work->pulseIndex == i) {
@@ -1972,7 +1969,7 @@ void FUN_0045ace0(void)
                 }
             }
             if (work->enabled == 0 && work->seconds != 0 && work->pulsePhase >= 30) {
-                work->stopTime = iGpffffb418;
+                work->stopTime = gFrameCount;
                 work->pulseIndex++;
                 if (work->pulseIndex >= 9) {
                     work->pulseIndex = 0;

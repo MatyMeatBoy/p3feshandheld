@@ -50,28 +50,28 @@ void func_0010bff0(void);
 void func_0010c5f0(void);
 void func_005810f0(void);
 
-extern f32 D_007CE150;
-extern f32 D_007CE14C;
-extern f32 D_007CE148;
-extern KwlnTask* D_007CE134;
-extern u32 D_007CE130;
-extern u32 D_007CE11C;
-extern u32 D_007CE118;
-extern u32 D_007CE110;
-extern void* D_007CE104;
-extern u32 D_007CE100;
-extern u32 D_007CE0F8;
-#define sShowRasterPercent D_007CE150
-#define sShowRasterDelta D_007CE14C
-#define sShowRasterCurrent D_007CE148
-#define sDraw3DTask D_007CE134
-#define sShowRasterEnabled D_007CE130
-#define sShowRasterRasterB D_007CE11C
-#define sShowRasterRasterA D_007CE118
-#define sShowRasterResult D_007CE110
-#define sShowRasterImage D_007CE104
-#define sShowRasterCurrentCount D_007CE100
-#define sShowRasterUpdatePending D_007CE0F8
+extern f32 gShowRasterPercent;
+extern f32 gShowRasterDelta;
+extern f32 gShowRasterCurrent;
+extern KwlnTask* gDraw3DTask;
+extern u32 gShowRasterEnabled;
+extern u32 gShowRasterRasterB;
+extern u32 gShowRasterRasterA;
+extern u32 gShowRasterResult;
+extern void* gShowRasterImage;
+extern u32 gShowRasterCurrentCount;
+extern u32 gShowRasterUpdatePending;
+#define sShowRasterPercent gShowRasterPercent
+#define sShowRasterDelta gShowRasterDelta
+#define sShowRasterCurrent gShowRasterCurrent
+#define sDraw3DTask gDraw3DTask
+#define sShowRasterEnabled gShowRasterEnabled
+#define sShowRasterRasterB gShowRasterRasterB
+#define sShowRasterRasterA gShowRasterRasterA
+#define sShowRasterResult gShowRasterResult
+#define sShowRasterImage gShowRasterImage
+#define sShowRasterCurrentCount gShowRasterCurrentCount
+#define sShowRasterUpdatePending gShowRasterUpdatePending
 
 // FUN_00198650
 void* kwlnRootUpdateTask(KwlnTask* rootTask)

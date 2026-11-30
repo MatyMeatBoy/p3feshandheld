@@ -65,7 +65,7 @@ u32 gTraceCode;      // 007ce208
 FldDungeonFloorData gFldDngFloorsData[500]; // 00867f60
 
 /* These symbols are consumed by the field encounter/script modules. */
-ScrHeader* D_007CE220;
+ScrHeader* gFldFukaScript;
 void* D_007CE218;
 s32 D_007CE214;
 
@@ -129,7 +129,7 @@ void func_001b7bb0(void)
     request = H_Cdvd_Request("field/script/fuka.bf", HCDVD_FILENORMAL);
     H_Cdvd_ReadSync(request);
     fileSize = request->fileSize;
-    memory = D_007CE220 = RwCalloc(1, fileSize, rwMEMHINTDUR_GLOBAL);
+    memory = gFldFukaScript = RwCalloc(1, fileSize, rwMEMHINTDUR_GLOBAL);
     fileSize = request->fileSize;
     memcpy(memory, request->fileMemory, (s32)fileSize);
     H_Cdvd_Destroy(request);

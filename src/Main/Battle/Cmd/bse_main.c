@@ -106,14 +106,14 @@ typedef struct BpResWork
 
 
 
-extern u8 *D_007ce304;
+extern u8 *gBpResWork;
 
 // FUN_0021B920
 void func_0021b920(u8 *work)
 {
     ((s32 *)work)[0] = 0;
     ((s32 *)work)[1] = 0;
-    D_007ce304 = work;
+    gBpResWork = work;
 }
 
 

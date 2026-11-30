@@ -48,7 +48,6 @@ extern const u16 D_007E094E;
 extern const u16 D_007E0952;
 extern u8 gp0xffff9484;
 extern const char gp0xffff9488[];
-extern const char gp0xffff9490[];
 extern char gFalseText; /* "FALSE", read through a sized object so the access is gp-relative */
 extern const char gp0xffff9498[];
 extern const char gp0xffff94a0[];

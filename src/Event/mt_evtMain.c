@@ -198,8 +198,6 @@ extern u8 gp0xffffa150;
 extern u8 gp0xffffa350;
 extern u8 gp0xffffa3b8;
 extern u8 gp0xffffa460;
-extern u8 gp0xffffa498;
-extern u8 gp0xffffa4a0;
 extern u8 gp0xffffa4a8;
 extern u8 gp0xffffa4b0;
 extern u8 gp0xffffa4c0;

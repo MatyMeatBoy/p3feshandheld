@@ -3428,7 +3428,7 @@ void func_002d6620(BtlAction* action)
 /* Required existing declarations/notes:
  * - gBtl is the battle-global base; gBtlSkillTable is the 0x2c-byte
  *   attack/effect table, gBtlEnemyDataTable is the 0x3e-byte character table, and
- *   DAT_007ce484 is the weapon-type x three-column scale table.
+ *   gBtlWeaponTable is the weapon-type x three-column scale table.
  * - FUN_002d6460 is the preceding target-slot helper.  All other raw FUN_/DAT_
  *   names above remain unnamed because no canonical public API was established.
  */

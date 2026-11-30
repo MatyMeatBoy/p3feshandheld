@@ -32,6 +32,7 @@ typedef struct Labelled {
 } Labelled;
 typedef struct Bits { s16 a : 4; s16 b : 12; } Bits;
 typedef union Either { s32 i; f32 f; } Either;
+typedef struct Window { s16 days; union { s16 packed; Bits view; }; s16 tail; } Window;
 typedef struct Padded { u8 a; s32 b; } Padded;
 typedef enum Mode { MODE_A, MODE_B } Mode;
 typedef struct WithMode { Mode mode; s32 n; } WithMode;
@@ -92,6 +93,10 @@ class CInitTests(unittest.TestCase):
             CI.render_value(node, img2, 0x600, CI.default_resolver(img2, {}, {}))
         resolver = CI.default_resolver(img2, {"006af930": "sLines"}, {})
         self.assertEqual(CI.value_text(node, img2, 0x600, resolver), "{ sLines, 0, 1 }")
+
+    def test_a_packed_word_with_a_bitfield_view_is_written_through_its_first_member(self):
+        img = image(0x100900, struct.pack("<3h", 7, 4568, -1))
+        self.assertEqual(self.render("Window", img, 0x100900, 1), "{\n    { 7, 4568, -1 },\n}")
 
     def test_what_cannot_be_written_truthfully_is_refused(self):
         with self.assertRaises(ValueError):

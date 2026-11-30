@@ -96,7 +96,7 @@ typedef struct DatPersonaLearnEntry
 
 typedef char DatPersonaLearnEntry_size_must_be_0x04[sizeof(DatPersonaLearnEntry) == 0x04 ? 1 : -1];
 
-// 0x46 bytes (70 bytes): DAT_007ce428 entry (compendium persona)
+// 0x46 bytes (70 bytes): gDatPersonaLearnTable entry (compendium persona)
 typedef struct DatPersonaNormalLearnTable
 {
     u8 statWeight[PERSONA_STAT_MAX];    // 0x00. Chance weights of the stats at a level-up
@@ -115,12 +115,19 @@ typedef struct DatArcanaName
     char text[0x15];
 } DatArcanaName;
 
+// 0x13 bytes. The name of one character (enemy units: indexed by charId)
+typedef struct DatCharName
+{
+    char text[0x13];
+} DatCharName;
+
 // 0x11 bytes. The name of one persona
 typedef struct DatPersonaName
 {
     char text[0x11];
 } DatPersonaName;
 
+extern const DatCharName* gDatCharNames;       // 007ce4e8. Indexed by charId
 extern const DatArcanaName* gDatArcanaNames;   // 007ce4f0. Indexed by arcana
 extern const DatPersonaName* gDatPersonaNames; // 007ce4e4. Indexed by persona id
 

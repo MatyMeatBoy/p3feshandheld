@@ -285,7 +285,7 @@ typedef struct BtlTargetActionPacketWork
  * persona getters, FUN_0016c4f0/FUN_0016c5f0/FUN_0016c970/datGetPhysicalCondition/
  * FUN_0016dd60/FUN_0017b170 map to datGetHp/datGetMaxHp/
  * datGetBadStatusNoDown/datGetPhysicalCondition/datGetPartyId/datGetTotalBtl.
- * iGpffffb6fc is the battle-work base (gBtl/gBtl alias); gBtlEnemyDataTable
+ * gBtl is the battle-work base (gBtl/gBtl alias); gBtlEnemyDataTable
  * is the enemy-data table (gBtlEnemyDataTable alias).  Retail ABI arguments omitted by
  * Ghidra are explicit in FUN_002d9d70: party slot, persona pc-id, and random-list
  * count.  FUN_002d8390 uses the retail slti/xori inversion (difference >= 4). */
@@ -361,7 +361,7 @@ typedef struct BtlTargetNeighborWorld {
 #pragma opt_loop_invariants reset
 
 /* Caveats:
- * - iGpffffb6fc, (-0.7f), and DAT_006978c0 are raw retail globals; no stable named API was established.
+ * - gBtl, (-0.7f), and DAT_006978c0 are raw retail globals; no stable named API was established.
  * - FUN_002d2470, FUN_002d25c0, and FUN_004C6B20 are raw helper declarations; FUN_004C6B20 is the retail 2-D normalize helper.
  */
 /* View of the BtlAction fields from resultCount (0xC8) that the resolution clear touches. */
@@ -705,7 +705,7 @@ void FUN_002d8070(void* arg)
 /* Required existing declarations/notes:
  * - gBtl is the battle-global base; gBtlSkillTable is the 0x2c-byte
  *   attack/effect table, gBtlEnemyDataTable is the 0x3e-byte character table, and
- *   DAT_007ce484 is the weapon-type x three-column scale table.
+ *   gBtlWeaponTable is the weapon-type x three-column scale table.
  * - FUN_002d6460 is the preceding target-slot helper.  All other raw FUN_/DAT_
  *   names above remain unnamed because no canonical public API was established.
  */
@@ -1292,7 +1292,7 @@ s32 FUN_002d8e80(BtlAction* action, s32 mode)
 
 
 /* Required symbol/type notes:
- * - The canonical TU must provide iGpffffb6fc (Battle work base), gEncountTbl
+ * - The canonical TU must provide gBtl (Battle work base), gEncountTbl
  *   (the 0x1c-byte effect-flag table base), and D_006978F0, an array of
  *   four-argument effect callbacks returning signed 64-bit values.
  * - Existing headers provide BtlAction/BtlTarget/BtlUnit, datCalcRand,

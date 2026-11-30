@@ -4,6 +4,7 @@
 
 
 #include "Main/datPairKey.h"
+#include "Kernel/Kwln/kwln.h"
 
 void H_Maestro_00111c50(KwlnTask* hmaestroTask);
 
@@ -178,16 +179,13 @@ void func_0016e2b0(s16 socialLink, s32 amount);
 void func_0016dfb0(s16 socialLink);
 extern char DAT_007cd954;
 s32 FUN_00172660(s32 socialLink);
-extern u32 gp0xffffac10;
 extern u32 gp0xfffface0;
 
-float fGpffff8084;
-float fGpffff8090;
-float gHalfPi;
-float fGpffff8230;
-float gFldShadowFarScale;
-float fGpffff8238;
-float fGpffff823c;
+float gPooledFloat_0p8;
+float gPooledFloat_0p55;
+float gPooledFloat_1p079;
+float gPooledFloat_n0p08;
+float gPooledFloat_1p08;
 FclShopPersonaSkill *gFclShopPersonaSkills;
 s32 gFclShopPersonaSkillCount;
 FclShopSlot *gFclShopSlots;
@@ -411,13 +409,1474 @@ void H_Maestro_SetAlphaMult(KwlnTask* hmaestroTask, f32 alphaMult);
 
 
 /* FUSION_GLOBALS */
-typedef struct FclShopPartyName {
-    char text[19];
-} FclShopPartyName;
-const FclShopPartyName *gDatCharNames;
 static char sFclSlotNameFormat[4] = "%s";
 static const char sFclSlotEmptyFormat[] = "oooooooo";
-extern FclShopEntry DAT_006ac9d0[];
+static FclShopListEntry sFclShopWeaponJourneyRegularStockRow0Entries[1] = // 007cd7e0
+{
+    { 0, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponJourneyRegularStockRow2Entries[1] = // 007cd7e8
+{
+    { 1086, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponJourneyStock1Row0Entries[1] = // 007cd7f0
+{
+    { 0, 0, 0, 8, 1, 0 },
+};
+static FclShopListEntry sFclShopAccessoryJourneyRegularStockRow0Entries[1] = // 007cd7f8
+{
+    { 0, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAccessoryJourneyStock1Row0Entries[1] = // 007cd800
+{
+    { 0, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopDrugstoreJourneyRegularStockRow0Entries[1] = // 007cd808
+{
+    { 0, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAntiqueJourneyRegularStockRow0Entries[1] = // 007cd810
+{
+    { 199, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAntiqueJourneyCatalogRow1Entries[1] = // 007cd818
+{
+    { 205, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAntiqueJourneyCatalogRow2Entries[1] = // 007cd820
+{
+    { 194, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAntiqueJourneyCatalogRow3Entries[1] = // 007cd828
+{
+    { 200, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAntiqueJourneyCatalogRow4Entries[1] = // 007cd830
+{
+    { 206, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAntiqueJourneyCatalogRow5Entries[1] = // 007cd838
+{
+    { 196, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAntiqueJourneyCatalogRow6Entries[1] = // 007cd840
+{
+    { 195, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAntiqueJourneyCatalogRow7Entries[1] = // 007cd848
+{
+    { 197, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponAnswerRegularStockRow0Entries[1] = // 007cd850
+{
+    { 0, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponAnswerStock1Row0Entries[1] = // 007cd858
+{
+    { 0, 0, 0, 8, 1, 0 },
+};
+static FclShopListEntry sFclShopAccessoryAnswerRegularStockRow0Entries[1] = // 007cd860
+{
+    { 0, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAccessoryAnswerStock1Row0Entries[1] = // 007cd868
+{
+    { 0, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopDrugstoreAnswerRegularStockRow0Entries[1] = // 007cd870
+{
+    { 0, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAntiqueAnswerRegularStockRow0Entries[1] = // 007cd878
+{
+    { 199, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAntiqueAnswerCatalogRow1Entries[1] = // 007cd880
+{
+    { 205, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAntiqueAnswerCatalogRow2Entries[1] = // 007cd888
+{
+    { 194, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAntiqueAnswerCatalogRow3Entries[1] = // 007cd890
+{
+    { 200, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAntiqueAnswerCatalogRow4Entries[1] = // 007cd898
+{
+    { 206, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAntiqueAnswerCatalogRow5Entries[1] = // 007cd8a0
+{
+    { 196, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAntiqueAnswerCatalogRow6Entries[1] = // 007cd8a8
+{
+    { 195, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAntiqueAnswerCatalogRow7Entries[1] = // 007cd8b0
+{
+    { 197, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopLotJourneyRegularStockRow0Entries[1] = // 007cd8b8
+{
+    { 4012, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponJourneyRegularStockRow1Entries[7] = // 006a99d0
+{
+    { 1081, 0, 0, 0, -1, 0 },
+    { 1082, 0, 0, 0, -1, 0 },
+    { 1083, 0, 0, 0, -1, 0 },
+    { 1084, 0, 0, 0, -1, 0 },
+    { 1085, 0, 0, 0, -1, 0 },
+    { 1086, 0, 0, 0, -1, 0 },
+    { 1088, 0, 0, 0, -1, 0 },
+};
+static FclShopStockRow sFclShopWeaponJourneyRegularStockRows[3] = // 006a9a10
+{
+    { { 0, 0 }, 100, 0, 1, sFclShopWeaponJourneyRegularStockRow0Entries, { 127, 0, 0, 0 } },
+    { { 0, 0 }, 100, 0, 7, sFclShopWeaponJourneyRegularStockRow1Entries, { 127, 0, 4568, 4298 } },
+    { { 0, 0 }, 100, 0, 1, sFclShopWeaponJourneyRegularStockRow2Entries, { 127, 0, 4678, 4298 } },
+};
+static FclShopStockRow sFclShopWeaponJourneyStock0Rows[1] = // 006a9a50
+{
+    { { 0, 0 }, 100, 0, 0, 0, { 2, 0, 0, 0 } },
+};
+static FclShopStockRow sFclShopWeaponJourneyStock1Rows[1] = // 006a9a70
+{
+    { { 0, 0 }, 100, 0, 1, sFclShopWeaponJourneyStock1Row0Entries, { 127, 0, 4353, 4382 } },
+};
+static FclShopTier sFclShopWeaponJourneyTiers[11] = // 006a9a90
+{
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, 49, 50, 51, -1 }, { -1, -1, -1, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 30, 34, 49, 50, 51, -1 }, { -1, -1, -1, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 30, 34, 49, 50, 51, -1 }, { -1, 52, 53, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 29, 34, 49, 50, 51, -1 }, { -1, 54, 55, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 29, 34, 49, 50, 51, -1 }, { -1, 56, 57, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 29, 34, 49, 50, 51, -1 }, { -1, 56, 57, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 29, 34, 49, 50, 51, -1 }, { -1, 56, 57, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 29, 34, 49, 50, 51, -1 }, { -1, 56, 57, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 29, 34, 49, 50, 51, -1 }, { -1, 56, 57, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 29, 34, 49, 50, 51, -1 }, { -1, 56, 57, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 29, 34, 49, 50, 51, -1 }, { -1, 56, 57, -1 } },
+};
+static FclShopListEntry sFclShopWeaponJourneyCatalogRow0Entries[7] = // 006a9bf0
+{
+    { 7, 0, 0, 0, -1, 0 },
+    { 46, 0, 0, 0, -1, 0 },
+    { 160, 0, 0, 0, -1, 0 },
+    { 1010, 0, 0, 0, -1, 0 },
+    { 1011, 0, 0, 0, -1, 0 },
+    { 2010, 0, 0, 0, -1, 0 },
+    { 2011, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponJourneyCatalogRow1Entries[8] = // 006a9c30
+{
+    { 13, 0, 0, 0, -1, 0 },
+    { 38, 0, 0, 0, -1, 0 },
+    { 73, 0, 0, 0, -1, 0 },
+    { 166, 0, 0, 0, -1, 0 },
+    { 1014, 0, 0, 0, -1, 0 },
+    { 1012, 0, 0, 0, -1, 0 },
+    { 2012, 0, 0, 0, -1, 0 },
+    { 2013, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponJourneyCatalogRow2Entries[8] = // 006a9c70
+{
+    { 28, 0, 0, 0, -1, 0 },
+    { 33, 0, 0, 0, -1, 0 },
+    { 65, 0, 0, 0, -1, 0 },
+    { 173, 0, 0, 0, -1, 0 },
+    { 1013, 0, 0, 0, -1, 0 },
+    { 1019, 0, 0, 0, -1, 0 },
+    { 2014, 0, 0, 0, -1, 0 },
+    { 2015, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponJourneyCatalogRow3Entries[8] = // 006a9cb0
+{
+    { 8, 0, 0, 0, -1, 0 },
+    { 40, 0, 0, 0, -1, 0 },
+    { 77, 0, 0, 0, -1, 0 },
+    { 161, 0, 0, 0, -1, 0 },
+    { 1020, 0, 0, 0, -1, 0 },
+    { 1021, 0, 0, 0, -1, 0 },
+    { 2016, 0, 0, 0, -1, 0 },
+    { 2017, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponJourneyCatalogRow4Entries[13] = // 006a9cf0
+{
+    { 16, 0, 0, 0, -1, 0 },
+    { 39, 0, 0, 0, -1, 0 },
+    { 71, 0, 0, 0, -1, 0 },
+    { 105, 0, 0, 0, -1, 0 },
+    { 140, 0, 0, 0, -1, 0 },
+    { 167, 0, 0, 0, -1, 0 },
+    { 205, 0, 0, 0, -1, 0 },
+    { 1022, 0, 0, 0, -1, 0 },
+    { 1023, 0, 0, 0, -1, 0 },
+    { 1074, 0, 0, 0, -1, 0 },
+    { 2018, 0, 0, 0, -1, 0 },
+    { 2019, 0, 0, 0, -1, 0 },
+    { 2074, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponJourneyCatalogRow5Entries[15] = // 006a9d60
+{
+    { 27, 0, 0, 0, -1, 0 },
+    { 34, 0, 0, 0, -1, 0 },
+    { 66, 0, 0, 0, -1, 0 },
+    { 109, 0, 0, 0, -1, 0 },
+    { 136, 0, 0, 0, -1, 0 },
+    { 174, 0, 0, 0, -1, 0 },
+    { 227, 0, 0, 0, -1, 0 },
+    { 194, 0, 0, 0, -1, 0 },
+    { 1024, 0, 0, 0, -1, 0 },
+    { 1025, 0, 0, 0, -1, 0 },
+    { 1065, 0, 0, 0, -1, 0 },
+    { 1075, 0, 0, 0, -1, 0 },
+    { 2020, 0, 0, 0, -1, 0 },
+    { 2021, 0, 0, 0, -1, 0 },
+    { 2075, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponJourneyCatalogRow6Entries[15] = // 006a9de0
+{
+    { 9, 0, 0, 0, -1, 0 },
+    { 47, 0, 0, 0, -1, 0 },
+    { 78, 0, 0, 0, -1, 0 },
+    { 98, 0, 0, 0, -1, 0 },
+    { 130, 0, 0, 0, -1, 0 },
+    { 162, 0, 0, 0, -1, 0 },
+    { 237, 0, 0, 0, -1, 0 },
+    { 200, 0, 0, 0, -1, 0 },
+    { 1026, 0, 0, 0, -1, 0 },
+    { 1027, 0, 0, 0, -1, 0 },
+    { 1064, 0, 0, 0, -1, 0 },
+    { 1076, 0, 0, 0, -1, 0 },
+    { 2022, 0, 0, 0, -1, 0 },
+    { 2023, 0, 0, 0, -1, 0 },
+    { 2076, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponJourneyCatalogRow7Entries[15] = // 006a9e60
+{
+    { 10, 0, 0, 0, -1, 0 },
+    { 36, 0, 0, 0, -1, 0 },
+    { 75, 0, 0, 0, -1, 0 },
+    { 104, 0, 0, 0, -1, 0 },
+    { 129, 0, 0, 0, -1, 0 },
+    { 168, 0, 0, 0, -1, 0 },
+    { 236, 0, 0, 0, -1, 0 },
+    { 206, 0, 0, 0, -1, 0 },
+    { 1028, 0, 0, 0, -1, 0 },
+    { 1029, 0, 0, 0, -1, 0 },
+    { 1063, 0, 0, 0, -1, 0 },
+    { 1077, 0, 0, 0, -1, 0 },
+    { 2040, 0, 0, 0, -1, 0 },
+    { 2042, 0, 0, 0, -1, 0 },
+    { 2077, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponJourneyCatalogRow8Entries[15] = // 006a9ee0
+{
+    { 18, 0, 0, 0, -1, 0 },
+    { 43, 0, 0, 0, -1, 0 },
+    { 72, 0, 0, 0, -1, 0 },
+    { 112, 0, 0, 0, -1, 0 },
+    { 142, 0, 0, 0, -1, 0 },
+    { 175, 0, 0, 0, -1, 0 },
+    { 239, 0, 0, 0, -1, 0 },
+    { 196, 0, 0, 0, -1, 0 },
+    { 1037, 0, 0, 0, -1, 0 },
+    { 1051, 0, 0, 0, -1, 0 },
+    { 1062, 0, 0, 0, -1, 0 },
+    { 1078, 0, 0, 0, -1, 0 },
+    { 2024, 0, 0, 0, -1, 0 },
+    { 2028, 0, 0, 0, -1, 0 },
+    { 2078, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponJourneyCatalogRow9Entries[15] = // 006a9f60
+{
+    { 29, 0, 0, 0, -1, 0 },
+    { 35, 0, 0, 0, -1, 0 },
+    { 67, 0, 0, 0, -1, 0 },
+    { 110, 0, 0, 0, -1, 0 },
+    { 137, 0, 0, 0, -1, 0 },
+    { 170, 0, 0, 0, -1, 0 },
+    { 232, 0, 0, 0, -1, 0 },
+    { 195, 0, 0, 0, -1, 0 },
+    { 1030, 0, 0, 0, -1, 0 },
+    { 1031, 0, 0, 0, -1, 0 },
+    { 1068, 0, 0, 0, -1, 0 },
+    { 1079, 0, 0, 0, -1, 0 },
+    { 2029, 0, 0, 0, -1, 0 },
+    { 2030, 0, 0, 0, -1, 0 },
+    { 2079, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponJourneyCatalogRow10Entries[15] = // 006a9fe0
+{
+    { 17, 0, 0, 0, -1, 0 },
+    { 45, 0, 0, 0, -1, 0 },
+    { 76, 0, 0, 0, -1, 0 },
+    { 139, 0, 0, 0, -1, 0 },
+    { 177, 0, 0, 0, -1, 0 },
+    { 240, 0, 0, 0, -1, 0 },
+    { 107, 0, 0, 0, -1, 0 },
+    { 197, 0, 0, 0, -1, 0 },
+    { 1033, 0, 0, 0, -1, 0 },
+    { 1036, 0, 0, 0, -1, 0 },
+    { 1067, 0, 0, 0, -1, 0 },
+    { 1080, 0, 0, 0, -1, 0 },
+    { 2031, 0, 0, 0, -1, 0 },
+    { 2033, 0, 0, 0, -1, 0 },
+    { 2080, 0, 0, 0, -1, 0 },
+};
+static FclShopCatalogRow sFclShopWeaponJourneyCatalogRows[11] = // 006aa060
+{
+    { 1, 7, sFclShopWeaponJourneyCatalogRow0Entries },
+    { 9, 8, sFclShopWeaponJourneyCatalogRow1Entries },
+    { 17, 8, sFclShopWeaponJourneyCatalogRow2Entries },
+    { 26, 8, sFclShopWeaponJourneyCatalogRow3Entries },
+    { 32, 13, sFclShopWeaponJourneyCatalogRow4Entries },
+    { 39, 15, sFclShopWeaponJourneyCatalogRow5Entries },
+    { 47, 15, sFclShopWeaponJourneyCatalogRow6Entries },
+    { 55, 15, sFclShopWeaponJourneyCatalogRow7Entries },
+    { 60, 15, sFclShopWeaponJourneyCatalogRow8Entries },
+    { 65, 15, sFclShopWeaponJourneyCatalogRow9Entries },
+    { 70, 15, sFclShopWeaponJourneyCatalogRow10Entries },
+};
+static FclShopLineRow sFclShopWeaponJourneyLineARows[24] = // 006aa0f0
+{
+    { 0, 0xffff, { 255, 255 }, { 32, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 0, 0xffff, { 255, 255 }, { 32, -1, -1, -1 }, { 127, 0, 4353, 4382 } },
+    { 0, 0xffff, { 255, 255 }, { 33, -1, -1, -1 }, { 127, 0, 4417, 4425 } },
+    { 4, 0xffff, { 255, 255 }, { 34, -1, -1, -1 }, { 127, 0, 4426, 4438 } },
+    { 4, 0xffff, { 255, 255 }, { 33, -1, -1, -1 }, { 127, 0, 4439, 4447 } },
+    { 4, 0xffff, { 255, 255 }, { 35, -1, -1, -1 }, { 127, 0, 4481, 4488 } },
+    { 4, 0xffff, { 255, 255 }, { 36, -1, -1, -1 }, { 127, 0, 4489, 4496 } },
+    { 4, 0xffff, { 255, 255 }, { 33, -1, -1, -1 }, { 127, 0, 4497, 4509 } },
+    { 4, 0xffff, { 255, 255 }, { 37, -1, -1, -1 }, { 127, 0, 4510, 4551 } },
+    { 4, 0xffff, { 255, 255 }, { 38, -1, -1, -1 }, { 127, 0, 4552, 4561 } },
+    { 4, 0xffff, { 255, 255 }, { 33, -1, -1, -1 }, { 127, 0, 4562, 4573 } },
+    { 4, 0xffff, { 255, 255 }, { 39, -1, -1, -1 }, { 127, 0, 4574, 4614 } },
+    { 4, 0xffff, { 255, 255 }, { 40, -1, -1, -1 }, { 127, 0, 4615, 4624 } },
+    { 4, 0xffff, { 255, 255 }, { 33, -1, -1, -1 }, { 127, 0, 4625, 4636 } },
+    { 4, 0xffff, { 255, 255 }, { 41, -1, -1, -1 }, { 127, 0, 4637, 4677 } },
+    { 4, 0xffff, { 255, 255 }, { 42, -1, -1, -1 }, { 127, 0, 4678, 4685 } },
+    { 4, 0xffff, { 255, 255 }, { 33, -1, -1, -1 }, { 127, 0, 4686, 4698 } },
+    { 4, 0xffff, { 255, 255 }, { 43, -1, -1, -1 }, { 127, 0, 4699, 4740 } },
+    { 4, 0xffff, { 255, 255 }, { 44, -1, -1, -1 }, { 127, 0, 4741, 4752 } },
+    { 4, 0xffff, { 255, 255 }, { 33, -1, -1, -1 }, { 127, 0, 4753, 4762 } },
+    { 4, 0xffff, { 255, 255 }, { 45, -1, -1, -1 }, { 127, 0, 4763, 4803 } },
+    { 4, 0xffff, { 255, 255 }, { 46, -1, -1, -1 }, { 127, 0, 4804, 4816 } },
+    { 4, 0xffff, { 255, 255 }, { 33, -1, -1, -1 }, { 127, 0, 4817, 4866 } },
+    { 4, 0xffff, { 255, 255 }, { 47, -1, -1, -1 }, { 127, 0, 4867, 4319 } },
+};
+static FclShopLineRow sFclShopWeaponJourneyLineBRows[1] = // 006aa330
+{
+    { 0, 0xffff, { 255, 255 }, { 29, -1, -1, -1 }, { 127, 0, 0, 0 } },
+};
+static FclShopData sFclShopWeaponJourneyData[1] = // 006aa350
+{
+    {
+        { 0, 0, 0, 0, 11, 0, 0, 0 }, sFclShopWeaponJourneyTiers, { 24, sFclShopWeaponJourneyLineARows },
+        { 1, sFclShopWeaponJourneyLineBRows },
+    },
+};
+static FclShopStockRow sFclShopAccessoryJourneyRegularStockRows[1] = // 006aa370
+{
+    { { 0, 0 }, 100, 0, 1, sFclShopAccessoryJourneyRegularStockRow0Entries, { 127, 0, 0, 0 } },
+};
+static FclShopStockRow sFclShopAccessoryJourneyStock0Rows[1] = // 006aa390
+{
+    { { 0, 0 }, 100, 0, 0, 0, { 1, 0, 0, 0 } },
+};
+static FclShopStockRow sFclShopAccessoryJourneyStock1Rows[1] = // 006aa3b0
+{
+    { { 0, 0 }, 100, 0, 1, sFclShopAccessoryJourneyStock1Row0Entries, { 127, 0, 4353, 4382 } },
+};
+static FclShopTier sFclShopAccessoryJourneyTiers[1] = // 006aa3d0
+{
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, 43, 44, 45, -1 }, { -1, -1, -1, -1 } },
+};
+static FclShopListEntry sFclShopAccessoryJourneyCatalogRow0Entries[7] = // 006aa3f0
+{
+    { 3001, 0, 0, 0, -1, 0 },
+    { 3005, 0, 0, 0, -1, 0 },
+    { 3009, 0, 0, 0, -1, 0 },
+    { 3013, 0, 0, 0, -1, 0 },
+    { 3017, 0, 0, 0, -1, 0 },
+    { 3144, 0, 0, 0, -1, 0 },
+    { 3147, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAccessoryJourneyCatalogRow1Entries[11] = // 006aa430
+{
+    { 3081, 0, 0, 0, -1, 0 },
+    { 3083, 0, 0, 0, -1, 0 },
+    { 3085, 0, 0, 0, -1, 0 },
+    { 3087, 0, 0, 0, -1, 0 },
+    { 3090, 0, 0, 0, -1, 0 },
+    { 3091, 0, 0, 0, -1, 0 },
+    { 3109, 0, 0, 0, -1, 0 },
+    { 3110, 0, 0, 0, -1, 0 },
+    { 3111, 0, 0, 0, -1, 0 },
+    { 3145, 0, 0, 0, -1, 0 },
+    { 3148, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAccessoryJourneyCatalogRow2Entries[14] = // 006aa490
+{
+    { 3065, 0, 0, 0, -1, 0 },
+    { 3067, 0, 0, 0, -1, 0 },
+    { 3069, 0, 0, 0, -1, 0 },
+    { 3071, 0, 0, 0, -1, 0 },
+    { 3073, 0, 0, 0, -1, 0 },
+    { 3075, 0, 0, 0, -1, 0 },
+    { 3077, 0, 0, 0, -1, 0 },
+    { 3002, 0, 0, 0, -1, 0 },
+    { 3006, 0, 0, 0, -1, 0 },
+    { 3010, 0, 0, 0, -1, 0 },
+    { 3014, 0, 0, 0, -1, 0 },
+    { 3018, 0, 0, 0, -1, 0 },
+    { 3146, 0, 0, 0, -1, 0 },
+    { 3149, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAccessoryJourneyCatalogRow3Entries[10] = // 006aa500
+{
+    { 3082, 0, 0, 0, -1, 0 },
+    { 3084, 0, 0, 0, -1, 0 },
+    { 3086, 0, 0, 0, -1, 0 },
+    { 3088, 0, 0, 0, -1, 0 },
+    { 3003, 0, 0, 0, -1, 0 },
+    { 3007, 0, 0, 0, -1, 0 },
+    { 3011, 0, 0, 0, -1, 0 },
+    { 3015, 0, 0, 0, -1, 0 },
+    { 3019, 0, 0, 0, -1, 0 },
+    { 3139, 0, 0, 0, -1, 0 },
+};
+static FclShopCatalogRow sFclShopAccessoryJourneyCatalogRows[4] = // 006aa550
+{
+    { 1, 7, sFclShopAccessoryJourneyCatalogRow0Entries },
+    { 9, 11, sFclShopAccessoryJourneyCatalogRow1Entries },
+    { 17, 14, sFclShopAccessoryJourneyCatalogRow2Entries },
+    { 26, 10, sFclShopAccessoryJourneyCatalogRow3Entries },
+};
+static FclShopLineRow sFclShopAccessoryJourneyLineARows[13] = // 006aa580
+{
+    { 0, 0xffff, { 255, 255 }, { 30, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 0, 0xffff, { 255, 255 }, { 30, -1, -1, -1 }, { 127, 0, 4353, 4382 } },
+    { 0, 0xffff, { 255, 255 }, { 31, -1, -1, -1 }, { 127, 0, 4417, 4433 } },
+    { 0, 0xffff, { 255, 255 }, { 32, -1, -1, -1 }, { 127, 0, 4434, 4487 } },
+    { 0, 0xffff, { 255, 255 }, { 33, -1, -1, -1 }, { 127, 0, 4488, 4557 } },
+    { 0, 0xffff, { 255, 255 }, { 34, -1, -1, -1 }, { 127, 0, 4558, 4617 } },
+    { 0, 0xffff, { 255, 255 }, { 35, -1, -1, -1 }, { 127, 0, 4618, 4690 } },
+    { 0, 0xffff, { 255, 255 }, { 36, -1, -1, -1 }, { 127, 0, 4691, 4748 } },
+    { 0, 0xffff, { 255, 255 }, { 37, -1, -1, -1 }, { 127, 0, 4749, 4803 } },
+    { 0, 0xffff, { 255, 255 }, { 38, -1, -1, -1 }, { 127, 0, 4804, 4877 } },
+    { 0, 0xffff, { 255, 255 }, { 39, -1, -1, -1 }, { 127, 0, 4878, 4895 } },
+    { 0, 0xffff, { 255, 255 }, { 40, -1, -1, -1 }, { 127, 0, 4161, 4163 } },
+    { 0, 0xffff, { 255, 255 }, { 41, -1, -1, -1 }, { 127, 0, 4164, 4191 } },
+};
+static FclShopLineRow sFclShopAccessoryJourneyLineBRows[1] = // 006aa6c0
+{
+    { 0, 0xffff, { 255, 255 }, { 29, -1, -1, -1 }, { 127, 0, 0, 0 } },
+};
+static FclShopData sFclShopAccessoryJourneyData[1] = // 006aa6e0
+{
+    {
+        { 0, 0, 0, 0, 1, 0, 0, 0 },
+        sFclShopAccessoryJourneyTiers,
+        { 13, sFclShopAccessoryJourneyLineARows },
+        { 1, sFclShopAccessoryJourneyLineBRows },
+    },
+};
+static FclShopStockRow sFclShopDrugstoreJourneyRegularStockRows[1] = // 006aa700
+{
+    { { 0, 0 }, 200, 0, 1, sFclShopDrugstoreJourneyRegularStockRow0Entries, { 127, 0, 0, 0 } },
+};
+static FclShopStockRow sFclShopDrugstoreJourneyStock0Rows[1] = // 006aa720
+{
+    { { 0, 0 }, 100, 0, 0, 0, { 64, 0, 0, 0 } },
+};
+static FclShopListEntry sFclShopDrugstoreJourneyStock1Row0Entries[2] = // 006aa740
+{
+    { 0, 0, 0, 0, -1, 0 },
+    { 0, 0, 0, 0, -1, 0 },
+};
+static FclShopStockRow sFclShopDrugstoreJourneyStock1Rows[1] = // 006aa750
+{
+    { { 0, 0 }, 100, 0, 2, sFclShopDrugstoreJourneyStock1Row0Entries, { 127, 0, 4353, 4382 } },
+};
+static FclShopTier sFclShopDrugstoreJourneyTiers[1] = // 006aa770
+{
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, 42, 43, 44, -1 }, { -1, -1, -1, -1 } },
+};
+static FclShopListEntry sFclShopDrugstoreJourneyCatalogRow0Entries[5] = // 006aa790
+{
+    { 4001, 0, 0, 0, -1, 0 },
+    { 4012, 0, 0, 0, -1, 0 },
+    { 4032, 0, 0, 0, -1, 0 },
+    { 4009, 0, 0, 0, -1, 0 },
+    { 4152, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopDrugstoreJourneyCatalogRow1Entries[3] = // 006aa7c0
+{
+    { 4008, 0, 0, 0, -1, 0 },
+    { 4019, 0, 0, 0, -1, 0 },
+    { 4020, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopDrugstoreJourneyCatalogRow2Entries[2] = // 006aa7e0
+{
+    { 4002, 0, 0, 0, -1, 0 },
+    { 4011, 0, 0, 0, -1, 0 },
+};
+static FclShopCatalogRow sFclShopDrugstoreJourneyCatalogRows[3] = // 006aa7f0
+{
+    { 1, 5, sFclShopDrugstoreJourneyCatalogRow0Entries },
+    { 7, 3, sFclShopDrugstoreJourneyCatalogRow1Entries },
+    { 12, 2, sFclShopDrugstoreJourneyCatalogRow2Entries },
+};
+static FclShopLineRow sFclShopDrugstoreJourneyLineARows[12] = // 006aa820
+{
+    { 0, 0xffff, { 255, 255 }, { 30, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 0, 0xffff, { 255, 255 }, { 30, -1, -1, -1 }, { 127, 0, 4353, 4382 } },
+    { 0, 0xffff, { 255, 255 }, { 31, -1, -1, -1 }, { 127, 0, 4417, 4433 } },
+    { 0, 0xffff, { 255, 255 }, { 32, -1, -1, -1 }, { 127, 0, 4434, 4487 } },
+    { 0, 0xffff, { 255, 255 }, { 33, -1, -1, -1 }, { 127, 0, 4488, 4557 } },
+    { 0, 0xffff, { 255, 255 }, { 34, -1, -1, -1 }, { 127, 0, 4558, 4617 } },
+    { 0, 0xffff, { 255, 255 }, { 35, -1, -1, -1 }, { 127, 0, 4618, 4690 } },
+    { 0, 0xffff, { 255, 255 }, { 36, -1, -1, -1 }, { 127, 0, 4691, 4748 } },
+    { 0, 0xffff, { 255, 255 }, { 37, -1, -1, -1 }, { 127, 0, 4749, 4803 } },
+    { 0, 0xffff, { 255, 255 }, { 38, -1, -1, -1 }, { 127, 0, 4804, 4877 } },
+    { 0, 0xffff, { 255, 255 }, { 39, -1, -1, -1 }, { 127, 0, 4878, 4895 } },
+    { 0, 0xffff, { 255, 255 }, { 40, -1, -1, -1 }, { 127, 0, 4161, 4191 } },
+};
+static FclShopLineRow sFclShopDrugstoreJourneyLineBRows[1] = // 006aa940
+{
+    { 0, 0xffff, { 255, 255 }, { 29, -1, -1, -1 }, { 127, 0, 0, 0 } },
+};
+static FclShopData sFclShopDrugstoreJourneyData[1] = // 006aa960
+{
+    {
+        { 0, 0, 0, 0, 1, 0, 0, 0 },
+        sFclShopDrugstoreJourneyTiers,
+        { 12, sFclShopDrugstoreJourneyLineARows },
+        { 1, sFclShopDrugstoreJourneyLineBRows },
+    },
+};
+static FclShopListEntry sFclShopCompanyJourneyRegularStockRow0Entries[3] = // 006aa980
+{
+    { 4130, 0, 0, 8, 2, 0 },
+    { 4135, 0, 0, 8, 2, 0 },
+    { 4093, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopCompanyJourneyRegularStockRow1Entries[3] = // 006aa9a0
+{
+    { 4130, 0, 0, 8, 2, 0 },
+    { 4131, 0, 0, 8, 2, 0 },
+    { 4093, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopCompanyJourneyRegularStockRow2Entries[3] = // 006aa9c0
+{
+    { 4131, 0, 0, 8, 2, 0 },
+    { 4132, 0, 0, 8, 1, 0 },
+    { 4093, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopCompanyJourneyRegularStockRow3Entries[3] = // 006aa9e0
+{
+    { 4132, 0, 0, 8, 1, 0 },
+    { 4133, 0, 0, 8, 2, 0 },
+    { 4093, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopCompanyJourneyRegularStockRow4Entries[3] = // 006aaa00
+{
+    { 4133, 0, 0, 8, 2, 0 },
+    { 4134, 0, 0, 8, 2, 0 },
+    { 4093, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopCompanyJourneyRegularStockRow5Entries[3] = // 006aaa20
+{
+    { 4134, 0, 0, 8, 2, 0 },
+    { 4135, 0, 0, 8, 2, 0 },
+    { 4093, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopCompanyJourneyRegularStockRow6Entries[7] = // 006aaa40
+{
+    { 4130, 0, 0, 8, 2, 0 },
+    { 4131, 0, 0, 8, 2, 0 },
+    { 4132, 0, 0, 8, 1, 0 },
+    { 4133, 0, 0, 8, 2, 0 },
+    { 4134, 0, 0, 8, 2, 0 },
+    { 4135, 0, 0, 8, 2, 0 },
+    { 4093, 0, 0, 0, -1, 0 },
+};
+static FclShopStockRow sFclShopCompanyJourneyRegularStockRows[7] = // 006aaa80
+{
+    { { 0, 0 }, 100, 0, 3, sFclShopCompanyJourneyRegularStockRow0Entries, { 1, 0, 0, 0 } },
+    { { 0, 0 }, 100, 0, 3, sFclShopCompanyJourneyRegularStockRow1Entries, { 2, 0, 0, 0 } },
+    { { 0, 0 }, 100, 0, 3, sFclShopCompanyJourneyRegularStockRow2Entries, { 4, 0, 0, 0 } },
+    { { 0, 0 }, 100, 0, 3, sFclShopCompanyJourneyRegularStockRow3Entries, { 8, 0, 0, 0 } },
+    { { 0, 0 }, 100, 0, 3, sFclShopCompanyJourneyRegularStockRow4Entries, { 16, 0, 0, 0 } },
+    { { 0, 0 }, 100, 0, 3, sFclShopCompanyJourneyRegularStockRow5Entries, { 32, 0, 0, 0 } },
+    { { 0, 0 }, 100, 0, 7, sFclShopCompanyJourneyRegularStockRow6Entries, { 64, 0, 0, 0 } },
+};
+static FclShopListEntry sFclShopCompanyJourneyStock1Row0Entries[2] = // 006aab10
+{
+    { 0, 0, 0, 0, -1, 0 },
+    { 0, 0, 0, 0, -1, 0 },
+};
+static FclShopStockRow sFclShopCompanyJourneyStock1Rows[1] = // 006aab20
+{
+    { { 0, 0 }, 100, 0, 2, sFclShopCompanyJourneyStock1Row0Entries, { 127, 0, 4353, 4382 } },
+};
+static FclShopTier sFclShopCompanyJourneyTiers[1] = // 006aab40
+{
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, 43, 44, 45, -1 }, { -1, -1, -1, -1 } },
+};
+static FclShopLineRow sFclShopCompanyJourneyLineARows[13] = // 006aab60
+{
+    { 0, 0xffff, { 255, 255 }, { 30, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 0, 0xffff, { 255, 255 }, { 30, -1, -1, -1 }, { 127, 0, 4353, 4382 } },
+    { 0, 0xffff, { 255, 255 }, { 31, -1, -1, -1 }, { 127, 0, 4417, 4447 } },
+    { 0, 0xffff, { 255, 255 }, { 32, -1, -1, -1 }, { 127, 0, 4481, 4488 } },
+    { 0, 0xffff, { 255, 255 }, { 33, -1, -1, -1 }, { 127, 0, 4489, 4510 } },
+    { 0, 0xffff, { 255, 255 }, { 34, -1, -1, -1 }, { 127, 0, 4545, 4575 } },
+    { 0, 0xffff, { 255, 255 }, { 35, -1, -1, -1 }, { 127, 0, 4609, 4690 } },
+    { 0, 0xffff, { 255, 255 }, { 36, -1, -1, -1 }, { 127, 0, 4691, 4739 } },
+    { 0, 0xffff, { 255, 255 }, { 37, -1, -1, -1 }, { 127, 0, 4740, 4746 } },
+    { 0, 0xffff, { 255, 255 }, { 38, -1, -1, -1 }, { 127, 0, 4747, 4767 } },
+    { 0, 0xffff, { 255, 255 }, { 39, -1, -1, -1 }, { 127, 0, 4801, 4830 } },
+    { 0, 0xffff, { 255, 255 }, { 40, -1, -1, -1 }, { 127, 0, 4865, 4895 } },
+    { 0, 0xffff, { 255, 255 }, { 41, -1, -1, -1 }, { 127, 0, 4161, 4319 } },
+};
+static FclShopLineRow sFclShopCompanyJourneyLineBRows[1] = // 006aaca0
+{
+    { 0, 0xffff, { 255, 255 }, { 29, -1, -1, -1 }, { 127, 0, 0, 0 } },
+};
+static FclShopData sFclShopCompanyJourneyData[1] = // 006aacc0
+{
+    {
+        { 0, 0, 0, 0, 1, 0, 0, 0 }, sFclShopCompanyJourneyTiers, { 13, sFclShopCompanyJourneyLineARows },
+        { 1, sFclShopCompanyJourneyLineBRows },
+    },
+};
+static FclShopStockRow sFclShopAntiqueJourneyRegularStockRows[1] = // 006aace0
+{
+    { { 0, 0 }, 100, 0, 1, sFclShopAntiqueJourneyRegularStockRow0Entries, { 127, 0, 0, 0 } },
+};
+static FclShopListEntry sFclShopAntiqueJourneyStock1Row0Entries[2] = // 006aad00
+{
+    { 0, 0, 0, 0, -1, 0 },
+    { 0, 0, 0, 0, -1, 0 },
+};
+static FclShopStockRow sFclShopAntiqueJourneyStock1Rows[1] = // 006aad10
+{
+    { { 0, 0 }, 100, 0, 2, sFclShopAntiqueJourneyStock1Row0Entries, { 127, 0, 4353, 4382 } },
+};
+static FclShopListEntry sFclShopAntiqueJourneyTier1Entries[2] = // 006aad30
+{
+    { 0, 0, 0, 0, -1, 0 },
+    { 0, 0, 0, 0, -1, 0 },
+};
+static FclShopTier sFclShopAntiqueJourneyTiers[11] = // 006aad40
+{
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, 44, 45, 46, -1 }, { -1, -1, -1, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueJourneyTier1Entries, { 30, 33, 44, 45, 46, -1 }, { -1, -1, -1, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueJourneyTier1Entries, { 30, 33, 44, 45, 46, -1 }, { -1, 47, 48, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueJourneyTier1Entries, { 30, 33, 44, 45, 46, -1 }, { -1, 49, 50, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueJourneyTier1Entries, { 30, 34, 44, 45, 46, -1 }, { -1, 51, 52, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueJourneyTier1Entries, { 30, 34, 44, 45, 46, -1 }, { -1, 53, 54, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueJourneyTier1Entries, { 30, 34, 44, 45, 46, -1 }, { -1, 55, 56, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueJourneyTier1Entries, { 30, 35, 44, 45, 46, -1 }, { -1, 57, 58, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueJourneyTier1Entries, { 30, 35, 44, 45, 46, -1 }, { -1, 59, 60, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueJourneyTier1Entries, { 30, 35, 44, 45, 46, -1 }, { -1, 61, 62, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueJourneyTier1Entries, { 30, 36, 44, 45, 46, -1 }, { -1, 63, 64, -1 } },
+};
+static FclShopListEntry sFclShopAntiqueJourneyCatalogRow0Entries[2] = // 006aaea0
+{
+    { 199, 0, 0, 0, -1, 0 },
+    { 4001, 0, 0, 0, -1, 0 },
+};
+static FclShopCatalogRow sFclShopAntiqueJourneyCatalogRows[8] = // 006aaeb0
+{
+    { 1, 2, sFclShopAntiqueJourneyCatalogRow0Entries },
+    { 32, 1, sFclShopAntiqueJourneyCatalogRow1Entries },
+    { 39, 1, sFclShopAntiqueJourneyCatalogRow2Entries },
+    { 47, 1, sFclShopAntiqueJourneyCatalogRow3Entries },
+    { 55, 1, sFclShopAntiqueJourneyCatalogRow4Entries },
+    { 60, 1, sFclShopAntiqueJourneyCatalogRow5Entries },
+    { 65, 1, sFclShopAntiqueJourneyCatalogRow6Entries },
+    { 70, 1, sFclShopAntiqueJourneyCatalogRow7Entries },
+};
+static FclShopLineRow sFclShopAntiqueJourneyLineARows[11] = // 006aaf10
+{
+    { 0, 0xffff, { 255, 255 }, { 33, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 0, 0xffff, { 255, 255 }, { 41, -1, -1, -1 }, { 127, 0, 4353, 4510 } },
+    { 0, 0xffff, { 255, 255 }, { 33, -1, -1, -1 }, { 127, 0, 4545, 4564 } },
+    { 0, 0xffff, { 255, 255 }, { 34, -1, -1, -1 }, { 127, 0, 4565, 4618 } },
+    { 0, 0xffff, { 255, 255 }, { 42, -1, -1, -1 }, { 127, 0, 4619, 4639 } },
+    { 0, 0xffff, { 255, 255 }, { 35, -1, -1, -1 }, { 127, 0, 4673, 4692 } },
+    { 0, 0xffff, { 255, 255 }, { 36, -1, -1, -1 }, { 127, 0, 4693, 4740 } },
+    { 0, 0xffff, { 255, 255 }, { 37, -1, -1, -1 }, { 127, 0, 4741, 4804 } },
+    { 0, 0xffff, { 255, 255 }, { 38, -1, -1, -1 }, { 127, 0, 4805, 4830 } },
+    { 0, 0xffff, { 255, 255 }, { 39, -1, -1, -1 }, { 127, 0, 4865, 4895 } },
+    { 0, 0xffff, { 255, 255 }, { 40, -1, -1, -1 }, { 127, 0, 4161, 4319 } },
+};
+static FclShopLineRow sFclShopAntiqueJourneyLineBRows[4] = // 006ab020
+{
+    { 2, 0x173, { 0, 0 }, { 29, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 2, 0x174, { 0, 0 }, { 31, -1, -1, -1 }, { 127, 0, 4161, 4319 } },
+    { 0, 0xffff, { 255, 255 }, { 32, -1, -1, -1 }, { 127, 0, 4161, 4319 } },
+    { 0, 0xffff, { 255, 255 }, { 30, -1, -1, -1 }, { 127, 0, 0, 0 } },
+};
+static FclShopData sFclShopAntiqueJourneyData[1] = // 006ab080
+{
+    {
+        { 0, 0, 0, 0, 11, 0, 0, 0 }, sFclShopAntiqueJourneyTiers, { 11, sFclShopAntiqueJourneyLineARows },
+        { 4, sFclShopAntiqueJourneyLineBRows },
+    },
+};
+static FclShopStockRow sFclShopWeaponAnswerRegularStockRows[1] = // 006ab0a0
+{
+    { { 0, 0 }, 100, 0, 1, sFclShopWeaponAnswerRegularStockRow0Entries, { 127, 0, 0, 0 } },
+};
+static FclShopStockRow sFclShopWeaponAnswerStock0Rows[1] = // 006ab0c0
+{
+    { { 0, 0 }, 100, 0, 0, 0, { 2, 0, 0, 0 } },
+};
+static FclShopStockRow sFclShopWeaponAnswerStock1Rows[1] = // 006ab0e0
+{
+    { { 0, 0 }, 100, 0, 1, sFclShopWeaponAnswerStock1Row0Entries, { 127, 0, 4353, 4382 } },
+};
+static FclShopTier sFclShopWeaponAnswerTiers[11] = // 006ab100
+{
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, 62, 63, 64, -1 }, { -1, -1, -1, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 30, 34, 62, 63, 64, -1 }, { -1, -1, -1, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 30, 34, 62, 63, 64, -1 }, { -1, 65, 66, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 29, 34, 62, 63, 64, -1 }, { -1, 67, 68, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 29, 34, 62, 63, 64, -1 }, { -1, 69, 70, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 29, 34, 62, 63, 64, -1 }, { -1, 69, 70, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 29, 34, 62, 63, 64, -1 }, { -1, 69, 70, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 29, 34, 62, 63, 64, -1 }, { -1, 69, 70, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 29, 34, 62, 63, 64, -1 }, { -1, 69, 70, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 29, 34, 62, 63, 64, -1 }, { -1, 69, 70, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { 29, 34, 62, 63, 64, -1 }, { -1, 69, 70, -1 } },
+};
+static FclShopListEntry sFclShopWeaponAnswerCatalogRow0Entries[33] = // 006ab260
+{
+    { 8, 0, 0, 0, -1, 0 },
+    { 77, 0, 0, 0, -1, 0 },
+    { 120, 0, 0, 0, -1, 0 },
+    { 131, 0, 0, 0, -1, 0 },
+    { 161, 0, 0, 0, -1, 0 },
+    { 199, 0, 0, 0, -1, 0 },
+    { 229, 0, 0, 0, -1, 0 },
+    { 16, 0, 0, 0, -1, 0 },
+    { 39, 0, 0, 0, -1, 0 },
+    { 71, 0, 0, 0, -1, 0 },
+    { 105, 0, 0, 0, -1, 0 },
+    { 140, 0, 0, 0, -1, 0 },
+    { 167, 0, 0, 0, -1, 0 },
+    { 205, 0, 0, 0, -1, 0 },
+    { 238, 0, 0, 0, -1, 0 },
+    { 1020, 0, 0, 0, -1, 0 },
+    { 1021, 0, 0, 0, -1, 0 },
+    { 1074, 0, 0, 0, -1, 0 },
+    { 1093, 0, 0, 0, -1, 0 },
+    { 1127, 0, 0, 0, -1, 0 },
+    { 1022, 0, 0, 0, -1, 0 },
+    { 1023, 0, 0, 0, -1, 0 },
+    { 1075, 0, 0, 0, -1, 0 },
+    { 1094, 0, 0, 0, -1, 0 },
+    { 1061, 0, 0, 0, -1, 0 },
+    { 2016, 0, 0, 0, -1, 0 },
+    { 2017, 0, 0, 0, -1, 0 },
+    { 2074, 0, 0, 0, -1, 0 },
+    { 2086, 0, 0, 0, -1, 0 },
+    { 2018, 0, 0, 0, -1, 0 },
+    { 2019, 0, 0, 0, -1, 0 },
+    { 2075, 0, 0, 0, -1, 0 },
+    { 2087, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponAnswerCatalogRow1Entries[17] = // 006ab370
+{
+    { 27, 0, 0, 0, -1, 0 },
+    { 34, 0, 0, 0, -1, 0 },
+    { 66, 0, 0, 0, -1, 0 },
+    { 109, 0, 0, 0, -1, 0 },
+    { 136, 0, 0, 0, -1, 0 },
+    { 174, 0, 0, 0, -1, 0 },
+    { 194, 0, 0, 0, -1, 0 },
+    { 227, 0, 0, 0, -1, 0 },
+    { 1024, 0, 0, 0, -1, 0 },
+    { 1025, 0, 0, 0, -1, 0 },
+    { 1065, 0, 0, 0, -1, 0 },
+    { 1076, 0, 0, 0, -1, 0 },
+    { 1095, 0, 0, 0, -1, 0 },
+    { 2020, 0, 0, 0, -1, 0 },
+    { 2021, 0, 0, 0, -1, 0 },
+    { 2076, 0, 0, 0, -1, 0 },
+    { 2088, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponAnswerCatalogRow2Entries[16] = // 006ab400
+{
+    { 9, 0, 0, 0, -1, 0 },
+    { 47, 0, 0, 0, -1, 0 },
+    { 78, 0, 0, 0, -1, 0 },
+    { 98, 0, 0, 0, -1, 0 },
+    { 130, 0, 0, 0, -1, 0 },
+    { 162, 0, 0, 0, -1, 0 },
+    { 237, 0, 0, 0, -1, 0 },
+    { 200, 0, 0, 0, -1, 0 },
+    { 1027, 0, 0, 0, -1, 0 },
+    { 1064, 0, 0, 0, -1, 0 },
+    { 1077, 0, 0, 0, -1, 0 },
+    { 1096, 0, 0, 0, -1, 0 },
+    { 2022, 0, 0, 0, -1, 0 },
+    { 2023, 0, 0, 0, -1, 0 },
+    { 2077, 0, 0, 0, -1, 0 },
+    { 2089, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponAnswerCatalogRow3Entries[15] = // 006ab480
+{
+    { 10, 0, 0, 0, -1, 0 },
+    { 36, 0, 0, 0, -1, 0 },
+    { 75, 0, 0, 0, -1, 0 },
+    { 104, 0, 0, 0, -1, 0 },
+    { 129, 0, 0, 0, -1, 0 },
+    { 168, 0, 0, 0, -1, 0 },
+    { 236, 0, 0, 0, -1, 0 },
+    { 206, 0, 0, 0, -1, 0 },
+    { 1029, 0, 0, 0, -1, 0 },
+    { 1063, 0, 0, 0, -1, 0 },
+    { 1078, 0, 0, 0, -1, 0 },
+    { 1097, 0, 0, 0, -1, 0 },
+    { 2040, 0, 0, 0, -1, 0 },
+    { 2078, 0, 0, 0, -1, 0 },
+    { 2090, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponAnswerCatalogRow4Entries[16] = // 006ab500
+{
+    { 18, 0, 0, 0, -1, 0 },
+    { 43, 0, 0, 0, -1, 0 },
+    { 72, 0, 0, 0, -1, 0 },
+    { 112, 0, 0, 0, -1, 0 },
+    { 142, 0, 0, 0, -1, 0 },
+    { 175, 0, 0, 0, -1, 0 },
+    { 239, 0, 0, 0, -1, 0 },
+    { 196, 0, 0, 0, -1, 0 },
+    { 1037, 0, 0, 0, -1, 0 },
+    { 1062, 0, 0, 0, -1, 0 },
+    { 1079, 0, 0, 0, -1, 0 },
+    { 1098, 0, 0, 0, -1, 0 },
+    { 2024, 0, 0, 0, -1, 0 },
+    { 2028, 0, 0, 0, -1, 0 },
+    { 2079, 0, 0, 0, -1, 0 },
+    { 2091, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponAnswerCatalogRow5Entries[15] = // 006ab580
+{
+    { 29, 0, 0, 0, -1, 0 },
+    { 35, 0, 0, 0, -1, 0 },
+    { 67, 0, 0, 0, -1, 0 },
+    { 110, 0, 0, 0, -1, 0 },
+    { 137, 0, 0, 0, -1, 0 },
+    { 170, 0, 0, 0, -1, 0 },
+    { 232, 0, 0, 0, -1, 0 },
+    { 195, 0, 0, 0, -1, 0 },
+    { 1030, 0, 0, 0, -1, 0 },
+    { 1068, 0, 0, 0, -1, 0 },
+    { 1080, 0, 0, 0, -1, 0 },
+    { 1099, 0, 0, 0, -1, 0 },
+    { 2029, 0, 0, 0, -1, 0 },
+    { 2080, 0, 0, 0, -1, 0 },
+    { 2092, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponAnswerCatalogRow6Entries[12] = // 006ab600
+{
+    { 17, 0, 0, 0, -1, 0 },
+    { 45, 0, 0, 0, -1, 0 },
+    { 76, 0, 0, 0, -1, 0 },
+    { 107, 0, 0, 0, -1, 0 },
+    { 139, 0, 0, 0, -1, 0 },
+    { 177, 0, 0, 0, -1, 0 },
+    { 197, 0, 0, 0, -1, 0 },
+    { 240, 0, 0, 0, -1, 0 },
+    { 1036, 0, 0, 0, -1, 0 },
+    { 1067, 0, 0, 0, -1, 0 },
+    { 1100, 0, 0, 0, -1, 0 },
+    { 1101, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopWeaponAnswerCatalogRow7Entries[3] = // 006ab660
+{
+    { 2033, 0, 0, 0, -1, 0 },
+    { 2093, 0, 0, 0, -1, 0 },
+    { 2094, 0, 0, 0, -1, 0 },
+};
+static FclShopCatalogRow sFclShopWeaponAnswerCatalogRows[8] = // 006ab680
+{
+    { 1, 33, sFclShopWeaponAnswerCatalogRow0Entries },
+    { 37, 17, sFclShopWeaponAnswerCatalogRow1Entries },
+    { 44, 16, sFclShopWeaponAnswerCatalogRow2Entries },
+    { 51, 15, sFclShopWeaponAnswerCatalogRow3Entries },
+    { 58, 16, sFclShopWeaponAnswerCatalogRow4Entries },
+    { 65, 15, sFclShopWeaponAnswerCatalogRow5Entries },
+    { 72, 12, sFclShopWeaponAnswerCatalogRow6Entries },
+    { 72, 3, sFclShopWeaponAnswerCatalogRow7Entries },
+};
+static FclShopLineRow sFclShopWeaponAnswerLineARows[14] = // 006ab6e0
+{
+    { 0, 0xffff, { 255, 255 }, { 32, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 0, 0x2e1, { 0, 0 }, { 48, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e2, { 0, 0 }, { 49, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e3, { 0, 0 }, { 50, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e4, { 0, 0 }, { 51, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e5, { 0, 0 }, { 52, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e6, { 0, 0 }, { 53, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e7, { 0, 0 }, { 54, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e8, { 0, 0 }, { 55, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e9, { 0, 0 }, { 56, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2ea, { 0, 0 }, { 57, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2eb, { 0, 0 }, { 58, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2ec, { 0, 0 }, { 59, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2ed, { 0, 0 }, { 60, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+};
+static FclShopLineRow sFclShopWeaponAnswerLineBRows[1] = // 006ab830
+{
+    { 0, 0xffff, { 255, 255 }, { 29, -1, -1, -1 }, { 127, 0, 0, 0 } },
+};
+static FclShopData sFclShopWeaponAnswerData[1] = // 006ab850
+{
+    {
+        { 0, 0, 0, 0, 11, 0, 0, 0 }, sFclShopWeaponAnswerTiers, { 14, sFclShopWeaponAnswerLineARows },
+        { 1, sFclShopWeaponAnswerLineBRows },
+    },
+};
+static FclShopStockRow sFclShopAccessoryAnswerRegularStockRows[1] = // 006ab870
+{
+    { { 0, 0 }, 100, 0, 1, sFclShopAccessoryAnswerRegularStockRow0Entries, { 127, 0, 0, 0 } },
+};
+static FclShopStockRow sFclShopAccessoryAnswerStock0Rows[1] = // 006ab890
+{
+    { { 0, 0 }, 100, 0, 0, 0, { 1, 0, 0, 0 } },
+};
+static FclShopStockRow sFclShopAccessoryAnswerStock1Rows[1] = // 006ab8b0
+{
+    { { 0, 0 }, 100, 0, 1, sFclShopAccessoryAnswerStock1Row0Entries, { 127, 0, 4353, 4382 } },
+};
+static FclShopTier sFclShopAccessoryAnswerTiers[1] = // 006ab8d0
+{
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, 56, 57, 58, -1 }, { -1, -1, -1, -1 } },
+};
+static FclShopListEntry sFclShopAccessoryAnswerCatalogRow0Entries[5] = // 006ab8f0
+{
+    { 3001, 0, 0, 0, -1, 0 },
+    { 3005, 0, 0, 0, -1, 0 },
+    { 3009, 0, 0, 0, -1, 0 },
+    { 3013, 0, 0, 0, -1, 0 },
+    { 3017, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAccessoryAnswerCatalogRow1Entries[4] = // 006ab920
+{
+    { 3081, 0, 0, 0, -1, 0 },
+    { 3083, 0, 0, 0, -1, 0 },
+    { 3085, 0, 0, 0, -1, 0 },
+    { 3087, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAccessoryAnswerCatalogRow2Entries[5] = // 006ab940
+{
+    { 3002, 0, 0, 0, -1, 0 },
+    { 3006, 0, 0, 0, -1, 0 },
+    { 3010, 0, 0, 0, -1, 0 },
+    { 3014, 0, 0, 0, -1, 0 },
+    { 3018, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopAccessoryAnswerCatalogRow3Entries[9] = // 006ab970
+{
+    { 3082, 0, 0, 0, -1, 0 },
+    { 3084, 0, 0, 0, -1, 0 },
+    { 3086, 0, 0, 0, -1, 0 },
+    { 3088, 0, 0, 0, -1, 0 },
+    { 3003, 0, 0, 0, -1, 0 },
+    { 3007, 0, 0, 0, -1, 0 },
+    { 3011, 0, 0, 0, -1, 0 },
+    { 3015, 0, 0, 0, -1, 0 },
+    { 3019, 0, 0, 0, -1, 0 },
+};
+static FclShopCatalogRow sFclShopAccessoryAnswerCatalogRows[4] = // 006ab9c0
+{
+    { 1, 5, sFclShopAccessoryAnswerCatalogRow0Entries },
+    { 9, 4, sFclShopAccessoryAnswerCatalogRow1Entries },
+    { 17, 5, sFclShopAccessoryAnswerCatalogRow2Entries },
+    { 26, 9, sFclShopAccessoryAnswerCatalogRow3Entries },
+};
+static FclShopLineRow sFclShopAccessoryAnswerLineARows[14] = // 006ab9f0
+{
+    { 0, 0xffff, { 255, 255 }, { 30, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 0, 0x2e1, { 0, 0 }, { 42, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e2, { 0, 0 }, { 43, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e3, { 0, 0 }, { 44, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e4, { 0, 0 }, { 45, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e5, { 0, 0 }, { 46, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e6, { 0, 0 }, { 47, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e7, { 0, 0 }, { 48, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e8, { 0, 0 }, { 49, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e9, { 0, 0 }, { 50, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2ea, { 0, 0 }, { 51, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2eb, { 0, 0 }, { 52, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2ec, { 0, 0 }, { 53, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2ed, { 0, 0 }, { 54, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+};
+static FclShopLineRow sFclShopAccessoryAnswerLineBRows[1] = // 006abb40
+{
+    { 0, 0xffff, { 255, 255 }, { 29, -1, -1, -1 }, { 127, 0, 0, 0 } },
+};
+static FclShopData sFclShopAccessoryAnswerData[1] = // 006abb60
+{
+    {
+        { 0, 0, 0, 0, 1, 0, 0, 0 }, sFclShopAccessoryAnswerTiers, { 14, sFclShopAccessoryAnswerLineARows },
+        { 1, sFclShopAccessoryAnswerLineBRows },
+    },
+};
+static FclShopStockRow sFclShopDrugstoreAnswerRegularStockRows[1] = // 006abb80
+{
+    { { 0, 0 }, 200, 0, 1, sFclShopDrugstoreAnswerRegularStockRow0Entries, { 127, 0, 0, 0 } },
+};
+static FclShopStockRow sFclShopDrugstoreAnswerStock0Rows[1] = // 006abba0
+{
+    { { 0, 0 }, 100, 0, 0, 0, { 64, 0, 0, 0 } },
+};
+static FclShopListEntry sFclShopDrugstoreAnswerStock1Row0Entries[2] = // 006abbc0
+{
+    { 0, 0, 0, 0, -1, 0 },
+    { 0, 0, 0, 0, -1, 0 },
+};
+static FclShopStockRow sFclShopDrugstoreAnswerStock1Rows[1] = // 006abbd0
+{
+    { { 0, 0 }, 100, 0, 2, sFclShopDrugstoreAnswerStock1Row0Entries, { 127, 0, 4353, 4382 } },
+};
+static FclShopTier sFclShopDrugstoreAnswerTiers[1] = // 006abbf0
+{
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, 42, 43, 44, -1 }, { -1, -1, -1, -1 } },
+};
+static FclShopListEntry sFclShopDrugstoreAnswerCatalogRow0Entries[4] = // 006abc10
+{
+    { 4001, 0, 0, 0, -1, 0 },
+    { 4012, 0, 0, 0, -1, 0 },
+    { 4032, 0, 0, 0, -1, 0 },
+    { 4009, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopDrugstoreAnswerCatalogRow1Entries[3] = // 006abc30
+{
+    { 4008, 0, 0, 0, -1, 0 },
+    { 4019, 0, 0, 0, -1, 0 },
+    { 4020, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopDrugstoreAnswerCatalogRow2Entries[2] = // 006abc50
+{
+    { 4002, 0, 0, 0, -1, 0 },
+    { 4011, 0, 0, 0, -1, 0 },
+};
+static FclShopCatalogRow sFclShopDrugstoreAnswerCatalogRows[3] = // 006abc60
+{
+    { 1, 4, sFclShopDrugstoreAnswerCatalogRow0Entries },
+    { 1, 3, sFclShopDrugstoreAnswerCatalogRow1Entries },
+    { 1, 2, sFclShopDrugstoreAnswerCatalogRow2Entries },
+};
+static FclShopLineRow sFclShopDrugstoreAnswerLineARows[14] = // 006abc90
+{
+    { 0, 0xffff, { 255, 255 }, { 30, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 0, 0x2e1, { 0, 0 }, { 63, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e2, { 0, 0 }, { 64, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e3, { 0, 0 }, { 65, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e4, { 0, 0 }, { 66, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e5, { 0, 0 }, { 67, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e6, { 0, 0 }, { 68, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e7, { 0, 0 }, { 69, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e8, { 0, 0 }, { 70, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e9, { 0, 0 }, { 71, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2ea, { 0, 0 }, { 72, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2eb, { 0, 0 }, { 73, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2ec, { 0, 0 }, { 74, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2ed, { 0, 0 }, { 75, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+};
+static FclShopLineRow sFclShopDrugstoreAnswerLineBRows[1] = // 006abde0
+{
+    { 0, 0xffff, { 255, 255 }, { 29, -1, -1, -1 }, { 127, 0, 0, 0 } },
+};
+static FclShopData sFclShopDrugstoreAnswerData[1] = // 006abe00
+{
+    {
+        { 0, 0, 0, 0, 1, 0, 0, 0 }, sFclShopDrugstoreAnswerTiers, { 14, sFclShopDrugstoreAnswerLineARows },
+        { 1, sFclShopDrugstoreAnswerLineBRows },
+    },
+};
+static FclShopListEntry sFclShopCompanyAnswerRegularStockRow0Entries[3] = // 006abe20
+{
+    { 4130, 0, 0, 8, 2, 0 },
+    { 4135, 0, 0, 8, 2, 0 },
+    { 4093, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopCompanyAnswerRegularStockRow1Entries[3] = // 006abe40
+{
+    { 4130, 0, 0, 8, 2, 0 },
+    { 4131, 0, 0, 8, 2, 0 },
+    { 4093, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopCompanyAnswerRegularStockRow2Entries[3] = // 006abe60
+{
+    { 4131, 0, 0, 8, 2, 0 },
+    { 4132, 0, 0, 8, 1, 0 },
+    { 4093, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopCompanyAnswerRegularStockRow3Entries[3] = // 006abe80
+{
+    { 4132, 0, 0, 8, 1, 0 },
+    { 4133, 0, 0, 8, 2, 0 },
+    { 4093, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopCompanyAnswerRegularStockRow4Entries[3] = // 006abea0
+{
+    { 4133, 0, 0, 8, 2, 0 },
+    { 4134, 0, 0, 8, 2, 0 },
+    { 4093, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopCompanyAnswerRegularStockRow5Entries[3] = // 006abec0
+{
+    { 4134, 0, 0, 8, 2, 0 },
+    { 4135, 0, 0, 8, 2, 0 },
+    { 4093, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopCompanyAnswerRegularStockRow6Entries[7] = // 006abee0
+{
+    { 4130, 0, 0, 8, 2, 0 },
+    { 4131, 0, 0, 8, 2, 0 },
+    { 4132, 0, 0, 8, 1, 0 },
+    { 4133, 0, 0, 8, 2, 0 },
+    { 4134, 0, 0, 8, 2, 0 },
+    { 4135, 0, 0, 8, 2, 0 },
+    { 4093, 0, 0, 0, -1, 0 },
+};
+static FclShopStockRow sFclShopCompanyAnswerRegularStockRows[7] = // 006abf20
+{
+    { { 0, 0 }, 100, 0, 3, sFclShopCompanyAnswerRegularStockRow0Entries, { 1, 0, 0, 0 } },
+    { { 0, 0 }, 100, 0, 3, sFclShopCompanyAnswerRegularStockRow1Entries, { 2, 0, 0, 0 } },
+    { { 0, 0 }, 100, 0, 3, sFclShopCompanyAnswerRegularStockRow2Entries, { 4, 0, 0, 0 } },
+    { { 0, 0 }, 100, 0, 3, sFclShopCompanyAnswerRegularStockRow3Entries, { 8, 0, 0, 0 } },
+    { { 0, 0 }, 100, 0, 3, sFclShopCompanyAnswerRegularStockRow4Entries, { 16, 0, 0, 0 } },
+    { { 0, 0 }, 100, 0, 3, sFclShopCompanyAnswerRegularStockRow5Entries, { 32, 0, 0, 0 } },
+    { { 0, 0 }, 100, 0, 7, sFclShopCompanyAnswerRegularStockRow6Entries, { 64, 0, 0, 0 } },
+};
+static FclShopListEntry sFclShopCompanyAnswerStock1Row0Entries[2] = // 006abfb0
+{
+    { 0, 0, 0, 0, -1, 0 },
+    { 0, 0, 0, 0, -1, 0 },
+};
+static FclShopStockRow sFclShopCompanyAnswerStock1Rows[1] = // 006abfc0
+{
+    { { 0, 0 }, 100, 0, 2, sFclShopCompanyAnswerStock1Row0Entries, { 127, 0, 4353, 4382 } },
+};
+static FclShopTier sFclShopCompanyAnswerTiers[1] = // 006abfe0
+{
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, 43, 44, 45, -1 }, { -1, -1, -1, -1 } },
+};
+static FclShopLineRow sFclShopCompanyAnswerLineARows[13] = // 006ac000
+{
+    { 0, 0xffff, { 255, 255 }, { 30, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 0, 0xffff, { 255, 255 }, { 30, -1, -1, -1 }, { 127, 0, 4353, 4382 } },
+    { 0, 0xffff, { 255, 255 }, { 31, -1, -1, -1 }, { 127, 0, 4417, 4447 } },
+    { 0, 0xffff, { 255, 255 }, { 32, -1, -1, -1 }, { 127, 0, 4481, 4488 } },
+    { 0, 0xffff, { 255, 255 }, { 33, -1, -1, -1 }, { 127, 0, 4489, 4510 } },
+    { 0, 0xffff, { 255, 255 }, { 34, -1, -1, -1 }, { 127, 0, 4545, 4575 } },
+    { 0, 0xffff, { 255, 255 }, { 35, -1, -1, -1 }, { 127, 0, 4609, 4690 } },
+    { 0, 0xffff, { 255, 255 }, { 36, -1, -1, -1 }, { 127, 0, 4691, 4739 } },
+    { 0, 0xffff, { 255, 255 }, { 37, -1, -1, -1 }, { 127, 0, 4740, 4746 } },
+    { 0, 0xffff, { 255, 255 }, { 38, -1, -1, -1 }, { 127, 0, 4747, 4767 } },
+    { 0, 0xffff, { 255, 255 }, { 39, -1, -1, -1 }, { 127, 0, 4801, 4830 } },
+    { 0, 0xffff, { 255, 255 }, { 40, -1, -1, -1 }, { 127, 0, 4865, 4895 } },
+    { 0, 0xffff, { 255, 255 }, { 41, -1, -1, -1 }, { 127, 0, 4161, 4319 } },
+};
+static FclShopLineRow sFclShopCompanyAnswerLineBRows[1] = // 006ac140
+{
+    { 0, 0xffff, { 255, 255 }, { 29, -1, -1, -1 }, { 127, 0, 0, 0 } },
+};
+static FclShopData sFclShopCompanyAnswerData[1] = // 006ac160
+{
+    {
+        { 0, 0, 0, 0, 1, 0, 0, 0 }, sFclShopCompanyAnswerTiers, { 13, sFclShopCompanyAnswerLineARows },
+        { 1, sFclShopCompanyAnswerLineBRows },
+    },
+};
+static FclShopStockRow sFclShopAntiqueAnswerRegularStockRows[1] = // 006ac180
+{
+    { { 0, 0 }, 100, 0, 1, sFclShopAntiqueAnswerRegularStockRow0Entries, { 127, 0, 0, 0 } },
+};
+static FclShopListEntry sFclShopAntiqueAnswerStock1Row0Entries[2] = // 006ac1a0
+{
+    { 0, 0, 0, 0, -1, 0 },
+    { 0, 0, 0, 0, -1, 0 },
+};
+static FclShopStockRow sFclShopAntiqueAnswerStock1Rows[1] = // 006ac1b0
+{
+    { { 0, 0 }, 100, 0, 2, sFclShopAntiqueAnswerStock1Row0Entries, { 127, 0, 4353, 4382 } },
+};
+static FclShopListEntry sFclShopAntiqueAnswerTier1Entries[2] = // 006ac1d0
+{
+    { 0, 0, 0, 0, -1, 0 },
+    { 0, 0, 0, 0, -1, 0 },
+};
+static FclShopTier sFclShopAntiqueAnswerTiers[11] = // 006ac1e0
+{
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, 57, 58, 59, -1 }, { -1, -1, -1, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueAnswerTier1Entries, { 30, 33, 57, 58, 59, -1 }, { -1, -1, -1, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueAnswerTier1Entries, { 30, 33, 57, 58, 59, -1 }, { -1, 60, 61, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueAnswerTier1Entries, { 30, 33, 57, 58, 59, -1 }, { -1, 62, 63, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueAnswerTier1Entries, { 30, 34, 57, 58, 59, -1 }, { -1, 64, 65, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueAnswerTier1Entries, { 30, 34, 57, 58, 59, -1 }, { -1, 66, 67, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueAnswerTier1Entries, { 30, 34, 57, 58, 59, -1 }, { -1, 68, 69, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueAnswerTier1Entries, { 30, 35, 57, 58, 59, -1 }, { -1, 70, 71, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueAnswerTier1Entries, { 30, 35, 57, 58, 59, -1 }, { -1, 72, 73, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueAnswerTier1Entries, { 30, 35, 57, 58, 59, -1 }, { -1, 74, 75, -1 } },
+    { { 0, 0, 0, 0 }, 2, sFclShopAntiqueAnswerTier1Entries, { 30, 36, 57, 58, 59, -1 }, { -1, 76, 77, -1 } },
+};
+static FclShopListEntry sFclShopAntiqueAnswerCatalogRow0Entries[2] = // 006ac340
+{
+    { 199, 0, 0, 0, -1, 0 },
+    { 4001, 0, 0, 0, -1, 0 },
+};
+static FclShopCatalogRow sFclShopAntiqueAnswerCatalogRows[8] = // 006ac350
+{
+    { 1, 2, sFclShopAntiqueAnswerCatalogRow0Entries },
+    { 32, 1, sFclShopAntiqueAnswerCatalogRow1Entries },
+    { 39, 1, sFclShopAntiqueAnswerCatalogRow2Entries },
+    { 47, 1, sFclShopAntiqueAnswerCatalogRow3Entries },
+    { 55, 1, sFclShopAntiqueAnswerCatalogRow4Entries },
+    { 60, 1, sFclShopAntiqueAnswerCatalogRow5Entries },
+    { 65, 1, sFclShopAntiqueAnswerCatalogRow6Entries },
+    { 70, 1, sFclShopAntiqueAnswerCatalogRow7Entries },
+};
+static FclShopLineRow sFclShopAntiqueAnswerLineARows[14] = // 006ac3b0
+{
+    { 0, 0xffff, { 255, 255 }, { 33, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 0, 0x2e1, { 0, 0 }, { 43, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e2, { 0, 0 }, { 44, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e3, { 0, 0 }, { 45, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e4, { 0, 0 }, { 46, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e5, { 0, 0 }, { 47, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e6, { 0, 0 }, { 48, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e7, { 0, 0 }, { 49, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e8, { 0, 0 }, { 50, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2e9, { 0, 0 }, { 51, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2ea, { 0, 0 }, { 52, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2eb, { 0, 0 }, { 53, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2ec, { 0, 0 }, { 54, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+    { 0, 0x2ed, { 0, 0 }, { 55, -1, -1, -1 }, { 127, 0, 4319, 4319 } },
+};
+static FclShopLineRow sFclShopAntiqueAnswerLineBRows[4] = // 006ac500
+{
+    { 2, 0x173, { 0, 0 }, { 29, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 2, 0x174, { 0, 0 }, { 31, -1, -1, -1 }, { 127, 0, 4161, 4319 } },
+    { 0, 0xffff, { 255, 255 }, { 32, -1, -1, -1 }, { 127, 0, 4161, 4319 } },
+    { 0, 0xffff, { 255, 255 }, { 30, -1, -1, -1 }, { 127, 0, 0, 0 } },
+};
+static FclShopData sFclShopAntiqueAnswerData[1] = // 006ac560
+{
+    {
+        { 0, 0, 0, 0, 11, 0, 0, 0 }, sFclShopAntiqueAnswerTiers, { 14, sFclShopAntiqueAnswerLineARows },
+        { 4, sFclShopAntiqueAnswerLineBRows },
+    },
+};
+static FclShopListEntry sFclShopLotJourneyRegularStockRow1Entries[4] = // 006ac580
+{
+    { 4012, 0, 0, 0, -1, 0 },
+    { 4012, 0, 0, 0, -1, 0 },
+    { 4012, 0, 0, 0, -1, 0 },
+    { 4012, 0, 0, 0, -1, 0 },
+};
+static FclShopStockRow sFclShopLotJourneyRegularStockRows[3] = // 006ac5a0
+{
+    { { 0, 0 }, 200, 0, 1, sFclShopLotJourneyRegularStockRow0Entries, { 127, 0, 0, 0 } },
+    { { 0, 0 }, 100, 0, 4, sFclShopLotJourneyRegularStockRow1Entries, { 127, 0, 4353, 4382 } },
+    { { 0, 0 }, 200, 0, 4, sFclShopLotJourneyRegularStockRow1Entries, { 127, 0, 4417, 4446 } },
+};
+static FclShopLineRow sFclShopLotJourneyLineARows[2] = // 006ac5e0
+{
+    { 0, 0xffff, { 255, 255 }, { 29, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 0, 0xffff, { 255, 255 }, { 29, -1, -1, -1 }, { 127, 0, 4353, 4382 } },
+};
+static FclShopLineRow sFclShopLotJourneyLineBRows[1] = // 006ac610
+{
+    { 0, 0xffff, { 255, 255 }, { 28, -1, -1, -1 }, { 127, 0, 0, 0 } },
+};
+static FclShopData sFclShopLotJourneyData[1] = // 006ac630
+{
+    { { 0 }, 0, { 2, sFclShopLotJourneyLineARows }, { 1, sFclShopLotJourneyLineBRows } },
+};
+static FclShopListEntry sFclShopSouvenirJourneyRegularStockRow0Entries[5] = // 006ac650
+{
+    { 4014, 0, 0, 0, -1, 0 },
+    { 4014, 0, 0, 0, -1, 0 },
+    { 4014, 0, 0, 0, -1, 0 },
+    { 4014, 0, 0, 0, -1, 0 },
+    { 4014, 0, 0, 0, -1, 0 },
+};
+static FclShopListEntry sFclShopSouvenirJourneyRegularStockRow1Entries[5] = // 006ac680
+{
+    { 4014, 0, 0, 0, -1, 0 },
+    { 4014, 0, 0, 0, -1, 0 },
+    { 4014, 0, 0, 0, -1, 0 },
+    { 4014, 0, 0, 0, -1, 0 },
+    { 4014, 0, 0, 0, -1, 0 },
+};
+static FclShopStockRow sFclShopSouvenirJourneyRegularStockRows[3] = // 006ac6b0
+{
+    { { 0, 0 }, 200, 0, 5, sFclShopSouvenirJourneyRegularStockRow0Entries, { 127, 0, 0, 0 } },
+    { { 0, 0 }, 100, 0, 5, sFclShopSouvenirJourneyRegularStockRow1Entries, { 127, 0, 4353, 4382 } },
+    { { 0, 0 }, 200, 0, 5, sFclShopSouvenirJourneyRegularStockRow1Entries, { 127, 0, 4417, 4446 } },
+};
+static FclShopTier sFclShopSouvenirJourneyTiers[1] = // 006ac6f0
+{
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, 31, 32, 33, -1 }, { -1, -1, -1, -1 } },
+};
+static FclShopLineRow sFclShopSouvenirJourneyLineARows[2] = // 006ac710
+{
+    { 0, 0xffff, { 255, 255 }, { 29, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 0, 0xffff, { 255, 255 }, { 29, -1, -1, -1 }, { 127, 0, 4353, 4382 } },
+};
+static FclShopLineRow sFclShopSouvenirJourneyLineBRows[1] = // 006ac740
+{
+    { 0, 0xffff, { 255, 255 }, { 28, -1, -1, -1 }, { 127, 0, 0, 0 } },
+};
+static FclShopData sFclShopSouvenirJourneyData[1] = // 006ac760
+{
+    {
+        { 0, 0, 0, 0, 1, 0, 0, 0 }, sFclShopSouvenirJourneyTiers, { 2, sFclShopSouvenirJourneyLineARows },
+        { 1, sFclShopSouvenirJourneyLineBRows },
+    },
+};
+static FclShopTier sFclShopElevatorGirlJourneyTiers[11] = // 006ac780
+{
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, -1, -1, -1, -1 }, { -1, -1, -1, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, -1, -1, -1, -1 }, { -1, -1, -1, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, -1, -1, -1, -1 }, { -1, 47, 48, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, -1, -1, -1, -1 }, { -1, 49, 50, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, -1, -1, -1, -1 }, { -1, 51, 52, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, -1, -1, -1, -1 }, { -1, 53, 54, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, -1, -1, -1, -1 }, { -1, 55, 56, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, -1, -1, -1, -1 }, { -1, 57, 58, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, -1, -1, -1, -1 }, { -1, 59, 60, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, -1, -1, -1, -1 }, { -1, 61, 62, -1 } },
+    { { 0, 0, 0, 0 }, 0, 0, { -1, -1, -1, -1, -1, -1 }, { -1, 63, 64, -1 } },
+};
+static FclShopLineRow sFclShopElevatorGirlJourneyLineARows[2] = // 006ac8e0
+{
+    { 0, 0xffff, { 255, 255 }, { 35, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 1, 0xffff, { 255, 255 }, { 35, -1, -1, -1 }, { 127, 0, 4375, 8592 } },
+};
+static FclShopLineRow sFclShopElevatorGirlJourneyLineBRows[1] = // 006ac910
+{
+    { 0, 0xffff, { 255, 255 }, { -1, -1, -1, -1 }, { 127, 0, 0, 0 } },
+};
+static FclShopData sFclShopElevatorGirlJourneyData[1] = // 006ac930
+{
+    {
+        { 0, 0, 0, 0, 11, 0, 0, 0 },
+        sFclShopElevatorGirlJourneyTiers,
+        { 2, sFclShopElevatorGirlJourneyLineARows },
+        { 1, sFclShopElevatorGirlJourneyLineBRows },
+    },
+};
+static FclShopLineRow sFclShopCombineJourneyLineARows[2] = // 006ac950
+{
+    { 0, 0xffff, { 255, 255 }, { -1, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 0, 0xffff, { 255, 255 }, { 17, -1, -1, -1 }, { 127, 0, 4353, 4382 } },
+};
+static FclShopLineRow sFclShopCombineJourneyLineBRows[2] = // 006ac980
+{
+    { 0, 0xffff, { 255, 255 }, { -1, -1, -1, -1 }, { 127, 0, 0, 0 } },
+    { 0, 0xffff, { 255, 255 }, { 18, -1, -1, -1 }, { 127, 0, 0, 0 } },
+};
+static FclShopData sFclShopCombineJourneyData[1] = // 006ac9b0
+{
+    { { 0 }, 0, { 2, sFclShopCombineJourneyLineARows }, { 2, sFclShopCombineJourneyLineBRows } },
+};
+static FclShopEntry sFclShopEntries[18] = // 006ac9d0
+{
+    {
+        { 3, sFclShopWeaponJourneyRegularStockRows },
+        { { 1, sFclShopWeaponJourneyStock0Rows }, { 1, sFclShopWeaponJourneyStock1Rows } },
+        11,
+        sFclShopWeaponJourneyCatalogRows,
+        sFclShopWeaponJourneyData,
+    },
+    {
+        { 1, sFclShopAccessoryJourneyRegularStockRows },
+        { { 1, sFclShopAccessoryJourneyStock0Rows }, { 1, sFclShopAccessoryJourneyStock1Rows } },
+        4,
+        sFclShopAccessoryJourneyCatalogRows,
+        sFclShopAccessoryJourneyData,
+    },
+    {
+        { 1, sFclShopDrugstoreJourneyRegularStockRows },
+        { { 1, sFclShopDrugstoreJourneyStock0Rows }, { 1, sFclShopDrugstoreJourneyStock1Rows } },
+        3,
+        sFclShopDrugstoreJourneyCatalogRows,
+        sFclShopDrugstoreJourneyData,
+    },
+    {
+        { 7, sFclShopCompanyJourneyRegularStockRows },
+        { { 0, 0 }, { 1, sFclShopCompanyJourneyStock1Rows } },
+        0,
+        0,
+        sFclShopCompanyJourneyData,
+    },
+    {
+        { 1, sFclShopAntiqueJourneyRegularStockRows },
+        { { 0, 0 }, { 1, sFclShopAntiqueJourneyStock1Rows } },
+        8,
+        sFclShopAntiqueJourneyCatalogRows,
+        sFclShopAntiqueJourneyData,
+    },
+    { { 3, sFclShopSouvenirJourneyRegularStockRows }, { { 0, 0 }, { 0, 0 } }, 0, 0, sFclShopSouvenirJourneyData },
+    { { 3, sFclShopLotJourneyRegularStockRows }, { { 0, 0 }, { 0, 0 } }, 0, 0, sFclShopLotJourneyData },
+    { { 0, 0 }, { { 0, 0 }, { 0, 0 } }, 0, 0, sFclShopCombineJourneyData },
+    { { 0, 0 }, { { 0, 0 }, { 0, 0 } }, 0, 0, sFclShopElevatorGirlJourneyData },
+    {
+        { 1, sFclShopWeaponAnswerRegularStockRows },
+        { { 1, sFclShopWeaponAnswerStock0Rows }, { 1, sFclShopWeaponAnswerStock1Rows } },
+        8,
+        sFclShopWeaponAnswerCatalogRows,
+        sFclShopWeaponAnswerData,
+    },
+    {
+        { 1, sFclShopAccessoryAnswerRegularStockRows },
+        { { 1, sFclShopAccessoryAnswerStock0Rows }, { 1, sFclShopAccessoryAnswerStock1Rows } },
+        4,
+        sFclShopAccessoryAnswerCatalogRows,
+        sFclShopAccessoryAnswerData,
+    },
+    {
+        { 1, sFclShopDrugstoreAnswerRegularStockRows },
+        { { 1, sFclShopDrugstoreAnswerStock0Rows }, { 1, sFclShopDrugstoreAnswerStock1Rows } },
+        3,
+        sFclShopDrugstoreAnswerCatalogRows,
+        sFclShopDrugstoreAnswerData,
+    },
+    {
+        { 7, sFclShopCompanyAnswerRegularStockRows },
+        { { 0, 0 }, { 1, sFclShopCompanyAnswerStock1Rows } },
+        0,
+        0,
+        sFclShopCompanyAnswerData,
+    },
+    {
+        { 1, sFclShopAntiqueAnswerRegularStockRows },
+        { { 0, 0 }, { 1, sFclShopAntiqueAnswerStock1Rows } },
+        8,
+        sFclShopAntiqueAnswerCatalogRows,
+        sFclShopAntiqueAnswerData,
+    },
+    { { 3, sFclShopSouvenirJourneyRegularStockRows }, { { 0, 0 }, { 0, 0 } }, 0, 0, sFclShopSouvenirJourneyData },
+    { { 3, sFclShopLotJourneyRegularStockRows }, { { 0, 0 }, { 0, 0 } }, 0, 0, sFclShopLotJourneyData },
+    { { 0, 0 }, { { 0, 0 }, { 0, 0 } }, 0, 0, sFclShopCombineJourneyData },
+    { { 0, 0 }, { { 0, 0 }, { 0, 0 } }, 0, 0, sFclShopElevatorGirlJourneyData },
+};
 /* Unlock flag id per shop item (-1 when always available). */
 static const s16 sFclShopSubtypeFlagIds[8] = // 006acc60
 {
@@ -469,10 +1928,9 @@ typedef struct {
 extern FclShopStockConfig PTR_DAT_006ad4a0;
 /* Retail keeps this format as a four-byte writable small-data object. */
 static char sFclStockCountFormat[4] = "%d";
-extern float DAT_007cad74;
-float DAT_007cad80;
-float DAT_007caef0;
-float DAT_007caf14;
+float gPooledFloat_0p55;
+float gPooledFloat_0p82;
+float gDegToRad;
 extern s32 DAT_007cd8f4;
 extern u32 func_0017d7b0(void);
 u32 DAT_007cda00;
@@ -514,9 +1972,9 @@ static inline FclShopEntry *fclShopGetEntry(s32 shopIndex)
 {
     K_ASSERT(shopIndex >= 0 && shopIndex < FCL_SHOP_COUNT, 0xb9);
     if (datGetScenarioMode() == 0) {
-        return &DAT_006ac9d0[shopIndex];
+        return &sFclShopEntries[shopIndex];
     }
-    return &DAT_006ac9d0[shopIndex + FCL_SHOP_COUNT];
+    return &sFclShopEntries[shopIndex + FCL_SHOP_COUNT];
 }
 
 /* Story flag of the skill card whose id is `id`, 0 when it has none (flags 0x1280..0x1297). */
@@ -597,9 +2055,8 @@ extern FclShopSpritePack *DAT_007ce6a0;
 
 
 
-float gRadToDegFactor2;
-float fGpffff8168;
-float fGpffff81fc;
+float gPI;
+float gNegHalfPi;
 extern f32 sinf_fclShop(f32);
 extern f32 cosf_fclShop(f32);
 
@@ -659,8 +2116,6 @@ extern f32 cosf_fclShop(f32);
 
 
 
-float gRadToDegFactor2;
-float gTwoPi;
 
 // FUN_003EFFF0
 FclShopEntry *FUN_003efff0(s32 shopIndex)
@@ -2682,7 +4137,7 @@ s32 FUN_003f4a90(s32 x, s32 y, s32 alpha, s32 style, NmContext *unused, const Fc
 
     x += pose->x;
     y += pose->y;
-    faded = DAT_007caef0 * (f32)alpha;
+    faded = gPooledFloat_0p82 * (f32)alpha;
     opacity = (s32)(faded * (f32)pose->alpha / 255.0f);
     switch (style) {
     case 0:
@@ -2952,7 +4407,7 @@ void FUN_003f55b0(s32 x, s32 y, s32 alpha, FclShopListOwner *owner, FclShopListL
         }
     }
     if ((mode & 4) == 0 && (entry->flags & 0x10) != 0) {
-        alpha = (s32)((f32)alpha * DAT_007cad80);
+        alpha = (s32)((f32)alpha * gPooledFloat_0p55);
     }
     if ((entry->flags & 0x80) != 0) {
         FUN_0040e3c0(x, y, 0.0f, originalAlpha, 1, 0);
@@ -2994,7 +4449,7 @@ void FUN_003f5830(s32 x, s32 y, s32 alpha, FclShopListOwner *owner, FclShopListL
         row = 1;
     }
     if ((node->flags & 0x10) != 0) {
-        alpha = (s32)((f32)alpha * DAT_007cad80);
+        alpha = (s32)((f32)alpha * gPooledFloat_0p55);
     }
     FUN_0040e3c0(x, y, 0.0f, alpha, 0x85, row << 1);
     FUN_0040e3c0(x, y, 0.0f, alpha, 0x86, row << 1);
@@ -3011,7 +4466,7 @@ void FUN_003f5830(s32 x, s32 y, s32 alpha, FclShopListOwner *owner, FclShopListL
         const char* skillName = gDatPersonaNames[node->persona->id].text;
         frFontDrawTextEffect(nameX, nameY, nameScale, color, character, 1, skillName, 0, 0x78);
     }
-    sprintf(text, (const char *)&gp0xffffac10, node->persona->level);
+    sprintf(text, (const char *)&sFclStockCountFormat, node->persona->level);
     FUN_0040eb50(x2 + 0x14e, y2 + 10, 0.0f, alpha & 0xff, costCharacters[row], text, 1);
     if (node->amount != 0) {
         FUN_0040e3c0(x2 + 0x15e, y2 - 1, 0.0f, alpha, 4, (node->element << 1) + row);
@@ -3316,7 +4771,7 @@ void FUN_003f6f20(s32 x, s32 y, s32 alpha, NmContext *unused, NmNode *node)
     char text[16];
     FclShopListNode *entry = ((FclShopListMeta *)node->obj)->data;
     s32 category = (s32)(entry->item.attrs & 0xf00) >> 8;
-    f32 panelAlpha = DAT_007caef0 * (f32)alpha;
+    f32 panelAlpha = gPooledFloat_0p82 * (f32)alpha;
     s32 detailAlpha;
 
     FUN_0040e3c0(x, y, 0.0f, (u8)panelAlpha, 0x75, 0);
@@ -4312,14 +5767,14 @@ void FUN_003fa210(FclShopListOwner* owner)
             step = frame - 8;
             if (step < 6) {
                 work->scaleAlpha = 0xff;
-                work->scale = gFldShadowFarScale + (fGpffff8230 * (f32)step) / 5.0f;
+                work->scale = gFldShadowFarScale + (gPooledFloat_1p079 * (f32)step) / 5.0f;
             }
         }
         if (frame >= 0xd) {
             step = frame - 0xd;
             if (step < 5) {
                 work->tilt = (s16)(s32)((f32)(step * -3) / 4.0f + 3.0f);
-                work->scale = fGpffff823c + (fGpffff8238 * (f32)step) / 4.0f;
+                work->scale = gPooledFloat_1p08 + (gPooledFloat_n0p08 * (f32)step) / 4.0f;
             }
         }
         break;
@@ -4375,14 +5830,14 @@ void FUN_003fa520(FclShopListOwner* owner)
                 step = frame - 8;
                 if (step < 6) {
                     work->scaleAlpha = 0xff;
-                    work->scale = gFldShadowFarScale + (fGpffff8230 * (f32)step) / 5.0f;
+                    work->scale = gFldShadowFarScale + (gPooledFloat_1p079 * (f32)step) / 5.0f;
                 }
             }
             if (frame >= 0xd) {
                 step = frame - 0xd;
                 if (step < 5) {
                     work->tilt = (s16)(s32)((f32)(step * -3) / 4.0f + 3.0f);
-                    work->scale = fGpffff823c + (fGpffff8238 * (f32)step) / 4.0f;
+                    work->scale = gPooledFloat_1p08 + (gPooledFloat_n0p08 * (f32)step) / 4.0f;
                 }
             }
             break;
@@ -4435,14 +5890,14 @@ void FUN_003fa800(FclShopListOwner* owner)
                 step = frame - 8;
                 if (step < 6) {
                     work->scaleAlpha = 0xff;
-                    work->scale = gFldShadowFarScale + (fGpffff8230 * (f32)step) / 5.0f;
+                    work->scale = gFldShadowFarScale + (gPooledFloat_1p079 * (f32)step) / 5.0f;
                 }
             }
             if (frame >= 0xd) {
                 step = frame - 0xd;
                 if (step < 5) {
                     work->tilt = (s16)(s32)((f32)(step * -3) / 4.0f + 3.0f);
-                    work->scale = fGpffff823c + (fGpffff8238 * (f32)step) / 4.0f;
+                    work->scale = gPooledFloat_1p08 + (gPooledFloat_n0p08 * (f32)step) / 4.0f;
                 }
             }
             break;
@@ -4495,14 +5950,14 @@ void FUN_003faae0(FclShopListOwner* owner)
                 step = frame - 8;
                 if (step < 6) {
                     work->scaleAlpha = 0xff;
-                    work->scale = gFldShadowFarScale + (fGpffff8230 * (f32)step) / 5.0f;
+                    work->scale = gFldShadowFarScale + (gPooledFloat_1p079 * (f32)step) / 5.0f;
                 }
             }
             if (frame >= 0xd) {
                 step = frame - 0xd;
                 if (step < 5) {
                     work->tilt = (s16)(s32)((f32)(step * -3) / 4.0f + 3.0f);
-                    work->scale = fGpffff823c + (fGpffff8238 * (f32)step) / 4.0f;
+                    work->scale = gPooledFloat_1p08 + (gPooledFloat_n0p08 * (f32)step) / 4.0f;
                 }
             }
             break;
@@ -4560,14 +6015,14 @@ void FUN_003fadc0(FclShopListOwner* owner)
             step = frame - 1;
             if (step < 6) {
                 work->scaleAlpha = 0xff;
-                work->scale = gFldShadowFarScale + (fGpffff8230 * (f32)step) / 5.0f;
+                work->scale = gFldShadowFarScale + (gPooledFloat_1p079 * (f32)step) / 5.0f;
             }
         }
         if (!(frame < 6)) {
             step = frame - 5;
             if (step < 4) {
                 work->tilt = (s16)(s32)((f32)(step * -3) / 3.0f + 3.0f);
-                work->scale = fGpffff823c + (fGpffff8238 * (f32)step) / 3.0f;
+                work->scale = gPooledFloat_1p08 + (gPooledFloat_n0p08 * (f32)step) / 3.0f;
             }
         }
         break;
@@ -6630,7 +8085,7 @@ void FUN_00400a90(s32 x, s32 y, s32 alpha, FclShopListOwner* owner, FclShopListL
         drawAlpha = 0xff;
     }
     if ((row->flags & 1) != 0) {
-        drawAlpha = (s32)((f32)drawAlpha * fGpffff8090);
+        drawAlpha = (s32)((f32)drawAlpha * gPooledFloat_0p55);
     }
     x += xOffset;
     scale = 1.0f;
@@ -6655,7 +8110,7 @@ static inline void FclShopDrawBadge(s32 x, s32 y, s32 alpha, FclShopListOwner* o
         selected = 1;
     }
     if ((row->flags & 1) != 0) {
-        alpha = (s32)((f32)alpha * fGpffff8090);
+        alpha = (s32)((f32)alpha * gPooledFloat_0p55);
     }
     scale = 1.0f;
     sprite = marker->id;
@@ -8817,9 +10272,9 @@ void FUN_00406aa0(int x,int y,u32 alpha)
 
   dateValue = clndGetCurrentMonth();
 
-  sprintf((char *)text,(const char *)&gp0xffffac10,dateValue);
+  sprintf((char *)text,(const char *)&sFclStockCountFormat,dateValue);
 
-  scaledAlpha = DAT_007cad74 * (float)(int)alpha;
+  scaledAlpha = gPooledFloat_0p8 * (float)(int)alpha;
 
   timeSlot = (u32)scaledAlpha;
   drawAlpha = timeSlot | 0xffffff00;
@@ -8837,7 +10292,7 @@ void FUN_00406aa0(int x,int y,u32 alpha)
 
   dateValue = clndGetCurrentDay();
 
-  sprintf((char *)text,(const char *)&gp0xffffac10,dateValue);
+  sprintf((char *)text,(const char *)&sFclStockCountFormat,dateValue);
 
   drawX = baseX + 0x23c;
   drawY = baseY + 0x1b;
@@ -8901,7 +10356,7 @@ void FUN_00406ca0(FclResultStream *stream, FclAnimationNode *node, void *userDat
         if ((work->flags & 1) == 0) {
             break;
         }
-        dimmed = (f32)alpha * DAT_007cad74;
+        dimmed = (f32)alpha * gPooledFloat_0p8;
         if (owner->list.cursor != record->link) {
             f32 opacity = dimmed;
             f32 rate = 0.5f;
@@ -9516,7 +10971,7 @@ void FUN_0040a7f0(FclResultStream *unused, FclShopSpriteNode *sprite, FclShopDra
             if (work->mode == -8) {
                 if (selected == 0) {
                     f32 opacity = (f32)alpha;
-                    opacity *= fGpffff8084;
+                    opacity *= gPooledFloat_0p8;
                     alpha = (s32)opacity;
                 }
                 if (selected != 0) {
@@ -9527,7 +10982,7 @@ void FUN_0040a7f0(FclResultStream *unused, FclShopSpriteNode *sprite, FclShopDra
             } else {
                 if (selected == 0) {
                     f32 opacity = (f32)alpha;
-                    opacity *= fGpffff8084;
+                    opacity *= gPooledFloat_0p8;
                     alpha = (s32)opacity;
                 }
                 if (selected != 0) {
@@ -10507,7 +11962,7 @@ void FUN_0040d5b0(int x,int y,int width,int height,u32 color)
 {
 
 
-  FUN_0040d5e0(0.0f,x,y,width,height,color);
+  FUN_0040d5e0(x,y,0.0f,width,height,color);
 
 
   return;
@@ -10516,7 +11971,7 @@ void FUN_0040d5b0(int x,int y,int width,int height,u32 color)
 // FUN_0040D5E0
 
 
-void FUN_0040d5e0(float depth,int x,int y,int width,int height,u32 color)
+void FUN_0040d5e0(int x,int y,float depth,int width,int height,u32 color)
 
 
 
@@ -10735,7 +12190,7 @@ void FUN_0040dcc0(s32 x, s32 y, f32 depth, s32 firstRadius, s32 secondRadius, s3
         f32 quarterTurn;
         f32 radians;
         f32 sineOffset;
-        angularOffset = DAT_007caf14 * (f32)angleDegrees;
+        angularOffset = gDegToRad * (f32)angleDegrees;
         quarterTurn = gHalfPi;
         radians = quarterTurn + angularOffset;
         cosineOffset = (f32)firstRadius * cosf(radians);
@@ -10746,7 +12201,7 @@ void FUN_0040dcc0(s32 x, s32 y, f32 depth, s32 firstRadius, s32 secondRadius, s3
         fclShopSetVertexColor(&vertices[0], red, green, blue, alpha);
     }
     {
-        f32 angularOffset = DAT_007caf14 * (f32)(angleDegrees + 120);
+        f32 angularOffset = gDegToRad * (f32)(angleDegrees + 120);
         f32 quarterTurn = gHalfPi;
         f32 radians = quarterTurn + angularOffset;
         f32 cosineOffset = (f32)secondRadius * cosf(radians);
@@ -10757,7 +12212,7 @@ void FUN_0040dcc0(s32 x, s32 y, f32 depth, s32 firstRadius, s32 secondRadius, s3
         fclShopSetVertexColor(&vertices[1], red, green, blue, alpha);
     }
     {
-        f32 angularOffset = DAT_007caf14 * (f32)(angleDegrees - 120);
+        f32 angularOffset = gDegToRad * (f32)(angleDegrees - 120);
         f32 quarterTurn = gHalfPi;
         f32 radians = quarterTurn + angularOffset;
         f32 cosineOffset = (f32)thirdRadius * cosf(radians);

@@ -267,7 +267,6 @@ struct FclCreatedTask {
     byte pad00[0x24];                   /* 0x000 */
     FclNodeListContext* proxy;            /* 0x024 */
 };
-extern f32 fGpffff82fc;
 struct FclDb650TextData {
     byte pad00[2];                         /* 0x000 */
     u16 glyph_index;                       /* 0x002 */

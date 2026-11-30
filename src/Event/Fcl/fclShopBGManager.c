@@ -14,9 +14,8 @@ void* FUN_003c5460();
 void H_Maestro_00111c50(KwlnTask* hmaestroTask);
 void H_Maestro_SetAlphaMult(KwlnTask* hmaestroTask, f32 alphaMult);
 extern float gRadToDegFactor2;
-float gHalfPi;
-float fGpffff8168;
-float fGpffff81fc;
+float gPI;
+float gNegHalfPi;
 
 
 
@@ -90,10 +89,8 @@ const char *func_00171110(s16 id, s16 field);
 
 
 /* FUSION_GLOBALS */
-float gRadToDegFactor2;
 /* Text id table of the shop background: four floats the draw call converts back. */
 
-float gTwoPi;
 
 
 

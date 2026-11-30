@@ -1127,14 +1127,14 @@ static inline s32 fclCombineInheritCount(s32 total)
     return 0;
 }
 
-/* measured: 003D74F0 edits 43 -> 8 with opt_lifetimes on beside opt_loop_invariants (the loops share i and j). */
+/* measured: 003D74F0 edits 43 -> 8 with opt_lifetimes on beside opt_loop_invariants (the loops share i and j), then 8 -> 0 with the candidate insertion
+ * written through `node` (`node = FUN_003c4910(...); node->key = skill;`): the pick loops' cursor is then a later web of `node`, numbered after the web of `i`, which is retail's $s2/$s3 order (F.19). */
 #pragma push
 #pragma opt_loop_invariants on
 #pragma opt_lifetimes on
-// FUN_003D74F0 NONMATCHING
+// FUN_003D74F0
 void FUN_003d74f0(DatPersonaWork *persona, DatPersonaWork **inputs, s32 count)
 {
-    // Residual: 8 edits; in the weight-sum loop retail keeps the node cursor in $s2 and the index in $s3, ours the reverse.
     s32 i;
     s32 total;
     s32 sum;
@@ -1161,7 +1161,8 @@ void FUN_003d74f0(DatPersonaWork *persona, DatPersonaWork **inputs, s32 count)
                 if (datPersonaFindSkillIdx(persona, skill) == -1 &&
                     FUN_003c4bf0(candidates, &candidates->list, skill) == NULL) {
                     if (fclCombineSkillWeight(persona, skill) != 0) {
-                        FUN_003c4910(candidates, 0, 0)->key = skill;
+                        node = FUN_003c4910(candidates, 0, 0);
+                        node->key = skill;
                     }
                 }
             }

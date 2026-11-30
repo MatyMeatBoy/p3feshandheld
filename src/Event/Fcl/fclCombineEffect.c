@@ -6,7 +6,7 @@ extern f32 FUN_0016bc00(u32 param_1,u32 param_2);
 void* kwlnTaskGetWorkData(KwlnTask* task);
 typedef int (*code)(...);
 float gHalfPi;
-float fGpffff81fc;
+float gNegHalfPi;
 float gPI2;
 float fGpffff82cc;
 float fGpffff8328;

@@ -131,9 +131,28 @@ def type_node(type_str: str, defs: dict, depth: int = 0) -> Node:
     raise ValueError("type not understood: " + bare)
 
 
+def _union(body: str, defs: dict, depth: int) -> Node:
+    """A union is written through its first member (what a brace initialiser does) when every other member is a bitfield view of
+    the same bytes (a packed word and the bit layout the code decodes it with): the first member must cover the union. A union
+    whose other members are laid-out types (an integer and a float, two structs) is two typed views of one field: refused."""
+    members = [m.strip() for m in CL.split_top(CL.strip_comments(body), ";") if m.strip()]
+    if not members:
+        raise ValueError("empty union")
+    first = _aggregate("struct", members[0] + ";", defs, depth + 1)
+    for member in members[1:]:
+        try:
+            _aggregate("struct", member + ";", defs, depth + 1)
+        except ValueError as exc:
+            if "bitfield" in str(exc):
+                continue
+            raise
+        raise ValueError("a union cannot be written as an initialiser (give the field one type): " + member[:40])
+    return first
+
+
 def _aggregate(kind: str, body: str, defs: dict, depth: int) -> Node:
     if kind == "union":
-        raise ValueError("a union cannot be written as an initialiser (give the field one type)")
+        return _union(body, defs, depth)
     fields: list = []
     offset = 0
     align = 1

@@ -135,7 +135,6 @@ void FUN_0042bfd0(KwlnTask *task);
 /* Retail pulse rates, float words 0x3da0d97c and 0x3e20d97c. */
 static const f32 sPartyPulseScaleRate = 0.07853981852531433f;
 static const f32 sPartyPulseShadeRate = 0.15707963705062866f;
-u32 gCurrWorldIdx;
 YScrCmdState *gYScrCmdState;
 u32 gSmapTask;
 s8 gYLmapQuitRequest;
@@ -146,7 +145,6 @@ extern s8 DAT_007ce6cc;
 extern s8 DAT_007ce6d0;
 extern s8 DAT_007ce6d4;
 MaestroBlobNode* gSmapMiniMapSprites;
-YSmapCfg* gYSmapCfg;
 extern YSmapMarker gSmapMarkers[];
 extern const char sSmapDrawTaskName[16];
 extern const char sNpcThinkTaskName[15];
@@ -209,7 +207,6 @@ s32 FUN_00530da0(f32 value);
 #include "Kosaka/k_assert.h"
 
 
-float gPI2;
 float fGpffffad78;
 extern f32 pscModelPanelScale(const f32 *value,f32 scale);
 
@@ -287,7 +284,6 @@ extern RwTexture *gSmapBackdropTexture;
 extern s8 gUnitSlotFlag[4]; /* one mode per unit; the declared size keeps it gp-relative (small data) as retail addresses it */
 extern u32 yRuntimeQueueTween(float duration, int stateAddress, int startX, int startY, int endX,
                               int endY, u8 delay, u8 hold, short frameCount);
-extern f32 fGpffff8248_y2;
 extern u32 gp0xffffae24;
 extern char getCopCondition(int,int);
 extern u32 FUN_00100d80(const char *path, int mode);
@@ -317,7 +313,6 @@ extern void FUN_00422c90(u32, int, int, int, int);
 extern code FUN_00423fe0_y2;
 extern code FUN_00523e68;
 extern RwTexture *gSmapBackdropTexture;
-extern f32 fGpffff8248_y2;
 extern u32 gp0xffffae24;
 extern char getCopCondition(int,int);
 extern void FUN_00100ec0(u32 handle);

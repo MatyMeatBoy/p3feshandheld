@@ -60,6 +60,7 @@ extern void* gFldScrMemory;
 extern s32 gFldScrSize;
 extern Model* gFldBaseMdl;
 extern u32 gTraceCode;
+extern struct ScrHeader* gFldFukaScript;      // 007ce220. field/script/fuka.bf, started by k_support for the party members
 
 extern FldDungeonFloorData gFldDngFloorsData[500];
 

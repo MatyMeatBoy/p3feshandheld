@@ -15,9 +15,11 @@ holds the working rules that only matter when an agent is driving the repository
   particular function's C produced those bytes.
 - Only claim `MATCH` when `tools/verify.py` reports `MATCH` for that function. Cite
   `tools/verify.py`, never `ninja`, as the evidence for a match.
-- After every merge or batch of edits, run all seven gates: `python tools/verify.py`,
-  `python tools/plausibility_audit.py --gate --callcast --unions --unions2 --puns --launder --pragmas --rwslots`, `python tools/decomp_lint.py --severity error` (`ninja lint`), `ninja reloc`, `ninja literals`, `ninja defuse`, and
-  `python configure.py && ninja` for the checksum. `verify.py` compiles with
+- After every merge or batch of edits, run all eight gates: `python tools/verify.py`,
+  `python tools/plausibility_audit.py --gate --callcast --unions --unions2 --puns --launder --pragmas --rwslots`, `python tools/decomp_lint.py --severity error` (`ninja lint`), `ninja reloc`, `ninja literals`, `ninja defuse`, `ninja data` (`python tools/data_audit.py --gate`: the
+  tables the C defines equal retail's bytes, after the objects are built), and
+  `python configure.py && ninja` for the checksum. `python tools/name_audit.py --gate` (`ninja names`) includes
+  `name_dupes --gate`, which also fails on one retail object declared as a file-local `static` in two files. `verify.py` compiles with
   `-DNON_MATCHING`; only the full `ninja` build proves the link compile, so run it after any
   prototype change.
 

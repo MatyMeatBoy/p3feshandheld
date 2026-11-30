@@ -211,7 +211,7 @@ void* bsRootGetRushRaster(void)
     return sRushRaster;
 }
 
-// W419 negative probe: DAT_007cb164 float-array .sdata alias left opTitle00267430 at nd3280/6340B, window6640B, rate51.74%; reverted.
+// W419 negative probe: gPooledFloat_0p787 float-array .sdata alias left opTitle00267430 at nd3280/6340B, window6640B, rate51.74%; reverted.
 /* W455 retail state-1 dispatch keeps the polygon transform path out of line;
  * the explicit switch preserves that decoded branch skeleton. */
 /* W420 verified: scoped mesh temporaries and declaration order reduced opTitle00269690 nd361/772B to nd353/772B, window784B; rate46.76% to45.73%. */

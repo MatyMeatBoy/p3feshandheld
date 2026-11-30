@@ -99,7 +99,6 @@ extern RwV3d* func_004c6ca0(RwV3d* out, const RwV3d* in,
                             u32 count, const RwMatrix* matrix);
 extern RwV3d* func_004c6c20(RwV3d* pointsOut, const RwV3d* pointsIn, RwUInt32 pointCount, const RwMatrix* matrix);
 extern f32 gSflPanelGlowPulse;
-extern f32 fGpffff820c;
 extern f32 gFldPadDefaultMoveSpeed;
 
 
@@ -1669,7 +1668,7 @@ s32 FldFrame_SphereSweepWorld(void* collisionWorld, const RwV3d* origin, RwV3d* 
     {
         memset(&work.collector.points[i], 0, sizeof(RwV3d));
         memset(&work.collector.normals[i], 0, sizeof(RwV3d));
-        work.collector.distances[i] = fGpffff820c;
+        work.collector.distances[i] = gFltMax;
     }
     work.collector.count = 0;
     if (collisionWorld == NULL)
@@ -1679,7 +1678,7 @@ s32 FldFrame_SphereSweepWorld(void* collisionWorld, const RwV3d* origin, RwV3d* 
     func_00464020(collisionWorld, &query, FldFrame_SectorSphereHit, &work.collector);
     for (i = 0; i < work.collector.count; i++)
     {
-        if (work.collector.distances[i] < fGpffff820c)
+        if (work.collector.distances[i] < gFltMax)
         {
             RwV3d* point = &work.collector.points[i];
             f32 zero;
@@ -1973,7 +1972,7 @@ s32 func_001abd20(void* collisionWorld, const RwV3d* pos, RwV3d* translation,
     {
         memset(&work.collector.points[i], 0, sizeof(RwV3d));
         memset(&work.collector.normals[i], 0, sizeof(RwV3d));
-        work.collector.distances[i] = fGpffff820c;
+        work.collector.distances[i] = gFltMax;
         work.collector.flags[i] = 0;
     }
     work.collector.hitCount = 0;
@@ -2110,7 +2109,7 @@ s32 func_001abd20(void* collisionWorld, const RwV3d* pos, RwV3d* translation,
     }
     for (i = 0; i < work.collector.count; i++)
     {
-        if (work.collector.distances[i] < fGpffff820c)
+        if (work.collector.distances[i] < gFltMax)
         {
             RwV3d delta;
             f32 dot;
@@ -2314,7 +2313,7 @@ u32 FldFrame_RaycastWorld(void* collisionWorld, const RwLine* line,
     lineCopy = *line;
     raycast.hitPointDst = hitPointDst;
     raycast.didHit = false;
-    raycast.nearestFraction = fGpffff820c;
+    raycast.nearestFraction = gFltMax;
     intersection.type = 1;
     intersection.t.line = lineCopy;
     raycast.intersection = intersection;
@@ -2386,7 +2385,7 @@ u32 K_FldFrame_Raycast(RwLine line, RwV3d* hitPointDst)
 
     raycast.hitPointDst = hitPointDst;
     raycast.didHit = false;
-    raycast.nearestFraction = fGpffff820c;
+    raycast.nearestFraction = gFltMax;
     intersection.type = 1; // rpINTERSECTLINE
     intersection.t.line = line;
     raycast.intersection = intersection;

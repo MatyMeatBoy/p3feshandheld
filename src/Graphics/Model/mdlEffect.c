@@ -1,4 +1,5 @@
 #include "h_pad.h"
+#include "Scene/mt_scene.h"
 #include "PackedRgba.h"
 #include "h_dbprt.h"
 #include "h_cdvd.h"
@@ -126,7 +127,7 @@ static float _fStack_50;
 static u8 *puGpffffbd04;
 extern u16 sGpffffb880;
 /* Retail's VU0 colour-modulate kernel (COP2 macro mode + MMI pack).
-   Unpacks two packed RGBA u32s to floats, scales each by DAT_007cae4c
+   Unpacks two packed RGBA u32s to floats, scales each by gOneOver255Alt
    (1/255), multiplies, rescales by 255.0f, converts back and packs.
    VU macro-mode and MMI parallel ops cannot be expressed in C. */
 static __inline u32 mdlVuModulate(const u32 *pc1, const u32 *pc2, f32 inv255)
@@ -817,7 +818,6 @@ extern MdlExtendedDispatch gEffKindBlockKinds[13];
 extern f32 gEffectCircleRadians;
 extern u32 DAT_007caf08;
 extern u32 DAT_007cad94;
-extern float DAT_007caf14;
 extern u16 DAT_007ce550;
 extern RwFrame *gEffectShakeFrame;
 extern f32 gEffectShakeDisplacement[2];
@@ -826,15 +826,12 @@ extern RwV3d gEffectZeroPosition;
 extern f32 DAT_00957b44[]; /* saved texture coordinate bound of the strip editor (copy of FlashStripParameters.flash.unkA4) */
 extern f32 DAT_00957b48[]; /* saved second texture coordinate bound (FlashStripParameters.unkA8) */
 extern s8 DAT_00957b64[]; /* saved texture flip flag (FlashStripParameters.flip) */
-extern s32 *gMtScene;
 extern void FUN_004c6be0(float *out,float *in,int matrix);
 extern void FUN_004c2f30(void *out,void *left,void *right);
 extern f32 gEffectCapBlendWide;
 extern float gFldShadowViewScale;
 extern float gHalfPi;
 extern float fGpffff8218;
-extern float fGpffff8160;
-extern float fGpffff8168;
 extern f32 gEffectJitterAngle;
 extern float gBtlCameraWideRadiusScale;
 extern MdlEffectFlareEntry gEffectFlareEntries[][13];
@@ -843,7 +840,6 @@ extern EffectVuVector D_00957a80;
 extern float FUN_0052ea00(float value);
 extern f32 gEffectDegToRad;
 extern float gEffectCircleRadians;
-extern f32 iGpffff81bc;
 extern u8* iGpffffb850;
 /* Per-type callback table of the record blocks (13 callbacks per type). */
 extern MdlDispatch13 gEffectRecordCallbacks[];
@@ -1999,7 +1995,7 @@ void *mdlEffectUpdateBackTask(KwlnTask *task)
   camera = (RwCamera *)FUN_00198590();
   if (RwCameraBeginUpdate(camera) != 0) {
     FUN_00321360(0);
-    if (gMtScene[0] >= 0xc8) {
+    if (gMtScene->fldMajorId >= 0xc8) {
       RpSkyRenderStateSet(2, (void*)0x44);
       RpSkyRenderStateSet(3, (void*)0x717fb);
       RwRenderStateSet(rwRENDERSTATEFOGENABLE, (0));
@@ -5303,8 +5299,8 @@ void FUN_003275d0(int particle, float scale)
         func_00474640(atomic, &rotationLock, 0x20, 0x40000000);
         if ((emitter->flags & 1) == 0) {
             plainIndex = 0;
-            angleStep = fGpffff8160;
-            upperAngle = fGpffff8168;
+            angleStep = gTwoPi2;
+            upperAngle = gPI;
             lowerAngle = gEffectArcLowerA;
             while (plainIndex < particleCount) {
                 if (record->age >= 0) {
@@ -5349,7 +5345,7 @@ void FUN_003275d0(int particle, float scale)
             transformMatrix = transformStorage;
             effectVuStoreBasis(transformMatrix);
             transformedIndex = 0;
-            upperAngle = fGpffff8168;
+            upperAngle = gPI;
             angleStep = gEffectArcStepB;
             lowerAngle = gEffectArcLowerB;
             transformedPosition = &transformedPoint;
@@ -5443,7 +5439,7 @@ void FUN_003275d0(int particle, float scale)
                     }
                     {
                         f32 f = record->angle + animation.value;
-                        f32 upperAngle = fGpffff8168;
+                        f32 upperAngle = gPI;
                         if (!(f <= upperAngle)) {
                             f32 angleStep = gEffectArcStepC;
                             while (!(f <= upperAngle)) {
@@ -5485,7 +5481,7 @@ void FUN_003275d0(int particle, float scale)
             effectVuStoreBasis(transformStorage);
             animatedTransformedIndex = 0;
             colorByteScale = 255.0f;
-            upperAngle = fGpffff8168;
+            upperAngle = gPI;
             angleStep = gEffectArcStepD;
             lowerAngle = (-3.1415927f);
             while (animatedTransformedIndex < particleCount) {
@@ -7090,7 +7086,7 @@ void EffWaveUpdate(u8 *emitterData)
     one = 1.0f;
     half = 0.5f;
     two = 2.0f;
-    angleScale = fGpffff8160;
+    angleScale = gTwoPi2;
     while (index < count) {
         if (particle->age >= lifetime) {
         if (emissionDuration != 0) {
@@ -7410,7 +7406,7 @@ void EffMotionEmitterUpdate(u8 *emitterData)
     two = 2.0f;
     one = 1.0f;
     zero = 0.0f;
-    angleScale = fGpffff8160;
+    angleScale = gTwoPi2;
     negativeOne = -1.0f;
     while (index < count) {
         sampleParticle = particle;
@@ -7716,7 +7712,7 @@ void mdlEffectUpdateHelixEmitter(u8 *emitterData)
     }
     index = 0;
     one = 1.0f;
-    angleScale = fGpffff8160;
+    angleScale = gTwoPi2;
     zero = 0.0f;
     negativeOne = -1.0f;
     half = 0.5f;
@@ -8041,7 +8037,7 @@ void mdlEffectUpdateOrbitEmitter(u8 *emitterData)
     half = 0.5f;
     two = 2.0f;
     tiltScale = 3.1415927f;
-    angleScale = fGpffff8160;
+    angleScale = gTwoPi2;
     negativeOne = -1.0f;
     while (index < count) {
         sampleParticle = particle;
@@ -8334,7 +8330,7 @@ void EffConeEmitterUpdate(u8 *emitterData)
     half = 0.5f;
     two = 2.0f;
     zero = 0.0f;
-    angleScale = fGpffff8160;
+    angleScale = gTwoPi2;
     negativeOne = -1.0f;
     while (index < count) {
         sampleParticle = particle;
@@ -8637,7 +8633,7 @@ void EffConeAngleEmitterUpdate(u8 *emitterData)
     angleOffset = gHalfPi;
     one = 1.0f;
     zero = 0.0f;
-    randomAngleScale = fGpffff8160;
+    randomAngleScale = gTwoPi2;
     negativeOne = -1.0f;
     while (index < count) {
         sampleParticle = particle;
@@ -8972,7 +8968,7 @@ void EffBezierEmitterUpdate(u8 *emitterData)
     degreeScale = gEffectDegToRad;
     one = 1.0f;
     zero = 0.0f;
-    spinScale = fGpffff8160;
+    spinScale = gTwoPi2;
     negativeOne = -1.0f;
     thousand = 1000.0f;
     three = 3.0f;
@@ -9441,7 +9437,7 @@ void mdlEffectUpdateFloorEmitter(u8 *emitterData)
     half = 0.5f;
     two = 2.0f;
     zero = 0.0f;
-    angleScale = fGpffff8160;
+    angleScale = gTwoPi2;
     negativeOne = -1.0f;
     while (index < count) {
         sampleParticle = particle;
@@ -9714,7 +9710,7 @@ void mdlEffectUpdateBoundedEmitter(u8 *emitterData)
     two = 2.0f;
     one = 1.0f;
     zero = 0.0f;
-    spin = fGpffff8160;
+    spin = gTwoPi2;
     negativeOne = -1.0f;
     swayRange = 0.075f;
     while (index < count) {
@@ -10014,7 +10010,7 @@ void mdlEffectUpdateSwirlEmitter(u8 *emitterData)
     angleRange = 3.1415927f;
     one = 1.0f;
     half = 0.5f;
-    phaseRange = fGpffff8160;
+    phaseRange = gTwoPi2;
     reverseAngle = -1.0f;
     zero = 0.0f;
     while (index < count) {
@@ -10309,7 +10305,7 @@ void FUN_00331650(u8 *emitterBytes)
     one = 1.0f;
     half = 0.5f;
     two = 2.0f;
-    angleRange = fGpffff8160;
+    angleRange = gTwoPi2;
     reverseAngle = -1.0f;
     while (index < count) {
     if (particle->age >= lifetime) {
@@ -12180,7 +12176,7 @@ void ThunderBoltUpdateStrip(u8 *effect)
 
 
 
-// W408 measurement: splitting the VU asm block around `inv255 = DAT_007cae4c` fixes the load order (nd19 -> nd12; object 612/624 unchanged).
+// W408 measurement: splitting the VU asm block around `inv255 = gOneOver255Alt` fixes the load order (nd19 -> nd12; object 612/624 unchanged).
 // Negative probes: direct global input regressed to nd224; volatile-cast load stayed nd19; pointer-cast with the split also stayed nd12.
 // The remaining six rows are the same register-colouring family as FUN_003377f0 (nd43), a confirmed b210 floor; this is a LOAD-ORDER fix, not a register fix.
 // FUN_00335180
@@ -13038,7 +13034,7 @@ void ThunderPairedUpdateStrip(u8 *effect)
     invalid = 0xFFFFFFFF;
     period = gEffectCircleRadians;
     zero = 0.0f;
-    twoPi = fGpffff8168;
+    twoPi = gPI;
     four = 4.0f;
     waveRange = 0.95f;
     one = 1.0f;
@@ -18912,7 +18908,7 @@ void FunnelWindUpdateStrip(WindEffect *effect)
     vStep = config->vStep;
     index = 0;
     one = 1.0f;
-    spin = fGpffff8160;
+    spin = gTwoPi2;
     half = 0.5f;
     zero = 0.0f;
     quarter = 0.25f;
@@ -19419,7 +19415,7 @@ void FallingFunnelWindUpdateStrip(WindEffect *effect)
     vStep = config->vStep;
     index = 0;
     one = 1.0f;
-    spin = fGpffff8160;
+    spin = gTwoPi2;
     ten = 10.0f;
     half = 0.5f;
     quarter = 0.25f;
@@ -19909,7 +19905,7 @@ void SpiralWindUpdateStrip(WindEffect *effect)
     half = 0.5f;
     two = 2.0f;
     spread = 3.1415927f;
-    spin = fGpffff8160;
+    spin = gTwoPi2;
     quarter = 0.25f;
     zero = 0.0f;
     for (; index < particleCount; index++, entry++) {
@@ -21575,7 +21571,7 @@ void mdlEffectInitRandomQuad(int parameters, float *entry)
     f32 centerX;
 
     quad->frame = effMiscRand(0) % (u32)(source->frameRange + 1);
-    quad->progress = iGpffff81bc;
+    quad->progress = gNegPI;
     rectangle = &quad->state;
     rectangle->unk8 = source->unk10;
     rectangle->unkC = source->unk14;
@@ -21610,7 +21606,7 @@ void FUN_00349090(BlurFilterParameters *params, BlurFilterSlot *slot)
     alpha = (float)colour.rgba.a;
     for (index = 0; index < count; index = index + 1) {
         if (slot->unk00.unsignedValue == 0) {
-            if (slot->unk04.scalar > fGpffff8168) {
+            if (slot->unk04.scalar > gPI) {
                 mdlEffectInitRandomQuad((int)params, (float *)slot);
             }
             sine = FUN_0052e878(slot->unk04.scalar);
@@ -21641,13 +21637,13 @@ void effBlurFilterSpawnSlot(int object, float *slotData)
     f32 halfSize;
 
     slot->unk00.unsignedValue = effMiscRand(0) % (u32)(parameters->unk04.unsignedValue + 1);
-    slot->unk04.scalar = iGpffff81bc;
+    slot->unk04.scalar = gNegPI;
     drawData = (BlurFilterQuad *)&slot->pad08;
     slot->unk10 = parameters->unk10.signedValue;
     slot->unk14 = parameters->unk14.scalar;
     slot->unk0C.signedValue = parameters->unk0C.colour.word;
     halfSize = 0.5f * (f32)parameters->unk28.signedValue;
-    angle = fGpffff8168 * (2.0f * (FUN_00358030(0) - 0.5f));
+    angle = gPI * (2.0f * (FUN_00358030(0) - 0.5f));
     centerX = parameters->unk30;
     centerX = centerX + (810.0f - halfSize - centerX) * FUN_00358030(0);
     centerX = (f32)(0.5f * centerX);
@@ -21684,7 +21680,7 @@ void FUN_00349450(BlurFilterParameters *params, BlurFilterSlot *slot)
     alpha = (float)colour.rgba.a;
     for (index = 0; index < count; index = index + 1) {
         if (slot->unk00.unsignedValue == 0) {
-            if (slot->unk04.scalar > fGpffff8168) {
+            if (slot->unk04.scalar > gPI) {
                 effBlurFilterSpawnSlot((int)params, (float *)slot);
             }
             sine = FUN_0052e878(slot->unk04.scalar);
@@ -24342,8 +24338,8 @@ void DistortParticleSeedRecord(int particle, float *record)
 
     sizeVariation = header->sizeVariation;
     sizeFactor = (1.0f - sizeVariation) + sizeVariation * effMiscRandFloat(0);
-    entry->xPhase = fGpffff8160 * effMiscRandFloat(0);
-    entry->yPhase = fGpffff8160 * effMiscRandFloat(0);
+    entry->xPhase = gTwoPi2 * effMiscRandFloat(0);
+    entry->yPhase = gTwoPi2 * effMiscRandFloat(0);
     entry->xStep = header->phaseStep * (0.5f + 0.5f * effMiscRandFloat(0));
     entry->yStep = header->phaseStep * (0.5f + 0.5f * effMiscRandFloat(0));
     entry->xAmplitude = sizeFactor * (header->xAmplitude * (0.7f + 0.3f * effMiscRandFloat(0)));
@@ -24588,8 +24584,8 @@ void DistortParticleUpdateRecords(int particle)
             if (source->state == 0) {
                 sizeVariation = header->sizeVariation;
                 sizeFactor = (1.0f - sizeVariation) + sizeVariation * effMiscRandFloat(0);
-                entry->xPhase = fGpffff8160 * effMiscRandFloat(0);
-                entry->yPhase = fGpffff8160 * effMiscRandFloat(0);
+                entry->xPhase = gTwoPi2 * effMiscRandFloat(0);
+                entry->yPhase = gTwoPi2 * effMiscRandFloat(0);
                 entry->xStep = header->phaseStep * (0.5f + 0.5f * effMiscRandFloat(0));
                 entry->yStep = header->phaseStep * (0.5f + 0.5f * effMiscRandFloat(0));
                 entry->xAmplitude = sizeFactor * (header->xAmplitude * (0.7f + 0.3f * effMiscRandFloat(0)));
@@ -24836,7 +24832,7 @@ void mdlEffectSetEulerRotation(MdlEffectNode* effect, f32 angleX, f32 angleY, f3
 {
     EffectVuVector rotation;
 
-    FUN_00357ea0(DAT_007caf14 * angleX, DAT_007caf14 * angleY, DAT_007caf14 * angleZ);
+    FUN_00357ea0(gDegToRad * angleX, gDegToRad * angleY, gDegToRad * angleZ);
     __asm__ volatile (
         "sqc2 vf10, 0(%0)"
         :
@@ -25225,7 +25221,7 @@ void mdlEffectUpdateScreenSprite(u8 *instance)
         }
         scale = mdlEffectSampleScalarKeys((u8 *)&glow->params.size, age, duration) / 100.0f;
         rotation = mdlEffectSampleScalarKeys((u8 *)&glow->params.rotation, age, duration);
-        rotation = rotation + fGpffff8168;
+        rotation = rotation + gPI;
         if (glow->tracks != 0) {
             f32 scaleU;
             f32 scaleV;
@@ -26498,7 +26494,7 @@ void FUN_00352f70(BtlEplEffect *effect)
                 node->mdl->unk_388 |= 3;
                 node->mdl->unk_388 &= 0xFB;
                 node->mdl->lookAtParamA = 0.15f;
-                node->mdl->lookAtParamB = fGpffff8160;
+                node->mdl->lookAtParamB = gTwoPi2;
                 btlUnitGetSphereWorldCenter(node, &center);
                 if (hasPos) {
                     eye = pos;

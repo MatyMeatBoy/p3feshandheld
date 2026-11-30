@@ -1,4 +1,5 @@
 #include "Battle/btlEffect.h"
+#include "Main/Battle/Data/datPersonaTypes.h"
 #include "rw/std/stdlib.h"
 #include "Graphics/Model/mdlManager.h"
 #include "Battle/btlPacketCreators.h"
@@ -108,7 +109,6 @@ extern u32 func_00524388();
 extern u32 func_0052ea18(float param_1, float param_2);
 extern FormationMenuState D_00696E10;
 typedef s32 (*BtlAiConditionTest)(BtlAction* action, u32 conditionValue);
-extern char* gDatCharNames;
 extern FormationMenuState* PTR_DAT_00696f30[];
 extern char* PTR_s_N_00646555_0x12_00696dcc[];
 extern char* PTR_s_battle_effect_ATC_D_BED_00696c80[];
@@ -1042,7 +1042,7 @@ void func_002bccd0(BtlUnit* unit, u32 skill)
             name = func_001778b0((s16)id);
             break;
         case 1:
-            name = gDatCharNames + id * 0x13;
+            name = gDatCharNames[id].text;
             break;
         case 2:
             name = func_00173220(id);
@@ -2658,20 +2658,16 @@ typedef struct BtlTargetCandidate
 } BtlTargetCandidate;
 
 /* measured: func_002c0070 fnalign edit instructions 598 -> 262 with opt_loop_invariants + opt_lifetimes (the quad and sort loops keep their
- * constants and bounds in registers); the declaration order (aggregates in reverse stack order) then 262 -> 20. */
+ * constants and bounds in registers); the declaration order (aggregates in reverse stack order) then 262 -> 20. The sort bound is `count - 1`
+ * written in the loop test (opt_loop_invariants hoists it as a frontend temporary, numbered before the later webs of `i`, which the sorts reuse
+ * as their index under opt_lifetimes): 20 -> 2; with `last` as a named local the bound is a codegen temporary numbered after every web, whatever
+ * is merged (25). `selection->count <= 1` is the early-return `slti $at` spelling (matching-levers D.8): 2 -> 0. */
 #pragma push
 #pragma opt_loop_invariants on
 #pragma opt_lifetimes on
-// FUN_002C0070 NONMATCHING
+// FUN_002C0070
 void func_002c0070(BtlAction* action, BtlTargetSelection* selection)
 {
-    // Residual (20 edit instructions, 515/515 instructions; the opcode sequence is identical): register numbers of the two bubble
-    // sorts' temporaries. Retail keeps the first sort's index $v0 and its hoisted `count - 1` in $v1 (ours the reverse), and the second
-    // sort's flag in $v0 and its hoisted bound in $a0 (ours the reverse). Measured without effect: the hoisted bound as an explicit
-    // u16/u32/s32 local or inline, the flag as u32/s32/u16/u8/bool, separate index/flag variables per sort, pragma opt_propagation /
-    // opt_strength_reduction / opt_unroll_loops off, ~400 declaration-order mutations (the local order below fixes the stack
-    // layout and the saved-register choice).
-    s32 last;
     RwV2d point;
     RwV2d closest;
     RwV2d offset;
@@ -2685,7 +2681,6 @@ void func_002c0070(BtlAction* action, BtlTargetSelection* selection)
     u16 idx;
     u16 mask;
     f32 angle;
-    u16 j;
     BtlUnit* other;
     u16 prev;
     u16 next;
@@ -2702,7 +2697,7 @@ void func_002c0070(BtlAction* action, BtlTargetSelection* selection)
     u32 pressed;
     BtlAction* current;
     u16 dir;
-    if (selection->count < 2) {
+    if (selection->count <= 1) {
         return;
     }
     if ((gPads[HPAD_PORT_1].btn[0].justReleased & 0x2000) != 0 || (gPads[HPAD_PORT_1].btn[1].justReleased & 0x2000) != 0) {
@@ -2755,20 +2750,19 @@ void func_002c0070(BtlAction* action, BtlTargetSelection* selection)
             entries[count].index = i;
             count++;
         }
-        last = count - 1;
         do {
             swapped = 0;
-            for (j = 0; j < last; j++) {
-                if (entries[j].angle < entries[j + 1].angle) {
-                    angle = entries[j].angle;
-                    swapAction = entries[j].action;
-                    swapIndex = entries[j].index;
-                    entries[j].action = entries[j + 1].action;
-                    entries[j].index = entries[j + 1].index;
-                    entries[j].angle = entries[j + 1].angle;
-                    entries[j + 1].action = swapAction;
-                    entries[j + 1].index = swapIndex;
-                    entries[j + 1].angle = angle;
+            for (i = 0; i < count - 1; i++) {
+                if (entries[i].angle < entries[i + 1].angle) {
+                    angle = entries[i].angle;
+                    swapAction = entries[i].action;
+                    swapIndex = entries[i].index;
+                    entries[i].action = entries[i + 1].action;
+                    entries[i].index = entries[i + 1].index;
+                    entries[i].angle = entries[i + 1].angle;
+                    entries[i + 1].action = swapAction;
+                    entries[i + 1].index = swapIndex;
+                    entries[i + 1].angle = angle;
                     swapped = 1;
                 }
             }
@@ -2821,20 +2815,19 @@ void func_002c0070(BtlAction* action, BtlTargetSelection* selection)
             return;
         }
         if (count >= 2) {
-            last = count - 1;
             do {
                 swapped = 0;
-                for (j = 0; j < last; j++) {
-                    if (entries[j].rank < entries[j + 1].rank) {
-                        rank = entries[j].rank;
-                        swapAction = entries[j].action;
-                        idx = entries[j].index;
-                        entries[j].action = entries[j + 1].action;
-                        entries[j].index = entries[j + 1].index;
-                        entries[j].rank = entries[j + 1].rank;
-                        entries[j + 1].action = swapAction;
-                        entries[j + 1].index = idx;
-                        entries[j + 1].rank = rank;
+                for (i = 0; i < count - 1; i++) {
+                    if (entries[i].rank < entries[i + 1].rank) {
+                        rank = entries[i].rank;
+                        swapAction = entries[i].action;
+                        idx = entries[i].index;
+                        entries[i].action = entries[i + 1].action;
+                        entries[i].index = entries[i + 1].index;
+                        entries[i].rank = entries[i + 1].rank;
+                        entries[i + 1].action = swapAction;
+                        entries[i + 1].index = idx;
+                        entries[i + 1].rank = rank;
                         swapped = 1;
                     }
                 }

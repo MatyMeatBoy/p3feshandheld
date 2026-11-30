@@ -69,7 +69,6 @@ void* FUN_003c5460();
 void FUN_003db580();
 void FUN_003c6f50(NmContext* ctx);
 
-extern f32 DAT_007caf14;
 u32 LAB_003c5170[];
 extern char gp0xffffaa38;
 
@@ -733,7 +732,7 @@ void FUN_003d38b0(u32 unused, FclAnimationNode *node, FclAnimationNode *parent)
             offsetX = -34.0f * scale;
             offsetY = 42.0f - 41.0f * scale;
         }
-        angle = DAT_007caf14 * -rotation;
+        angle = gDegToRad * -rotation;
         wave = cosf(angle);
         projectedX = offsetX * wave + offsetY * sinf(angle);
         wave = sinf(angle);

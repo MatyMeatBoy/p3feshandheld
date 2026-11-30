@@ -155,7 +155,6 @@ void FUN_0042ea60(int,u16,u16,int,int);
 void FUN_0042f440(int,short,short,int,int);
 
 /* FUSION_GLOBALS */
-u32 gCurrWorldIdx;
 extern KwlnTask *gSmapTask;
 YSmapCfg* gYSmapCfg;
 extern YSmapMarker gSmapMarkers[];
@@ -186,8 +185,6 @@ void FUN_0043c7a0(char slot, u8 value);
 
 extern f32 cosf(f32);
 extern f32 FUN_0016bc00(u32,u32);
-float gHalfPi;
-float gPI2;
 extern f32 pscModelPanelScale(const f32 *value,f32 scale);
 extern void pscModelScreenPos(s32 unused,const f32 *source,f32 scale,void *viewport);
 extern void FUN_0034fe30_fcl(s32, f32, f32, f32);
@@ -284,8 +281,6 @@ extern u32 yRuntimeQueueTween(float duration, int stateAddress, int startX, int 
                               int endY, u8 delay, u8 hold, short frameCount);
 extern void FUN_0045b620_call(float,float,float,float,
                               u32,u8,int);
-extern u8 *iGpffffb9fc;
-extern f32 fGpffff8248_y2;
 extern u32 gp0xffffae24;
 extern s8 uGpffffba00;
 extern s16 DAT_007ce6f4;
@@ -314,7 +309,6 @@ extern RwV3d func_001bf220(u16, u16);
 extern code FUN_00423fe0_y2;
 extern void FUN_00429e80(KwlnTask *task, u8 value);
 extern code FUN_00523e68;
-extern f32 fGpffff8248_y2;
 extern u32 gp0xffffae24;
 extern s8 uGpffffba00;
 extern s16 DAT_007ce6f4;
@@ -5106,9 +5100,9 @@ void FUN_00449ed0(void)
 void FUN_00449fa0(void)
 
 {
-  if (iGpffffb9fc != 0) {
-    RwFree(iGpffffb9fc);
-    iGpffffb9fc = 0;
+  if (gYSmapCfg != 0) {
+    RwFree(gYSmapCfg);
+    gYSmapCfg = 0;
   }
   return;
 }
@@ -5301,7 +5295,7 @@ void FUN_0044a790(YParticleArg *arg)
     scaledY = arg->y * 448.0f;
     dist = SQRT((scaledX - 320.0f) * (scaledX - 320.0f) + (scaledY - 224.0f) * (scaledY - 224.0f));
     angle = FUN_0052ea18(scaledX - 320.0f, scaledY - 224.0f);
-    wave = FUN_0052e878(fGpffff8248_y2 * ((dist / 200.0f - phase) * 2.0f));
+    wave = FUN_0052e878(gPI2 * ((dist / 200.0f - phase) * 2.0f));
     radius = wave * 20.0f + dist + 0.0f;
     x = radius * func_00269c80(angle) + 320.0f;
     y = radius * func_00269ca0(angle) + 224.0f;

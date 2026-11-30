@@ -1,4 +1,5 @@
 #include "Kosaka/k_footstep.h"
+#include "Kosaka/k_data.h"
 #include "include_asm.h"
 #include "Kosaka/Field/k_encount.h"
 #include "Kosaka/Field/k_event.h"
@@ -64,7 +65,7 @@ extern const char D_00679A4A[];
 #include "Kosaka/k_assert.h"
 #include "Script/scrScriptProcess.h"
 #include "libm.h"
-extern u32 iGpffffb418;
+extern u32 gFrameCount;
 extern s32 func_001a91b0(KwlnTask* task, void* data);
 extern void func_001a9390(KwlnTask* task, s32 index, u16 value);
 extern f32 acosf(f32 value);
@@ -121,7 +122,6 @@ static inline void K_Footstep_Play(u16 resTypeId, s32 material, s32 variant)
 // Recovered the model-id 4 fallback and the model-id 6 legacy selector paths.
 // The remaining case dispatch/code layout still differs from retail.
 void* K_Support_UpdateSupporterProcTask(KwlnTask* task);
-extern ScrHeader* D_007CE220;
 
 /* The first free script-task slot of the periodic encounter task (inlined at eight points of K_Support_UpdateSupporterProcTask). */
 static inline s32 PeriodicFindFreeSlot(PeriodicWork* work)
@@ -171,9 +171,9 @@ static inline s32 PeriodicListDown(EncounterRecord* record)
 #pragma push
 #pragma opt_loop_invariants on /* measured: K_Support_UpdateSupporterProcTask 0 edits with opt_loop_invariants on, 54 without (the down scan forms the unit address first and keeps it in $s0) */
 // FUN_001d9860
-/* Periodic field task: every 900 counts of iGpffffb418 it runs its checks (reaper state 2 once, then members that are
+/* Periodic field task: every 900 counts of gFrameCount it runs its checks (reaper state 2 once, then members that are
  * down, reaper state 1, members below 30% hit points, ailing ones, ones between 30% and 60%) and starts the matching
- * procedure of script D_007CE220 with the list of members; state 3 waits until the started scripts have ended. */
+ * procedure of script gFldFukaScript with the list of members; state 3 waits until the started scripts have ended. */
 void* K_Support_UpdateSupporterProcTask(KwlnTask* task)
 {
     PeriodicWork* work;
@@ -188,7 +188,7 @@ void* K_Support_UpdateSupporterProcTask(KwlnTask* task)
     switch (work->state)
     {
     case 0:
-        work->timestamp = iGpffffb418;
+        work->timestamp = gFrameCount;
         work->state++;
         /* fall through */
     case 1:
@@ -197,25 +197,25 @@ void* K_Support_UpdateSupporterProcTask(KwlnTask* task)
             slot = PeriodicFindFreeSlot(work);
             if (PeriodicReaperIs(2))
             {
-                work->scriptTask[slot] = scrCreateTaskFromHeader(10, D_007CE220, 2);
+                work->scriptTask[slot] = scrCreateTaskFromHeader(10, gFldFukaScript, 2);
                 func_0035c1a0(work->scriptTask[slot], &work->records[slot]);
                 work->initialGate = 1;
                 work->state = 3;
             }
         }
-        if (iGpffffb418 - work->timestamp > 900)
+        if (gFrameCount - work->timestamp > 900)
         {
             slot = PeriodicFindFreeSlot(work);
             if (PeriodicListDown(&work->records[slot]))
             {
-                work->scriptTask[slot] = scrCreateTaskFromHeader(10, D_007CE220, 0);
+                work->scriptTask[slot] = scrCreateTaskFromHeader(10, gFldFukaScript, 0);
                 func_0035c1a0(work->scriptTask[slot], &work->records[slot]);
                 work->state = 3;
             }
             slot = PeriodicFindFreeSlot(work);
             if (PeriodicReaperIs(1))
             {
-                work->scriptTask[slot] = scrCreateTaskFromHeader(10, D_007CE220, 1);
+                work->scriptTask[slot] = scrCreateTaskFromHeader(10, gFldFukaScript, 1);
                 func_0035c1a0(work->scriptTask[slot], &work->records[slot]);
                 work->state = 3;
             }
@@ -224,25 +224,25 @@ void* K_Support_UpdateSupporterProcTask(KwlnTask* task)
             slot = PeriodicFindFreeSlot(work);
             if (func_001d9310(&work->records[slot]) != 0)
             {
-                work->scriptTask[slot] = scrCreateTaskFromHeader(10, D_007CE220, 4);
+                work->scriptTask[slot] = scrCreateTaskFromHeader(10, gFldFukaScript, 4);
                 func_0035c1a0(work->scriptTask[slot], &work->records[slot]);
                 work->state = 3;
             }
             slot = PeriodicFindFreeSlot(work);
             if (func_001d94d0(&work->records[slot]) != 0)
             {
-                work->scriptTask[slot] = scrCreateTaskFromHeader(10, D_007CE220, 5);
+                work->scriptTask[slot] = scrCreateTaskFromHeader(10, gFldFukaScript, 5);
                 func_0035c1a0(work->scriptTask[slot], &work->records[slot]);
                 work->state = 3;
             }
             slot = PeriodicFindFreeSlot(work);
             if (func_001d96a0(&work->records[slot]) != 0)
             {
-                work->scriptTask[slot] = scrCreateTaskFromHeader(10, D_007CE220, 6);
+                work->scriptTask[slot] = scrCreateTaskFromHeader(10, gFldFukaScript, 6);
                 func_0035c1a0(work->scriptTask[slot], &work->records[slot]);
                 work->state = 3;
             }
-            work->timestamp = iGpffffb418;
+            work->timestamp = gFrameCount;
         }
         break;
     case 3:
@@ -254,7 +254,7 @@ void* K_Support_UpdateSupporterProcTask(KwlnTask* task)
             }
             work->scriptTask[i] = NULL;
         }
-        work->timestamp = iGpffffb418;
+        work->timestamp = gFrameCount;
         work->state = 1;
         break;
     case 4:
@@ -316,7 +316,7 @@ void func_001da000(KwlnTask* task, u32 disabled)
     }
     work = (PeriodicWork*)task->workData;
     work->disabled = disabled;
-    work->timestamp = iGpffffb418;
+    work->timestamp = gFrameCount;
 }
 
 // FUN_001da020
