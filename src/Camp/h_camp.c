@@ -131,7 +131,6 @@ KwlnTask* h_campSystemCreateNewCampSkillDrawTask(KwlnTask* parent, u32 priority)
 
 /* The root dispatcher passes the origin aggregate in a2 at 0011a55c. */
 extern KwlnTask* h_campComuCreateDrawTask(KwlnTask* parent, u32 priority, CampVec2 unusedOrigin);
-extern void* uGpffffb260;
 extern void func_001958a0(void* source, KwlnTask* destination);
 extern void func_001957b0(KwlnTask* source, KwlnTask* destination);
 extern void sdkSndStartStream(s32 bank, s32 cue, s32 variant, s32 pan);
@@ -156,6 +155,11 @@ static KwlnTask* sCampKaniControlTask;
 static s32 sCampSelectedEntry;
 static KwlnTask* sCampSpriteSetupTask;
 static void* sCampSpriteSetupOwner;
+static KwlnTask* sCampItemDiscardTask; // 007cdf7c. The item discard task of a script command (FUN_0016A030 starts it, FUN_0016A6A0 polls it)
+static KwlnTask* sCampTargetLoadTask; // 007cdf80. The target load task of a script command (FUN_00169330 starts it, FUN_00169420 polls it)
+static KwlnTask* sCampScriptTask; // 007cdf84. The CampScriptTaskWork task FUN_00168040 / FUN_00168100 start, FUN_001681d0 polls
+static KwlnTask* sCampFrStatusFlashTask; // 007cdf88. The Fr status flash draw task
+static s32 sCampSystemScroll; // 007cdf8c. Horizontal scroll of the system screen's banner sprite (FUN_0015D8E0 decrements it each frame and wraps it at -640)
 static void* sCampSpriteResources[14];
 
 static const char* sMainMenuAnimation = "camp/main_all/if_c_mai01.anm";
@@ -2779,7 +2783,7 @@ void h_campUpdateStatusExitTransition(KwlnTask* task)
         work->transitionComplete = 1;
         work->timer = 10;
         work->animationState = 2;
-        func_001958a0(uGpffffb260, work->childTasks[0]);
+        func_001958a0(sCampMenuTask, work->childTasks[0]);
         sdkSndStartStream(0, 0, 0, 4);
         return;
     case 2:
@@ -3398,7 +3402,7 @@ void h_campUpdateSocialTransition(KwlnTask* task)
     case 1:
         work->timer = 0;
         work->animationState = 2;
-        func_001958a0(uGpffffb260, work->childTasks[1]);
+        func_001958a0(sCampMenuTask, work->childTasks[1]);
         sdkSndStartStream(0, 0, 0, 4);
         return;
     case 2:
@@ -4249,17 +4253,8 @@ extern void FUN_00124e60(CampVec2 position, f32 alpha, void* persona,
                          s32 fade);
 extern void FUN_00124fd0(CampVec2 position, f32 alpha, void* persona,
                          s32 fade);
-extern const char D_005DBCA0[];
-extern const char D_005DBCC0[];
-extern const char D_005DBCE0[];
-extern const char D_005DC030[];
-extern char DAT_005dbc60[];
-extern const char D_005DB050[];
-extern const char D_005DB0A0[];
 extern void* FUN_00125d70(KwlnTask* task);
 void h_campStatusDrawPanelFrame(s16 pcId, CampVec2 position, s32 alpha);
-extern const char D_005DACB0[];
-extern const char D_005DB170[];
 extern u32 FUN_00174c10(s16 heroPersonaIdx);
 
 typedef struct CampStatusWork
@@ -4284,9 +4279,8 @@ typedef struct CampStatusWork
     s16 detailTimer;
 } CampStatusWork;
 
-extern KwlnTask* DAT_007cdf50;
 extern s32 sCampPoisonParticlePhase;
-extern s32 DAT_007cdf68;
+static s32 sCampStatusGlowFrame; // 007cdf68. 0..19, the phase of the status screen glow
 
 
 void h_campStatusRenderStatIcon(CampVec2 position, f32 scale,

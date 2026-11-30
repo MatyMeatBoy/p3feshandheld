@@ -123,7 +123,7 @@ void* h_campFrStatusUpdatePartyStatusDrawTask(KwlnTask* task)
             parserReady = 0;
         }
         if (parserReady != 0) {
-            FUN_001685e0(DAT_007cdf88, 1);
+            FUN_001685e0(sCampFrStatusFlashTask, 1);
             work->listRecords = func_0018b6d0(10);
             work->detailRecords = func_0018b6d0(10);
             work->state = 2;
@@ -410,7 +410,7 @@ void* h_campFrStatusUpdatePartyStatusDrawTask(KwlnTask* task)
             list->entries[entry].ownedFlag = 0;
         }
         work->detailData = list;
-        FUN_001685e0(DAT_007cdf88, 4);
+        FUN_001685e0(sCampFrStatusFlashTask, 4);
         FUN_0013c240(work->detailData, (s16)work->pcId, (s16)work->category);
         h_campRequestMenuTransition(sCampPanelTransitionTask, 0);
         {
@@ -594,7 +594,7 @@ void* h_campFrStatusUpdatePartyStatusDrawTask(KwlnTask* task)
         break;
     case 12:
         h_campRequestMenuTransition(sCampPanelTransitionTask, 2);
-        FUN_001685e0(DAT_007cdf88, 1);
+        FUN_001685e0(sCampFrStatusFlashTask, 1);
         {
             s32 row;
             for (row = 0; row < 10; row++) {
@@ -854,7 +854,7 @@ void* h_campFrStatusUpdatePartyStatusRootTask(KwlnTask* task)
         work->state = 1;
         break;
     case 1:
-        if (FUN_001685d0(DAT_007cdf88) != 0) {
+        if (FUN_001685d0(sCampFrStatusFlashTask) != 0) {
             work->bannerVisible = 1;
             work->fadeFrame = 0;
             work->state = 2;
@@ -875,7 +875,7 @@ void* h_campFrStatusUpdatePartyStatusRootTask(KwlnTask* task)
                 FUN_00167ef0(work->child);
                 break;
             }
-            FUN_001685e0(DAT_007cdf88, 3);
+            FUN_001685e0(sCampFrStatusFlashTask, 3);
             work->bannerVisible = 0;
             work->state = 5;
         } else if (status == 1) {
@@ -1009,7 +1009,7 @@ void* FUN_001675e0(KwlnTask* task)
                 child = 0;
             }
             else {
-                child = kwlnTaskCreate(task, D_005DAC70, 0x18bf,
+                child = kwlnTaskCreate(task, "H_CampStatusSprSetupFile", 0x18bf,
                                      h_campUpdateSpriteSetupTask,
                                      h_campDestroySpriteSetupTask,
                                      setupWork);
@@ -1018,13 +1018,13 @@ void* FUN_001675e0(KwlnTask* task)
                 }
                 else {
                     gCampSpriteSetupTask = child;
-                    setupWork->archive = H_Cdvd_Request(D_005DAC90, 1);
+                    setupWork->archive = H_Cdvd_Request("camp/camp_status.pak", 1);
                 }
             }
         }
         work->setupTask = (u32)child;
         work->activeTask = (u32)h_campFrStatusCreateFrStatusFlashDrawTask(task, 0x18bf);
-        DAT_007cdf88 = (KwlnTask*)work->activeTask;
+        sCampFrStatusFlashTask = (KwlnTask*)work->activeTask;
         work->state = 1;
         break;
     }
@@ -1053,7 +1053,7 @@ void* FUN_001675e0(KwlnTask* task)
                 }
                 else {
                     nextTask0 = (KwlnTask*)kwlnTaskCreate(
-                        task, D_005DBD80, 0x18be,
+                        task, "H_CampFrStatusRoot", 0x18be,
                         h_campSystemUpdateFrStatusRootTask,
                         h_campSystemDestroyFrStatusRootTask,
                         socialWork);
@@ -1075,7 +1075,7 @@ void* FUN_001675e0(KwlnTask* task)
                 }
                 else {
                     nextTask1 = (KwlnTask*)kwlnTaskCreate(
-                        task, D_005DBED0, 0x18be,
+                        task, "H_CampPartyStatusRoot", 0x18be,
                         h_campFrStatusUpdatePartyStatusRootTask,
                         h_campFrStatusDestroyPartyStatusRootTask,
                         skillWork);
@@ -1109,7 +1109,7 @@ void FUN_001678e0(KwlnTask* task)
     void* work;
 
     work = task->workData;
-    DAT_007cdf88 = 0;
+    sCampFrStatusFlashTask = 0;
     datSetFlag(0x1407, 0);
     RwFree(work);
 }
@@ -1131,7 +1131,7 @@ void* h_campFrStatusUpdatePersonaDrawTask(KwlnTask* task)
     origin.x = origin.y = 0.0f;
     switch (work->state) {
     case 0:
-        FUN_001685e0(DAT_007cdf88, 2);
+        FUN_001685e0(sCampFrStatusFlashTask, 2);
         work->childTask = h_campPersonaCreateDispCtlDrawTask(task, 0x18bf, 100.0f, datGetPersonaId(work->personaIdx), -1);
         work->state = 1;
         break;
@@ -1268,7 +1268,7 @@ KwlnTask* h_campFrStatusCreatePersonaDrawTask(KwlnTask* parent, u32 priority, Ca
     if (work == NULL) {
         return NULL;
     }
-    task = kwlnTaskCreate(parent, D_005DBF00, priority, h_campFrStatusUpdatePersonaDrawTask, h_campFrStatusDestroyPersonaDrawTask, work);
+    task = kwlnTaskCreate(parent, "H_CampFrStatusPersonaDraw", priority, h_campFrStatusUpdatePersonaDrawTask, h_campFrStatusDestroyPersonaDrawTask, work);
     if (task == NULL) {
         return NULL;
     }
@@ -1301,7 +1301,7 @@ u32 FUN_00168040(void)
         taskValue = 0;
     }
     else {
-        taskValue = kwlnTaskCreate(0, D_005DBEE8, 100,
+        taskValue = kwlnTaskCreate(0, "H_FRStatusDisp", 100,
                                  FUN_001675e0,
                                  FUN_001678e0,
                                  work);
@@ -1313,7 +1313,7 @@ u32 FUN_00168040(void)
             work->mode = 0;
         }
     }
-    DAT_007cdf84 = (void*)taskValue;
+    sCampScriptTask = taskValue;
     return 1;
 }
 
@@ -1329,7 +1329,7 @@ u32 FUN_00168100(void)
         taskValue = 0;
     }
     else {
-        taskValue = kwlnTaskCreate(0, D_005DBEE8, 100,
+        taskValue = kwlnTaskCreate(0, "H_FRStatusDisp", 100,
                                  FUN_001675e0,
                                  FUN_001678e0,
                                  work);
@@ -1341,7 +1341,7 @@ u32 FUN_00168100(void)
             work->mode = 1;
         }
     }
-    DAT_007cdf84 = (void*)taskValue;
+    sCampScriptTask = taskValue;
     return 1;
 }
 
@@ -1350,9 +1350,9 @@ bool FUN_001681d0(void)
 {
     u32 state;
 
-    state = kwlnTaskGetState((KwlnTask*)DAT_007cdf84);
+    state = kwlnTaskGetState(sCampScriptTask);
     if (state == 3) {
-        DAT_007cdf84 = 0;
+        sCampScriptTask = 0;
         return 1;
     }
     return 0;
@@ -1368,7 +1368,7 @@ void* h_campFrStatusUpdateFrStatusFlashDrawTask(KwlnTask* task)
     work = (CampBridgeBlendWork*)task->workData;
     switch (work->state) {
     case 0:
-        work->archive = (u32)H_Cdvd_Request(D_005DBF20, 1);
+        work->archive = (u32)H_Cdvd_Request("camp/anm_status.pak", 1);
         work->state = 1;
         break;
     case 1:
@@ -1380,22 +1380,22 @@ void* h_campFrStatusUpdateFrStatusFlashDrawTask(KwlnTask* task)
         switch (work->mode) {
         case 0:
             child = (u32)H_Maestro_CreateTask(task, 0x18bd,
-                                              D_005DBF40);
+                                              "camp/status/anm/if_c_sta_nakama01.anm");
             work->targetTask = child;
             break;
         case 1:
             child = (u32)H_Maestro_CreateTask(task, 0x18bd,
-                                              D_005DBF70);
+                                              "camp/status/anm/if_c_sta_nakama07.anm");
             work->targetTask = child;
             break;
         case 2:
             child = (u32)H_Maestro_CreateTask(task, 0x18bd,
-                                              D_005DBFA0);
+                                              "camp/status/anm/if_c_sta_nakama09.anm");
             work->targetTask = child;
             break;
         case 3:
             child = (u32)H_Maestro_CreateTask(task, 0x18bd,
-                                              D_005DBFD0);
+                                              "camp/status/anm/if_c_equ_trade01.anm");
             work->targetTask = child;
             break;
         }
@@ -1560,7 +1560,7 @@ KwlnTask* h_campFrStatusCreateFrStatusFlashDrawTask(KwlnTask* parent, u32 priori
     if (work == 0) {
         return 0;
     }
-    taskValue = kwlnTaskCreate(parent, D_005DC000, priority,
+    taskValue = kwlnTaskCreate(parent, "H_FrStatusFlashDraw", priority,
                              h_campFrStatusUpdateFrStatusFlashDrawTask,
                              h_campFrStatusDestroyFrStatusFlashDrawTask,
                              work);
@@ -1832,12 +1832,12 @@ static inline KwlnTask* campCreateTargetLoadTask(s16 language)
     if (work == NULL) {
         return NULL;
     }
-    task = kwlnTaskCreate(NULL, DAT_005dc020, 0x18bf, FUN_00168810, FUN_00169040, work);
+    task = kwlnTaskCreate(NULL, "H_CampTradeDraw", 0x18bf, FUN_00168810, FUN_00169040, work);
     if (task == NULL) {
         return NULL;
     }
     work->drawIdWord = language;
-    work->archive = H_Cdvd_Request(DAT_005dbc60, 1);
+    work->archive = H_Cdvd_Request("camp/camp_item.pak", 1);
     return task;
 }
 
@@ -1847,15 +1847,15 @@ u32 FUN_00169330(void)
     s16 language;
 
     language = scrGetIntPara(0);
-    uGpffffb290 = campCreateTargetLoadTask(language);
+    sCampTargetLoadTask = campCreateTargetLoadTask(language);
     return 1;
 }
 
 // FUN_00169420
 bool FUN_00169420(void)
 {
-    if (kwlnTaskGetState(uGpffffb290) == 3) {
-        uGpffffb290 = NULL;
+    if (kwlnTaskGetState(sCampTargetLoadTask) == 3) {
+        sCampTargetLoadTask = NULL;
         return 1;
     }
     return 0;
@@ -2117,11 +2117,11 @@ static inline KwlnTask* campCreateItemDiscardTask(void)
     if (work == NULL) {
         return NULL;
     }
-    task = kwlnTaskCreate(NULL, DAT_005dc020, 0x18bf, FUN_00169470, FUN_00169AE0, work);
+    task = kwlnTaskCreate(NULL, "H_CampTradeDraw", 0x18bf, FUN_00169470, FUN_00169AE0, work);
     if (task == NULL) {
         return NULL;
     }
-    work->archive = H_Cdvd_Request(D_005DC030, 1);
+    work->archive = H_Cdvd_Request("camp/camp_drop.pak", 1);
     return task;
 }
 
@@ -2198,7 +2198,7 @@ u32 FUN_0016A030(void)
                 }
             }
         }
-        iGpffffb28c = campCreateItemDiscardTask();
+        sCampItemDiscardTask = campCreateItemDiscardTask();
     } else {
         for (i = 0; i < 20; i++) {
             if (datGetEquipmentId(owner, i) != 0) {
@@ -2214,7 +2214,7 @@ u32 FUN_0016A030(void)
                 func_001830c0(&record);
             }
         }
-        iGpffffb28c = NULL;
+        sCampItemDiscardTask = NULL;
     }
     return 1;
 }
@@ -2223,11 +2223,11 @@ u32 FUN_0016A030(void)
 // FUN_0016A6A0
 u32 FUN_0016A6A0(void)
 {
-    if (iGpffffb28c == NULL) {
+    if (sCampItemDiscardTask == NULL) {
         return 1;
     }
-    if (kwlnTaskGetState(iGpffffb28c) == 3) {
-        iGpffffb28c = NULL;
+    if (kwlnTaskGetState(sCampItemDiscardTask) == 3) {
+        sCampItemDiscardTask = NULL;
         return 1;
     }
     return 0;

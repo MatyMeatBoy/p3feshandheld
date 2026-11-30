@@ -33,7 +33,7 @@ void* h_campPersonaUpdateDispCtlDrawTask(KwlnTask* task)
     switch (work->state) {
     case 0:
         if (work->personaId != 0) {
-            sprintf(work->path, D_005DACB0, work->personaId);
+            sprintf(work->path, "camp/persona/pst_%03X.tmx", work->personaId);
             cdvd = H_Cdvd_Request(work->path, HCDVD_FILENORMAL);
             work->cdvd = cdvd;
             work->state = 1;
@@ -49,7 +49,7 @@ void* h_campPersonaUpdateDispCtlDrawTask(KwlnTask* task)
         if (H_Cdvd_IsFileLoaded(cdvd) != 0) {
             work->parseRequest = func_0010c1a0(
                 0, work->path, 0, 0, 0, 0, 0, 0, 0, 0,
-                D_005DB170, 0x3c0);
+                "_h_camp_persona.c", 0x3c0);
             work->state = 2;
         }
         break;

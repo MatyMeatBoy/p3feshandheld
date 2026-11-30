@@ -52,15 +52,7 @@ extern u8 FUN_001738d0(u16 pcId, u16 statId);
 extern u16 datGetPhysicalCondition(s16 pcId);
 extern s32 FUN_00172c50(s16* outComuId);
 extern void FUN_0017c7f0(s32 index, s64 value);
-extern u8 DAT_0095abf0[];
-extern u32 DAT_0095ae10[];
-extern u32 DAT_0095ae14[];
-extern u32 DAT_0095ae18[];
-extern FmGslContPool* DAT_0095ae1c[];
-extern FmGslContPool* DAT_0095ae20[];
-extern FrFontManagerData gFrFontManager;
 extern s32 DAT_007ce648;
-extern const char sClearTexareaS[];
 extern u32 frFontRasterLookup(u32 key, int palette);
 extern void FUN_003b35e0(int count);
 extern u32 frFontFindOrLoadEntry(u32 key, u32 glyphData, u32 palette);
@@ -68,10 +60,6 @@ extern void fmGslContSetupSubBlocks(void* block, u8** subBlocks);
 extern int fmGslContDecodeRun(u8* out, int runIndex, void* stream, u8** dir);
 extern u32 FUN_003b41a0(u32 unused, s32 columns, s32 rows, s32 width, s32 height, s32 stride);
 extern FmGslContPool* FUN_003b45f0(s32 payloadSize, s32 count);
-extern FrFontLineLayout* DAT_0095ae60[];
-extern u8 DAT_0095ae24[];
-extern u8 DAT_0095ae28[];
-extern u8 DAT_0095ae64[];
 extern const char* PTR_s_Go_home_006a25c0[];
 
 #ifndef CONCAT44
@@ -265,11 +253,11 @@ u32 FUN_003ae650(u32 unused,FrTagReader* reader)
     }
   }
 
-  memset(DAT_0095abf0,0,0x80);
+  memset(gItfMesInlineText,0,0x80);
   base = reader->base;
   offset = reader->offset;
-  FUN_00521250(DAT_0095abf0,base + offset,index);
-  DAT_0095abf0[index - 1] = 0;
+  FUN_00521250(gItfMesInlineText,base + offset,index);
+  gItfMesInlineText[index - 1] = 0;
   gFrFontStateFlags = gFrFontStateFlags | 0x10;
   reader->offset = reader->offset + index;
   return 0;
@@ -1029,7 +1017,7 @@ void FUN_003af7a0(s32 width, s32 poolCount)
     for (l = 0; l < 0x20; l++) {
         gFrFontTextSlots[l] = NULL;
     }
-    printf(sClearTexareaS, "frFont.c");
+    printf("clear texarea  :%s\n", "frFont.c");
     DAT_007ce648 = columns * 16;
     FUN_003b35e0(poolCount);
 }
@@ -1049,13 +1037,8 @@ typedef struct FrFontState {
 } FrFontState;
 
 extern u8 DAT_006a2830[];
-extern u32 DAT_0095acf4[];
 extern u32 LAB_003b28b8;
 extern u8 bGpffffb950;
-extern u32 iGpffffa800;
-extern u32 iGpffffb944;
-extern u32 uGpffffa7fc;
-extern u32 uGpffffa800;
 extern u32 uGpffffb940;
 
 #ifndef CONCAT44
@@ -1117,13 +1100,13 @@ void func_003b0e54(int param_1,u32 param_2);
 void FUN_003afa40(void)
 {
   FUN_003afe30();
-  frFontListRelease(DAT_0095ae60[0]);
-  frFontListRelease(*(FrFontLineLayout **)DAT_0095ae64);
-  fmGslContFreeNode((u32)DAT_0095ae1c[0]);
-  fmGslContFreeNode((u32)DAT_0095ae20[0]);
+  frFontListRelease(gFrFontManager.lineHeads[0]);
+  frFontListRelease(gFrFontManager.lineHeads[1]);
+  fmGslContFreeNode((u32)gFrFontManager.glyphPool);
+  fmGslContFreeNode((u32)gFrFontManager.linePool);
   FUN_003b44a0();
-  FUN_0035ac80(*(u32 *)DAT_0095ae24);
-  FUN_0035ac80(*(u32 *)DAT_0095ae28);
+  FUN_0035ac80(gFrFontManager.workMemory[0]);
+  FUN_0035ac80(gFrFontManager.workMemory[1]);
   FUN_003b3740();
 }
 

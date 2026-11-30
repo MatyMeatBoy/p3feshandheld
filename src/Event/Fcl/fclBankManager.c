@@ -13,11 +13,6 @@
 #define CONCAT13(a,b) ((((u32)(a) & 0xffu) << 24) | ((u32)(b) & 0x00ffffffu))
 
 extern FclBankManager* gFclBankManager;
-extern char DAT_007cd728;
-extern char sOpenFmt;
-extern char sCloseFmt;
-extern char DAT_007cd740;
-extern char sKillFmt;
 extern u32 LAB_003cff00;
 extern u32 LAB_003d00e8;
 
@@ -43,7 +38,6 @@ void func_00106730(s16 id);
 extern void (*PTR_LAB_007bb510[])();
 extern const NmNodeDesc sFclBankManagerLoadNodeDesc;
 extern u8 PTR_FUN_006a46e0_abs[];
-extern char gp0xffffaa68;
 extern f32 cosf(f32);
 extern f32 sinf(f32);
 
@@ -135,7 +129,7 @@ s32 FUN_003cfe50(void)
     for (node = gFclBankManager->nodes; node != 0; node = next) {
         next = node->next;
         if (FUN_003cf6c0(node) == -1) {
-            printf(&DAT_007cd728, "fclBankManager.c", 0x279);
+            printf(gFclBankAssertFormat, "fclBankManager.c", 0x279);
             printf("No Bank!!!\n");
             H_Dbprt_FmtLog("No Bank!!!\n");
             break;
@@ -157,9 +151,9 @@ s32 FUN_003cfe50(void)
                     if ((slot->flags & 8) != 0) {
                         slot->flags &= ~0x200;
                     } else if (FUN_003cfac0(slot) != 0) {
-                        printf(&DAT_007cd728, "fclBankManager.c", 0x298);
-                        printf(&sOpenFmt);
-                        H_Dbprt_FmtLog(&sOpenFmt);
+                        printf(gFclBankAssertFormat, "fclBankManager.c", 0x298);
+                        printf("OPEN\n");
+                        H_Dbprt_FmtLog("OPEN\n");
                         slot->flags &= ~0x200;
                         slot->flags &= ~4;
                         slot->state = 1;
@@ -168,9 +162,9 @@ s32 FUN_003cfe50(void)
                         }
                     }
                 } else if ((slot->flags & 0x400) != 0) {
-                    printf(&DAT_007cd728, "fclBankManager.c", 0x2a3);
-                    printf(&sCloseFmt);
-                    H_Dbprt_FmtLog(&sCloseFmt);
+                    printf(gFclBankAssertFormat, "fclBankManager.c", 0x2a3);
+                    printf("CLOSE\n");
+                    H_Dbprt_FmtLog("CLOSE\n");
                     slot->flags &= ~0x400;
                     if ((slot->flags & 8) != 0) {
                         slot->flags &= ~4;
@@ -180,18 +174,18 @@ s32 FUN_003cfe50(void)
                     if ((slot->flags & 8) != 0) {
                         slot->flags |= 0x400;
                     } else {
-                        printf(&DAT_007cd728, "fclBankManager.c", 0x2b2);
-                        printf(&DAT_007cd740);
-                        H_Dbprt_FmtLog(&DAT_007cd740);
+                        printf(gFclBankAssertFormat, "fclBankManager.c", 0x2b2);
+                        printf("END\n");
+                        H_Dbprt_FmtLog("END\n");
                         slot->flags &= ~0x800;
                         slot->flags &= ~4;
                         slot->flags &= ~1;
                         func_00106730(slot->id);
                     }
                 } else if ((slot->flags & 0x1000) != 0) {
-                    printf(&DAT_007cd728, "fclBankManager.c", 0x2bb);
-                    printf(&sKillFmt);
-                    H_Dbprt_FmtLog(&sKillFmt);
+                    printf(gFclBankAssertFormat, "fclBankManager.c", 0x2bb);
+                    printf("KILL\n");
+                    H_Dbprt_FmtLog("KILL\n");
                     slot->flags &= ~0x1000;
                     slot->flags &= ~4;
                     slot->flags &= ~1;

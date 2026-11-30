@@ -221,7 +221,6 @@ extern f32 DAT_00699268[];
 extern f32 gSflPanelGlowPulse;
 extern BtlVoiceEntry* gDatFusionSpellRecipes;
 extern u32 iGpffffb810;
-extern u32 gSndBgmVoiceDuck;
 extern u32 FUN_0010a720();
 extern u32 FUN_0010a770();
 extern KwlnTask* func_001166a0();

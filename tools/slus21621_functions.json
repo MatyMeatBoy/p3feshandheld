@@ -2,7 +2,7 @@
  "program": "SLUS_216.21",
  "sha1": "3929cd7c02be944f25ec6b924e5f1eab9bc5e9cb",
  "generated_from": "Ghidra function list plus verified source marker boundaries (tools/reconcile_function_boundaries.py)",
- "function_count": 14048,
+ "function_count": 14050,
  "windows": {
   "00100008": 528,
   "00100218": 8,
@@ -14050,7 +14050,9 @@
   "007807e0": 32,
   "00780800": 40,
   "00780828": 504,
-  "00780a20": 192,
-  "00780ae0": 1312
+  "00780a20": 104,
+  "00780a88": 88,
+  "00780ae0": 20,
+  "00780af4": 1292
  }
 }

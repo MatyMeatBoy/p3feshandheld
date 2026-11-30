@@ -9,10 +9,6 @@
 #include "rw/rwplcore.h"
 
 void func_0021c7e0(void);
-extern char sSndBencPanelAgsBpAllBinPath[];
-extern char sSndBencPanelAgs2BpAllBinPath[];
-extern char sSndBencPanelBpAllBinPath[];
-extern char sBattlePanelBpTutorialBinPath[];
 extern void* memcpy(void* dest, const void* src, u32 size);
 
 #pragma push
@@ -34,16 +30,16 @@ void func_0021b940(void)
     {
         if (datGetFlag(752))
         {
-            work->bpAllCdvd = H_Cdvd_Request(sSndBencPanelAgsBpAllBinPath, HCDVD_FILEARCHIVE);
+            work->bpAllCdvd = H_Cdvd_Request("snd_benc/panel/AGS_bp_all.bin", HCDVD_FILEARCHIVE);
         }
         else
         {
-            work->bpAllCdvd = H_Cdvd_Request(sSndBencPanelAgs2BpAllBinPath, HCDVD_FILEARCHIVE);
+            work->bpAllCdvd = H_Cdvd_Request("snd_benc/panel/AGS2_bp_all.bin", HCDVD_FILEARCHIVE);
         }
     }
     else
     {
-        work->bpAllCdvd = H_Cdvd_Request(sSndBencPanelBpAllBinPath, HCDVD_FILEARCHIVE);
+        work->bpAllCdvd = H_Cdvd_Request("snd_benc/panel/bp_all.bin", HCDVD_FILEARCHIVE);
     }
 
     work->partyIdx = 0;
@@ -451,7 +447,7 @@ void func_0021c7f0(void)
     K_ASSERT(gBpResWork != NULL, 0x59);
     work = (BpResWork*)gBpResWork;
     work->subCdvd = H_Cdvd_Request(
-        sBattlePanelBpTutorialBinPath, HCDVD_FILENORMAL);
+        "battle/panel/bp_tutorial.bin", HCDVD_FILENORMAL);
     work->requestFlags |= 4;
 }
 

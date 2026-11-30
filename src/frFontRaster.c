@@ -11,7 +11,6 @@ typedef u32 int3;
 
 extern u8 DAT_006a2130[];
 extern u16 DAT_006a28f0[];
-extern u32 DAT_0095ae10[];
 extern FrFontRasterCache *sFrFontRasterCache;
 
 #ifndef CONCAT44
@@ -205,7 +204,7 @@ u32 FUN_003b38f0(int x, int y, float depth, FrFontGlyphData *glyph, int palette,
                             previousRaster->references = 0;
                         }
                         FUN_003b4580(previous->slotId);
-                        DAT_0095ae10[0] -= 1;
+                        gFrFontManager.rasterCount -= 1;
                     }
                 }
                 glyph->raster = replacement;

@@ -1,4 +1,5 @@
 #include "rw/rwcore.h"
+#include "h_snd.h"
 #include "rw/rpgeometry.h"
 #include "Utils.h"
 #include "include_asm.h"
@@ -291,8 +292,6 @@ extern s32 func_00236340(void);
 extern void nmMesWindowCloseCurrent(s32 mode);
 extern void func_003c7990();
 extern void func_003c7c20(s32 group, s32 id, s32 kind);
-extern void H_Snd_PlayBgm(s32 id, s32 restart);
-extern void func_0010a370(s32 mode, const char* name);
 extern void func_00275bc0(void);
 extern void func_00276930(void);
 extern void func_002770f0(void);
@@ -321,7 +320,6 @@ extern void func_00276910(void* work);
 extern void func_00276d10(void* work);
 extern void* func_001f2080(void* work);
 extern RuntimeWork* gAfPackFieldWork;
-extern u32 gSndBgmVoiceDuck;
 static void Runtime_Clear(RuntimeWork* work, u32 first, u32 count)
 {
     u32 i;

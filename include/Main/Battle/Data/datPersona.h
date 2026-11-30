@@ -80,7 +80,7 @@ s32 FUN_00175ca0(DatPersonaWork* persona);
 s32 FUN_00174b40(u16 personaId);
 const char* func_00177670(s16 pcId);
 const char* func_00177790(s16 pcId);
-void datSetHeroNameParts(u8* first, u8* second);
+void datSetHeroNameParts(const char* first, const char* second);
 const char* datPersonaGetRow(s32 personaId);
 const char* func_001775a0(s16 pcId);
 const char* func_001778b0(s16 pcId);

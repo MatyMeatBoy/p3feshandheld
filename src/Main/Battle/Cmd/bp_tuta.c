@@ -20,7 +20,6 @@ u32 bpTutaIsActive(void);
 void bpTutaClose(void);
 void func_003c7990(s32 mode);
 u32 nmMesWindowCloseCurrent(s32 close);
-extern const char sBpTutaSourceFile[];
 
 typedef struct BpTutaWork
 {
@@ -52,7 +51,7 @@ void bpTutaUpdate(void)
     u32 selection;
 
     if (sBpTutaWork == NULL) {
-        K_Assert(sBpTutaSourceFile, 0x31);
+        K_Assert("bp_tuta.c", 0x31);
     }
 
     work = sBpTutaWork;
@@ -181,7 +180,7 @@ void bpTutaStart(void)
     BpTutaWork* work;
 
     if (sBpTutaWork == NULL) {
-        K_Assert(sBpTutaSourceFile, 0x31);
+        K_Assert("bp_tuta.c", 0x31);
     }
     work = sBpTutaWork;
     datSetFlag(0x1306, 1);
@@ -196,7 +195,7 @@ void bpTutaStart(void)
 u32 bpTutaIsActive(void)
 {
     if (sBpTutaWork == NULL) {
-        K_Assert(sBpTutaSourceFile, 0x31);
+        K_Assert("bp_tuta.c", 0x31);
     }
     return sBpTutaWork->flags & 1;
 }
@@ -207,7 +206,7 @@ u32 bpTutaIsActive(void)
 void bpTutaClose(void)
 {
     if (sBpTutaWork == NULL) {
-        K_Assert(sBpTutaSourceFile, 0x31);
+        K_Assert("bp_tuta.c", 0x31);
     }
     FUN_003c77a0();
     bpRes0021c930();

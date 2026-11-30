@@ -22,7 +22,6 @@ typedef int (*code)(...);
     } while (0)
 
 /* Retail helpers used by the opening/ending result state. */
-extern char gBrpPrintCamera[4];
 
 extern u16 *datPersonaGetSkills(void *persona);
 extern u8 datPersonaGetTotalStat(void *persona, u16 stat);
@@ -144,7 +143,7 @@ u32 brpRootUpdatePersonaGrowTask(void)
 // FUN_002757A0
 u32 brpRootUpdatePersonaGrowDrawTask(void)
 {
-    printf(gBrpPrintCamera,
+    printf("%x\n",
                   rwGlobals.currCamera);
     func_00275cb0();
     func_00278550();

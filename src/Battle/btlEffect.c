@@ -76,7 +76,6 @@ typedef struct BtlFormationWork {
 #define CONCAT44(hi, lo) ((((u64)(hi)) << 32) | (u32)(lo))
 #endif
 extern const char* func_00171110(s16 id, s16 field);
-extern char D_00696f50[];
 typedef struct FormationUpdateResult {
   u32 flags;
   s32 state;
@@ -1951,7 +1950,7 @@ u16 func_002becc0(void)
     KwlnTask* task;
     u16* state;
 
-    task = kwlnTaskGetTaskByName(D_00696f50);
+    task = kwlnTaskGetTaskByName("battle_command_calc");
     if (task == NULL) {
         return 5;
     }
@@ -1965,7 +1964,7 @@ void func_002bed10(void)
     KwlnTask* task;
     BtlMenuTask* work;
 
-    if ((task = kwlnTaskGetTaskByName(D_00696f50)) == NULL) {
+    if ((task = kwlnTaskGetTaskByName("battle_command_calc")) == NULL) {
         return;
     }
     work = kwlnTaskGetWorkData(task);
@@ -1993,7 +1992,7 @@ void func_002bedd0(BtlAction* action)
     BtlMenuTask* work;
 
     if ((gBtl->flags2 & 0x2000000) != 0) {
-        if ((task = kwlnTaskGetTaskByName(D_00696f50)) != NULL) {
+        if ((task = kwlnTaskGetTaskByName("battle_command_calc")) != NULL) {
             work = kwlnTaskGetWorkData(task);
             if ((gBtl->flags2 & 0x2000000) != 0) {
                 if (work->state == 3) {
@@ -2012,7 +2011,7 @@ void func_002bedd0(BtlAction* action)
             }
         }
     } else {
-        if ((task = kwlnTaskGetTaskByName(D_00696f50)) != NULL) {
+        if ((task = kwlnTaskGetTaskByName("battle_command_calc")) != NULL) {
             work = kwlnTaskGetWorkData(task);
             switch (work->action->target.commandId) {
             case 4:
@@ -2193,12 +2192,12 @@ KwlnTask *FUN_002bf3f0(BtlAction *action)
     if (FUN_002d1a70() == 1) {
         gBtl->flags &= ~0x4000;
     }
-    if (kwlnTaskGetTaskByName(D_00696f50) != NULL) {
+    if (kwlnTaskGetTaskByName("battle_command_calc") != NULL) {
         return NULL;
     }
     work = RwMalloc(sizeof(*work), 0x40000);
     memset(work, 0, sizeof(*work));
-    work->task = kwlnTaskCreate(gBtl->btlTask, D_00696f50, 10, (KwlnTaskUpdateFunc)btlEffectUpdateBattleCommandCalcTask, btlEffectDestroyBattleCommandCalcTask, work);
+    work->task = kwlnTaskCreate(gBtl->btlTask, "battle_command_calc", 10, (KwlnTaskUpdateFunc)btlEffectUpdateBattleCommandCalcTask, btlEffectDestroyBattleCommandCalcTask, work);
     kwlnTaskCreate(work->task, "battle_command_draw", 0x106f, (KwlnTaskUpdateFunc)btlEffectUpdateBattleCommandDrawTask, NULL, work);
     gBtl->menuTask = work->task;
     D_00696E10.parent = NULL;
@@ -2245,7 +2244,7 @@ void timeLimitTaskDestroy(void)
 {
   KwlnTask *task;
 
-  if ((task = kwlnTaskGetTaskByName(D_00696f50)) == NULL) {
+  if ((task = kwlnTaskGetTaskByName("battle_command_calc")) == NULL) {
     return;
   }
   kwlnTaskDestroyWithHierarchy(task);

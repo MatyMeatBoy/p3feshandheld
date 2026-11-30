@@ -880,7 +880,6 @@ u32 H_Fade_IsFadeOutDone()
 static HsndChannel sChannels[16];
 static HsndSlotWork sSlotWork[HSND_SLOT_COUNT];
 static HsndBackendControl sBackendControls[HSND_CHANNEL_COUNT];
-extern u32 gSndBgmVoiceDuck;
 static void* sChannelData0[HSND_CHANNEL_COUNT];
 static u32 sChannelData1[HSND_CHANNEL_COUNT];
 static void* sChannelData2[HSND_CHANNEL_COUNT];

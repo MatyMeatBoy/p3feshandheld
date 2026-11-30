@@ -43,20 +43,6 @@ static const char *const sBcmTacticNames[10] = // 00684f00
     "Stand By",
     "Orgia Mode",
 };
-extern char gBcmAttackOff[14];
-extern char gBcmAttackOn[13];
-extern char gBcmSkillOff[13];
-extern char gBcmSkillOn[12];
-extern char gBcmItemOff[12];
-extern char gBcmItemOn[11];
-extern char gBcmPersonaOff[15];
-extern char gBcmPersonaOn[14];
-extern char gBcmEscapeOff[14];
-extern char gBcmEscapeOn[13];
-extern char gBcmWaitOff[12];
-extern char gBcmWaitOn[11];
-extern char gBcmOperationOff[17];
-extern char gBcmOperationOn[16];
 u32 FUN_002055F0(u32 id);
 void func_00208570(void* descriptor);
 void FUN_00208860(u16 id);
@@ -261,33 +247,33 @@ void FUN_001ff890(void)
     K_ASSERT(gBcmWork != NULL, 0x164);
     work = gBcmWork;
     if (work->panelFlags & 1)
-        printf(gBcmAttackOff);
+        printf("ATTACK : OFF\n");
     else
-        printf(gBcmAttackOn);
+        printf("ATTACK : ON\n");
     if (work->panelFlags & 2)
-        printf(gBcmSkillOff);
+        printf("SKILL : OFF\n");
     else
-        printf(gBcmSkillOn);
+        printf("SKILL : ON\n");
     if (work->panelFlags & 4)
-        printf(gBcmItemOff);
+        printf("ITEM : OFF\n");
     else
-        printf(gBcmItemOn);
+        printf("ITEM : ON\n");
     if (work->panelFlags & 8)
-        printf(gBcmPersonaOff);
+        printf("PERSONA : OFF\n");
     else
-        printf(gBcmPersonaOn);
+        printf("PERSONA : ON\n");
     if (work->panelFlags & 0x10)
-        printf(gBcmEscapeOff);
+        printf("ESCAPE : OFF\n");
     else
-        printf(gBcmEscapeOn);
+        printf("ESCAPE : ON\n");
     if (work->panelFlags & 0x20)
-        printf(gBcmWaitOff);
+        printf("WAIT : OFF\n");
     else
-        printf(gBcmWaitOn);
+        printf("WAIT : ON\n");
     if (work->panelFlags & 0x40)
-        printf(gBcmOperationOff);
+        printf("OPERATION : OFF\n");
     else
-        printf(gBcmOperationOn);
+        printf("OPERATION : ON\n");
     work->flags &= ~0x20u;
     work->flags &= ~1u;
     work->flags &= ~0x20000000u;

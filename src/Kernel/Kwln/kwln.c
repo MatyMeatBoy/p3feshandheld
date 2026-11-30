@@ -28,6 +28,7 @@
 #include "h_dbprt.h"
 #include "h_fade.h"
 #include "Main/Battle/Result/br_data.h"
+#include "Camp/h_camp.h"
 #include "Main/Battle/Result/br_friend.h"
 #include "Main/Social/sfl_cursor.h"
 /* Declarations the P4 twin bodies below need (tools/twin_cleanup.py). */
@@ -143,7 +144,6 @@ extern const RwV3d D_006784E0;
 extern const RwRGBAReal D_006784F0;
 extern const RwRGBAReal D_00678500;
 extern u8 D_00678740[];
-extern u32 uGpffffb288;
 extern void* DAT_007ce0c4;
 extern char gp0xffff9430;
 extern u8 kKwlnPluginData00[];
@@ -320,7 +320,7 @@ void kwlnInitGameData()
     const u16* personaTable;
 
     gMcSaveLoaded = 0;
-    if (uGpffffb288 != 0)
+    if (gCampKeepOptionFlags != 0)
     {
         for (i = 0; i < 7; i++)
         {
@@ -511,13 +511,13 @@ void kwlnInitGameData()
     func_0017c190();
     func_0017b2a0();
 
-    if (uGpffffb288 != 0)
+    if (gCampKeepOptionFlags != 0)
     {
         for (i = 0; i < 7; i++)
         {
             datSetFlag(0x183 + i, preservedFlags[i]);
         }
-        uGpffffb288 = 0;
+        gCampKeepOptionFlags = 0;
     }
 
     datInitSocialLink();

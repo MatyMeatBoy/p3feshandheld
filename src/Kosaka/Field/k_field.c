@@ -31,9 +31,6 @@ extern f32 gFldPadRunSpeedScale;
 extern f32 gFldPadDefaultMoveSpeed;
 extern u32 gFldPadCameraTurnStep;
 
-extern const char sNextSeqFmt[];
-extern const char sFieldRootTaskName[];
-extern const char sShutdownFieldProcFmt[];
 extern u8 sKDungeonSourceFile[];
 static RwV3d sFldCameraStartPosition = { 0.0f, 6e+01f, -1e+02f }; // 0067f5b8
 
@@ -648,7 +645,7 @@ void K_Field_DestroyRootTask(KwlnTask* fldRootTask)
     }
     func_001e7410();
     K_Fldrc_DestroyFldPac();
-    printf(sNextSeqFmt, adminiGetNextSeqId());
+    printf("next seq--------------------->%d\n", adminiGetNextSeqId());
     if (adminiGetNextSeqId() != 2 &&
         adminiGetNextSeqId() != 3 &&
         adminiGetNextSeqId() != 5)
@@ -700,7 +697,7 @@ KwlnTask* func_001ba5f0(KwlnTask* parentTask, u16 majorId, u16 minorId,
     }
 
     fldRootTask = kwlnTaskCreateWithAutoPriority(
-        parentTask, 10, sFieldRootTaskName, K_Field_UpdateRootTask, K_Field_DestroyRootTask,
+        parentTask, 10, "field root", K_Field_UpdateRootTask, K_Field_DestroyRootTask,
         workData);
     sField.rootTask = fldRootTask;
     if (param11 >= 1)
@@ -802,7 +799,7 @@ void func_001ba8d0(void)
     {
         rootTask = sField.rootTask;
         workData = (FldRootWork*)rootTask->workData;
-        printf(sShutdownFieldProcFmt);
+        printf("shutdown field proc\n");
         workData->shouldShutdown = 1;
     }
     func_001cd8e0();
@@ -818,7 +815,7 @@ void func_001baa50(KwlnTask* fldRootTask, u32 enabled)
     FldRootWork* work;
 
     work = (FldRootWork*)fldRootTask->workData;
-    printf(sShutdownFieldProcFmt);
+    printf("shutdown field proc\n");
     work->unk_04 = enabled;
 }
 

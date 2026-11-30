@@ -26,7 +26,7 @@ extern const NmNodeDesc sFclCombineRootNodeDesc;
 extern u8 PTR_FUN_006a46e0[]; // buffer at 0x6a46e0, addressed absolutely
 extern const NmNodeDesc sFclCombineSpreadNodeDesc;
 extern const NmNodeDesc sFclCombineHelpNodeDesc;
-extern char gp0xffffaa68;
+static char sFclCombineAssertFormat[8] = "[%s:%d]"; /* 007cd758. The unit keeps its own copy of the text (the bank manager has 007cd728) */
 extern f32 cosf(f32);
 extern f32 sinf(f32);
 
@@ -417,7 +417,6 @@ void** FUN_003d2f00(void)
     s32 var_2;
     s32 var_3_2;
     s32 var_3_3;
-    char *message;
     u32 resource;
     var_3 = (s8 *)stack.data2;
     var_2 = 0x24;
@@ -450,8 +449,7 @@ void** FUN_003d2f00(void)
         var_5 += 1;
     } while (var_3_3 > 0);
     *(float *)var_5 = *(float *)var_4;
-    message = &gp0xffffaa68;
-    printf(message, "fclCombine.c", 0x48b);
+    printf(sFclCombineAssertFormat, "fclCombine.c", 0x48b);
     printf("fclCombineRootListStart\n");
     H_Dbprt_FmtLog("fclCombineRootListStart\n");
     resource = (u32)gFclBankContext;

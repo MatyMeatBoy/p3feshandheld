@@ -3333,7 +3333,7 @@ void* Y_TimeLimit_UpdateMNameKeyProcTask(KwlnTask* task)
                             break;
                         }
                     }
-                    datSetHeroNameParts((u8*)sNameEntryRow0, (u8*)sNameEntryRow1);
+                    datSetHeroNameParts(sNameEntryRow0, sNameEntryRow1);
                     work->timer = 0;
                     work->transitionStarted = 1;
                 } else if (answer == 1) {

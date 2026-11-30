@@ -77,7 +77,6 @@ extern u32 gSpecialStatusMessage;
 extern u8 DAT_00830000_a[];
 extern u8 DAT_00830000_b[];
 extern u8 DAT_00830000_c[];
-extern u8 D_007CBFA0;
 
 extern void func_001754a0(u16 mode);
 

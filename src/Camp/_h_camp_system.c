@@ -143,17 +143,17 @@ void* h_campUpdateSystemMenuTask_148(KwlnTask* task)
         }
         status = datGetScenarioMode();
         if (status != 0) {
-            work->textureRequest = func_0010c1a0(0, D_005DB050, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL,
+            work->textureRequest = func_0010c1a0(0, "camp/status/AGS_i_camp_hum_blue_03.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL,
                                                  "_h_camp_system.c", 0x1b3);
         } else {
-            work->textureRequest = func_0010c1a0(0, D_005DB0A0, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL,
+            work->textureRequest = func_0010c1a0(0, "camp/status/i_camp_hum_blue.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL,
                                                  "_h_camp_system.c", 0x1b5);
         }
         work->transitions = func_0018b6d0(10);
         work->entries = func_0018b6d0(100);
-        work->disc[CAMP_SYSTEM_DISC_MENU] = H_Cdvd_Request(D_005DBCA0, 0);
-        work->disc[CAMP_SYSTEM_DISC_STATUS] = H_Cdvd_Request(D_005DBCC0, 0);
-        work->disc[CAMP_SYSTEM_DISC_DRAW] = H_Cdvd_Request(D_005DBCE0, 1);
+        work->disc[CAMP_SYSTEM_DISC_MENU] = H_Cdvd_Request("camp/datMixraidHelp.bmd", 0);
+        work->disc[CAMP_SYSTEM_DISC_STATUS] = H_Cdvd_Request("facility/msg_quest.bmd", 0);
+        work->disc[CAMP_SYSTEM_DISC_DRAW] = H_Cdvd_Request("camp/camp_sys.pak", 1);
         work->state = CAMP_SYSTEM_WAIT_DISC;
         break;
     case CAMP_SYSTEM_WAIT_DISC:
@@ -1384,7 +1384,7 @@ KwlnTask *h_campSystemCreateMenuDrawTask(KwlnTask *parent, u32 priority)
         return NULL;
     }
 
-    task = kwlnTaskCreate(parent, D_005DBD00, priority,
+    task = kwlnTaskCreate(parent, "H_CampSystemMenuDraw", priority,
                         h_campUpdateSystemMenuTask_148,
                         h_campSystemDestroyMenuDrawTask, work);
     if (task == NULL) {
@@ -2919,10 +2919,7 @@ extern s32 FUN_0017b500(s16 pcId, u16 skillId);
 extern s32 FUN_0017b5b0(s16 pcId, u16 skillId);
 
 /* Retail globals shared by these translated slices. */
-extern u32 uGpffffb288;
 extern KwlnTask *iGpffffb270_sys;
-extern void *uGpffffb260_sys;
-extern s32 DAT_007cdf8c;
 
 /* Explicit unresolved retail API declarations. */
 /* FUN_00115AD0's value-glyph entry point uses the integer style and alpha
@@ -2998,17 +2995,17 @@ void* h_campSystemUpdateConfigMenuDrawTask(KwlnTask* task)
         }
         status = datGetScenarioMode();
         if (status != 0) {
-            work->textureRequest = func_0010c1a0(0, D_005DB050, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL,
+            work->textureRequest = func_0010c1a0(0, "camp/status/AGS_i_camp_hum_blue_03.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL,
                                                  "_h_camp_system.c", 0xef9);
         } else {
-            work->textureRequest = func_0010c1a0(0, D_005DB0A0, NULL, 0, NULL, NULL, 0, NULL, NULL, NULL,
+            work->textureRequest = func_0010c1a0(0, "camp/status/i_camp_hum_blue.tmx", NULL, 0, NULL, NULL, 0, NULL, NULL, NULL,
                                                  "_h_camp_system.c", 0xefb);
         }
         work->transitions = func_0018b6d0(10);
         work->entries = func_0018b6d0(100);
-        work->disc[CAMP_SYSTEM_DISC_MENU] = H_Cdvd_Request(D_005DBCA0, 0);
-        work->disc[CAMP_SYSTEM_DISC_STATUS] = H_Cdvd_Request(D_005DBCC0, 0);
-        work->disc[CAMP_SYSTEM_DISC_DRAW] = H_Cdvd_Request(D_005DBCE0, 1);
+        work->disc[CAMP_SYSTEM_DISC_MENU] = H_Cdvd_Request("camp/datMixraidHelp.bmd", 0);
+        work->disc[CAMP_SYSTEM_DISC_STATUS] = H_Cdvd_Request("facility/msg_quest.bmd", 0);
+        work->disc[CAMP_SYSTEM_DISC_DRAW] = H_Cdvd_Request("camp/camp_sys.pak", 1);
         work->state = CAMP_SYSTEM_WAIT_DISC;
         break;
     case CAMP_SYSTEM_WAIT_DISC:
@@ -3117,7 +3114,7 @@ void* h_campSystemUpdateConfigMenuDrawTask(KwlnTask* task)
                     if (datGetFlag(0x183) == 0) {
                         H_Pad_StopRumble();
                     }
-                    uGpffffb288 = 1;
+                    gCampKeepOptionFlags = 1;
                     work->state = CAMP_SYSTEM_LEAVE_OPTIONS;
                 }
             } else {
@@ -3580,7 +3577,7 @@ void FUN_0015D8E0(CampSystemPosition position, f32 drawContext, u32 alpha)
     object = campD8MakeSprite(NULL, gCampScreenSprites[0], 0x0c);
     object->depth = drawContext;
     x = 218.0f + position.x;
-    object->x = x + (f32)DAT_007cdf8c;
+    object->x = x + (f32)sCampSystemScroll;
     y = 382.0f;
     y = y + yBase;
     object->y = y;
@@ -3588,19 +3585,19 @@ void FUN_0015D8E0(CampSystemPosition position, f32 drawContext, u32 alpha)
     campD8SetSprite(object, 1);
     campD8SubmitSprite(object);
 
-    if (DAT_007cdf8c < -200) {
+    if (sCampSystemScroll < -200) {
         object = campD8MakeSprite(NULL, gCampScreenSprites[0], 0x0c);
         object->depth = drawContext;
-        object->x = x + (f32)DAT_007cdf8c + 640.0f;
+        object->x = x + (f32)sCampSystemScroll + 640.0f;
         object->y = y;
         object->alphaCutoff = alpha;
         campD8SetSprite(object, 1);
         campD8SubmitSprite(object);
     }
 
-    DAT_007cdf8c = DAT_007cdf8c - 1;
-    if ((f32)DAT_007cdf8c < -640.0f) {
-        DAT_007cdf8c += 640.0f;
+    sCampSystemScroll = sCampSystemScroll - 1;
+    if ((f32)sCampSystemScroll < -640.0f) {
+        sCampSystemScroll += 640.0f;
     }
 }
 // FUN_0015DA70
@@ -4389,7 +4386,7 @@ void* h_campSystemUpdateNewCampSkillDrawTask(KwlnTask* task)
         const RwTexture* texture;
         MaestroRenderNode* sprite;
 
-        DAT_007cdf8c = 0;
+        sCampSystemScroll = 0;
         if (sCampPersonaControlTask == NULL) {
             texture = NULL;
         } else {
@@ -4740,17 +4737,12 @@ typedef struct CampHelpPaths
 #define CAMP_PTR64(value) ((undefined8)(uintptr_t)(value))
 
 /* Retail globals shared by the Camp bridge state machines. */
-extern void* DAT_007cdf84;
 /* Retail accesses these flag words by absolute address. */
-extern KwlnTask* uGpffffb290;
-extern KwlnTask* iGpffffb28c;
 
 /* Data bridge globals initialized by FUN_0016C010/FUN_0016C2F0. */
 typedef struct CampDataBridgeRoot CampDataBridgeRoot;
 extern CampDataBridgeRoot* gCampDataBridge;
 #define gCampDataBridge gCampDataBridge
-extern char DAT_005dc020[];
-extern char DAT_005dbc60[];
 
 /* Unresolved retail helpers. Old-style declarations preserve the mixed-width
  * call ABI recovered from the stripped executable. */
@@ -4790,19 +4782,7 @@ extern s32 campDataDrawText(f32 scale, s32 x, s32 y, u8 color, s16 font,
 
 extern void* h_campSystemUpdateFrStatusRootTask(KwlnTask* task);
 extern void* h_campFrStatusUpdatePartyStatusRootTask(KwlnTask* task);
-extern const char D_005DAC70[];
-extern const char D_005DAC90[];
-extern const char D_005DBD80[];
-extern const char D_005DBED0[];
-extern const char D_005DBEE8[];
-extern const char D_005DBF00[];
-extern const char D_005DBF20[];
-extern const char D_005DBF40[];
-extern const char D_005DBF70[];
-extern const char D_005DBFA0[];
-extern const char D_005DBFD0[];
 /* These task archive names are addressed absolutely by retail. */
-extern const char D_005DC000[];
 
 
 
@@ -5015,7 +4995,6 @@ typedef struct CampSkillSelectorWork
     f32 scrollY;            /* 0x44 */
 } CampSkillSelectorWork;
 
-extern KwlnTask* DAT_007cdf88;
 
 extern void* h_campSystemUpdateNewCampSkillDrawTask(KwlnTask* task);
 extern void h_campDestroyPcKaniControlTask(KwlnTask* task);
@@ -5151,7 +5130,7 @@ void* h_campSystemUpdateFrStatusRootTask(KwlnTask* task)
         work->state = 1;
         break;
     case 1:
-        if (FUN_001685d0(DAT_007cdf88) != 0) {
+        if (FUN_001685d0(sCampFrStatusFlashTask) != 0) {
             work->fadeFrame = 0;
             work->bannerVisible = 1;
             work->state = 2;
@@ -5172,7 +5151,7 @@ void* h_campSystemUpdateFrStatusRootTask(KwlnTask* task)
                 FUN_00167ef0(work->child);
                 break;
             }
-            FUN_001685e0(DAT_007cdf88, 3);
+            FUN_001685e0(sCampFrStatusFlashTask, 3);
             work->bannerVisible = 0;
             work->state = 5;
         } else if (status == 1) {

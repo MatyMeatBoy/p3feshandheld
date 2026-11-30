@@ -321,7 +321,7 @@ extern u32 uGpffff82b8;
 extern u32 uGpffff82d0;
 extern u32 uGpffff82d4;
 extern u32 gFrameCount;
-extern u32 uGpffffb9cc;
+extern u32 gYFollowerDash;
 extern u32 uGpffffb9dc;
 extern u32 uGpffffb9e0;
 extern u32 uGpffffb9e4;

@@ -200,4 +200,7 @@ u32 H_Snd_StreamTaskIsFinished(KwlnTask* task);
 KwlnTask* H_Snd_CreateStreamTask(KwlnTask* parent, void* source, void* callback,
                                  void* arg0, s32 namePart0, s32 namePart1);
 
+/* 1 while battle voice playback is set up: attenuates BGM channel 0 by -0x32 instead of -0x1E (set and cleared by btlVoice, cleared by the channel reset) */
+extern u32 gSndBgmVoiceDuck; // 007cdf0c
+
 #endif

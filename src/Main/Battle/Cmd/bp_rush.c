@@ -27,7 +27,6 @@ extern int gBtl;
 /* Recovered battle-misc support prelude */
 typedef int (*code)(...);
 extern BpRushWork* DAT_007ce36c;
-extern const char sBpRushSourceFile[];
 extern f32 FUN_0052e6d8(f32 angle);
 extern f32 FUN_0052e878(f32 angle);
 
@@ -58,7 +57,7 @@ void FUN_0025cf20(void)
 
     if (sBpDialog36c == NULL)
     {
-        K_Assert(sBpRushSourceFile, 0x32);
+        K_Assert("bp_rush.c", 0x32);
     }
     dialog = sBpDialog36c;
     resource = bsRootGetRushRaster();
@@ -139,7 +138,7 @@ void bpRushUpdateGeometry(void)
         u8 a;
     } color;
     if (DAT_007ce36c == (BpRushWork*)0x0) {
-        K_Assert(sBpRushSourceFile, 0x32);
+        K_Assert("bp_rush.c", 0x32);
     }
     work = DAT_007ce36c;
     texture = bsRootGetRushRaster();
@@ -198,7 +197,7 @@ void bpRushDraw(void)
     RwIm2DVertex* quadVertices;
 
     if (DAT_007ce36c == (BpRushWork*)0x0) {
-        K_Assert(sBpRushSourceFile, 0x32);
+        K_Assert("bp_rush.c", 0x32);
     }
     rush = DAT_007ce36c;
     context = bsRootGetRushRaster();

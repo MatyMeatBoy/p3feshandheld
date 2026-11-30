@@ -1,5 +1,6 @@
 #include "mw_harvest_compat.h"
 #include "temporary.h"
+#include "include_asm.h"
 
 
 
@@ -682,16 +683,13 @@ void FUN_00780828(void)
     EI();
     return;
 }
-// The handler's code ends at 0x780A84 (the jr $ra delay-slot load). The
-// following 88 bytes, 0x780A88..0x780ADF, are ten nop words followed by six
-// data-table pairs at 0x780AB0..0x780ADC. A whole-image reference scan found
-// no code or data reference into this tail, so FUN_00780A20's nd0
-// size difference (104-byte object versus 192-byte window) is a permanent
-// padding/data-window artifact. The tail is not zero padding, so verify.py
-// would report SIZE_MISMATCH (a failing status); the marker carries
-// NONMATCHING as FUN_00780AE0's does, for the same window artifact.
+// The handler is 104 bytes (0x780A20..0x780A87, the last instruction is the jr $ra delay-slot load). The
+// 88 bytes after it, 0x780A88..0x780ADF, are ten nop words and six data-table pairs that nothing
+// references (a whole-image scan found no code or data reference into them): they are not part of the
+// function, so its window in tools/slus21621_functions.json ends at 0x780A88 and the tail has a window and
+// an assembly-only marker of its own (FUN_00780A88 below).
 // Retail kernel handler recovered from 0x00780A20-0x00780A84.
-// FUN_00780A20 NONMATCHING
+// FUN_00780A20
 asm void FUN_00780a20(void)
 {
   .set noreorder
@@ -722,13 +720,16 @@ asm void FUN_00780a20(void)
   .word 0x03e00008
   .word 0x8f5d6c50
 }
-// 0x780AE0..0x780AF3 is a 20-byte syscall trampoline; the remaining bytes in
-// its 1312-byte Ghidra window are zero/data payload and contain no jr $ra.
-// The only address materialization is the loader's pointer to 0x780AE0, with
-// no jal/jump-table references into the window. Its nd0 NONMATCHING status is
-// therefore a permanent boundary-data artifact, not missing C logic.
+// 0x780A88..0x780ADF: ten nop words and six data-table pairs after the handler; not part of it, and kept
+// as retail's bytes (an assembly-only window of its own).
+// FUN_00780A88 NONMATCHING
+INCLUDE_ASM("lib/cri/libmwsfde/uty_tmr", FUN_00780a88);
+// 0x780AE0..0x780AF3 is a 20-byte syscall trampoline. What follows it up to 0x781000 (zeros, small tables and
+// the string "PsIIlibcdvd 3100", no jr $ra, no reference from code) is data of the loader area, not part of
+// the function: its window ends at 0x780AF4 in tools/slus21621_functions.json and the data has its own
+// (FUN_00780AF4 at the end of the file).
 // Separate syscall trampoline at 0x00780AE0.
-// FUN_00780AE0 NONMATCHING
+// FUN_00780AE0
 asm void FUN_00780ae0(void)
 {
   .set noreorder
@@ -739,3 +740,7 @@ asm void FUN_00780ae0(void)
   .word 0x0000000c
   .set reorder
 }
+// 0x780AF4..0x780FFF: the loader area's data (zeros, small tables, the string "PsIIlibcdvd 3100"), retail's bytes
+// as a window of its own, up to the end of the code segment at 0x781000.
+// FUN_00780AF4 NONMATCHING
+INCLUDE_ASM("lib/cri/libmwsfde/uty_tmr", FUN_00780af4);

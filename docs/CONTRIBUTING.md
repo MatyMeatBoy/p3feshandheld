@@ -125,7 +125,7 @@ background (types, control flow, loops, allocation, `addu`/`mul.s` walls) and
 `tools/plausibility_audit.py --gate` fails when a function that claims `MATCH` still reads like
 decompiler output: raw offsets (`*(u32*)((u8*)p + 0x18)`, or spelled as an index, `work[0x2a5c / 4]`),
 flat byte cursors and stride maths,
-Ghidra names (`iVar1`, `param_1`), steering casts, `#pragma alias`/typed alias names, `goto`
+Ghidra names (`iVar1`, `param_1`), steering casts (not a value-converting integer cast that retail visibly performs at that site, such as `(s8)` read back with `lb`: see AGENTS.md), `#pragma alias`/typed alias names, `goto`
 where a loop or switch exists, `volatile` used to pin codegen, asm barriers naming GPRs, and
 `comma_expr`, a comma operator in a body (grouping parentheses, a condition, an index, `return`, an
 expression statement; call arguments, `for` headers, declarators and initialisers are not). The comma check

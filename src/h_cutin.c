@@ -112,7 +112,6 @@ typedef struct MaestroStreamWork
 } MaestroStreamWork;
 
 
-extern MaestroRenderNode* DAT_007cdf3c;
 static const RwV3d sRotationAxisZ = {0.0f, 0.0f, 1.0f};
 extern RwMatrix* RwMatrixRotateOneMinusCosineSine(RwMatrix* matrix, const RwV3d* unitAxis, RwReal oneMinusCosine, RwReal sine, RwOpCombineType combineOp);
 extern RwV3d* RwV3dTransformPoints(RwV3d* pointsOut, const RwV3d* pointsIn, RwInt32 numPoints, const RwMatrix* matrix);
@@ -1594,7 +1593,7 @@ void func_001125d0(void)
     RwRenderStateSet(11, 6);
     RwRenderStateSet(10, 5);
 
-    node = DAT_007cdf3c;
+    node = gMaestroRenderList;
     for (;;)
     {
         if (node == NULL)
@@ -2781,11 +2780,11 @@ MaestroRenderNode* campD8MakeSprite(MaestroRenderNode* prev, MaestroBlobNode* bl
     node->blob = blob;
     node->outputIndex = outputIndex;
     if (prev == NULL) {
-        if (DAT_007cdf3c == NULL) {
-            DAT_007cdf3c = node;
+        if (gMaestroRenderList == NULL) {
+            gMaestroRenderList = node;
             node->unused4 = NULL;
         } else {
-            tail = DAT_007cdf3c;
+            tail = gMaestroRenderList;
             while (1) {
                 if (tail->next == NULL) {
                     tail->next = node;
@@ -2807,9 +2806,9 @@ static inline void maestroSpriteFree(MaestroRenderNode* node)
 
     prev = node->unused4;
     if (prev == NULL) {
-        DAT_007cdf3c = node->next;
-        if (DAT_007cdf3c != NULL) {
-            DAT_007cdf3c->unused4 = NULL;
+        gMaestroRenderList = node->next;
+        if (gMaestroRenderList != NULL) {
+            gMaestroRenderList->unused4 = NULL;
         }
     } else {
         prev->next = node->next;

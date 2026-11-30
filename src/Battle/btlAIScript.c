@@ -62,7 +62,6 @@ typedef struct BtlFormationWork {
 #ifndef CONCAT44
 #define CONCAT44(hi, lo) ((((u64)(hi)) << 32) | (u32)(lo))
 #endif
-extern char D_00696f50[];
 typedef struct FormationUpdateResult {
   u32 flags;
   s32 state;
@@ -362,7 +361,7 @@ u8 btlCond_MYABLESKIL(BtlAction* action, u16 skill)
     BtlUnit* unit;
 
     if (skill >= 0x270) {
-        K_Assert(D_00696f50 + 0x38, 0x468);
+        K_Assert("btlAICommand.c", 0x468);
     }
     unit = action->unit;
     if (datCalcChkBadStatus(unit->datUnit, 0x80274) != 0) {
@@ -450,7 +449,7 @@ u32 btlCond_MYATTRSKIL(BtlAction* action, u32 option)
                 if (current == option) {
                     skill = *entry;
                     if (skill >= 0x270) {
-                        K_Assert(D_00696f50 + 0x38, 0x468);
+                        K_Assert("btlAICommand.c", 0x468);
                     }
                     other = action->unit;
                     if (datCalcChkBadStatus(other->datUnit, 0x80274) != 0) {
@@ -1421,7 +1420,7 @@ s32 func_002c5030(BtlAction* action, BtlAction* target, s32 mode, s32 flag)
         }
         skill = *entry;
         if (skill >= 0x270) {
-            K_Assert(D_00696f50 + 0x38, 0x468);
+            K_Assert("btlAICommand.c", 0x468);
         }
         other = action->unit;
         if (datCalcChkBadStatus(other->datUnit, 0x80274) != 0) {
@@ -1517,7 +1516,7 @@ s32 func_002c5380(BtlAction* action, BtlAction* target, s32 element, s32 flag)
                 case 0xcd:
                     skill = command;
                     if (skill >= 0x270) {
-                        K_Assert(D_00696f50 + 0x38, 0x468);
+                        K_Assert("btlAICommand.c", 0x468);
                     }
                     other = action->unit;
                     if (datCalcChkBadStatus(other->datUnit, 0x80274) != 0) {
@@ -1565,7 +1564,7 @@ s32 func_002c5380(BtlAction* action, BtlAction* target, s32 element, s32 flag)
                 case 0xc6:
                     skill = command;
                     if (skill >= 0x270) {
-                        K_Assert(D_00696f50 + 0x38, 0x468);
+                        K_Assert("btlAICommand.c", 0x468);
                     }
                     other = action->unit;
                     if (datCalcChkBadStatus(other->datUnit, 0x80274) != 0) {
@@ -1628,7 +1627,7 @@ s32 func_002c5380(BtlAction* action, BtlAction* target, s32 element, s32 flag)
                 case 0xc8:
                     skill = command;
                     if (skill >= 0x270) {
-                        K_Assert(D_00696f50 + 0x38, 0x468);
+                        K_Assert("btlAICommand.c", 0x468);
                     }
                     other = action->unit;
                     if (datCalcChkBadStatus(other->datUnit, 0x80274) != 0) {
@@ -1839,7 +1838,7 @@ s32 func_002c5fc0(BtlAction* action, BtlAction* target, s32 element, s32 flag)
         }
         skill = *entry;
         if (skill >= 0x270) {
-            K_Assert(D_00696f50 + 0x38, 0x468);
+            K_Assert("btlAICommand.c", 0x468);
         }
         other = action->unit;
         if (datCalcChkBadStatus(other->datUnit, 0x80274) != 0) {

@@ -230,8 +230,6 @@ u32 DAT_006aedc0[];
 float gFclShopDimAlphaScale;
 float gFclShopPanelAlphaScale;
 float gDegToRad;
-s32 DAT_007cd8f4;
-u32 DAT_007cda00;
 u32 LAB_003eff84[];
 u32 LAB_003f0748[];
 u32 LAB_003f07f4[];

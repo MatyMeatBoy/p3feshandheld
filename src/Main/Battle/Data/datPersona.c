@@ -50,7 +50,6 @@ extern s8 FUN_00173c60(DatPersonaWork* persona, u16 statId);
 #define SOCIAL_DATA_COUNTER_OFFSET 0xD6
 extern char D_007cc078[8]; /* "%s %s"; sized, so it is gp-relative small data as in retail (E.4) */
 extern u32 gSpecialStatusMessage;
-extern u8 D_007CBFA0;
 u8 func_0016d280(s32 exp);
 s16 func_0016e190(s32 socialLink);
 void func_0016e2b0(s16 socialLink, s32 amount);
@@ -1799,38 +1798,38 @@ void func_001773d0(void)
     DAT_00830000_a[0x3bb0] = 0;
     DAT_00830000_b[0x3bd0] = 0;
     DAT_00830000_c[0x3bf0] = 0;
-    datSetHeroNameParts(&D_007CBFA0, &D_007CBFA0);
+    datSetHeroNameParts("", "");
 }
 /* Removing this loses func_00177410 (MATCH nd0 -> MISMATCH nd89) - measured W161. */
 #pragma opt_loop_invariants on
 // FUN_00177410
-void datSetHeroNameParts(u8* first,u8* second)
+void datSetHeroNameParts(const char* first, const char* second)
 {
     s32 index;
     s8 value;
 
-    memset(&gGlobalWork, 0, 0x24);
+    memset(gGlobalWork.heroName, 0, 0x24);
     index = 0;
 
     for (; index < 0x12; index = index + 1)
     {
-        value = *(s8*)(first + index);
+        value = first[index];
         if (value == '\0')
         {
             break;
         }
-        ((u8*)&gGlobalWork)[index] = value;
+        gGlobalWork.heroName[index] = value;
     }
 
     index = 0;
     for (; index < 0x12; index = index + 1)
     {
-        value = *(s8*)(second + index);
+        value = second[index];
         if (value == '\0')
         {
             break;
         }
-        ((u8*)&gGlobalWork)[index + 0x12] = value;
+        gGlobalWork.heroName[index + 0x12] = value;
     }
 
     datBuildPersonaDisplayName();

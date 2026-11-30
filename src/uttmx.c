@@ -64,7 +64,6 @@ typedef struct MaestroFrameRecord
 
 
 
-extern MaestroRenderNode* DAT_007cdf3c;
 static s8 sMaestroVertexColor[4] = {-1, -1, -1, -1}; /* 0x007cb568: opaque white, the four vertex colours of a fresh image */
 extern void* uttmxUpdateCutInDrawTask(KwlnTask* task);
 extern const char* H_Cdvd_ArchiveEntryName(HCdvd* cdvd, s32 entryIndex);

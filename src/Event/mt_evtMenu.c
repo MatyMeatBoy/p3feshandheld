@@ -1,5 +1,3 @@
-extern const char sAllCopy[];
-extern const char sAllPaste[];
 #include "Kosaka/k_assert.h"
 #include "Kosaka/k_lbox.h"
 #include "include_asm.h"
@@ -206,8 +204,6 @@ extern f32 DAT_0069eb1c_f32[];
 extern f32 DAT_0069eb20_f32[];
 
 
-extern char sEvtMenuCopy[6];
-extern char sEvtMenuPaste[7];
 // 0xc-byte row of heading characters, one row per menu item.
 typedef struct EvtMenuHeading { char text[0xc]; } EvtMenuHeading;
 extern const EvtMenuHeading sEvtKeyboardRows[];
@@ -3957,11 +3953,11 @@ s32 FUN_003798f0(s32 column, s32 row, EvtEventWork* menu)
 
         if (HPAD_CHKBTN_PRESSED(HPAD_PORT_1, HPAD_BTN_TRIANGLE)) {
             if (buttons & HPAD_BTN_SELECT) {
-                printf(sAllCopy);
+                printf("all copy\n");
                 FUN_00389b50(node);
             }
             if (HPAD_CHKBTN_JUSTPRESSED(HPAD_PORT_1, HPAD_BTN_START)) {
-                printf(sAllPaste);
+                printf("all paste\n");
                 FUN_00389d80(menu, node);
             }
         } else {
@@ -3972,13 +3968,13 @@ s32 FUN_003798f0(s32 column, s32 row, EvtEventWork* menu)
                 child = FUN_00361830(menu);
                 if (child != NULL) {
                     FUN_0038a140(node->kind, child);
-                    printf(sEvtMenuCopy);
+                    printf("copy\n");
                 }
             } else if (buttons & HPAD_BTN_START) {
                 child = FUN_00361830(menu);
                 if (child != NULL) {
                     FUN_0038a180(node->kind, child);
-                    printf(sEvtMenuPaste);
+                    printf("paste\n");
                 }
             }
         }

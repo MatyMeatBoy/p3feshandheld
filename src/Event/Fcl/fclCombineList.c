@@ -18,7 +18,6 @@ extern void (*PTR_LAB_007bb900[])();
 typedef FclAnimationResultRecord FclShopResultPresets[18][2];
 
 typedef char FclShopResultPresetsSizeCheck[(sizeof(FclShopResultPresets) == 0x3f0) ? 1 : -1];
-extern unsigned char sShopTypeFmt[];
 
 /* FUSION_PROTOS */
 
@@ -2704,8 +2703,8 @@ void FUN_003e0950(s32 mode)
     main->result = FUN_003dfeb0(main);
     main->state = 1;
     printf("[%s:%d]", "fclShop.c", 0x1a9);
-    printf((char*)sShopTypeFmt, mode);
-    H_Dbprt_FmtLog((char*)sShopTypeFmt, mode);
+    printf("SHOP TYPE%d\n", mode);
+    H_Dbprt_FmtLog("SHOP TYPE%d\n", mode);
 }
 #pragma pop
 #pragma opt_common_subs reset

@@ -5648,7 +5648,6 @@ typedef int bool;
 #define UINT64_C(x) x##ull
 #endif
 extern void *memcpy(void *dst, const void *src, u32 size);
-extern const char D_005DBD00[];
 extern void* h_campUpdateSystemMenuTask(KwlnTask* task);
 #define h_campFrStatusCreatePersonaDrawTask FUN_00167f40_skill
 #define campDrawEquipmentDetailListAlt campDrawEquipmentDetailListAlt_148
@@ -7915,7 +7914,7 @@ KwlnTask* h_campCreateNewItemTask(KwlnTask* parent, u32 priority)
     if (task == NULL) {
         return NULL;
     }
-    work->cdvd = H_Cdvd_Request(DAT_005dbc60, 1);
+    work->cdvd = H_Cdvd_Request("camp/camp_item.pak", 1);
     work->state = 2;
     return task;
 }

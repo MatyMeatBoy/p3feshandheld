@@ -76,10 +76,6 @@ typedef struct ItfMesChoiceWork
 static ItfMesHandleSystem sItfMesHandleSystem;
 
 extern void* fmGslContPoolAlloc(void* param);
-extern const char sItfMesOpenRequestLog[];
-extern const char sItfMesRequestTypeLog[];
-extern const char sItfMesConfirmButtonLog[];
-extern const char sItfMesPageButtonLog[];
 extern u32 gp0xffffb930;
 
 
@@ -99,7 +95,6 @@ void FUN_003a67e0(ItfMes* object);
 void FUN_003a7cb0(ItfMesSelection* selection, int delta);
 s32 FUN_003a7d60(ItfMesSelection* selection);
 void FUN_003a8350(ItfMes* object);
-extern u8 DAT_0095abf0[];
 void itfMesListEnableVisible(FrFontLineLayout* line);
 extern u32 frFontMaskFlags(u32 flags);
 extern void FUN_003b1a70(void);
@@ -148,7 +143,6 @@ extern u32 gp0xffffa7f0;
 extern u32 gp0xffffb934;
 extern u32 gp0xffffb938;
 extern u32 gp0xffffb93c;
-extern u32 gp0xffffb944;
 extern void FUN_003bb060(u16,u16);
 
 // FUN_003A2150
@@ -620,7 +614,7 @@ u32 FUN_003a30c0(s32 handleIndex, s32 recordIndex, u16 textIndex)
     FUN_003a67e0(object);
     phase = object->flags & 0x300;
     if ((object->flags & 0x200000) && (phase == 0 || phase == 0x300)) {
-        printf(sItfMesOpenRequestLog);
+        printf("open message request!!\n");
         FUN_003a6520(object);
         FUN_003a95f0(object->box.frame[1]);
         object->flags &= ~7;
@@ -631,7 +625,7 @@ u32 FUN_003a30c0(s32 handleIndex, s32 recordIndex, u16 textIndex)
     }
     row->state = 1;
     object->flags |= 0x1000000;
-    printf(sItfMesRequestTypeLog, object->type);
+    printf("itfMesMngRequestMessage() type=%d \n", object->type);
     return 1;
 }
 #pragma pop
@@ -1561,7 +1555,7 @@ void FUN_003a5980(ItfMes* object)
     tail = thunk_FUN_003a628c(list);
     row->lineCount = FUN_003a62e0(tail, list);
     if (frFontMaskFlags(0x10) != 0) {
-        FUN_003a6060(object, DAT_0095abf0);
+        FUN_003a6060(object, gItfMesInlineText);
     }
     row->list = list;
 }
@@ -2288,7 +2282,7 @@ void FUN_003a7120(ItfMes* object)
                !(gp0xffffb930 & 1)))) ||
             row->flags == 0 ||
             ((object->flags & 0x8000000) && FUN_003b1710(row->list) != 0)) {
-            printf(sItfMesPageButtonLog);
+            printf("push kai page button!!\n");
             memcpy(&saved, &object->placement, sizeof(ItfMesPlacement));
             object->placement.enabled = 0;
             object->placement.slideState = 0;
@@ -2545,7 +2539,7 @@ u32 FUN_003a7a40(ItfMes* object)
         s32 i;
 
         sdkSndStartStream(0, 0, 0, 1);
-        printf(sItfMesConfirmButtonLog);
+        printf("ok button push\n");
         hidden = selection->hiddenMask;
         visibleIndex = selection->cursor;
         i = 0;
@@ -2908,8 +2902,6 @@ void FUN_003ac500(ItfMesFrameTask*,s32);
 void FUN_003ac590(s32 mode);
 s32 itfMesCmdPlayEventVoice(u32 unused, ItfMesCmdCtx *ctx);
 extern const s32 sItfMesBorderInsetY[3];
-extern const char sItfEventVoiceFormat[];
-extern const char sItfEventChapterVoiceFormat[];
 extern s16 fclCombine003cf160(s32 id, s32 mask);
 extern u8 func_0010a370(s16 channelIndex, const char* name);
 u32 FUN_003ada00(u32 unused, ItfMesCmdCtx* ctx);
@@ -4673,9 +4665,9 @@ s32 itfMesCmdPlayEventVoice(u32 unused, ItfMesCmdCtx *ctx)
     }
     /* Voice commands encode event IDs from 0 through 500. */
     if (eventId >= 0 && eventId <= 400) {
-        sprintf(path, sItfEventVoiceFormat, eventId, sceneId, eventId, sceneId, lineId);
+        sprintf(path, "sound/voice_e%03d_%03d/%03d_%03d%05d.adx", eventId, sceneId, eventId, sceneId, lineId);
     } else if (eventId >= 401 && eventId <= 500) {
-        sprintf(path, sItfEventChapterVoiceFormat, eventId, sceneId / 20, eventId, sceneId, lineId);
+        sprintf(path, "sound/voice_e%03d_%03d/%03d_%03d_%04d.adx", eventId, sceneId / 20, eventId, sceneId, lineId);
     }
     func_0010a370(2, path);
     return 0;
@@ -4814,7 +4806,7 @@ s32 FUN_003ad380(u32 arg, ItfMesCmdCtx* ctx)
     if (itfMesCmdArg(itfMesCmdData(ctx)) != 0) {
         return 0;
     }
-    gp0xffffb944 = 0x14;
+    gFrFontPauseFrames = 0x14;
     return 0;
 }
 

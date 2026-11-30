@@ -109,16 +109,9 @@ static HCdvd* sFldFpcCdvd; // 007ce160. "field/pack/f%03d_%03d.fpc"
 static HCdvd* sFldPacCdvd; // 007ce15c. "field/pack/f%03d_%03d.pac"
 
 extern MtScene* gMtScene;
-extern char gFldRcMajorFormat[5];
-extern char gFldRcMinorFormat[6];
-extern char gFldRcResourceSuffix[5];
 extern char sFieldEnvFEnvPathFmt[];
 extern char sEverydayScriptTaskName[];
 extern char sFieldScriptEverydayBfPath[];
-extern const char gFldRcSourceFile[];
-extern const char gFldRcObjectTypeKey[];
-extern const char gFldRcObjectResourceIdKey[];
-extern const char gFldRcObjectCollisionKey[];
 extern u32 func_001d6bc0(HCdvd* request, RwMatrix* matrix, f32* fov,
                          u32* type, RwV3d* posOffset, f32* xzDeadZone,
                          f32* yDeadZone);
@@ -784,7 +777,7 @@ u32 K_Fldrc_Init(void)
                         handle = MT_Scene_CreateResModelFld(K_Field_Get()->rcRes[0]->models[i].resourceId,
                                                                 K_Field_Get()->rcRes[0]->models[i].mdl);
                         if (handle == 0) {
-                            K_Assert(gFldRcSourceFile, 0x2e4);
+                            K_Assert("k_fldrc.c", 0x2e4);
                         }
                         angles.x = KDraw_MatrixPitchDeg(matrix);
                         angles.y = func_001a5aa0(matrix);
@@ -803,7 +796,7 @@ u32 K_Fldrc_Init(void)
                         handle = FUN_003b66b0(K_Field_Get()->rcRes[0]->models[i].resourceId,
                                                K_Field_Get()->rcRes[0]->models[i].effect);
                         if (handle == 0) {
-                            K_Assert(gFldRcSourceFile, 0x305);
+                            K_Assert("k_fldrc.c", 0x305);
                         }
                         fldrc_primary_model(i)->effect = NULL;
                         MT_Scene_GetRes(handle)->flags |= 2;
@@ -968,11 +961,11 @@ void* FldRc_CreateResource(s16 majorId, s16 minorId)
     {
         FUN_00524270(path, "field/pack/f");
     }
-    sprintf(token, gFldRcMajorFormat, majorId);
+    sprintf(token, "%03d", majorId);
     FUN_00523e68(path, token);
-    sprintf(token, gFldRcMinorFormat, minorId);
+    sprintf(token, "_%03d", minorId);
     FUN_00523e68(path, token);
-    FUN_00523e68(path, gFldRcResourceSuffix);
+    FUN_00523e68(path, ".rws");
     return FldRc_CreateResourceFromPath(path);
 }
 
@@ -1130,7 +1123,7 @@ void FUN_001b2b90(FldrcRes* resource)
                     sectionStream = RwStreamOpen(rwSTREAMMEMORY, rwSTREAMREAD, &section);
                     payload = resource->payload;
                     payload->worldReaders[payload->worldCount] = func_0010c1a0(1, NULL, NULL, 0,
-                        sectionStream, NULL, 0, NULL, NULL, NULL, gFldRcSourceFile, 0x4c8);
+                        sectionStream, NULL, 0, NULL, NULL, NULL, "k_fldrc.c", 0x4c8);
                     RwStreamSkip(stream, chunk.length);
                     resource->payload->worldCount++;
                     break;
@@ -1140,7 +1133,7 @@ void FUN_001b2b90(FldrcRes* resource)
                     sectionStream = RwStreamOpen(rwSTREAMMEMORY, rwSTREAMREAD, &section);
                     payload = resource->payload;
                     payload->clumpReaders[payload->clumpCount] = func_0010c1a0(2, NULL, NULL, 0,
-                        sectionStream, NULL, 0, NULL, NULL, NULL, gFldRcSourceFile, 0x4d6);
+                        sectionStream, NULL, 0, NULL, NULL, NULL, "k_fldrc.c", 0x4d6);
                     RwStreamSkip(stream, chunk.length);
                     resource->payload->clumpCount++;
                     break;
@@ -1204,7 +1197,7 @@ u32 FUN_001b2f00(FldrcRes* res)
     }
     if (payload->textureReader != NULL) {
         if (payload->sceneList != NULL) {
-            K_Assert(gFldRcSourceFile, 0x534);
+            K_Assert("k_fldrc.c", 0x534);
         }
         dictionary = func_0010c3a0((HSfdAsyncEntry*)res->payload, &ready, &sourceStream); /* retail bug: passes the payload itself, not payload->textureReader (+0x84), at 001B2F68; P4 passes the reader; no P3 chunk ever enqueues a texture reader */
         if (ready == 1) {
@@ -1224,7 +1217,7 @@ u32 FUN_001b2f00(FldrcRes* res)
             RpWorld* world = func_0010c3a0(entry, &ready, &sourceStream);
             if (ready == 1) {
                 if (world == NULL) {
-                    K_Assert(gFldRcSourceFile, 0x550);
+                    K_Assert("k_fldrc.c", 0x550);
                 }
                 if (K_Clump_GeometryHasMatUsrData(world, sFldShadowCollisionKey)) {
                     res->unk_10 = world;
@@ -1250,7 +1243,7 @@ u32 FUN_001b2f00(FldrcRes* res)
             clump = func_0010c3a0(entry, &ready, &sourceStream);
             if (ready == 1) {
                 if (clump == NULL) {
-                    K_Assert(gFldRcSourceFile, 0x571);
+                    K_Assert("k_fldrc.c", 0x571);
                 }
                 if (K_Clump_ClumpHasMatUsrData(clump, sFldShadowCollisionKey)) {
                     res->unk_10 = clump;
@@ -1308,14 +1301,14 @@ void* FUN_001b32f0(FldrcRes* res, u32 wanted, u32* hasOverlay)
 
     result = NULL;
     for (outer = 0; outer < res->entryCount; outer++) {
-        count = K_Clump_CountIntUsrData(res->entries[outer], gFldRcObjectTypeKey);
+        count = K_Clump_CountIntUsrData(res->entries[outer], "per3FieldObjectType");
         for (inner = 0; inner < count; inner++) {
-            K_Clump_GetIntUsrDataAt(&match, res->entries[outer], gFldRcObjectResourceIdKey, inner);
+            K_Clump_GetIntUsrDataAt(&match, res->entries[outer], "per3FieldObjectResid", inner);
             if (match.value == 0) {
-                K_Assert(gFldRcSourceFile, 0x5d2);
+                K_Assert("k_fldrc.c", 0x5d2);
             }
-            K_Clump_GetIntUsrDataAt(&type, res->entries[outer], gFldRcObjectTypeKey, inner);
-            K_Clump_GetIntUsrDataAt(&overlay, res->entries[outer], gFldRcObjectCollisionKey, inner);
+            K_Clump_GetIntUsrDataAt(&type, res->entries[outer], "per3FieldObjectType", inner);
+            K_Clump_GetIntUsrDataAt(&overlay, res->entries[outer], "per3FieldObjectCollis", inner);
             if (overlay.value != 0) {
                 *hasOverlay = 1;
             } else {
@@ -1369,21 +1362,21 @@ void FUN_001b3480(FldrcRes* resource)
     s32 count;
 
     for (entryIndex = 0; entryIndex < resource->entryCount; entryIndex++) {
-        count = K_Clump_CountIntUsrData(resource->entries[entryIndex], gFldRcObjectTypeKey);
+        count = K_Clump_CountIntUsrData(resource->entries[entryIndex], "per3FieldObjectType");
         for (objectIndex = 0; objectIndex < count; objectIndex++) {
             K_Clump_GetIntUsrDataAt(&fileId, resource->entries[entryIndex], sFldObjectIdKey, objectIndex);
             if (fileId.value != 0) {
                 FldrcModelRec* record;
-                K_Clump_GetIntUsrDataAt(&resourceId, resource->entries[entryIndex], gFldRcObjectResourceIdKey, objectIndex);
+                K_Clump_GetIntUsrDataAt(&resourceId, resource->entries[entryIndex], "per3FieldObjectResid", objectIndex);
                 if (resourceId.value == 0) {
-                    K_Assert(gFldRcSourceFile, 0x60a);
+                    K_Assert("k_fldrc.c", 0x60a);
                 }
                 resource->models[resource->modelCount].resourceId = resourceId.value;
-                K_Clump_GetIntUsrDataAt(&collision, resource->entries[entryIndex], gFldRcObjectCollisionKey, objectIndex);
+                K_Clump_GetIntUsrDataAt(&collision, resource->entries[entryIndex], "per3FieldObjectCollis", objectIndex);
                 if (collision.value != 0) {
                     resource->models[resource->modelCount].flags = 2;
                 }
-                K_Clump_GetIntUsrDataAt(&kind, resource->entries[entryIndex], gFldRcObjectTypeKey, objectIndex);
+                K_Clump_GetIntUsrDataAt(&kind, resource->entries[entryIndex], "per3FieldObjectType", objectIndex);
                 resource->models[resource->modelCount].type = kind.value;
                 if (kind.value == 0) {
                     if (sFldFpcCdvd == NULL) {
@@ -1412,7 +1405,7 @@ void FUN_001b3480(FldrcRes* resource)
                         strcat(effectPath, effectPart);
                         resource->models[resource->modelCount].effectSource = H_Cdvd_Request(effectPath, 0);
                         if (resource->models[resource->modelCount].effectSource == NULL) {
-                            K_Assert(gFldRcSourceFile, 0x650);
+                            K_Assert("k_fldrc.c", 0x650);
                         }
                     } else {
                         strcpy(effectPath, sFldPackedEffectDirectory);
@@ -1667,7 +1660,7 @@ void K_Fldrc_DrawOpaque(RwCamera* camera, FldrcRes* resource)
             }
             else
             {
-                K_Assert(gFldRcSourceFile, 0x783);
+                K_Assert("k_fldrc.c", 0x783);
             }
         }
     }
@@ -1701,7 +1694,7 @@ void K_Fldrc_DrawOpaque(RwCamera* camera, FldrcRes* resource)
     }
     else
     {
-        K_Assert(gFldRcSourceFile, 0x7a4);
+        K_Assert("k_fldrc.c", 0x7a4);
     }
     if (!(resource->flags & (COLLISCTL_FLAG_DEBUGDRAW | COLLISCTL_FLAG_GROUNDSNAP)))
     {
@@ -1823,7 +1816,7 @@ void func_001b4720(RwCamera* camera, FldrcRes* field)
     }
     if (field->flags & FLDFRAME_COLLIS_FLAG_STATICWORLD) {
         if (RwCameraBeginUpdate(camera) == NULL) {
-            K_Assert(gFldRcSourceFile, 0x82d);
+            K_Assert("k_fldrc.c", 0x82d);
         }
     } else if (RwCameraBeginUpdate(camera) != NULL) {
         kwlnSetFlags(0x40000002, 0);
@@ -1842,7 +1835,7 @@ void func_001b4720(RwCamera* camera, FldrcRes* field)
             }
         }
     } else {
-        K_Assert(gFldRcSourceFile, 0x846);
+        K_Assert("k_fldrc.c", 0x846);
     }
     if (!(field->flags & 0xc0000000)) {
         u32 index;

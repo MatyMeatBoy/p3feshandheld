@@ -194,4 +194,7 @@ void H_Maestro_RequestDraw(KwlnTask* hmaestroTask);
 void H_Maestro_SetShouldLoop(KwlnTask* hmaestroTask, u32 shouldLoop);
 void H_Maestro_00111f20(KwlnTask* hmaestroTask, u32 param_2);
 
+/* Head of the doubly linked list of render nodes (h_cutin appends, frees and walks it) */
+extern MaestroRenderNode* gMaestroRenderList; // 007cdf3c
+
 #endif

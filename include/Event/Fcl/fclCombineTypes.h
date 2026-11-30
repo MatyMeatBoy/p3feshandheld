@@ -417,6 +417,7 @@ void FUN_003e0680(FclResultStream* stream, FclResultCallback callback, void* con
 
 /* The NmContext of the bank (fusion) screen; fclBankManager.c creates it and its FclBankWork is read through it. */
 extern NmContext *gFclBankContext; // 007ce684
+extern char gFclBankAssertFormat[8]; // 007cd728. "[%s:%d]", the format of the failed-assert reports of fclBankManager
 extern NmContext *gFclShopContext; // 007ce688. The facility shop's context: the parent of every shop window
 
 #endif

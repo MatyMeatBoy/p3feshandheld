@@ -54,6 +54,11 @@ available:
 - per-call steering casts and typed aliases, including `#pragma alias X_fn Y` names: mwcc
   ignores the pragma, so the alias is a second declaration of the same symbol used to change
   addressing or argument width;
+  a *value-converting* integer cast is not a steering cast: narrowing (or sign/zero-changing) an integer where
+  retail's code visibly performs that conversion at that site (`lb`/`lh`/`lbu`/`lhu` of a wider object, an
+  `andi 0xff`/`0xffff`, an `sll`+`sra` pair) is the operation retail performs, e.g. mc.c `FUN_0041f370`'s
+  `(s8)ids[selected]` (retail `lb` from an `s32` table built with word stores). Identity casts, pointer casts
+  and casts that convert nothing (same width and signedness) stay banned;
 - `goto` where a loop, `switch` or early `return` expresses the same flow (exceptions: one forward `/* shared exit: ... */` label,
   and a reviewed `/* direct jump: ... */` site listed in `config/goto_allowlist.txt`, one site per entry);
 - a `union` that overlays one field under two types (integer and pointer, `u64`/`u_long128` over

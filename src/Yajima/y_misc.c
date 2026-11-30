@@ -146,8 +146,6 @@ extern s8 DAT_007ce6d0;
 extern s8 DAT_007ce6d4;
 MaestroBlobNode* gSmapMiniMapSprites;
 extern YSmapMarker gSmapMarkers[];
-extern const char sSmapDrawTaskName[16];
-extern const char sNpcThinkTaskName[15];
 extern u32 func_001ddd30(void);
 extern void* Y_Misc_UpdateSmapDrawProcTask(KwlnTask* task);
 extern s8 gUnitSlotFlag[4];
@@ -205,7 +203,7 @@ s32 FUN_00530da0(f32 value);
 #include "Kosaka/k_assert.h"
 
 
-float fGpffffad78;
+static float sCombineSpinAngle; // 007cda68. Spin of the panel sprites of the fusion effect (kind 0x40), in degrees
 extern f32 pscModelPanelScale(const f32 *value,f32 scale);
 
 extern void FUN_004c2f30(void *out,const void *left,const void *right);
@@ -2768,7 +2766,7 @@ u32 FUN_00419f20(FclCmbEffWork *work, FclCmbEffCmdNode *node)
     switch (cmd->key.kind) {
     case 0x40:
         if (cmd->key.sub == 0) {
-            fGpffffad78 = 35.0f + 20.0f * sinf(gHalfPi * (f32)node->frame / (f32)cmd->duration);
+            sCombineSpinAngle = 35.0f + 20.0f * sinf(gHalfPi * (f32)node->frame / (f32)cmd->duration);
             effect = FUN_003c4b50(work->pool->self, &work->pool->self->list, 4);
             if (effect != NULL) {
                 item = effect->data;
@@ -2778,12 +2776,12 @@ u32 FUN_00419f20(FclCmbEffWork *work, FclCmbEffCmdNode *node)
                     position.x = radius[panels->count - 2] * cosf(angles[panels->count - 2].x + (f32)i * angles[panels->count - 2].y);
                     position.y = -radius[panels->count - 2] * sinf(angles[panels->count - 2].x + (f32)i * angles[panels->count - 2].y);
                     position.z = 0.0f;
-                    RwMatrixRotate(&matrix, &spinAxis, fGpffffad78, rwCOMBINEREPLACE);
+                    RwMatrixRotate(&matrix, &spinAxis, sCombineSpinAngle, rwCOMBINEREPLACE);
                     RwV3dTransformVector(&position, &position, &matrix);
                     position.x += center.x;
                     position.y += center.y;
                     position.z += center.z;
-                    RtQuatRotate(&sprite->rotation, &spinAxis, fGpffffad78, rwCOMBINEREPLACE);
+                    RtQuatRotate(&sprite->rotation, &spinAxis, sCombineSpinAngle, rwCOMBINEREPLACE);
                     sflResSetSpritePosition(sprite, &position.x);
                 }
             }
@@ -2793,7 +2791,7 @@ u32 FUN_00419f20(FclCmbEffWork *work, FclCmbEffCmdNode *node)
                 position.x = 0.0f;
                 position.y = 23.0f;
                 position.z = 550;
-                RwMatrixRotate(&matrix, &spinAxis, fGpffffad78, rwCOMBINEREPLACE);
+                RwMatrixRotate(&matrix, &spinAxis, sCombineSpinAngle, rwCOMBINEREPLACE);
                 FUN_0041bee0(item->object, &matrix, rwCOMBINEREPLACE);
                 FUN_0041beb0(item->object, &position, rwCOMBINEPOSTCONCAT);
             }
@@ -2944,7 +2942,7 @@ u32 FUN_0041a900(FclCmbEffWork *work, FclCmbEffCmdNode *node)
         position.x = reach * cosf(angles[panels->count - 2].x + (f32)i * angles[panels->count - 2].y);
         position.y = -reach * sinf(angles[panels->count - 2].x + (f32)i * angles[panels->count - 2].y);
         position.z = 0.0f;
-        RwMatrixRotate(&matrix, &spinAxis, fGpffffad78, rwCOMBINEREPLACE);
+        RwMatrixRotate(&matrix, &spinAxis, sCombineSpinAngle, rwCOMBINEREPLACE);
         RwV3dTransformVector(&position, &position, &matrix);
         position.x += center.x;
         position.y += center.y;
@@ -5706,7 +5704,7 @@ KwlnTask* Y_Misc_CreateSmapDrawProcTask(KwlnTask* parent, RwV2d scroll)
     if (work == NULL) {
         return NULL;
     }
-    task = kwlnTaskCreateWithAutoPriority(parent, 0x106f, sSmapDrawTaskName, Y_Misc_UpdateSmapDrawProcTask, Y_Misc_DestroySmapDrawProcTask, work);
+    task = kwlnTaskCreateWithAutoPriority(parent, 0x106f, "y_smap draw proc", Y_Misc_UpdateSmapDrawProcTask, Y_Misc_DestroySmapDrawProcTask, work);
     work->scroll = scroll;
     work->state = 0;
     work->unk_9fe = 0;
@@ -7230,13 +7228,13 @@ void* Y_Misc_UpdateNpcThinkProcTask(KwlnTask* task)
         work->mapY = smapWorldToRow(work->position);
         work->savedX = work->mapX;
         work->savedY = work->mapY;
-        if (DAT_007ce6bc == 0) {
+        if (gYFollowerDash == 0) {
             FUN_0043c7a0(work->unk_04, 1);
             work->unk_1214 = 0;
-        } else if (DAT_007ce6bc == 1) {
+        } else if (gYFollowerDash == 1) {
             FUN_0043c7a0(work->unk_04, 2);
             work->unk_1214 = 1;
-        } else if (DAT_007ce6bc == 2) {
+        } else if (gYFollowerDash == 2) {
             FUN_0043c7a0(work->unk_04, 1);
             work->unk_1214 = 0;
         }
@@ -7257,7 +7255,7 @@ void* Y_Misc_UpdateNpcThinkProcTask(KwlnTask* task)
         break;
     case 6:
         if (func_002ff790(gFldUnitsPc[work->unitIndex].genusBase) == 0) {
-            if (DAT_007ce6bc == 0) {
+            if (gYFollowerDash == 0) {
                 FUN_0043c7a0(work->unk_04, 1);
             } else {
                 FUN_0043c7a0(work->unk_04, 2);
@@ -7287,7 +7285,7 @@ KwlnTask* Y_Misc_CreateNpcThinkProcTask(KwlnTask* parent, s8 slot, FldUnit* fiel
     if (work == NULL) {
         return NULL;
     }
-    task = kwlnTaskCreateWithAutoPriority(parent, 10, sNpcThinkTaskName, Y_Misc_UpdateNpcThinkProcTask, Y_Misc_DestroyNpcThinkProcTask, work);
+    task = kwlnTaskCreateWithAutoPriority(parent, 10, "npc think proc", Y_Misc_UpdateNpcThinkProcTask, Y_Misc_DestroyNpcThinkProcTask, work);
     work->heroModel = (ResrcModelChar*)MT_Scene_GetRes(RESRC_MAKE_TYPEID(0, RESRC_TYPE_MODELCHAR));
     resId = RESRC_MAKE_TYPEID(slot, RESRC_TYPE_MODELCHAR);
     work->mainModel = (ResrcModelChar*)MT_Scene_GetRes(resId);
@@ -7321,11 +7319,11 @@ KwlnTask* Y_Misc_CreateNpcThinkProcTask(KwlnTask* parent, s8 slot, FldUnit* fiel
     initialMode = gFldUnitsPc[slot].savedState.mode;
     if (initialMode != 0) {
         work->unk_01 = initialMode;
-        if (DAT_007ce6bc == 0) {
+        if (gYFollowerDash == 0) {
             work->unk_1214 = 0;
-        } else if (DAT_007ce6bc == 1) {
+        } else if (gYFollowerDash == 1) {
             work->unk_1214 = 1;
-        } else if (DAT_007ce6bc == 2) {
+        } else if (gYFollowerDash == 2) {
             work->unk_1214 = 0;
         }
     }
@@ -8417,7 +8415,7 @@ void FUN_00434d30(void)
             }
         }
     }
-    DAT_007ce6bc = 1;
+    gYFollowerDash = 1;
     i = 0;
     slots = DAT_007ce6e8;
     for (; i < 3; i++) {
@@ -8447,7 +8445,7 @@ void FUN_00434e60(void)
             }
         }
     }
-    DAT_007ce6bc = 0;
+    gYFollowerDash = 0;
 }
 
 // FUN_00434F60
@@ -8465,7 +8463,7 @@ void FUN_00434f70(void)
     s8 *table;
     YSmapMarker *markers;
 
-    DAT_007ce6bc = 0;
+    gYFollowerDash = 0;
     DAT_007ce6c0 = 0;
     i = 0;
     slots = DAT_007ce6e8;
@@ -8931,7 +8929,7 @@ void FUN_00435c00(KwlnTask *task)
         RwV3d heroPos;
         RwV3d otherPos;
 
-        if (DAT_007ce6bc == 1) {
+        if (gYFollowerDash == 1) {
             FUN_00434d30();
             break;
         }
@@ -8959,7 +8957,7 @@ void FUN_00435c00(KwlnTask *task)
         break;
     }
     case 9:
-        if (DAT_007ce6bc == 1) {
+        if (gYFollowerDash == 1) {
             FUN_00434d30();
             break;
         }
@@ -9610,10 +9608,10 @@ waitDone:
     case 6:
         work->collision = func_001c7270(work->body, radius->unk_14);
         if (work->collision == NULL) {
-            if (DAT_007ce6bc == 0) {
+            if (gYFollowerDash == 0) {
                 FUN_0043c7a0(work->unitIndex, 1);
                 work->unk_1214 = 0;
-            } else if (DAT_007ce6bc == 1) {
+            } else if (gYFollowerDash == 1) {
                 FUN_0043c7a0(work->unitIndex, 2);
                 work->unk_1214 = 1;
             }
@@ -9639,10 +9637,10 @@ waitDone:
     case 7:
         if (func_001b0220(work->body->unk_170) == 0) {
             if (work->collision == NULL) {
-                if (DAT_007ce6bc == 0) {
+                if (gYFollowerDash == 0) {
                     FUN_0043c7a0(work->unitIndex, 1);
                     work->unk_1214 = 0;
-                } else if (DAT_007ce6bc == 1) {
+                } else if (gYFollowerDash == 1) {
                     FUN_0043c7a0(work->unitIndex, 2);
                     work->unk_1214 = 1;
                 }
@@ -9650,10 +9648,10 @@ waitDone:
                 return;
             }
             if (work->collision->active == 0) {
-                if (DAT_007ce6bc == 0) {
+                if (gYFollowerDash == 0) {
                     FUN_0043c7a0(work->unitIndex, 1);
                     work->unk_1214 = 0;
-                } else if (DAT_007ce6bc == 1) {
+                } else if (gYFollowerDash == 1) {
                     FUN_0043c7a0(work->unitIndex, 2);
                     work->unk_1214 = 1;
                 }
@@ -9661,10 +9659,10 @@ waitDone:
                 return;
             }
             if (work->collision->triggered == 1) {
-                if (DAT_007ce6bc == 0) {
+                if (gYFollowerDash == 0) {
                     FUN_0043c7a0(work->unitIndex, 1);
                     work->unk_1214 = 0;
-                } else if (DAT_007ce6bc == 1) {
+                } else if (gYFollowerDash == 1) {
                     FUN_0043c7a0(work->unitIndex, 2);
                     work->unk_1214 = 1;
                 }
@@ -9735,10 +9733,10 @@ waitDone:
         break;
     case 8:
         if (kwlnTaskExists(work->unk_2c) == 0) {
-            if (DAT_007ce6bc == 0) {
+            if (gYFollowerDash == 0) {
                 FUN_0043c7a0(work->unitIndex, 1);
                 work->unk_1214 = 0;
-            } else if (DAT_007ce6bc == 1) {
+            } else if (gYFollowerDash == 1) {
                 FUN_0043c7a0(work->unitIndex, 2);
                 work->unk_1214 = 1;
             }
@@ -9798,7 +9796,7 @@ void FUN_00439520(KwlnTask *task)
         }
         func_001b0240(work->body->unk_170, 0);
         func_001b00c0(work->body->unk_170);
-        if (DAT_007ce6bc == 0) {
+        if (gYFollowerDash == 0) {
             target = func_001c6720(&gFldUnitsPc[0], radius->unk_14);
             if (K_FldEvent_IsUnitWithinDistOfHero(work->body, 800.0f) == 0) {
                 target = func_001c6720(work->body, radius->unk_14);
@@ -10622,10 +10620,10 @@ void FUN_0043bf50(KwlnTask *task)
         }
         FUN_00456ea0(task, work->unitIndex, (s8)work->unk_1226);
         work->unk_1255 = 2;
-        if (DAT_007ce6bc == 1) {
+        if (gYFollowerDash == 1) {
             FUN_0043c7a0(work->unitIndex, 2);
             return;
-        } else if (DAT_007ce6bc == 0) {
+        } else if (gYFollowerDash == 0) {
             FUN_0043c7a0(work->unitIndex, 1);
             return;
         }

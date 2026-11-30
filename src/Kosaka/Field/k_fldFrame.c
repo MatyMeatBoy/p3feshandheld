@@ -292,20 +292,6 @@ extern void FUN_0048a2a0(void* object, void* data);
 extern void func_00466640(void* data);
 extern void* FUN_0034fd70(void* data, u16 value);
 extern u32 FUN_0017e480(u32 a, u32 b, u32 c, u32 d);
-extern const char sKClumpSourceFile[];
-extern const char sEplKosakaTaskName[];
-extern const char sEplDelayKosakaTaskName[];
-extern const char sDeathSeTaskName[];
-extern u8 sEnv001AdxName[];
-extern u8 sEnv003AdxName[];
-extern u8 sEnv004AdxName[];
-extern u8 sEnv005AdxName[];
-extern u8 sEnv007AdxName[];
-extern u8 sEnv008AdxName[];
-extern u8 sEnv010AdxName[];
-extern u8 sEnv011AdxName[];
-extern u8 sEnv050AdxName[];
-extern u8 sEnv054AdxName[];
 extern void* K_Clump_AtomicMatUsrDataCb(void* geometry, const char** name);
 extern void* K_Clump_FindIntUsrDataFrameCb(void* object, u32* context);
 extern void* K_Clump_IntUsrDataAtCb(void* object, u32* context);
@@ -350,7 +336,7 @@ void func_001a8920(KClumpNodeList* entries, const KClumpMaterialNode* source)
 {
     if (entries->count >= 0x80)
     {
-        K_Assert(sKClumpSourceFile, 0x3eb);
+        K_Assert("k_clump.c", 0x3eb);
     }
     entries->items[entries->count] = *source;
     entries->count++;
@@ -572,7 +558,7 @@ KwlnTask* func_001a9080(KwlnTask* parent, const char* path, u32 state, HCdvd* cd
     {
         return NULL;
     }
-    task = kwlnTaskCreate(parent, sEplKosakaTaskName, 0x14,
+    task = kwlnTaskCreate(parent, "epl(kosaka)", 0x14,
                           (KwlnTaskUpdateFunc)func_001a8db0,
                           (KwlnTaskDestroyFunc)func_001a8fe0, work);
     if (cdvd == NULL)
@@ -825,14 +811,13 @@ KwlnTask* func_001a96c0(KwlnTask* parent)
     {
         return NULL;
     }
-    task = kwlnTaskCreateWithAutoPriority(parent, 10, sEplDelayKosakaTaskName,
+    task = kwlnTaskCreateWithAutoPriority(parent, 10, "epl delay(kosaka)",
                                           (KwlnTaskUpdateFunc)func_001a9500,
                                           (KwlnTaskDestroyFunc)func_001a9690, work);
     work->delay = 0x14;
     return task;
 }
 
-extern char sKEplSourceFile;
 
 // FUN_001a9760
 void func_001a9760(KwlnTask* task, u32 value, const RwV3d* position, u32 sound, u32 flags)
@@ -846,7 +831,7 @@ void func_001a9760(KwlnTask* task, u32 value, const RwV3d* position, u32 sound, 
     work = (KClumpSoundWork*)task->workData;
     if (work->count >= 8)
     {
-        K_Assert(&sKEplSourceFile, 0x260);
+        K_Assert("k_epl.c", 0x260);
     }
     work->values[work->count] = value;
     work->positions[work->count] = *position;
@@ -1138,7 +1123,7 @@ void func_001aa1b0(void)
          (gMtScene->fldMajorId == 6 && gMtScene->fldMinorId == 0x14)) &&
         (datGetTime() == 1 || datGetTime() == 3 || datGetTime() == 5))
     {
-        func_0010a410(4, (const char*)sEnv001AdxName);
+        func_0010a410(4, "ENV_001.ADX");
         return;
     }
 
@@ -1148,7 +1133,7 @@ void func_001aa1b0(void)
         (datGetTime() == 5 || datGetTime() == 3) &&
         FUN_0017e480(7, 0x12, 9, 0x14) == 1)
     {
-        func_0010a410(4, (const char*)sEnv003AdxName);
+        func_0010a410(4, "ENV_003.ADX");
         return;
     }
 
@@ -1156,7 +1141,7 @@ void func_001aa1b0(void)
         (datGetTime() == 4 || datGetTime() == 5 || datGetTime() == 6 || datGetTime() == 7) &&
         FUN_0017e480(9, 0x12, 9, 0x12) == 1)
     {
-        func_0010a410(4, (const char*)sEnv007AdxName);
+        func_0010a410(4, "ENV_007.ADX");
         return;
     }
 
@@ -1164,19 +1149,19 @@ void func_001aa1b0(void)
         datGetTime() == 4 &&
         FUN_0017e480(7, 0x12, 9, 0x14) == 1)
     {
-        func_0010a410(4, (const char*)sEnv003AdxName);
+        func_0010a410(4, "ENV_003.ADX");
         return;
     }
 
     if (gMtScene->fldMajorId == 7 && gMtScene->fldMinorId == 1 && datGetTime() == 7)
     {
-        func_0010a410(4, (const char*)sEnv008AdxName);
+        func_0010a410(4, "ENV_008.ADX");
         return;
     }
 
     if (gMtScene->fldMajorId == 7 && gMtScene->fldMinorId == 1 && datGetTime() == 1)
     {
-        func_0010a410(4, (const char*)sEnv005AdxName);
+        func_0010a410(4, "ENV_005.ADX");
         return;
     }
 
@@ -1188,7 +1173,7 @@ void func_001aa1b0(void)
         (datGetTime() == 5 || datGetTime() == 4) &&
         FUN_0017e480(7, 0x12, 9, 0x14) == 1)
     {
-        func_0010a410(4, (const char*)sEnv003AdxName);
+        func_0010a410(4, "ENV_003.ADX");
         return;
     }
 
@@ -1199,37 +1184,37 @@ void func_001aa1b0(void)
         (datGetTime() == 5 || datGetTime() == 4 || datGetTime() == 6 || datGetTime() == 7) &&
         FUN_0017e480(0xa, 0x10, 0xb, 0x19) == 1)
     {
-        func_0010a410(4, (const char*)sEnv004AdxName);
+        func_0010a410(4, "ENV_004.ADX");
         return;
     }
 
     if (gMtScene->fldMajorId == 6 && datGetFlag(0xe60) == 1)
     {
-        func_0010a410(4, (const char*)sEnv008AdxName);
+        func_0010a410(4, "ENV_008.ADX");
         return;
     }
 
     if (gMtScene->fldMajorId == 0x0e && gMtScene->fldMinorId == 1)
     {
-        func_0010a410(4, (const char*)sEnv050AdxName);
+        func_0010a410(4, "ENV_050.ADX");
         return;
     }
 
     if (gMtScene->fldMajorId == 0x0e && gMtScene->fldMinorId == 5)
     {
-        func_0010a410(4, (const char*)sEnv011AdxName);
+        func_0010a410(4, "ENV_011.ADX");
         return;
     }
 
     if (gMtScene->fldMajorId == 0x21 && gMtScene->fldMinorId == 1)
     {
-        func_0010a410(4, (const char*)sEnv010AdxName);
+        func_0010a410(4, "ENV_010.ADX");
         return;
     }
 
     if (gMtScene->fldMajorId == 0x21)
     {
-        func_0010a410(4, (const char*)sEnv054AdxName);
+        func_0010a410(4, "ENV_054.ADX");
         return;
     }
 
@@ -1300,7 +1285,7 @@ KwlnTask* K_FldFrame_CreateDeathSeTask(KwlnTask* parent, FldUnit* unit)
     {
         return NULL;
     }
-    task = kwlnTaskCreateWithAutoPriority(parent, 10, sDeathSeTaskName,
+    task = kwlnTaskCreateWithAutoPriority(parent, 10, "death se",
                                           K_FldFrame_UpdateDeathSeTask,
                                           K_FldFrame_DestroyDeathSeTask, work);
     work->unit = unit;

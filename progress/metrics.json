@@ -3,31 +3,31 @@
   "bytes": {
     "executable": {
       "bytes": 4864220,
-      "functions": 14047,
-      "matching": 10188,
-      "matching_bytes": 3577476,
-      "percent": 73.547
+      "functions": 14049,
+      "matching": 10193,
+      "matching_bytes": 3581520,
+      "percent": 73.63
     },
     "game_code": {
       "bytes": 3533252,
       "functions": 8245,
-      "matching": 8181,
-      "matching_bytes": 3465108,
-      "percent": 98.071
+      "matching": 8184,
+      "matching_bytes": 3469028,
+      "percent": 98.182
     },
     "vendor": {
       "bytes": 1330968,
-      "functions": 5802,
-      "matching": 2007,
-      "matching_bytes": 112368,
-      "percent": 8.443
+      "functions": 5804,
+      "matching": 2009,
+      "matching_bytes": 112492,
+      "percent": 8.452
     }
   },
   "gate": {
     "complete": false,
     "label": "Essential Persona-specific functions",
     "name": "essential_functions",
-    "remaining": 106,
+    "remaining": 103,
     "requires_every_function_to_match": true,
     "whole_executable_identity_is_separate": true
   },
@@ -7854,6 +7854,7 @@
       "0041ec70",
       "0041eca0",
       "0041ef40",
+      "0041f370",
       "0041f940",
       "0041fd90",
       "0041ff50",
@@ -7861,6 +7862,7 @@
       "00420340",
       "004204f0",
       "00420520",
+      "00420a20",
       "00420da0",
       "00420f60",
       "00420f90",
@@ -7872,6 +7874,7 @@
       "00421650",
       "00421700",
       "00421760",
+      "00421770",
       "00421d70",
       "00421de0",
       "00421ef0",
@@ -8218,10 +8221,12 @@
       "0045ea80",
       "0045eaf0",
       "0045eba0",
-      "00780800"
+      "00780800",
+      "00780a20",
+      "00780ae0"
     ],
-    "count": 8182,
-    "percent": 98.709
+    "count": 8187,
+    "percent": 98.746
   },
   "matching": {
     "addresses": [
@@ -16042,6 +16047,7 @@
       "0041ec70",
       "0041eca0",
       "0041ef40",
+      "0041f370",
       "0041f940",
       "0041fd90",
       "0041ff50",
@@ -16049,6 +16055,7 @@
       "00420340",
       "004204f0",
       "00420520",
+      "00420a20",
       "00420da0",
       "00420f60",
       "00420f90",
@@ -16060,6 +16067,7 @@
       "00421650",
       "00421700",
       "00421760",
+      "00421770",
       "00421d70",
       "00421de0",
       "00421ef0",
@@ -16407,14 +16415,16 @@
       "0045eaf0",
       "0045eba0",
       "007807e0",
-      "00780800"
+      "00780800",
+      "00780a20",
+      "00780ae0"
     ],
-    "count": 8183,
+    "count": 8188,
     "duplicate_rows": 0,
-    "known_rows": 8289,
-    "matched_body_bytes": 3417396,
-    "percent": 98.721,
-    "unique_known_addresses": 8289
+    "known_rows": 8291,
+    "matched_body_bytes": 3421420,
+    "percent": 98.758,
+    "unique_known_addresses": 8291
   },
   "schema_version": 1,
   "scope": {
@@ -24707,7 +24717,9 @@
       "00780800",
       "00780828",
       "00780a20",
-      "00780ae0"
+      "00780a88",
+      "00780ae0",
+      "00780af4"
     ],
     "label": "Essential Persona-specific functions",
     "name": "essential",
@@ -24717,16 +24729,16 @@
     "function_scope_policy": "config/function_scope.json",
     "ignored_unknown_rows": 0,
     "linked_report": "build\\linked_report.json",
-    "raw_rows": 14047,
+    "raw_rows": 14049,
     "scope_ignored_unknown_rows": 0,
-    "scope_rows": 8289,
-    "verifier_report": "build\\merged518.json"
+    "scope_rows": 8291,
+    "verifier_report": "build\\merged519.json"
   },
   "status_counts": {
-    "MATCH": 8183,
-    "NONMATCHING": 106
+    "MATCH": 8188,
+    "NONMATCHING": 103
   },
-  "total": 8289,
+  "total": 8291,
   "whole_executable": {
     "linked": {
       "addresses": [
@@ -32549,6 +32561,7 @@
         "0041ec70",
         "0041eca0",
         "0041ef40",
+        "0041f370",
         "0041f940",
         "0041fd90",
         "0041ff50",
@@ -32556,6 +32569,7 @@
         "00420340",
         "004204f0",
         "00420520",
+        "00420a20",
         "00420da0",
         "00420f60",
         "00420f90",
@@ -32567,6 +32581,7 @@
         "00421650",
         "00421700",
         "00421760",
+        "00421770",
         "00421d70",
         "00421de0",
         "00421ef0",
@@ -34066,10 +34081,12 @@
         "005a1858",
         "005a1b58",
         "005a1ce0",
-        "00780800"
+        "00780800",
+        "00780a20",
+        "00780ae0"
       ],
-      "count": 9337,
-      "percent": 66.465
+      "count": 9342,
+      "percent": 66.491
     },
     "matching": {
       "addresses": [
@@ -41892,6 +41909,7 @@
         "0041ec70",
         "0041eca0",
         "0041ef40",
+        "0041f370",
         "0041f940",
         "0041fd90",
         "0041ff50",
@@ -41899,6 +41917,7 @@
         "00420340",
         "004204f0",
         "00420520",
+        "00420a20",
         "00420da0",
         "00420f60",
         "00420f90",
@@ -41910,6 +41929,7 @@
         "00421650",
         "00421700",
         "00421760",
+        "00421770",
         "00421d70",
         "00421de0",
         "00421ef0",
@@ -44260,20 +44280,22 @@
         "005a1b80",
         "005a1ce0",
         "007807e0",
-        "00780800"
+        "00780800",
+        "00780a20",
+        "00780ae0"
       ],
-      "count": 10188,
+      "count": 10193,
       "duplicate_rows": 0,
-      "known_rows": 14047,
-      "matched_body_bytes": 3526000,
-      "percent": 72.523,
-      "unique_known_addresses": 14047
+      "known_rows": 14049,
+      "matched_body_bytes": 3530024,
+      "percent": 72.548,
+      "unique_known_addresses": 14049
     },
     "status_counts": {
-      "MATCH": 10188,
-      "NONMATCHING": 3857,
+      "MATCH": 10193,
+      "NONMATCHING": 3854,
       "STUB": 2
     },
-    "total": 14048
+    "total": 14050
   }
 }

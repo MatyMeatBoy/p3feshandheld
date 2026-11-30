@@ -139,8 +139,6 @@ extern char sBankNoFmt[]; /* BankNo:%d\n */
 extern RtQuat DAT_006a4240;
 static const RwV3d sFclMiscAssistAxis = { 0.0f, 1.0f, 0.0f }; // 006a4250
 static const RwV3d sFclMiscUnitScale = { 1.0f, 1.0f, 1.0f }; // 006a4260
-extern u8 sPsModelTaskName;
-extern char DAT_007cd728;
 /* Two assist handles of the facility menu (the second is the one func_003c9790 drives). */
 extern KwlnTask* h_campPersonaCreateDispCtlDrawTask(KwlnTask* parent, u32 priority, f32 alpha, u32 personaId, u32 mode);
 
@@ -148,9 +146,6 @@ extern u32 LAB_003c84bc;
 extern u32 LAB_003cf728;
 extern u32 LAB_003cf7a4;
 extern u32 LAB_003cf9d8;
-extern u8 sPsStatusTaskName[];
-extern u8 sPsStatusDrawLowTaskName[];
-extern u8 sPsStatusDrawHighTaskName[];
 extern u8 sPsStatusStartFmt[];
 extern f32 gHalfPi;
 extern FclAssistManager* iGpffffb98c;
@@ -326,7 +321,6 @@ u32 fclMiscPruneLists(FclAssistManager* manager)
   }
   return 0;
 }
-extern u8 sMsgAssistTaskName[];
 
 // FUN_003C88D0
 
@@ -346,7 +340,7 @@ void FUN_003c88d0(void)
   work->flags |= 1;
   iGpffffb98c = work;
   FclMiscHandleReset(handle);
-  FUN_00194b20(0, sMsgAssistTaskName, 0x18bf, FUN_003c89a0, 0, 0);
+  FUN_00194b20(0, "MsgAssist", 0x18bf, FUN_003c89a0, 0, 0);
 }
 
 
@@ -813,9 +807,9 @@ KwlnTask *FUN_003c9850(KwlnTask *parent, s32 facility, u16 width, u16 height)
       work->height = 1;
     }
     work->status = -1;
-    task = FUN_00194b20(parent, sPsStatusTaskName, 10, FUN_003ca230, FUN_003ca6b0, work);
-    FUN_00194b20(task, sPsStatusDrawLowTaskName, 0x1070, FUN_003ca610, 0, work);
-    FUN_00194b20(task, sPsStatusDrawHighTaskName, 0x18aa, FUN_003ca660, 0, work);
+    task = FUN_00194b20(parent, "psStatus", 10, FUN_003ca230, FUN_003ca6b0, work);
+    FUN_00194b20(task, "psStatusDrawLow", 0x1070, FUN_003ca610, 0, work);
+    FUN_00194b20(task, "psStatusDrawHigh", 0x18aa, FUN_003ca660, 0, work);
     work->drawHandle = h_campPersonaCreateDispCtlDrawTask(task, 0x1488, 0.0f, 0, -1);
     printf((char*)&gp0xffffaa08, DAT_006a3e18, 0x67c);
     printf((char*)sPsStatusStartFmt);
@@ -1617,7 +1611,7 @@ KwlnTask* FUN_003cda60(KwlnTask* parent, s32 unused)
   work->color = color;
   FUN_0016bc80(0,work->effectId,&work->ambientColor);
   FUN_0016bdb0(0,work->effectId,&work->directionalColor);
-  return FUN_00194b20(parent,&sPsModelTaskName,0x147c,
+  return FUN_00194b20(parent,"psModel",0x147c,
                 FUN_003ce2a0,FUN_003cf080,work);
 }
 #pragma opt_propagation reset
@@ -2012,7 +2006,7 @@ s16 fclCombine003cf160(s32 id, s32 mask)
     u32 mid;
     u32 hi;
 
-    printf((char*)&DAT_007cd728, "fclBankManager.c", 0x66);
+    printf(gFclBankAssertFormat, "fclBankManager.c", 0x66);
     lo = (u32)id & 0xff;
     mid = ((u32)id & 0xff00) >> 8;
     hi = ((u32)id & 0xffff0000) >> 0x10;
@@ -2035,7 +2029,7 @@ s32 fclCombine003cf240(s32 id, s32 mask)
     u32 mid;
     u32 hi;
 
-    printf((char*)&DAT_007cd728, "fclBankManager.c", 0x7e);
+    printf(gFclBankAssertFormat, "fclBankManager.c", 0x7e);
     lo = (u32)id & 0xff;
     mid = ((u32)id & 0xff00) >> 8;
     hi = ((u32)id & 0xffff0000) >> 0x10;
@@ -2046,7 +2040,7 @@ s32 fclCombine003cf240(s32 id, s32 mask)
         table = gFclBankManager->table;
         flagMask = mask & 0xff00;
         table->slots[index].flags |= flagMask;
-        printf((char*)&DAT_007cd728, "fclBankManager.c", 0x83);
+        printf(gFclBankAssertFormat, "fclBankManager.c", 0x83);
         printf((char*)"fclBankManagerSetState:Bank Hit[%d]!!!\n", index);
         H_Dbprt_FmtLog("fclBankManagerSetState:Bank Hit[%d]!!!\n", index);
         return 1;
@@ -2211,7 +2205,7 @@ s16 FUN_003cf6c0(FclBankNode *node)
     if (index == -1) {
         index = fclBankFindEvictableSlot(table);
     }
-    printf(&DAT_007cd728, "fclBankManager.c", 0x167);
+    printf(gFclBankAssertFormat, "fclBankManager.c", 0x167);
     printf(sBankNoFmt, index);
     H_Dbprt_FmtLog(sBankNoFmt, index);
     if (index == -1) {
@@ -2271,7 +2265,7 @@ FclBankNode* FUN_003cf960(s32 id, s32 mask)
         flags = (u8)table->slots[index].flags;
         table->slots[index].flags = flags;
         table->slots[index].flags |= (s16)(mask & 0xff00);
-        printf(&DAT_007cd728, "fclBankManager.c", 0x1b6);
+        printf(gFclBankAssertFormat, "fclBankManager.c", 0x1b6);
         printf((char*)"fclBankManagerRequest:Bank Hit[%d]!!!\n", index);
         H_Dbprt_FmtLog("fclBankManagerRequest:Bank Hit[%d]!!!\n", index);
         return NULL;
@@ -2389,7 +2383,6 @@ void FUN_003cfb50(void)
 
 
 extern void (*PTR_LAB_007bb510[])();
-extern char gp0xffffaa68;
 extern f32 cosf(f32);
 
 

@@ -1929,9 +1929,9 @@ static char sFclStockCountFormat[4] = "%d";
 float gFclShopDimAlphaScale;
 float gFclShopPanelAlphaScale;
 float gDegToRad;
-extern s32 DAT_007cd8f4;
+extern s32 gFclShopSlotCount;
 extern u32 func_0017d7b0(void);
-u32 DAT_007cda00;
+u32 gFclScriptShopMode;
 u32 LAB_003eff84[];
 u32 LAB_003f0748[];
 u32 LAB_003f07f4[];
@@ -9748,7 +9748,7 @@ void FUN_004045d0(FclShopListOwner* owner)
     NmNode* link;
 
     row = gFclShopSlots;
-    count = DAT_007cd8f4;
+    count = gFclShopSlotCount;
 
     for (index = 0; index < count; index++) {
         if (index != 0x37 || func_0017d7b0() != 0) {
@@ -11845,7 +11845,7 @@ u32 FUN_0040d410(void)
     u32 mode;
 
     mode = scrGetIntPara(0);
-    DAT_007cda00 = mode;
+    gFclScriptShopMode = mode;
     switch (mode) {
     case 0:
     case 1:
@@ -11861,7 +11861,7 @@ u32 FUN_0040d410(void)
         fclCombine003d02f0();
         break;
     default:
-        DAT_007cda00 = 0xffffffff;
+        gFclScriptShopMode = 0xffffffff;
     }
     return 1;
 }
@@ -11875,7 +11875,7 @@ u32 FUN_0040d490(void)
     if (result < 4) {
         return 0;
     }
-    switch (DAT_007cda00) {
+    switch (gFclScriptShopMode) {
     case 0:
     case 1:
     case 2:
@@ -11896,7 +11896,7 @@ u32 FUN_0040d490(void)
         }
         break;
     default:
-        DAT_007cda00 = 0xffffffff;
+        gFclScriptShopMode = 0xffffffff;
     }
     return 0;
 }
@@ -11910,7 +11910,7 @@ u32 FUN_0040d540(void)
 
 {
 
-  switch(DAT_007cda00) {
+  switch(gFclScriptShopMode) {
 
   case 0:
 
@@ -11940,7 +11940,7 @@ u32 FUN_0040d540(void)
 
   default:
 
-    DAT_007cda00 = 0xffffffff;
+    gFclScriptShopMode = 0xffffffff;
 
   }
 

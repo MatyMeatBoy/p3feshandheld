@@ -147,7 +147,7 @@ typedef struct FrFontManagerData {
   u32 lineCount;        /* 0x128 */
   struct FmGslContPool *glyphPool; /* 0x12c */
   struct FmGslContPool *linePool;  /* 0x130 */
-  u8 unknown_134[8];    /* 0x134 */
+  u32 workMemory[2];    /* 0x134. Handles the shutdown (FUN_003afa40) hands to FUN_0035ac80 */
   u32 cacheSize;        /* 0x13c. Raster cache bytes per entry */
   u32 cacheShift;       /* 0x140. log2 of cacheSize */
   u32 cacheStride;      /* 0x144 */
@@ -160,6 +160,7 @@ typedef struct FrFontManagerData {
   void *allocations[9]; /* 0x184 */
 } FrFontManagerData;
 typedef char FrFontManagerData_size_must_be_0x1a8[sizeof(FrFontManagerData) == 0x1a8 ? 1 : -1];
+extern FrFontManagerData gFrFontManager; /* 0095acf0 */
 
 /* Request record passed to FUN_003b2430 / FUN_003b2a30 (0x20 bytes). */
 typedef struct FrFontDrawParams {

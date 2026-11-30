@@ -21,6 +21,8 @@ typedef struct KwlnTask KwlnTask;
 typedef struct HCdvd HCdvd;
 
 extern KwlnTask* gCampSpriteSetupTask;
+/* Set by the Camp system screen when the options were saved; the game-data reset in kwln.c keeps flags 0x183..0x189 across itself while it is set */
+extern u32 gCampKeepOptionFlags; // 007cdf78
 
 typedef struct CampSpriteSetupWork
 {

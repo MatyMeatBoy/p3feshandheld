@@ -136,7 +136,6 @@ typedef struct DatCalcEquipmentEffect
     u8 unk_20[4];
 } DatCalcEquipmentEffect;
 
-extern const char sDatCalcSourceFile[];
 u32 datCalc00308ba0(void);
 
 
@@ -880,12 +879,12 @@ s8 FUN_00301230(DatUnit* unit, u8 buffIndex, s8 delta)
 
     index = buffIndex;
     if (index >= 0x15) {
-        K_Assert(sDatCalcSourceFile, 0x46d);
+        K_Assert("datCalc.c", 0x46d);
     }
     result = 0;
     if (index < 0x11) {
         if (index >= 0x15) {
-            K_Assert(sDatCalcSourceFile, 0x406);
+            K_Assert("datCalc.c", 0x406);
         }
         byteIndex = buffIndex;
         halfIndex = byteIndex >> 1;
@@ -912,11 +911,11 @@ s8 FUN_00301230(DatUnit* unit, u8 buffIndex, s8 delta)
         }
         packed = result;
         if (index >= 0x15) {
-            K_Assert(sDatCalcSourceFile, 0x438);
+            K_Assert("datCalc.c", 0x438);
         }
         checked = packed;
         if (checked > 7 || checked < -7) {
-            K_Assert(sDatCalcSourceFile, 0x439);
+            K_Assert("datCalc.c", 0x439);
         }
         offset = halfIndex;
         if (checked < 0) {
@@ -933,7 +932,7 @@ s8 FUN_00301230(DatUnit* unit, u8 buffIndex, s8 delta)
             unit->buffFlags |= 1 << index;
         }
         if (index >= 0x15) {
-            K_Assert(sDatCalcSourceFile, 0x455);
+            K_Assert("datCalc.c", 0x455);
         }
         offset = halfIndex;
         if (odd) {
@@ -1517,7 +1516,7 @@ static inline s8 datCalcGetSecondaryLevel(DatUnit *unit, u8 index)
     /* Retail converts to a signed byte where the two branches merge. */
     s32 level;
     if ((s32)index >= 0x15)
-        K_Assert(sDatCalcSourceFile, 0x421);
+        K_Assert("datCalc.c", 0x421);
     offset = index >> 1;
     if (index & 1)
     {
@@ -1539,9 +1538,9 @@ static inline void datCalcSetSecondaryLevel(DatUnit *unit, u8 index, s8 level)
     u8 value;
 
     if ((s32)index >= 0x15)
-        K_Assert(sDatCalcSourceFile, 0x455);
+        K_Assert("datCalc.c", 0x455);
     if (level < 0)
-        K_Assert(sDatCalcSourceFile, 0x456);
+        K_Assert("datCalc.c", 0x456);
     offset = index >> 1;
     if (index & 1) {
         value = unit->secondaryLevels[offset];
@@ -1562,7 +1561,7 @@ void FUN_00302d40(u32 unit)
   for (index = 0; index < 0x11; index++) {
     checked = (u8)index;
     if (checked >= 0x15)
-      K_Assert(sDatCalcSourceFile, 0x4b8);
+      K_Assert("datCalc.c", 0x4b8);
     if (checked < 0x11)
       active = FUN_00300f60((DatUnit*)unit, index % 256U);
     else {
@@ -1590,7 +1589,7 @@ s8 FUN_00302f50(DatUnit* unit)
     for (index = 0; index < 0x11; index++) {
         checked = (u8)index;
         if (checked >= 0x15)
-            K_Assert(sDatCalcSourceFile, 0x4b8);
+            K_Assert("datCalc.c", 0x4b8);
         if (checked < 0x11)
             active = FUN_00300f60(unit, index % 256U);
         else {
@@ -2929,7 +2928,7 @@ u32 FUN_003068d0(u16 skillId, DatUnit* user, DatUnit* target, u32 extra)
 
     if (!(skillId < 0x1d0))
     {
-        K_Assert(sDatCalcSourceFile, 0xc67);
+        K_Assert("datCalc.c", 0xc67);
     }
     result = 0;
     if (user != NULL && target != NULL)
@@ -3016,7 +3015,7 @@ FUN_00306bc0(u16 skillId, DatUnit* attacker, DatUnit* target, u32 mode, u32* out
 
 
   if (!(skillId < 0x1d0)) {
-    K_Assert(sDatCalcSourceFile, 0xcc5);
+    K_Assert("datCalc.c", 0xcc5);
   }
   if (attacker != NULL && target != NULL) {
     if (outPhys != NULL) {
@@ -3550,7 +3549,7 @@ short FUN_00308120(short kind, int elementMask)
     result = 7;
     break;
   default:
-    K_Assert(sDatCalcSourceFile, 0xee9);
+    K_Assert("datCalc.c", 0xee9);
     break;
   }
   return result;
@@ -3852,12 +3851,12 @@ u16* FUN_00308bb0(DatUnit* unit)
 {
   if ((unit->flags & UNIT_FLAG_ENEMY) == 0) {
     if (unit->id >= 0xb) {
-      K_Assert(sDatCalcSourceFile, 0x1051);
+      K_Assert("datCalc.c", 0x1051);
     }
     return datPersonaGetSkillsByPcId(unit->id);
   } else {
     if (unit->id >= 0x150) {
-      K_Assert(sDatCalcSourceFile, 0x1054);
+      K_Assert("datCalc.c", 0x1054);
     }
     return gBtlEnemyDataTable[unit->id].skills;
   }
@@ -4773,7 +4772,7 @@ FUN_0030b130(DatUnit* attacker, DatUnit* target, u16 skillId, u16 outcome, u16 h
   s32 applied;
 
   if (skillId >= 0x1d0) {
-    K_Assert(sDatCalcSourceFile, 0x14c2);
+    K_Assert("datCalc.c", 0x14c2);
   }
   applied = FUN_0030af00(attacker, target, skillId, outcome, hitKind);
   if (applied == 0) {
@@ -4878,10 +4877,10 @@ u32 FUN_0030b4b0(DatUnit* attacker, s16 element)
     result = 0;
   } else {
     if (elemId >= 0x13) {
-      K_Assert(sDatCalcSourceFile, 0x154b);
+      K_Assert("datCalc.c", 0x154b);
     }
     if (elemId >= 0x13) {
-      K_Assert(sDatCalcSourceFile, 0xea8);
+      K_Assert("datCalc.c", 0xea8);
     }
     mask = 1 << ((int)elemId + 1);
     if ((mask & 1) != 0) {
@@ -5067,7 +5066,7 @@ const char* FUN_0030bb40(u16 skillId)
 {
   if (skillId < 0x270) {
   } else {
-    K_Assert(sDatCalcSourceFile, 0x162a);
+    K_Assert("datCalc.c", 0x162a);
   }
   return gSkillNameTable[skillId];
 }
@@ -5077,7 +5076,7 @@ const char* FUN_0030bbb0(u8 index)
 {
   if (index < 0x20) {
   } else {
-    K_Assert(sDatCalcSourceFile, 0x1638);
+    K_Assert("datCalc.c", 0x1638);
   }
   return gDatArcanaNames[index].text;
 }
@@ -5099,7 +5098,7 @@ u32 FUN_0030bc50(DatUnit* unit)
   BtlEnemyData* enemy;
 
   if (unit->id >= 0x150) {
-    K_Assert(sDatCalcSourceFile, 0x165b);
+    K_Assert("datCalc.c", 0x165b);
   }
   enemy = &gBtlEnemyDataTable[unit->id];
   exp = enemy->exp;
@@ -5138,11 +5137,11 @@ u16 FUN_0030bde0(DatUnit* unit, s32* outFlag)
 
     if ((unit->flags & 4) == 0)
     {
-        K_Assert(sDatCalcSourceFile, 0x167b);
+        K_Assert("datCalc.c", 0x167b);
     }
     if (unit->id >= 0x150)
     {
-        K_Assert(sDatCalcSourceFile, 0x167c);
+        K_Assert("datCalc.c", 0x167c);
     }
     record = gBtlEnemyDataTable + unit->id;
     result = 0;
@@ -5312,7 +5311,7 @@ u32 datCalcEnemyHasTableFlag(DatUnit* unit)
     result = 0;
   } else {
     if (unit->id >= 0x150) {
-      K_Assert(sDatCalcSourceFile, 0x174d);
+      K_Assert("datCalc.c", 0x174d);
     }
     if ((gBtlEnemyDataTable[unit->id].flags & 4) != 0) {
       result = 1;

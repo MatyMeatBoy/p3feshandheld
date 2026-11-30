@@ -292,10 +292,16 @@ demoted so the helper can be dropped. Mark the helper at its retail address, or 
 (`ImageConvertDepth` and `PluginDefaultConstructor` in the RenderWare files are examples).
 
 **`bytes differ from retail`**: the function matched in `verify.py` but the linked object differs, or retail's
-window holds more than the function and its padding. In `uty_tmr` the window of `FUN_00780a20` ends in the
-function's jump table (`fndiff.py` shows the words after the last instruction), which the unit's data does
-not provide. Otherwise it is a pooled float or an `R_MIPS_LITERAL` value, which the link value-checks and
-`verify.py` masks: compare the two literal pools.
+window holds more than the function and its padding. A window that holds data after the code (`fndiff.py`
+shows the words after the last instruction) is a boundary fault, not a function fault: give the data its own
+window in `tools/slus21621_functions.json` (the function's window ends where its code does, `function_count`
+follows) and its own assembly-only marker (`// FUN_xxxxxxxx NONMATCHING` plus `INCLUDE_ASM`), which the link
+swaps for retail's bytes. `uty_tmr` did it for `FUN_00780a20` (104 bytes of code, then the 88-byte
+`FUN_00780A88`) and `FUN_00780ae0` (a 20-byte trampoline, then the 1,292-byte `FUN_00780AF4` up to the end of the
+code segment at 0x781000): both now match at their real size. The window of a unit's last function must end on a splat
+block edge (here the segment end), so the data after the last C function needs its marker too; data between two of a
+unit's windows would be carried as a `gap_<address>` window without one. Otherwise the cause is a pooled float or an
+`R_MIPS_LITERAL` value, which the link value-checks and `verify.py` masks: compare the two literal pools.
 
 ## Counting linked C
 
@@ -343,10 +349,10 @@ decompilation from the binary, see [vendor-code.md](vendor-code.md).)
 `python tools/link_report.py` prints the current picture from `build/elig/*.json` and `build/plan.json`:
 how many units link, which do not and why, and every demoted function with its reason (the field guide
 above says what each reason means and what fixes it). All 251 candidate units link. Of the matched
-functions, 4 are demoted (linked from retail). What is left out of the image:
+functions, 3 are demoted (linked from retail). What is left out of the image:
 
-- **demoted matched functions** (4): `uty_tmr` (a jump table in a function window, and a bogus callee
-  name; two) and `rwplcore.c` (`__builtin_unreachable`; two);
+- **demoted matched functions** (3): `uty_tmr` (a bogus callee name; one) and `rwplcore.c`
+  (`__builtin_unreachable`; two);
 - **code retail has and no C**: functions with no marker (`gap_<address>`), the ee-gcc CRI units.
 
 ## Working with it

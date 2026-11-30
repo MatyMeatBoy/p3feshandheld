@@ -51,9 +51,7 @@ extern YUnitRadius gFldEnemyTableBuffer[8];
 extern char s__field_script_reserve_xxx_006837af[];
 static RwV3d sFldUnitAxis = { 0.0f, 1.0f, 0.0f }; // 00683910
 static RwV3d sFldUnitSpawnPos = { 0.0f, 2.0f, 0.0f }; // 00683920
-extern const char sKUnitSourceFile[];
 extern YUnitRadius* gUnitRadiusTable;
-extern const char sBadstatCtlTaskName[];
 extern const char sEnemyPopSchedulerTaskName[];
 extern const char sEnemyMaterialAnimTaskName[];
 extern const char sFieldTableEnemyBinPath[];
@@ -848,7 +846,7 @@ FldUnit* func_001cf940(u32 encounter, FldUnitData* spawn)
         break;
     default:
         sprintf(message, "encount(0x%X)", encounter);
-        K_Abort(message, sKUnitSourceFile, 0x430);
+        K_Abort(message, "k_unit.c", 0x430);
         break;
     }
     unit->mdl = mdlCreateAndResolvePath(MODEL_TYPE_ENEMYSYMBOL, mode, MDL_READASYNC);
@@ -1243,7 +1241,7 @@ s32 func_001d0720(s32 targetCount)
         }
         if ((u16)encounter == 0xffff)
         {
-            K_Assert(sKUnitSourceFile, 0x57c);
+            K_Assert("k_unit.c", 0x57c);
             encounter = 1;
         }
         func_001cf940(encounter, entry);
@@ -1902,7 +1900,7 @@ void func_001d1fa0(void)
         work = (FldObjectWork*)func_001d78c0((u16)gMtScene->fldMajorId, (u16)gMtScene->fldMinorId, area);
         if (work == NULL)
         {
-            K_Assert(sKUnitSourceFile, 0x85c);
+            K_Assert("k_unit.c", 0x85c);
         }
         object = NULL;
         slot = 0;
@@ -2236,7 +2234,7 @@ void func_001d2a10(void)
                                 {
                                     if (count >= 24)
                                     {
-                                        K_Assert(sKUnitSourceFile, 0x9b3);
+                                        K_Assert("k_unit.c", 0x9b3);
                                     }
                                     gFldEventUnitGrid.cells[z][x].units[count] = unit;
                                     count++;
@@ -2274,7 +2272,7 @@ void func_001d2a10(void)
                                 {
                                     if (count >= 24)
                                     {
-                                        K_Assert(sKUnitSourceFile, 0x9d0);
+                                        K_Assert("k_unit.c", 0x9d0);
                                     }
                                     gFldEventUnitGrid.cells[z][x].entries[count] = object;
                                     count++;
@@ -2338,7 +2336,7 @@ void func_001d2a10(void)
                 {
                     if (filed >= 24)
                     {
-                        K_Assert(sKUnitSourceFile, 0xa47);
+                        K_Assert("k_unit.c", 0xa47);
                     }
                     gFldEventUnitGrid.cells[0][0].units[filed] = unit;
                     filed++;
@@ -2357,7 +2355,7 @@ void func_001d2a10(void)
                 {
                     if (filed >= 24)
                     {
-                        K_Assert(sKUnitSourceFile, 0xa52);
+                        K_Assert("k_unit.c", 0xa52);
                     }
                     gFldEventUnitGrid.cells[0][0].entries[filed] = object;
                     filed++;
@@ -2820,7 +2818,7 @@ KwlnTask* K_FldUnit_CreateBadstatCtlTask(KwlnTask* parent, FldUnit* unit)
     {
         return NULL;
     }
-    task = (KwlnTask*)kwlnTaskCreateWithAutoPriority(parent, 10, sBadstatCtlTaskName,
+    task = (KwlnTask*)kwlnTaskCreateWithAutoPriority(parent, 10, "badstat CTL",
                                     K_FldUnit_UpdateBadstatCtlTask, K_FldUnit_DestroyBadstatCtlTask, work);
     work->unit = unit;
     return task;

@@ -688,13 +688,13 @@ void FUN_00124fd0(CampVec2 position, f32 alpha, void* persona, s32 fade)
             campD8SubmitSprite(sprite);
             RwRenderStateSet(rwRENDERSTATEZTESTENABLE, 1);
             RwRenderStateSet(rwRENDERSTATEZWRITEENABLE, 0);
-            DAT_007cdf68++;
-            if (DAT_007cdf68 >= 20) {
-                DAT_007cdf68 = 0;
+            sCampStatusGlowFrame++;
+            if (sCampStatusGlowFrame >= 20) {
+                sCampStatusGlowFrame = 0;
             }
             RpSkyRenderStateSet((RpSkyRenderState)2, (void*)0x48);
             RpSkyRenderStateSet((RpSkyRenderState)3, (void*)0x71801);
-            glowAlpha = DAT_007cdf68 * 128 / 10;
+            glowAlpha = sCampStatusGlowFrame * 128 / 10;
             glow = campD8MakeSprite(NULL, gCampResources[8], 0x1c);
             glow->depth = alpha;
             glow->x = 256.0f + x;
@@ -707,7 +707,7 @@ void FUN_00124fd0(CampVec2 position, f32 alpha, void* persona, s32 fade)
             campD8SubmitSprite(glow);
             RpSkyRenderStateSet((RpSkyRenderState)2, (void*)0x44);
             RpSkyRenderStateSet((RpSkyRenderState)3, (void*)0x717FB);
-            frame = DAT_007cdf68;
+            frame = sCampStatusGlowFrame;
             scale = (f32)((10 - (frame > 10 ? 20 - frame : frame)) * 1304 / 10);
             scale += 3096.0f;
             if (frame > 10) {
@@ -724,7 +724,7 @@ void FUN_00124fd0(CampVec2 position, f32 alpha, void* persona, s32 fade)
             spark->y = 15.0f + (112.0f + y - func_00112740(spark) / 2.0f);
             campD8SetSprite(spark, 0);
             campD8SubmitSprite(spark);
-            frame = DAT_007cdf68;
+            frame = sCampStatusGlowFrame;
             scale = (f32)((frame > 10 ? 20 - frame : frame) * 1304 / 10);
             scale += 3096.0f;
             if (frame > 10) {
@@ -1181,12 +1181,12 @@ void* h_campStatusUpdatePartsTask(KwlnTask* task)
         }
         break;
     case 2:
-        if (h_campRequestRootMenuTransition(DAT_007cdf50, 2) != 0) {
+        if (h_campRequestRootMenuTransition(sCampMenuTask, 2) != 0) {
             work->state = 3;
         }
         break;
     case 3:
-        if (((CampMenuWork*)DAT_007cdf50->workData)->transitionComplete != 0) {
+        if (((CampMenuWork*)sCampMenuTask->workData)->transitionComplete != 0) {
             if (work->screen == 0) {
                 CampRootDrawWork* root;
 
@@ -1281,7 +1281,7 @@ void* h_campStatusUpdatePartsTask(KwlnTask* task)
         }
         break;
     case 5:
-        if (h_campRequestRootMenuTransition(DAT_007cdf50, 1) != 0) {
+        if (h_campRequestRootMenuTransition(sCampMenuTask, 1) != 0) {
             work->state = 6;
         }
         position.x = 188.0f;
@@ -1322,7 +1322,7 @@ void* h_campStatusUpdatePartsTask(KwlnTask* task)
         position.x = 0.0f;
         position.y = 0.0f;
         h_campStatusDrawPanelFrame(1, position, 0);
-        if (((CampMenuWork*)DAT_007cdf50->workData)->transitionComplete != 0) {
+        if (((CampMenuWork*)sCampMenuTask->workData)->transitionComplete != 0) {
             CampPcStatusPartsWork* parts;
 
             work->detailFrame = 0;
@@ -1501,7 +1501,7 @@ KwlnTask* h_campStatusCreatePartsTask(KwlnTask* parent, u32 priority, f32 unused
     work->unk_20 = 1;
     work->mode = mode;
     work->screen = screen;
-    ((CampMenuWork*)DAT_007cdf50->workData)->transitionComplete = 0;
+    ((CampMenuWork*)sCampMenuTask->workData)->transitionComplete = 0;
     return task;
 }
 
@@ -1516,13 +1516,13 @@ void* h_campStatusUpdatePanelTask(KwlnTask* task)
     position.x = position.y;
     switch (work->state) {
     case 0:
-        if (h_campRequestRootMenuTransition(DAT_007cdf50, 3) != 0) {
+        if (h_campRequestRootMenuTransition(sCampMenuTask, 3) != 0) {
             work->child = h_campPersonaCreateDispCtlDrawTask(task, 0x18bf, 100.0f, datGetPersonaId(1), -1);
             work->state = 1;
         }
         break;
     case 1:
-        if (((CampMenuWork*)DAT_007cdf50->workData)->transitionComplete != 0) {
+        if (((CampMenuWork*)sCampMenuTask->workData)->transitionComplete != 0) {
             work->animationFrame = 0;
             h_campRequestMenuTransition(sCampPanelTransitionTask, 3);
             FUN_00122710(sCampKaniControlTask, 3);
@@ -1584,7 +1584,7 @@ void* h_campStatusUpdatePanelTask(KwlnTask* task)
         position.y = 0.0f;
         position.x = position.y;
         h_campStatusRenderMode(position, 100.0f, datPersonaGetByPcId(1), 2, 0, 0);
-        if (((CampMenuWork*)DAT_007cdf50->workData)->transitionComplete != 0) {
+        if (((CampMenuWork*)sCampMenuTask->workData)->transitionComplete != 0) {
             work->animationFrame = 0;
             work->state = 5;
         }
@@ -1661,7 +1661,7 @@ KwlnTask* h_campStatusCreatePanelTask(KwlnTask* parent, u32 priority, f32 unused
     work->position = position;
     work->ready = 1;
     work->priorityMode = mode;
-    ((CampMenuWork*)DAT_007cdf50->workData)->transitionComplete = 0;
+    ((CampMenuWork*)sCampMenuTask->workData)->transitionComplete = 0;
     work->panelMode = panelMode;
     return task;
 }

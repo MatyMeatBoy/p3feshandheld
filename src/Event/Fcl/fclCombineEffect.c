@@ -10,8 +10,6 @@ float gNegHalfPi;
 float gPI2;
 float fGpffff82cc;
 float fGpffff8328;
-float fGpffffad78;
-u32 uGpffffad78;
 /* FUSION_EXACT_PROTOS */
 extern f32 pscModelPanelScale(const f32 *value,f32 scale);
 extern void pscModelScreenPos(s32 unused,const f32 *source,f32 scale,void *viewport);

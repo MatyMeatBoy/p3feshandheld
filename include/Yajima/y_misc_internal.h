@@ -72,7 +72,7 @@ typedef struct NmlistManager {
 
 /* Script command state: the block gYScrCmdState points at. */
 typedef struct YScrCmdState {
-    u8 param[6];                /* 0x00 script parameters 0..5 */
+    s8 param[6];                /* 0x00 script parameters 0..5 (retail reads them with lb) */
     s8 unk_06;                  /* 0x06 */
     u8 unk_07;                  /* 0x07 */
     s8 phase;                   /* 0x08 */
@@ -238,7 +238,7 @@ typedef struct YNpcThinkWork {
 typedef char YNpcThinkWorkSizeCheck[(sizeof(YNpcThinkWork) == 0x1264) ? 1 : -1];
 #undef Y_UNIT_WORK_FIELDS
 
-extern s8 DAT_007ce6bc; /* default party follow mode */
+extern s8 gYFollowerDash; /* default party follow mode */
 extern s8 DAT_007cdb10; /* default target check mode */
 
 /* Marker table at gSmapMarkers, stride 0x10. */

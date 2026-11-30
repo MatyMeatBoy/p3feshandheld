@@ -22,7 +22,6 @@
 #define SOCIAL_LINK_COUNT 30
 #define SOCIAL_DATA_POINTS_OFFSET 0xD2
 #define SOCIAL_DATA_COUNTER_OFFSET 0xD6
-extern u8 D_007CBFA0;
 u8 func_0016d280(s32 exp);
 s16 func_0016e190(s32 socialLink);
 void func_0016e2b0(s16 socialLink, s32 amount);

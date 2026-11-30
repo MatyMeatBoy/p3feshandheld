@@ -130,10 +130,7 @@ KwlnTask** FUN_00421760(void)
     return &gp0xffffb9b4;
 }
 
-/* Residual: 7 edits of 384 instructions. Retail reads the script size at 0x118 as a halfword (lhu) for the allocation and the memcpy length and as a word
- * (lw) for the stored scriptSize; only a (u16) cast at the two uses reproduces that (measured: 7 -> 3), and a cast at a call is not an honest form.
- * The last 1: retail loads gYScrCmdState before it moves the task into $a0 for FUN_004238b0 (a local copy of the pointer did not change that). */
-// FUN_00421770 NONMATCHING
+// FUN_00421770
 void* FUN_00421770(KwlnTask* task)
 {
     YLmapProcWork* work;
@@ -157,9 +154,10 @@ void* FUN_00421770(KwlnTask* task)
         case 2:
             if (H_Cdvd_IsFileLoaded(work->dataRequest) != 0)
             {
-                work->scriptBuffer = RwCalloc(1, work->scriptRequest->fileSize, rwMEMHINTDUR_GLOBAL);
+                /* (u16): retail reads the file size with lhu for the allocation and the copy length (0x00421834, 0x00421864), with lw for the stored size. */
+                work->scriptBuffer = RwCalloc(1, (u16)work->scriptRequest->fileSize, rwMEMHINTDUR_GLOBAL);
                 work->scriptSize = work->scriptRequest->fileSize;
-                memcpy(work->scriptBuffer, work->scriptRequest->fileMemory, work->scriptRequest->fileSize);
+                memcpy(work->scriptBuffer, work->scriptRequest->fileMemory, (u16)work->scriptRequest->fileSize);
                 work->scriptTask = scrCreateTaskFromScriptMemory(10, work->scriptBuffer, work->scriptSize, 0);
                 if (work->scriptRequest != NULL)
                 {

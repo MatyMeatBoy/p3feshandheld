@@ -69,10 +69,6 @@ typedef struct {
 } EvtPosition65430;
 typedef u8 bool;
 
-extern const char sEvtRotationFootstepMessage[];
-extern const char sEvtStopManagerMessage[];
-extern const char sEvtLoadFieldIdsMessage[];
-extern const char sEvtMainFilename[];
 extern u32 FUN_003b5620(s32 major, s32 minor);
 /* W419 typed float + nested call: FUN_0036db20 nd 927 -> 869, object 1564 -> 1560. */
 extern void func_003bb010(u16 resId, u8 value);
@@ -350,7 +346,7 @@ EvtChildNode* FUN_00361350(EvtNode* record, s32 start, EvtEventWork* table)
   case 10:
     status = FUN_00386ae0(0x30, 9);
     if (status == 0) {
-      K_Assert(sEvtMainFilename, 0x207);
+      K_Assert("mt_evtMain.c", 0x207);
     }
     FUN_0038c540(table, record, start, status, &first, &second);
     break;
@@ -362,7 +358,7 @@ EvtChildNode* FUN_00361350(EvtNode* record, s32 start, EvtEventWork* table)
 
   child = (EvtChildNode*)FUN_00386ae0(0x54, 8);
   if (child == 0) {
-    K_Assert(sEvtMainFilename, 0x232);
+    K_Assert("mt_evtMain.c", 0x232);
   }
   memset(child, 0, 0x54);
   child->start = (u16)start;
@@ -521,7 +517,7 @@ EvtChildNode* FUN_00361350(EvtNode* record, s32 start, EvtEventWork* table)
     }
     break;
   default:
-    K_Assert(sEvtMainFilename, 0x375);
+    K_Assert("mt_evtMain.c", 0x375);
     break;
   }
   return child;
@@ -594,7 +590,7 @@ void FUN_00361980(EvtEventWork* work)
 
     node = work->node;
     if (node == NULL) {
-        K_Assert(sEvtMainFilename, 0x3f5);
+        K_Assert("mt_evtMain.c", 0x3f5);
     }
     if (work->node == NULL) {
         child = NULL;
@@ -850,7 +846,7 @@ static inline s32 evtFindShortName(const char* name, EvtEventWork* work)
     s32 i;
 
     if (name == NULL) {
-        K_Assert(sEvtMainFilename, 0x571);
+        K_Assert("mt_evtMain.c", 0x571);
     }
     for (i = 0; i < work->shortNameCount; i++) {
         if (FUN_00524128(name, &work->shortNames[i][0]) == 0) {
@@ -866,7 +862,7 @@ int FUN_00361fe0(const char* name, EvtEventWork* work)
     s32 index;
 
     if (name == NULL) {
-        K_Assert(sEvtMainFilename, 0x58b);
+        K_Assert("mt_evtMain.c", 0x58b);
     }
     index = evtFindShortName(name, work);
     if (index >= 0) {
@@ -874,7 +870,7 @@ int FUN_00361fe0(const char* name, EvtEventWork* work)
     }
     index = work->shortNameCount;
     if (index > 0) {
-        K_Assert(sEvtMainFilename, 0x592);
+        K_Assert("mt_evtMain.c", 0x592);
     }
     FUN_00524270(&work->shortNames[index][0], name);
     work->shortNameCount++;
@@ -2137,7 +2133,7 @@ EvtChildNode* FUN_00364470(u32 frame, EvtNode* node)
         s8 blinkOff = best->payload.angle.blinkOff;
 
         FUN_003bb1d0(node->flags, 2, blinkMode, blinkOn, blinkOff);
-        FUN_005225a8(sEvtRotationFootstepMessage);
+        FUN_005225a8("set rot asioto\n");
     }
     return best;
 }
@@ -3692,7 +3688,7 @@ s32 FUN_00367230(s32 mode, s16 arg, EvtEventWork* menu)
         FUN_0038a620(menu, 1);
         break;
     default:
-        K_Assert(sEvtMainFilename, 0x1aa3);
+        K_Assert("mt_evtMain.c", 0x1aa3);
         break;
     }
     FUN_0036f640(menu);
@@ -4470,7 +4466,7 @@ s32 FUN_00368d70(s32 task, s16 arg, EvtEventWork* work)
     started = 1;
     break;
   default:
-    K_Assert(sEvtMainFilename, 0x1efb);
+    K_Assert("mt_evtMain.c", 0x1efb);
   }
   if (started) {
     mode = 0xffffffff;
@@ -6410,7 +6406,7 @@ s32 FUN_0036cc30(s32 mode, s16 arg, EvtEventWork* menu)
     FUN_0036f5f0(2,0x13,5,menu);
     break;
   default:
-    K_Assert(sEvtMainFilename, 0x2aae);
+    K_Assert("mt_evtMain.c", 0x2aae);
   }
   return 0;
 }
@@ -6475,7 +6471,7 @@ void FUN_0036d030(EvtEventWork* work)
         } else {
             FUN_00362120(1, work->frame, work);
         }
-        FUN_005225a8(sEvtStopManagerMessage);
+        FUN_005225a8("stop manager exec\n");
     }
 }
 
@@ -6751,7 +6747,7 @@ u32 FUN_0036da10(EvtEventWork* work)
     if (alternateMinor != 0) {
         FUN_003b5980(alternateMinor);
     }
-    FUN_005225a8(sEvtLoadFieldIdsMessage, major, minor);
+    FUN_005225a8("load field majorno=%d minorno=%d\n", major, minor);
     return 1;
 }
 
@@ -7046,7 +7042,7 @@ u32 FUN_0036e2f0(KwlnTask* task)
             i = poll->index;
             resId = MT_Scene_CreateResModelNpc(i + 0x384, 3, poll->handle);
             if (!resId) {
-                K_Assert(sEvtMainFilename, 0x2eb7);
+                K_Assert("mt_evtMain.c", 0x2eb7);
             }
             FUN_003b9550(resId, 1);
             res = MT_Scene_GetRes(resId);
@@ -7286,7 +7282,7 @@ void* FUN_0036ee30(KwlnTask* task)
     work = dds3GetProcessWorkData(task);
     FUN_0036f370(work);
     if (work->slots.eventTask == NULL) {
-        K_Assert(sEvtMainFilename, 0x306f);
+        K_Assert("mt_evtMain.c", 0x306f);
     }
     {
         EvtEntryRecord* record;
@@ -7349,7 +7345,7 @@ void FUN_0036f000(EvtEventWork* work)
     }
 
     if (work == NULL) {
-        K_Assert(sEvtMainFilename, 0x167);
+        K_Assert("mt_evtMain.c", 0x167);
     }
     evtCustomEventReleaseRes();
     FUN_00396530(work->effectTable);
@@ -7447,7 +7443,7 @@ void func_0036f3b0(KwlnTask* parent, KwlnTask* eventTask)
 
     work = FUN_00386ae0(0x990, 0);
     if (work == NULL) {
-        K_Assert(sEvtMainFilename, 0x31aa);
+        K_Assert("mt_evtMain.c", 0x31aa);
     }
     memset(work, 0, 0x990);
     work->type = (u32)work;

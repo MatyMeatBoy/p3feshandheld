@@ -88,7 +88,6 @@ extern u32 FUN_001ba5f0(u32 parentTask, u16 majorId, u16 minorId,
 extern char sFieldEnvFEnvPathFmt[];
 extern char sEverydayScriptTaskName[];
 extern char sFieldScriptEverydayBfPath[];
-extern const char sKSequenceSourceFile[];
 extern u32 func_001a02c0(void);
 extern u16 func_003b78b0(u16 resourceId, void* position, void* angles);
 extern void FUN_003b7090(u16 resTypeId);
@@ -136,7 +135,7 @@ void FUN_001b77b0(u8 isRestored, void* seqData)
     params = (const s16*)seqData;
     if (((const u16*)params)[0] == 0)
     {
-        K_Assert(sKSequenceSourceFile, 0x58);
+        K_Assert("k_sequence.c", 0x58);
     }
     task = FUN_001ba5f0(0, ((const u16*)params)[0],
                         ((const u16*)params)[1], ((const u16*)params)[2],

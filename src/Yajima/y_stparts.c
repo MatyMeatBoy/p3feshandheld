@@ -162,7 +162,7 @@ extern u8 gUnitSlotFlag[4];
 extern u8 gUnitCtlState[24];
 extern u32 *gSmapBackdropTexture;
 extern YUnitRadius *gUnitRadiusTable;
-extern s8 cGpffffb9cc;
+extern s8 gYFollowerDash;
 extern u8 DAT_007ce6f0;
 extern s16 DAT_007ce6f4;
 u32 gFldObjects;
@@ -254,7 +254,6 @@ u32 LAB_0041b798[];
 
 /* declarations hoisted from between function bodies */
 extern f32 sqrtf(f32 value);
-extern const char sTimerSpriteArchive[];
 extern char DAT_006b4a60[];
 extern char DAT_006b4a18[];
 static const YSmapCfgEntry sSmapCfgEntryTable[30] = {
@@ -5769,7 +5768,7 @@ void FUN_0044beb0(KwlnTask *task)
         }
         break;
     case 12:
-        work->unk_48 = cGpffffb9cc;
+        work->unk_48 = gYFollowerDash;
         func_001b0240(gFldUnitsEc[work->unitIndex].unk_170, 0);
         if (FUN_004514a0(work->unitIndex) == 0) {
             func_001b00c0(gFldUnitsEc[work->unitIndex].unk_170);
@@ -6504,7 +6503,7 @@ u32 FUN_0044f300(char slot)
     result = 0;
     kind = gFldUnitsEc[work->unitIndex].unk_18c;
     radius = &gUnitRadiusTable[kind];
-    if (cGpffffb9cc == 1 && kind == 2) {
+    if (gYFollowerDash == 1 && kind == 2) {
         return 0;
     }
     distance = FUN_0044f270(K_FldFrame_CtlGetPos(gFldUnitsEc[work->unitIndex].resrc->collisCtlTask),
@@ -6611,7 +6610,7 @@ s8 FUN_0044fab0(KwlnTask *task)
     if (work->unk_41 == 1) {
         return 0;
     }
-    if (cGpffffb9cc == 1 && kind == 2) {
+    if (gYFollowerDash == 1 && kind == 2) {
         return 0;
     }
     for (i = 0; i < 4; i++) {
@@ -9612,7 +9611,7 @@ u32 Y_StParts_UpdateTimeLimitDrawTask(KwlnTask* task)
     }
     switch (work->state) {
     case 0:
-        work->handle = func_00112370(sTimerSpriteArchive);
+        work->handle = func_00112370("smap/i_timelimit01.spr");
         work->state = 1;
         /* fall through */
     case 1:

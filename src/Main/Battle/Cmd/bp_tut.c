@@ -13,7 +13,6 @@ void func_002510d0(void);
 void func_002518b0(s32 mode);
 u32 FUN_002519d0(void);
 void FUN_00251a20(void);
-extern const char sBpTutSourceFile[];
 
 typedef struct BpTutWork
 {
@@ -67,13 +66,13 @@ void FUN_00251060(void)
 
   if (gBpTutWork == (u32 *)0x0) {
 
-    K_Assert(sBpTutSourceFile, 0x39);
+    K_Assert("bp_tut.c", 0x39);
 
   }
 
   if ((~*gBpTutWork & 1) == 0) {
 
-    K_Assert(sBpTutSourceFile, 0x49);
+    K_Assert("bp_tut.c", 0x49);
 
   }
 
@@ -93,7 +92,7 @@ void func_002510d0(void)
     u32 value;
 
     if (gBpTutWork == NULL) {
-        K_Assert(sBpTutSourceFile, 0x39);
+        K_Assert("bp_tut.c", 0x39);
     }
 
     work = (BpTutWork*)gBpTutWork;
@@ -343,7 +342,7 @@ void func_002518b0(s32 mode)
     s16 flags[4];
 
     if (gBpTutWork == NULL) {
-        K_Assert(sBpTutSourceFile, 0x39);
+        K_Assert("bp_tut.c", 0x39);
     }
     work = (BpTutWork*)gBpTutWork;
     switch (mode) {
@@ -381,7 +380,7 @@ u32 FUN_002519d0(void)
 {
 
   if (gBpTutWork == (u32 *)0x0) {
-    K_Assert(sBpTutSourceFile,0x39);
+    K_Assert("bp_tut.c",0x39);
 
   }
 
@@ -399,7 +398,7 @@ void FUN_00251a20(void)
 {
 
   if (gBpTutWork == 0) {
-    K_Assert(sBpTutSourceFile,0x39);
+    K_Assert("bp_tut.c",0x39);
 
   }
 

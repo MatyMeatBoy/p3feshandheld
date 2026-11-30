@@ -1173,15 +1173,15 @@ void FUN_0041ef40(s32 x, s32 y, s32 alpha, McWindowWork* work, FclAnimationNode*
     FUN_0040e3f0(x, y + 0xfa, 0.0f, alpha, 2, 0, 0, 0, -90.0f, 1.0f, 1.0f);
 }
 
-/* Residual: 1 edit of 369 instructions (57 -> 1): retail loads the table id with `lb` (`ids[selected]` is an s8 argument of FUN_003b2cb0; the s32 table gives `lw`; an s8
- * `character` parameter regresses four Fcl functions and conflicts with _frFontEx.c's definition). Everything else matches: the search is `for (i = 1; i < count; i++)`
- * with the fallback row after the loop, which retail reaches by falling out of the loop and skips with a jump from the match (a `break` is followed by a re-test, a flag by
- * a NULL test: 51 and 23 edits, the jump 14 -> 1 with the table pointer and count read into locals ahead of the loop and the location bytes as u32 locals).
+/* The search is `for (i = 1; i < count; i++)` with the fallback row after the loop, which retail reaches by falling out of the loop and skips with a jump
+ * from the match (a `break` is followed by a re-test, a flag by a NULL test: 51 and 23 edits, the jump 14 -> 1 with the table pointer and count read into locals ahead
+ * of the loop and the location bytes as u32 locals). The table id is passed as `(s8)ids[selected]`: retail loads it with `lb`, a signed byte (the shared prototype
+ * stays u32 because an s8 parameter regresses 95 MATCH callers), 1 -> 0.
  * measured: FUN_0041f370 nd 57 -> 28 with opt_lifetimes on and opt_dead_code off (the slot and shade colours then match retail), scoped to this function. */
 #pragma push
 #pragma opt_lifetimes on
 #pragma opt_dead_code off
-// FUN_0041F370 NONMATCHING
+// FUN_0041F370
 void FUN_0041f370(s32 x, s32 y, s32 alpha, NmContext* context, NmNode* node, s32 selected)
 {
     s32 ids[2] = {5, 6};
@@ -1256,7 +1256,7 @@ void FUN_0041f370(s32 x, s32 y, s32 alpha, NmContext* context, NmNode* node, s32
     name = rows[0].name;
 located:
     nameColor = shade | 0xffffff00;
-    FUN_003b2cb0(x + 0xf4, y + 4, 0.0f, nameColor, ids[selected], 1, name, 0, 0);
+    FUN_003b2cb0(x + 0xf4, y + 4, 0.0f, nameColor, (s8)ids[selected], 1, name, 0, 0);
     FUN_0040e3c0(x, y, 0.0f, shade, 0x2b, 0);
     sprintf(text, "%d", slot->level);
     color = (shade & 0xff) | 0xffffff00;
@@ -1550,12 +1550,11 @@ void FUN_00420520(McNodeWork* node, s32 kind, s32 mode)
     }
 }
 
-/* Residual: 6 edits of 222 instructions (36 -> 6): four are retail's `lb` of the table ids (an s8 argument of FUN_003b2cb0; the s32 table gives `lw`, and the shared
- * prototype cannot be s8: 95 other MATCH functions regress), two are the loop counter's `daddu $s3,$zero,$zero`, which retail issues ahead of the colour word and ours after
- * the top (no statement order or `i = 0` placement moved it). What moved the function: FUN_0040d5e0 takes (x, y, depth, ...) (the Ghidra order put the float first; retail's
- * `mtc1 $zero` then follows the second integer argument), the row index is read once into `slot` for the first two accessors (the third re-reads node->slot, as retail),
- * the kind switch is written `case 2` before `case 1` (retail tests 1 then 2), and `top` holds the half extent before the shade conversion and the top y after it. */
-// FUN_00420A20 NONMATCHING
+/* The four label ids are passed as `(s8)ids[node->choice][n]` (retail's `lb`, as in FUN_0041f370), and `i = 0` is set ahead of the colour word with the loop
+ * written `for (; i < count; i++)`, which is where retail issues the counter's `daddu $s3,$zero,$zero` (6 -> 0). Earlier moves kept: FUN_0040d5e0 takes (x, y, depth, ...)
+ * (retail's `mtc1 $zero` follows the second integer argument), the row index is read once into `slot` for the first two accessors (the third re-reads node->slot, as
+ * retail), the kind switch is written `case 2` before `case 1` (retail tests 1 then 2), and `top` holds the half extent before the shade conversion and the top y after it. */
+// FUN_00420A20
 void FUN_00420a20(s32 x, s32 y, s32 alpha, McNodeWork* node)
 {
     s32 ids[2][2] = {{8, 7}, {7, 8}};
@@ -1576,9 +1575,10 @@ void FUN_00420a20(s32 x, s32 y, s32 alpha, McNodeWork* node)
     height = frFontGetHeight(1);
     top = (height * count) >> 1;
     shade = 0.6f * (f32)alpha;
+    i = 0;
     color = alpha | 0xffffff00;
     top = y + 200 - top;
-    for (i = 0; i < count; i++)
+    for (; i < count; i++)
     {
         FUN_003b2cb0(x + 0x160, top + i * height, 0.0f, color, 7, 1, labels[i], 8, 0);
     }
@@ -1590,14 +1590,14 @@ void FUN_00420a20(s32 x, s32 y, s32 alpha, McNodeWork* node)
             if (node->choice == 0)
             {
                 FUN_0040d5e0(x + 0xf0, y + 0xb4 + below2, 0.0f, 0x50, 4, (shade & 0xff) | 0xffffff00);
-                FUN_003b2cb0(x + 0xfc, y + 0xb4 + below, 0.0f, color, ids[node->choice][0], 0, sMcLabelYes, 0, 0);
-                FUN_003b2cb0(x + 0x192, y + 0xb6 + below, 0.0f, shade | 0xffffff00, ids[node->choice][1], 1, sMcLabelNo, 0, 0);
+                FUN_003b2cb0(x + 0xfc, y + 0xb4 + below, 0.0f, color, (s8)ids[node->choice][0], 0, sMcLabelYes, 0, 0);
+                FUN_003b2cb0(x + 0x192, y + 0xb6 + below, 0.0f, shade | 0xffffff00, (s8)ids[node->choice][1], 1, sMcLabelNo, 0, 0);
             }
             else
             {
                 FUN_0040d5e0(x + 0x17c, y + 0xb4 + below2, 0.0f, 0x50, 4, (shade & 0xff) | 0xffffff00);
-                FUN_003b2cb0(x + 0xfc, y + 0xb6 + below, 0.0f, shade | 0xffffff00, ids[node->choice][0], 1, sMcLabelYes, 0, 0);
-                FUN_003b2cb0(x + 0x192, y + 0xb4 + below, 0.0f, color, ids[node->choice][1], 0, sMcLabelNo, 0, 0);
+                FUN_003b2cb0(x + 0xfc, y + 0xb6 + below, 0.0f, shade | 0xffffff00, (s8)ids[node->choice][0], 1, sMcLabelYes, 0, 0);
+                FUN_003b2cb0(x + 0x192, y + 0xb4 + below, 0.0f, color, (s8)ids[node->choice][1], 0, sMcLabelNo, 0, 0);
             }
             break;
         case 1:
