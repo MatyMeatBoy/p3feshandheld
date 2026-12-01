@@ -12,13 +12,21 @@ import re
 import subprocess
 import tempfile
 
+SYSROOT = 'G:/Otros ordenadores/Mi PC/P4GA36-TRASLADO/P4GA36-TRASLADO/Laboratorio/Dynabrothers/local/goodluckos/sysroot'
+
+
+# Replaced by the port (librw, host audio/video, host libc and platform layer), not compiled.
+REPLACED = ("src/cri/", "src/rw/", "src/sce/", "src/lib/")
+
 
 def units(src):
-    files = sorted(src.rglob("*.c"))
+    files = sorted(f for f in src.rglob("*.c")
+                   if not any(f.relative_to(src.parent).as_posix().startswith(p) for p in REPLACED))
     parts = set()
     for f in files:
         for m in re.finditer(r'#include\s+"([^"]+\.c)"', f.read_text(encoding="utf-8", errors="replace")):
-            parts.add((f.parent / m.group(1)).resolve())
+            for base in (f.parent, src.parent / "include", src.parent):
+                parts.add((base / m.group(1)).resolve())
     return [f for f in files if f.resolve() not in parts]
 
 
@@ -34,7 +42,7 @@ def main():
 
     def build(f):
         r = subprocess.run([args.clang, "--target=arm-linux-gnueabihf", "-mcpu=cortex-a7", "-mfloat-abi=hard",
-                            "-ffreestanding", "-fno-builtin", "-std=gnu99", "-w", "-ferror-limit=3",
+                            "-fno-builtin", "-Wno-error=implicit-function-declaration", "-Wno-error=int-conversion", "-Wno-error=incompatible-pointer-types", f"--sysroot={SYSROOT}", "-std=gnu17", "-include", str(Path(__file__).resolve().parent.parent / "include/p3port_pre.h"), "-w", "-ferror-limit=3",
                             "-DNON_MATCHING", "-DP3_PORT", "-I", str(args.decomp / "include"), "-I", str(args.decomp),
                             "-c", str(f), "-o", str(out / (str(abs(hash(f))) + ".o"))],
                            capture_output=True, text=True, errors="replace")
