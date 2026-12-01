@@ -98,6 +98,36 @@ static void install_trampolines(void)
     p3_log("trampolines=%u", installed);
 }
 
+static void map_fixed(uintptr_t addr, size_t size, int fd, const char *what)
+{
+    void *p = mmap((void *)addr, size, PROT_READ | PROT_WRITE | PROT_EXEC,
+                   (fd >= 0 ? MAP_SHARED : MAP_PRIVATE | MAP_ANONYMOUS) | MAP_FIXED_NOREPLACE, fd, 0);
+    if (p != (void *)addr)
+        p3_fatal("cannot map %s at 0x%08x: %s", what, (unsigned)addr, strerror(errno));
+}
+
+/* EE address space as the game sees it. Main RAM is one 32 MB object mapped three times:
+ * cached (0x00000000), uncached (0x20000000) and uncached-accelerated (0x30000000), so DMA
+ * buffers written through an alias stay coherent. The first 1 MB of the cached view is left
+ * unmapped (kernel area on the EE; catches null-pointer bugs). Hardware registers, VU memory,
+ * GS privileged registers and the scratchpad are plain memory the platform layer interprets. */
+void p3_map_ee_memory(void)
+{
+    int fd = memfd_create("ee-ram", 0);
+    if (fd < 0 || ftruncate(fd, EE_RAM_END) != 0)
+        p3_fatal("memfd: %s", strerror(errno));
+    void *p = mmap((void *)(uintptr_t)EE_RAM_BASE, EE_RAM_END - EE_RAM_BASE, PROT_READ | PROT_WRITE | PROT_EXEC,
+                   MAP_SHARED | MAP_FIXED_NOREPLACE, fd, EE_RAM_BASE);
+    if (p != (void *)(uintptr_t)EE_RAM_BASE)
+        p3_fatal("cannot map EE RAM: %s", strerror(errno));
+    map_fixed(0x20000000u, EE_RAM_END, fd, "uncached RAM");
+    map_fixed(0x30000000u, EE_RAM_END, fd, "accelerated RAM");
+    map_fixed(0x10000000u, 0x00010000u, -1, "EE registers");
+    map_fixed(0x11000000u, 0x00010000u, -1, "VU memory");
+    map_fixed(0x12000000u, 0x00002000u, -1, "GS registers");
+    map_fixed(0x70000000u, 0x00004000u, -1, "scratchpad");
+}
+
 static uint8_t *read_file(const char *path, size_t *size)
 {
     FILE *f = fopen(path, "rb");
@@ -127,10 +157,7 @@ int main(int argc, char **argv)
     if (!p3_opt.iso && !p3_opt.elf)
         p3_fatal("usage: p3fes --iso disc.iso [--lang en|es] [--elf SLUS_216.21]");
 
-    void *ram = mmap((void *)(uintptr_t)EE_RAM_BASE, EE_RAM_END - EE_RAM_BASE, PROT_READ | PROT_WRITE | PROT_EXEC,
-                     MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
-    if (ram != (void *)(uintptr_t)EE_RAM_BASE)
-        p3_fatal("cannot map EE RAM at 0x%08x: %s", EE_RAM_BASE, strerror(errno));
+    p3_map_ee_memory();
 
     size_t elf_size = 0;
     uint8_t *elf = NULL;

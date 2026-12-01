@@ -46,7 +46,10 @@ def address_in_name(name):
     if m:
         off = int(m.group(1), 16) - 0x100000000
         return GP + off
-    m = re.match(r"^(?:D|DAT|PTR|lbl|LAB|FUN|func|jtbl)_([0-9a-fA-F]{8})(?:_\w+)?$", name)
+    if name.startswith("PTR_"):
+        hexes = re.findall(r"_([0-9a-fA-F]{8})(?=_|$)", name)
+        return int(hexes[-1], 16) if hexes else None
+    m = re.match(r"^(?:D|DAT|lbl|LAB|FUN|func|jtbl)_([0-9a-fA-F]{8})(?:_\w+)?$", name)
     return int(m.group(1), 16) if m else None
 
 
@@ -85,7 +88,7 @@ def main():
         a = addr_of.get(name, address_in_name(name))
         if a is not None and a in by_addr:
             aliases.append((name, by_addr[a]))
-        elif a is not None and (a >= 0x5A2000 or re.match(r"^(D|DAT|PTR|gp0x|[a-z]*Gp)", name)
+        elif a is not None and (a >= 0x5A2000 or re.match(r"^(D_|DAT_|PTR_|gp0x|[a-z]*Gp)", name)
                                 or not re.match(r"^(FUN|func|LAB)_", name) and not name[0].isupper() and a > 0x5A2000):
             lines.append(f"{name} = 0x{a:08x};")
         elif a is not None and a >= 0x77F710 and a < 0x781000:
@@ -128,7 +131,7 @@ def main():
         subprocess.run([CLANG, *ARM, "-O1", "-w", "-fno-builtin", "-I", str(PORT / "runtime"), "-c", str(work / src), "-o", str(obj)],
                        check=True)
         extra.append(obj)
-    r = subprocess.run([CLANG, *ARM, "-fuse-ld=lld", "-static", "-Wl,--image-base=0x10000000",
+    r = subprocess.run([CLANG, *ARM, "-fuse-ld=lld", "-static", "-Wl,--image-base=0x48000000",
                         "-Wl,--allow-multiple-definition", "-o", str(out), *map(str, objs + runtime + extra),
                         str(work / "symbols.ld"), "-lm"], capture_output=True, text=True)
     print(f"aliases={len(aliases)} absolute={len(lines) - len(aliases) - redirected} redirected_data={redirected} "
