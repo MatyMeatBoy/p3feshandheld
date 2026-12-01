@@ -65,7 +65,7 @@ def main():
 
     # Runtime objects.
     runtime = []
-    for src in sorted((PORT / "runtime").glob("*.c")):
+    for src in sorted(list((PORT / "runtime").glob("*.c")) + list((PORT / "runtime").glob("*.S"))):
         obj = work / (src.stem + ".rt.o")
         subprocess.run([CLANG, *ARM, "-O2", "-std=gnu17", "-Wall", "-D_FILE_OFFSET_BITS=64", "-c", str(src), "-o", str(obj)], check=True)
         runtime.append(obj)
@@ -126,24 +126,36 @@ def main():
             f.write(f"    {{0x{a:08x}u, {n}}},\n")
         f.write("};\nconst unsigned p3_fntable_count = sizeof p3_fntable / sizeof p3_fntable[0];\n")
 
+    # Functions with a retail address run in the interpreter (runtime/mips.c) through an entry
+    # thunk; the rest log their first calls.
+    interp = [(n, addr_of.get(n, address_in_name(n))) for n in stubs_fn]
+    interp = [(n, a) for n, a in interp if a is not None and 0x100000 <= a < 0x5A2000]
+    interp_names = {n for n, _ in interp}
+    with (work / "interp_stubs.S").open("w") as f:
+        f.write("    .syntax unified\n    .arm\n    .text\n")
+        for n, a in interp:
+            f.write(f"    .global {n}\n    .type {n}, %function\n{n}:\n"
+                    f"    movw ip, #0x{a & 0xFFFF:x}\n    movt ip, #0x{a >> 16:x}\n    b p3_interp_entry\n")
     with (work / "stubs.c").open("w") as f:
         f.write('#include "p3_runtime.h"\n')
         for n in stubs_fn:
-            f.write(f"unsigned long {n}(void) {{ static unsigned c; p3_stub_hit(\"{n}\", &c); return 0; }}\n")
+            if n not in interp_names:
+                f.write(f"unsigned long {n}(void) {{ static unsigned c; p3_stub_hit(\"{n}\", &c); return 0; }}\n")
         for n in stubs_data:
             f.write(f"__attribute__((aligned(16))) unsigned char {n}[4096];\n")
 
     extra = []
-    for src in ("fntable.c", "stubs.c"):
+    for src in ("fntable.c", "stubs.c", "interp_stubs.S"):
         obj = work / (src + ".o")
         subprocess.run([CLANG, *ARM, "-O1", "-w", "-fno-builtin", "-I", str(PORT / "runtime"), "-c", str(work / src), "-o", str(obj)],
                        check=True)
         extra.append(obj)
     r = subprocess.run([CLANG, *ARM, "-fuse-ld=lld", "-static", "-Wl,--image-base=0x48000000",
-                        "-Wl,--allow-multiple-definition", "-o", str(out), *map(str, objs + runtime + extra),
+                        "-Wl,--allow-multiple-definition", f"-Wl,-Map={out}.map", "-o", str(out), *map(str, objs + runtime + extra),
                         str(work / "symbols.ld"), "-lm"], capture_output=True, text=True)
     print(f"aliases={len(aliases)} absolute={len(lines) - len(aliases) - redirected} redirected_data={redirected} "
-          f"trampolines={len(fn)} stub_functions={len(stubs_fn)} stub_data={len(stubs_data)}")
+          f"trampolines={len(fn)} interpreted={len(interp)} stub_functions={len(stubs_fn) - len(interp)} "
+          f"stub_data={len(stubs_data)}")
     if r.returncode:
         print(r.stderr[-3000:])
         raise SystemExit(1)

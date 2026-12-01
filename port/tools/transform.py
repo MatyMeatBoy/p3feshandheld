@@ -22,6 +22,12 @@ RULES = [
     # MWCC `#pragma push/pop` saves all options; clang needs the pack stack named.
     (re.compile(r"^([ \t]*)#pragma push[ \t]*$", re.M), r"\g<1>#pragma pack(push)"),
     (re.compile(r"^([ \t]*)#pragma pop[ \t]*$", re.M), r"\g<1>#pragma pack(pop)"),
+    # Ghidra drafts declare callees as `extern code f;` and call `((code)f)(...)`: MWCC links the
+    # symbol as the function, C would load the variable. Declare a function instead.
+    (re.compile(r"^extern\s+code\s+(\w+)\s*;", re.M), r"extern int \g<1>();"),
+    # Ghidra's `u64 param_N` is one EE register; on ARM a u64 takes two argument registers.
+    # The drafts pass 32-bit values through them, so keep one register per parameter.
+    (re.compile(r"\bu64(\s+param_\d+)"), r"u32\g<1>"),
 ]
 STRUCT_TAG = re.compile(r"\bstruct\s+([A-Za-z_]\w*)")
 

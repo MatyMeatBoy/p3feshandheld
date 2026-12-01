@@ -127,6 +127,7 @@ void p3_map_ee_memory(void)
     map_fixed(0x11000000u, 0x00010000u, -1, "VU memory");
     map_fixed(0x12000000u, 0x00002000u, -1, "GS registers");
     map_fixed(0x70000000u, 0x00004000u, -1, "scratchpad");
+    map_fixed(0x02000000u, 0x00100000u, -1, "interpreter stack");
 }
 
 static uint8_t *read_file(const char *path, size_t *size)
@@ -145,8 +146,29 @@ static uint8_t *read_file(const char *path, size_t *size)
     return buf;
 }
 
+#include <signal.h>
+#include <ucontext.h>
+
+extern uint32_t p3_mips_pc(void);
+extern uint32_t p3_mips_ra(void);
+
+static void on_crash(int sig, siginfo_t *si, void *ctx)
+{
+    ucontext_t *uc = ctx;
+    char buf[200];
+    int n = snprintf(buf, sizeof buf, "P3FES crash: signal %d addr=%p arm pc=%08lx lr=%08lx | mips pc=%08x ra=%08x\n", sig,
+                     si->si_addr, (unsigned long)uc->uc_mcontext.arm_pc, (unsigned long)uc->uc_mcontext.arm_lr,
+                     p3_mips_pc(), p3_mips_ra());
+    if (write(2, buf, (size_t)n) < 0) { }
+    _exit(128 + sig);
+}
+
 int main(int argc, char **argv)
 {
+    struct sigaction sa = {.sa_sigaction = on_crash, .sa_flags = SA_SIGINFO};
+    sigaction(SIGSEGV, &sa, NULL);
+    sigaction(SIGBUS, &sa, NULL);
+    sigaction(SIGILL, &sa, NULL);
     for (int i = 1; i < argc; ++i) {
         if (!strcmp(argv[i], "--iso") && i + 1 < argc)
             p3_opt.iso = argv[++i];
