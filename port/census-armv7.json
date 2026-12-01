@@ -115,6 +115,761 @@
   "error": ""
  },
  {
+  "unit": "src/cri/cri_adx.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\cri_adx.c:851:5: error: expected '(' after 'asm'"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_amp.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\adx_amp.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_amp.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_baif.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\adx_baif.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_baif.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_bau.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\adx_bau.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_bau.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_bsc.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\adx_bsc.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_bsc.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_bwav.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\adx_bwav.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_bwav.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_dcd.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\adx_dcd.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_dcd.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_errs.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\adx_errs.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_errs.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_fs.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\adx_fs.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_fs.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_fsvr.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\adx_fsvr.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_fsvr.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_inis.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\adx_inis.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_inis.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_rnap.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\adx_rnap.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_rnap.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_sjd.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\adx_sjd.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_sjd.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_stmc.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\adx_stmc.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_stmc.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_tlk.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\adx_tlk.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_tlk.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_tlk2.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\adx_tlk2.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_tlk2.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/adx_xpnd.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\adx_xpnd.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/adx_xpnd.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/cri_cvfs.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\cri_cvfs.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/cri_cvfs.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/cri_srd_control.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/libadxe/dtr.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\dtr.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/dtr.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/dtx.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\dtx.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/dtx.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/dvci.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\dvci.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/dvci.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/dvci_sub.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\dvci_sub.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/dvci_sub.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/htci.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\htci.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/htci.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/htci_sub.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\htci_sub.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/htci_sub.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/lsc.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\lsc.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/lsc.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/lsc_svr.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\lsc_svr.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/lsc_svr.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/sj_mem.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\sj_mem.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/sj_mem.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/sj_rbf.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\sj_rbf.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/sj_rbf.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/sj_uni.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\sj_uni.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/sj_uni.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/sjr_clt.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\sjr_clt.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/sjr_clt.h' file not found"
+ },
+ {
+  "unit": "src/cri/libadxe/sjx.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\libadxe\\sjx.c:4:10: fatal error: '../../../cri/mwlib/ee/lib/libadxe/sjx.h' file not found"
+ },
+ {
+  "unit": "src/cri/p4/code1_004e.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/p4/code1_004f.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/p4/code1_0050.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/p4/gcc_ee_004460f0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/p4/gcc_ee_004c3410.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssbadx_bdda8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssbadx_be010.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssbadx_be0e8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssbadx_be298.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssbadx_get_decoder.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssnd_be380.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssnd_be3f8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssnd_beaa0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/acssnd_bedf0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_amp.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_bahx.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\re4\\adx_b.h:7:10: fatal error: 'cri_adxb_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_baif.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\re4\\adx_b.h:7:10: fatal error: 'cri_adxb_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_bau.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\re4\\adx_b.h:7:10: fatal error: 'cri_adxb_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_bau_callbacks.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_bsc.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\re4\\adx_b.h:7:10: fatal error: 'cri_adxb_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_bsps.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\re4\\adx_b.h:7:10: fatal error: 'cri_adxb_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_bwav.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\re4\\adx_b.h:7:10: fatal error: 'cri_adxb_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_cs_8c78.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_dcd5.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_errs.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_fs.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_gc.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_rnaa.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_sjd.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\re4\\adx_b.h:7:10: fatal error: 'cri_adxb_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/adx_sjd_dcf0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_sje.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_stmc.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk_52e8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk_6228.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk_6388.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk_6510.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk_6670.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk_6710.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk_6808.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tlk_6910.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_tsvr.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/adx_xpnd.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\re4\\adx_b.h:7:10: fatal error: 'cri_adxb_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/ahx_bsr_forward_9008.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/cri_cvfs.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/forward_004de168.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/forward_005074f0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/forward_0050c8b0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/lsc.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mps_dec.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mps_lib.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mpv_deli.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mpv_deli_error_4b18.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mpv_hdec.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mpv_lib.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/muldiv.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdcre.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdfrm.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdfrm_query_af58.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdply.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdset.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdset_handles.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdset_select_e1e8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsfx.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsfx_forward_ea28.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsfx_forward_edf8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsfx_get_e400.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsl.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsl_forward_03c0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsl_output_05b8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsst.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsvm.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\cri\\re4\\mwsfdsvm.c:4:10: fatal error: 'cri_voice_internal.h' file not found"
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsvm_select_0fd0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsvr.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwsfdsvr_state_9ae0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwstm.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/mwstm_11fc8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/pl2enc.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/ps2_rna_buffer_c9e0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/ps2_rna_ca78.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/ps2_rna_handles.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_adxt.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_adxt_flag_3cb8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_aoap.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_buf.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_buf_get.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_buf_pair_59c0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_con.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_cre.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_hds.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_mem.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_mps.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_mpv.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_mpv_1a378.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_mpv_1a810.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_mpv_1ac48.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_mpv_1b870.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_pl2.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_ply.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_set.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_tim.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_tim_interval_6630.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_trn.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_trn_27700.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfd_tst.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfh_main.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfmpvp_init_0ca0.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfx_cnv.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfx_lib.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfx_set.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfx_zmv_forward_bbd8.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sfx_zmv_forward_bc28.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sj_rbf.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/sud_lib.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/svm.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/svm_locks.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/svm_servers.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/uty_tmr.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/cri/re4/uty_tmr_callbacks_b190.c",
+  "ok": true,
+  "error": ""
+ },
+ {
   "unit": "src/datCalendar.c",
   "ok": true,
   "error": ""
@@ -833,6 +1588,256 @@
   "unit": "src/nmSequence.c",
   "ok": true,
   "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/babbox.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/babincam.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/babinfrm.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/bacamera.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/baframe.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/baimage.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/baimras.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/baraster.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/baresamp.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/basync.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/batextur.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/core/batypehf.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/p2/bapipe.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/p2/p2core.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/p2/p2define.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/babinary.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/baerr.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/balist.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/bamatrix.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/bamemory.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/baplcore.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/baresour.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/bastream.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/batkbin.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/batkreg.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/rwgrp.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/plcore/rwstring.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/babinwor.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/baclump.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/bageomet.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/balight.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/bamateri.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/bamatlst.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/bamesh.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/basector.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/baworld.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/b119/world/baworobj.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/p4/code1_0039.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/p4/code1_003a.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/p4/code1_003d.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/p4/rpuvanim.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/rphanim.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/rprandom.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/rpusrdat.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/rpworld.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\rw\\rpworld.c:12278:19: error: too many arguments provided to function-like macro invocation"
+ },
+ {
+  "unit": "src/rw/rt2d.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/rtanim.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\rw\\rtanim.c:6237:20: error: too many arguments provided to function-like macro invocation"
+ },
+ {
+  "unit": "src/rw/rtquat.c",
+  "ok": true,
+  "error": ""
+ },
+ {
+  "unit": "src/rw/rwcore.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\rw\\rwcore.c:21919:12: error: array type 'undefined1[12]' (aka 'unsigned char[12]') is not assignable"
+ },
+ {
+  "unit": "src/rw/rwplcore.c",
+  "ok": false,
+  "error": "..\\..\\build\\port\\src\\rw\\rwplcore.c:2604:22: error: expected string literal in 'asm'"
  },
  {
   "unit": "src/Scene/mt_scene.c",
