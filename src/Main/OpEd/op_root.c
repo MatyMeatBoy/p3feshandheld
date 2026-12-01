@@ -206,6 +206,8 @@ void opRoot00265030(void)
                 opFadeIn();
                 opResRequestTitle();
                 work->mode = 6;
+                /* Spanish: free the opening movie's subtitles (translation hook at 0x00265264). */
+                P3_ES_ONLY(esMovieSubtitleClose());
             }
             break;
         case 6:

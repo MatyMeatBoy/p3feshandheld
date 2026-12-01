@@ -450,6 +450,8 @@ void* H_SfdPlay_UpdateTask(KwlnTask* sfdPlayTask)
             printf("##### MOVIE START #####\n");
             H_Pad_IgnoreRumbleCallback(0, -1, 0, -1);
             datSetFlag(0x1407, 1);
+            /* Spanish: load this movie's subtitles (translation hook at 0x0010acc4). */
+            P3_ES_ONLY(esMovieSubtitleOpen(work->id));
             work->usesLoopPlayer = gSfdMovieTable[work->id].usesLoopPlayer;
             params = &work->params;
             memset(params, 0, sizeof(*params));
@@ -954,10 +956,23 @@ u32 H_SfdPlayCmd_MOVIE_SYNC(void)
 {
     if (sSfdPlayTask == NULL)
     {
+#ifdef P3_PORT
+        P3_ES_ONLY(esMovieSubtitleClose());
+#endif
         return true;
     }
 
+#ifdef P3_PORT
+    if (((HSfd*)sSfdPlayTask->workData)->state != HSFD_STATE_IDLE)
+    {
+        return false;
+    }
+    /* Spanish: free the subtitles once the movie is over (translation hook at 0x0010bf68). */
+    P3_ES_ONLY(esMovieSubtitleClose());
+    return true;
+#else
     return ((HSfd*)sSfdPlayTask->workData)->state == HSFD_STATE_IDLE;
+#endif
 }
 
 // FUN_0010BF70

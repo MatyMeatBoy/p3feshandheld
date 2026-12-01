@@ -69,6 +69,14 @@ def main():
         obj = work / (src.stem + ".rt.o")
         subprocess.run([CLANG, *ARM, "-O2", "-std=gnu17", "-Wall", "-D_FILE_OFFSET_BITS=64", "-c", str(src), "-o", str(obj)], check=True)
         runtime.append(obj)
+    # Port-only game code (Spanish movie subtitles, ...), built against the game's headers.
+    tree = args.decomp / "build/port"
+    for src in sorted((PORT / "game").glob("*.c")):
+        obj = work / (src.stem + ".game.o")
+        subprocess.run([CLANG, *ARM, "-O2", "-std=gnu17", "-w", "-fno-builtin", "-DP3_PORT", "-DNON_MATCHING",
+                        "-include", str(PORT / "include/p3port_pre.h"), "-I", str(PORT / "include"),
+                        "-I", str(tree / "include"), "-c", str(src), "-o", str(obj)], check=True)
+        runtime.append(obj)
 
     defined, undefined = nm(objs + runtime)
     libc = set()

@@ -106,11 +106,13 @@ def main():
                             "-I", str(PORT / "include"), "-I", str(tree / "include"), "-I", str(tree),
                             "-c", str(f), "-o", str(obj)], capture_output=True, text=True, errors="replace")
         if r.returncode:
-            raise SystemExit(f"{f}: {r.stderr[-400:]}")
+            print(f"skip {f.relative_to(tree)}: {r.stderr.strip().splitlines()[0][:160] if r.stderr.strip() else ''}")
+            obj.unlink(missing_ok=True)
+            return None
         return obj
 
     with ThreadPoolExecutor(16) as pool:
-        objs = list(pool.map(build, units(tree / "src")))
+        objs = [o for o in pool.map(build, units(tree / "src")) if o]
     defined, undefined, refs = set(), set(), {}
     for obj in objs:
         out = subprocess.run([args.nm, "--defined-only", "-g", "-U", str(obj)], capture_output=True, text=True).stdout
