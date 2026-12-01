@@ -1,15 +1,5 @@
 [
  {
-  "unit": "src/_divdi3.c",
-  "ok": true,
-  "error": ""
- },
- {
-  "unit": "src/_moddi3.c",
-  "ok": true,
-  "error": ""
- },
- {
   "unit": "src/Battle/battle.c",
   "ok": true,
   "error": ""
@@ -71,8 +61,8 @@
  },
  {
   "unit": "src/Battle/btlOrder.c",
-  "ok": false,
-  "error": "..\\..\\build\\port\\src\\Battle\\btlOrder.c:11:12: error: static declaration of 'btlOrderRemoveAction' follows non-static declaration"
+  "ok": true,
+  "error": ""
  },
  {
   "unit": "src/Battle/btlPacket.c",
@@ -101,8 +91,8 @@
  },
  {
   "unit": "src/Camp/h_camp.c",
-  "ok": false,
-  "error": "..\\..\\build\\port\\include\\../src/Camp/_h_camp_comu.c:5643:13: error: typedef redefinition with different types ('int' vs 'unsigned char')"
+  "ok": true,
+  "error": ""
  },
  {
   "unit": "src/comuData.c",
@@ -125,11 +115,6 @@
   "error": ""
  },
  {
-  "unit": "src/crt0.c",
-  "ok": false,
-  "error": "..\\..\\build\\port\\src\\crt0.c:47:5: error: expected '(' after 'asm'"
- },
- {
   "unit": "src/datCalendar.c",
   "ok": true,
   "error": ""
@@ -141,8 +126,8 @@
  },
  {
   "unit": "src/Event/Fcl/fclCombineEffect.c",
-  "ok": false,
-  "error": "..\\..\\build\\port\\src\\Event\\Fcl\\fclCombineEffect.c:6:27: error: unknown type name 'KwlnTask'"
+  "ok": true,
+  "error": ""
  },
  {
   "unit": "src/Event/Fcl/fclFacility.c",
@@ -166,8 +151,8 @@
  },
  {
   "unit": "src/Event/mt_evtMain.c",
-  "ok": false,
-  "error": "..\\..\\build\\port\\src\\Event\\mt_evtMain.c:7419:18: error: too many arguments to function call, expected 0, have 1"
+  "ok": true,
+  "error": ""
  },
  {
   "unit": "src/Event/mt_evtMenu.c",
@@ -216,18 +201,18 @@
  },
  {
   "unit": "src/Graphics/Effect/effMisc.c",
-  "ok": false,
-  "error": "..\\..\\build\\port\\src\\Graphics\\Effect\\effMisc.c:48:11: error: unknown register name 'vf2' in asm"
+  "ok": true,
+  "error": ""
  },
  {
   "unit": "src/Graphics/Model/mdlEffect.c",
-  "ok": false,
-  "error": "..\\..\\build\\port\\src\\Graphics\\Model\\mdlEffect.c:2580:6: error: conflicting types for 'FUN_00322fd0'"
+  "ok": true,
+  "error": ""
  },
  {
   "unit": "src/Graphics/Model/mdlFile.c",
-  "ok": false,
-  "error": "..\\..\\build\\port\\src\\Graphics\\Model\\mdlFile.c:1196:9: error: non-void function 'mdlFileResolvePackPath' should return a value [-Wreturn-mismatch]"
+  "ok": true,
+  "error": ""
  },
  {
   "unit": "src/Graphics/Model/mdlManager.c",
@@ -285,14 +270,9 @@
   "error": ""
  },
  {
-  "unit": "src/h_sndcom.c",
-  "ok": false,
-  "error": "..\\..\\build\\port\\src\\h_sndcom.c:1186:13: error: invalid instruction"
- },
- {
   "unit": "src/itfMesManager.c",
-  "ok": false,
-  "error": "..\\..\\build\\port\\src\\itfMesManager.c:1769:9: error: non-void function 'FUN_003a6380' should return a value [-Wreturn-mismatch]"
+  "ok": true,
+  "error": ""
  },
  {
   "unit": "src/Kernel/h_fileSetup.c",
@@ -311,8 +291,8 @@
  },
  {
   "unit": "src/Kernel/Kwln/kwln.c",
-  "ok": false,
-  "error": "..\\..\\build\\port\\src\\Kernel\\Kwln\\kwln.c:192:29: error: array has incomplete element type 'const void'"
+  "ok": true,
+  "error": ""
  },
  {
   "unit": "src/Kernel/Kwln/kwlnRoot.c",
@@ -416,8 +396,8 @@
  },
  {
   "unit": "src/Kosaka/k_draw.c",
-  "ok": false,
-  "error": "..\\..\\build\\port\\src\\Kosaka\\k_draw.c:414:5: error: non-void function 'func_001a5000' should return a value [-Wreturn-mismatch]"
+  "ok": true,
+  "error": ""
  },
  {
   "unit": "src/Kosaka/k_fldPosEdit.c",
@@ -451,16 +431,6 @@
  },
  {
   "unit": "src/Kosaka/k_vpad.c",
-  "ok": true,
-  "error": ""
- },
- {
-  "unit": "src/libc_core.c",
-  "ok": true,
-  "error": ""
- },
- {
-  "unit": "src/libcdvd.c",
   "ok": true,
   "error": ""
  },
@@ -541,8 +511,8 @@
  },
  {
   "unit": "src/Main/Battle/Cmd/bpp_main.c",
-  "ok": false,
-  "error": "..\\..\\build\\port\\src\\Main\\Battle\\Cmd\\bpp_main.c:287:9: error: conflicting types for 'bppMain0020f720'"
+  "ok": true,
+  "error": ""
  },
  {
   "unit": "src/Main/Battle/Cmd/bsa_main.c",
@@ -596,8 +566,8 @@
  },
  {
   "unit": "src/Main/Battle/Panel/bp_root.c",
-  "ok": false,
-  "error": "..\\..\\build\\port\\src\\Main\\Battle\\Panel\\bp_root.c:882:19: error: too few arguments to function call, expected 1, have 0"
+  "ok": true,
+  "error": ""
  },
  {
   "unit": "src/Main/Battle/Panel/bp_tex.c",
@@ -696,8 +666,8 @@
  },
  {
   "unit": "src/Main/g_data.c",
-  "ok": false,
-  "error": "..\\..\\build\\port\\src\\Main\\g_data.c:379:13: error: typedef redefinition with different types ('int' vs 'unsigned char')"
+  "ok": true,
+  "error": ""
  },
  {
   "unit": "src/Main/Game/gm_root.c",

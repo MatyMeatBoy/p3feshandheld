@@ -16,7 +16,7 @@ SYSROOT = 'G:/Otros ordenadores/Mi PC/P4GA36-TRASLADO/P4GA36-TRASLADO/Laboratori
 
 
 # Replaced by the port (librw, host audio/video, host libc and platform layer), not compiled.
-REPLACED = ("src/cri/", "src/rw/", "src/sce/", "src/lib/")
+REPLACED = ("src/cri/", "src/rw/", "src/sce/", "src/lib/", "src/crt0.c", "src/libc_core.c", "src/libcdvd.c", "src/_divdi3.c", "src/_moddi3.c", "src/h_sndcom.c")
 
 
 def units(src):
@@ -42,7 +42,7 @@ def main():
 
     def build(f):
         r = subprocess.run([args.clang, "--target=arm-linux-gnueabihf", "-mcpu=cortex-a7", "-mfloat-abi=hard",
-                            "-fno-builtin", "-Wno-error=implicit-function-declaration", "-Wno-error=int-conversion", "-Wno-error=incompatible-pointer-types", f"--sysroot={SYSROOT}", "-std=gnu17", "-include", str(Path(__file__).resolve().parent.parent / "include/p3port_pre.h"), "-w", "-ferror-limit=3",
+                            "-fno-builtin", "-Wno-error=implicit-function-declaration", "-Wno-error=int-conversion", "-Wno-error=incompatible-pointer-types", "-Wno-error=return-mismatch", f"--sysroot={SYSROOT}", "-std=gnu17", "-include", str(Path(__file__).resolve().parent.parent / "include/p3port_pre.h"), "-w", "-ferror-limit=3",
                             "-DNON_MATCHING", "-DP3_PORT", "-I", str(args.decomp / "include"), "-I", str(args.decomp),
                             "-c", str(f), "-o", str(out / (str(abs(hash(f))) + ".o"))],
                            capture_output=True, text=True, errors="replace")

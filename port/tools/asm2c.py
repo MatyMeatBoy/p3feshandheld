@@ -183,11 +183,12 @@ class Block:
             op, acc, bcf = bc_ops.groups()
             opn = {"add": 0, "sub": 1, "mul": 2}[op]
             if acc:
-                if op != "mul":
-                    raise AsmError(text)
                 s = self.reg(args[1])
                 t, bc = self.vreg(args[2])
-                e(f"p3_vmac(&p3_acc, &{s}, &{t}, {mask}, {bc}, 0);")
+                if op == "mul":
+                    e(f"p3_vmac(&p3_acc, &{s}, &{t}, {mask}, {bc}, 0);")
+                else:
+                    e(f"p3_vbin(&p3_acc, &{s}, &{t}, {mask}, {bc}, {opn});")
             elif bcf == "q":
                 e(f"p3_vmulq(&{self.reg(args[0])}, &{self.reg(args[1])}, {mask}, {opn});")
             else:
@@ -237,6 +238,9 @@ class Block:
                 e(f"{f}.u[0] = {g}.u[0];")
             else:
                 e(f"if (&{g} != &p3_gpr[0]) {{ {g}.u[0] = {f}.u[0]; {g}.u[1] = {f}.s[0] < 0 ? 0xFFFFFFFFu : 0; }}")
+        elif base == "prot3w":
+            d, t = self.reg(args[0]), self.reg(args[1])
+            e(f"{{ P3Q p3_r = {t}; p3_r.u[0] = {t}.u[1]; p3_r.u[1] = {t}.u[2]; p3_r.u[2] = {t}.u[0]; if (&{d} != &p3_gpr[0]) {d} = p3_r; }}")
         elif base == "lui":
             imm = int(args[1], 0) & 0xFFFF
             e(f"p3_set64(&{self.reg(args[0])}, (uint64_t)(int64_t)(int32_t)(0x{imm:04x}u << 16));")
@@ -308,11 +312,11 @@ def translate(text, path=""):
         if m.start() < pos:
             continue
         close = find_close(text, m.end())
-        body = text[m.end():close]
+        body = re.sub(r"\\\r?\n", " ", text[m.end():close])
         if not STRING.match(body.strip()):
             continue
         try:
-            c_code = translate_statement(re.sub(r"\\\r?\n", " ", body))
+            c_code = translate_statement(body)
         except (AsmError, IndexError, ValueError) as exc:
             line = text.count("\n", 0, m.start()) + 1
             errors.append(f"{path}:{line}: {exc}")

@@ -33,7 +33,7 @@ static inline float p3_bc(const P3Q *t, int bc, int i) { return t->f[bc < 0 ? i 
 
 static inline void p3_vstore(P3Q *d, const float r[4], int mask)
 {
-    if (d == &p3_vf[0])
+    if (d == &p3_vf[0])  /* vf0 is read-only; ACC (p3_acc) is a normal target */
         return;
     for (int i = 0; i < 4; ++i)
         if (mask & (1 << i))
@@ -208,7 +208,7 @@ static inline void p3_set64(P3Q *d, uint64_t v)
 }
 
 /* Operand binding: any C value <-> one 128-bit register image. */
-#define P3_BIND_IN(q, e) do { __typeof__(e) p3_t_ = (e); __builtin_memset(&(q), 0, sizeof(q)); \
+#define P3_BIND_IN(q, e) do { __auto_type p3_t_ = (e); __builtin_memset(&(q), 0, sizeof(q)); \
     __builtin_memcpy(&(q), &p3_t_, sizeof p3_t_ < 16 ? sizeof p3_t_ : 16); } while (0)
 #define P3_BIND_OUT(q, e) __builtin_memcpy(&(e), &(q), sizeof(e) < 16 ? sizeof(e) : 16)
 
