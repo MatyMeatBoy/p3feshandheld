@@ -20,15 +20,18 @@ int sceCdInit(int mode) { (void)mode; return 1; }
 int sceCdMmode(int media) { (void)media; return 1; }
 int sceCdDiskReady(int mode) { (void)mode; return 2; /* SCECdComplete */ }
 
+void p3_hw_add_intc_handler(int cause, int (*fn)(int));
+void p3_hw_enable_intc(int cause);
 static int next_handler = 1;
 int AddIntcHandler(int cause, int (*handler)(int), int next)
 {
     (void)next;
     p3_log("intc: handler cause=%d %p", cause, (void *)handler);
+    p3_hw_add_intc_handler(cause, handler);
     return next_handler++;
 }
 int RemoveIntcHandler(int cause, int id) { (void)cause; (void)id; return 0; }
-int EnableIntc(int cause) { (void)cause; return 1; }
+int EnableIntc(int cause) { p3_hw_enable_intc(cause); return 1; }
 
 int sceDbcInit(void) { return 1; }
 int sceMc2Init(int mode) { (void)mode; return 0; }

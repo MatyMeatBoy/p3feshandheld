@@ -86,6 +86,18 @@ static int jump_check;
 
 static inline uint32_t rd32(uint32_t a) { uint32_t v; memcpy(&v, (void *)(uintptr_t)a, 4); return v; }
 
+/* Instructions come from the pristine copy of the retail text (the live text holds trampolines). */
+extern const uint8_t *p3_code_copy;
+static inline uint32_t fetch(uint32_t pc)
+{
+    uint32_t v;
+    if (pc - 0x00100000u < 0x004A2000u)
+        memcpy(&v, p3_code_copy + (pc - 0x00100000u), 4);
+    else
+        memcpy(&v, (void *)(uintptr_t)pc, 4);
+    return v;
+}
+
 #define RS (cpu.r[(w >> 21) & 31])
 #define RT (cpu.r[(w >> 16) & 31])
 #define RD (cpu.r[(w >> 11) & 31])
@@ -134,8 +146,12 @@ static void cop1(uint32_t w);
 static void run(void)
 {
     static uint64_t steps;
+    extern volatile uint32_t p3_pending_irq;
+    extern void p3_hw_service(void);
     while (cpu.pc != P3_MIPS_RETURN) {
         step();
+        if (p3_pending_irq && (steps & 255) == 0 && jump_check == 0)
+            p3_hw_service();
         if ((++steps & 0x3FFFFFF) == 0)   /* ~67M instructions: report where a long run spins */
             p3_log("mips: pc=%08x ra=%08x", cpu.pc, cpu.r[31].u[0]);
     }
@@ -157,7 +173,7 @@ static int step(void)
         jump_check = 2;
     }
     uint32_t pc = cpu.pc;
-    uint32_t w = rd32(pc);
+    uint32_t w = fetch(pc);
     cpu.pc = cpu.npc;
     cpu.npc = cpu.pc + 4;
     uint32_t op = w >> 26;

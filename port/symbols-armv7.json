@@ -27,15 +27,17 @@
   "HAnimClose": [
    "src__rw__p4__code1_0039.c"
   ],
-  "HAnimConstructor": [
-   "src__rw__p4__code1_0039.c"
-  ],
   "HAnimDestructor": [
    "src__rw__p4__code1_0039.c"
   ],
-  "K_TexStripLoadRecords": [
-   "src__rw__rprandom.c",
-   "src__rw__rt2d.c"
+  "H_Pad_Poll": [
+   "src__h_pad.c"
+  ],
+  "H_Snd_00109180": [
+   "src__h_snd.c"
+  ],
+  "K_FldShadow_CreateRenderTexTask": [
+   "src__Scene__mt_scene.c"
   ],
   "LAB_004bcb20_abs": [
    "src__rw__rt2d.c"
@@ -70,6 +72,18 @@
   "UTY_MulDiv": [
    "src__cri__p4__gcc_ee_004460f0.c"
   ],
+  "UVAnimClose": [
+   "src__rw__p4__rpuvanim.c"
+  ],
+  "UVAnimConstructor": [
+   "src__rw__p4__rpuvanim.c"
+  ],
+  "UVAnimOpen": [
+   "src__rw__p4__rpuvanim.c"
+  ],
+  "UVAnimSize": [
+   "src__rw__p4__rpuvanim.c"
+  ],
   "_mips_gp0_value": [
    "src__h_sfdply.c"
   ],
@@ -79,8 +93,32 @@
   "bGpffffb950": [
    "src__frTagTable.c"
   ],
+  "bppMain0020edf0": [
+   "src__Main__Battle__Panel__bp_root.c"
+  ],
+  "btlActionInitStateMoveTarget": [
+   "src__Battle__btlAction.c"
+  ],
+  "btlFormationUpdateStepPacket": [
+   "src__Battle__btlFormation.c"
+  ],
   "cGpffff9d40": [
    "src__Graphics__Model__mdlEffect.c"
+  ],
+  "campD8SetSprite": [
+   "src__Camp__h_camp.c",
+   "src__Event__Fcl__fclFacility.c",
+   "src__Yajima__y_misc.c",
+   "src__Yajima__y_stparts.c",
+   "src__Yajima__y_timeLimit.c",
+   "src__h_perefect2.c",
+   "src__h_permixefc.c",
+   "src__itfMesManager.c",
+   "src__uttmx.c"
+  ],
+  "effAfterRunCommands": [
+   "src__Graphics__Effect__eff_afpack.c",
+   "src__Kosaka__k_vpad.c"
   ],
   "esMovieSubtitleClose": [
    "src__Main__OpEd__op_root.c",
@@ -95,6 +133,9 @@
   "fGpffff8218": [
    "src__Battle__btlUnit.c",
    "src__Graphics__Model__mdlEffect.c"
+  ],
+  "fclCombineList003dd260": [
+   "src__Event__Fcl__fclFacility.c"
   ],
   "gAfPackNodeHead": [
    "src__Graphics__Effect__eff_afpack.c"
@@ -405,9 +446,6 @@
    "src__Battle__btlTarget.c",
    "src__Battle__btlVoice.c"
   ],
-  "gBtlEncounter1b4CameraKey": [
-   "src__Battle__btlVoice.c"
-  ],
   "gBtlEnemyActorRecordTable": [
    "src__Battle__btlAction.c",
    "src__Battle__btlUnit.c",
@@ -542,21 +580,6 @@
    "src__Battle__btlVoice.c"
   ],
   "gBtlVoiceFaceAngleLimit": [
-   "src__Battle__btlVoice.c"
-  ],
-  "gBtlVoiceJointRowsE2": [
-   "src__Battle__btlVoice.c"
-  ],
-  "gBtlVoiceJointRowsE3": [
-   "src__Battle__btlVoice.c"
-  ],
-  "gBtlVoiceJointRowsE4": [
-   "src__Battle__btlVoice.c"
-  ],
-  "gBtlVoiceJointRowsE5": [
-   "src__Battle__btlVoice.c"
-  ],
-  "gBtlVoiceJointRowsE6": [
    "src__Battle__btlVoice.c"
   ],
   "gBtlWeaponAttackTimings": [
@@ -698,7 +721,6 @@
   ],
   "gDatPersonaLearnTable": [
    "src__Main__Battle__Result__br_data.c",
-   "src__Main__OpEd__brp_seq.c",
    "src__Main__g_data.c"
   ],
   "gDatPersonaNames": [
@@ -1385,9 +1407,6 @@
   "gPartyPcs": [
    "src__Main__g_data.c"
   ],
-  "gPcDefaultItemSlots": [
-   "src__datCalendar.c"
-  ],
   "gPcLevelStats": [
    "src__Main__g_data.c"
   ],
@@ -1800,6 +1819,12 @@
   "kKwlnPluginData32": [
    "src__Kernel__Kwln__kwln.c"
   ],
+  "mdlEffectUpdateParticleTrail": [
+   "src__Graphics__Model__mdlEffect.c"
+  ],
+  "mdlEffectUpdateShakeFrame": [
+   "src__Graphics__Model__mdlEffect.c"
+  ],
   "p3_acc": [
    "src__Battle__btlFormation.c",
    "src__Graphics__Effect__effMisc.c",
@@ -1848,9 +1873,6 @@
   ],
   "pbGpffffb758": [
    "src__Main__Battle__Result__br_data.c"
-  ],
-  "pcGpffffbbac": [
-   "src__rw__rt2d.c"
   ],
   "pluginAtomicCopy": [
    "src__rw__p4__code1_003d.c"
@@ -2305,27 +2327,6 @@
   "uGpffffabec": [
    "src__Event__Fcl__fclFacility.c"
   ],
-  "uGpffffaed4": [
-   "src__rw__rprandom.c"
-  ],
-  "uGpffffaed8": [
-   "src__rw__rprandom.c"
-  ],
-  "uGpffffaedc": [
-   "src__rw__rprandom.c"
-  ],
-  "uGpffffafe8": [
-   "src__rw__rt2d.c"
-  ],
-  "uGpffffafec": [
-   "src__rw__rt2d.c"
-  ],
-  "uGpffffaff0": [
-   "src__rw__rt2d.c"
-  ],
-  "uGpffffaff4": [
-   "src__rw__rt2d.c"
-  ],
   "uGpffffb234": [
    "src__h_sfdply.c"
   ],
@@ -2358,9 +2359,6 @@
   ],
   "uGpffffba88": [
    "src__rw__rprandom.c"
-  ],
-  "uGpffffbbc0": [
-   "src__rw__rt2d.c"
   ],
   "uGpffffbd48": [
    "src__Graphics__Model__mdlEffect.c"
@@ -2409,9 +2407,6 @@
   ],
   "GetThreadId": [
    "src__Kernel__Kwln__kwln.c"
-  ],
-  "WakeupThread": [
-   "src__h_sfdply.c"
   ],
   "iGpffff97f0": [
    "src__Main__OpEd__ed_scroll.c"
@@ -2462,10 +2457,18 @@
    "src__Event__Fcl__fclFacility.c"
   ],
   "iGpffffba40": [
-   "src__rw__p4__code1_0039.c"
+   "src__rw__p4__code1_0039.c",
+   "src__rw__rtanim.c"
+  ],
+  "iGpffffba4c": [
+   "src__rw__rtanim.c"
+  ],
+  "iGpffffba50": [
+   "src__rw__rtanim.c"
   ],
   "iGpffffba80": [
-   "src__rw__p4__code1_003a.c"
+   "src__rw__p4__code1_003a.c",
+   "src__rw__rtanim.c"
   ],
   "iGpffffba84": [
    "src__rw__p4__code1_003a.c"
@@ -2473,41 +2476,14 @@
   "iGpffffba88": [
    "src__rw__rprandom.c"
   ],
-  "iGpffffba8c": [
-   "src__rw__rprandom.c"
+  "iGpffffbb04": [
+   "src__rw__rtanim.c"
   ],
-  "iGpffffba90": [
-   "src__rw__rprandom.c"
+  "iGpffffbb20": [
+   "src__rw__rpworld.c"
   ],
-  "iGpffffba94": [
-   "src__rw__rprandom.c"
-  ],
-  "iGpffffba98": [
-   "src__rw__rprandom.c"
-  ],
-  "iGpffffba9c": [
-   "src__rw__rprandom.c"
-  ],
-  "iGpffffbaa0": [
-   "src__rw__rprandom.c"
-  ],
-  "iGpffffbaa4": [
-   "src__rw__rprandom.c"
-  ],
-  "iGpffffbaa8": [
-   "src__rw__rprandom.c"
-  ],
-  "iGpffffbaac": [
-   "src__rw__rprandom.c"
-  ],
-  "iGpffffbab0": [
-   "src__rw__rprandom.c"
-  ],
-  "iGpffffbab4": [
-   "src__rw__rprandom.c"
-  ],
-  "iGpffffbab8": [
-   "src__rw__rprandom.c"
+  "iGpffffbb24": [
+   "src__rw__rpworld.c"
   ],
   "iGpffffbb98": [
    "src__rw__p4__code1_003d.c"
@@ -2524,31 +2500,10 @@
   "sceDbcInit": [
    "src__Kernel__h_memcard.c"
   ],
-  "scePadGetReqState": [
-   "src__h_pad.c"
-  ],
-  "scePadGetState": [
-   "src__h_pad.c"
-  ],
-  "scePadInfoAct": [
-   "src__h_pad.c"
-  ],
   "scePadInit": [
    "src__h_pad.c"
   ],
   "scePadPortOpen": [
-   "src__h_pad.c"
-  ],
-  "scePadRead": [
-   "src__h_pad.c"
-  ],
-  "scePadSetActAlign": [
-   "src__h_pad.c"
-  ],
-  "scePadSetActDirect": [
-   "src__h_pad.c"
-  ],
-  "scePadSetMainMode": [
    "src__h_pad.c"
   ],
   "sceSifRebootIop": [
@@ -2800,31 +2755,30 @@
   "DAT_006b4a60": [
    "src__Yajima__y_stparts.c"
   ],
-  "DAT_0077e4c0_abs": [
-   "src__rw__rt2d.c"
+  "DAT_0077dce0_abs": [
+   "src__rw__rpworld.c"
   ],
-  "DAT_0077e4c4_abs": [
-   "src__rw__rt2d.c"
+  "DAT_0077dd00_abs": [
+   "src__rw__rpworld.c"
   ],
-  "DAT_0077e4c8_abs": [
-   "src__rw__rt2d.c"
+  "DAT_0077dd20_abs": [
+   "src__rw__rpworld.c"
   ],
-  "DAT_0077e4d0": [
-   "src__rw__rt2d.c"
+  "DAT_0077dd40_abs": [
+   "src__rw__rpworld.c"
+  ],
+  "DAT_0077dd60_abs": [
+   "src__rw__rpworld.c"
+  ],
+  "DAT_0077ddb0_abs": [
+   "src__rw__rpworld.c"
+  ],
+  "DAT_0077ddd0_abs": [
+   "src__rw__rpworld.c"
   ],
   "DAT_0077e4e0": [
    "src__Graphics__Model__mdlManager.c",
-   "src__h_sfdply.c",
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0077e520": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0077e550": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0077e580": [
-   "src__rw__rt2d.c"
+   "src__h_sfdply.c"
   ],
   "DAT_0079a328": [
    "src__cri__p4__code1_004e.c"
@@ -2858,12 +2812,6 @@
   ],
   "DAT_007bb790": [
    "src__Yajima__y_misc.c"
-  ],
-  "DAT_007bcbc8_abs": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_007bcbd8_abs": [
-   "src__rw__rt2d.c"
   ],
   "DAT_007cad94": [
    "src__Graphics__Model__mdlEffect.c"
@@ -2922,26 +2870,11 @@
   "DAT_007cdb10": [
    "src__Yajima__y_misc.c"
   ],
-  "DAT_007cdce8": [
-   "src__rw__rt2d.c"
+  "DAT_007cdcc4": [
+   "src__rw__rpworld.c"
   ],
-  "DAT_007cdcec": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_007cdcf0": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_007cdcf4": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_007cdcf8": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_007cdcfc": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_007cdd00": [
-   "src__rw__rt2d.c"
+  "DAT_007cdcc8": [
+   "src__rw__rpworld.c"
   ],
   "DAT_007cdf40": [
    "src__uttmx.c"
@@ -3064,29 +2997,14 @@
    "src__Graphics__Model__mdlEffect.c",
    "src__Main__Battle__Cmd__bpe_main.c"
   ],
-  "DAT_007ce77c": [
-   "src__rw__rprandom.c"
+  "DAT_007ce848": [
+   "src__rw__rpworld.c"
   ],
-  "DAT_007ce7b4": [
-   "src__rw__rprandom.c"
+  "DAT_007ce854": [
+   "src__rw__rpworld.c"
   ],
-  "DAT_007ce7c8": [
-   "src__rw__rpusrdat.c"
-  ],
-  "DAT_007ce898": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_007ce8a0": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_007ce8a4": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_007ce8ac": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_007ce8b0": [
-   "src__rw__rt2d.c"
+  "DAT_007ce86c": [
+   "src__rw__rpworld.c"
   ],
   "DAT_00830000_a": [
    "src__Main__g_data.c"
@@ -3199,59 +3117,32 @@
   "DAT_0095c260": [
    "src__Yajima__y_timeLimit.c"
   ],
-  "DAT_0095de10": [
-   "src__rw__rprandom.c"
-  ],
-  "DAT_0095de14": [
-   "src__rw__rprandom.c"
-  ],
   "DAT_0095de14_abs": [
-   "src__rw__rprandom.c"
-  ],
-  "DAT_0095de18": [
    "src__rw__rprandom.c"
   ],
   "DAT_0095de18_abs": [
    "src__rw__rprandom.c"
   ],
-  "DAT_0095de1c": [
-   "src__rw__rprandom.c"
+  "DAT_0095de38": [
+   "src__rw__rtanim.c"
   ],
-  "DAT_0095de20": [
-   "src__rw__rprandom.c"
-  ],
-  "DAT_0095de28": [
-   "src__rw__rprandom.c"
-  ],
-  "DAT_0095de30": [
-   "src__rw__rprandom.c"
-  ],
-  "DAT_0095de40": [
-   "src__rw__rprandom.c"
-  ],
-  "DAT_0095de50": [
-   "src__rw__rprandom.c"
-  ],
-  "DAT_0095de68": [
-   "src__rw__rprandom.c"
-  ],
-  "DAT_0095ed94": [
-   "src__rw__rt2d.c"
+  "DAT_0095ed8c_abs": [
+   "src__rw__rpworld.c"
   ],
   "DAT_0095ed94_abs": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0095ed98": [
    "src__rw__rt2d.c"
   ],
   "DAT_0095ed98_abs": [
    "src__rw__rt2d.c"
   ],
-  "DAT_0095ed9c": [
-   "src__rw__rt2d.c"
+  "DAT_0095edf0_abs": [
+   "src__rw__rpworld.c"
   ],
-  "DAT_0095eda0": [
-   "src__rw__rt2d.c"
+  "DAT_0095ee70_abs": [
+   "src__rw__rpworld.c"
+  ],
+  "DAT_0095efd0_abs": [
+   "src__rw__rpworld.c"
   ],
   "DAT_0095f034_abs": [
    "src__rw__rt2d.c"
@@ -3283,101 +3174,24 @@
   "DAT_0095f580": [
    "src__Kernel__Kwln__kwln.c"
   ],
-  "DAT_0095fbe0": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0095fbe4": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0095fbe8": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0095fbec": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0095fbf0": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0095fbf4": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0095fbf8": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0095fbfc": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0095fc00": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0095fc04": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0095fc08": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0095fc0c": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_00960070": [
-   "src__rw__rprandom.c"
-  ],
   "DAT_00960070_abs": [
-   "src__rw__rprandom.c"
+   "src__rw__rpworld.c"
   ],
-  "DAT_00960074": [
-   "src__rw__rprandom.c"
-  ],
-  "DAT_00960078": [
-   "src__rw__rprandom.c"
-  ],
-  "DAT_0096007c": [
-   "src__rw__rprandom.c"
+  "DAT_00960074_abs": [
+   "src__rw__rpworld.c"
   ],
   "DAT_0096009c": [
    "src__Main__Social__sfl_ground.c"
   ],
-  "DAT_0096013c": [
-   "src__rw__rpusrdat.c"
-  ],
-  "DAT_00960140": [
-   "src__rw__rprandom.c"
-  ],
-  "DAT_00960158": [
-   "src__rw__rt2d.c"
-  ],
-  "DAT_00960164": [
-   "src__rw__rpusrdat.c"
-  ],
-  "DAT_00960164_abs": [
-   "src__rw__rpusrdat.c"
-  ],
-  "DAT_00960178": [
-   "src__rw__rprandom.c",
-   "src__rw__rt2d.c"
-  ],
   "DAT_00960178_abs": [
-   "src__rw__rpusrdat.c",
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0096017c": [
-   "src__rw__rprandom.c",
-   "src__rw__rt2d.c"
+   "src__rw__rpworld.c"
   ],
   "DAT_0096017c_abs": [
    "src__rw__rprandom.c",
-   "src__rw__rpusrdat.c"
-  ],
-  "DAT_00960188": [
-   "src__rw__rprandom.c",
-   "src__rw__rt2d.c"
-  ],
-  "DAT_0096018c": [
-   "src__rw__rprandom.c",
-   "src__rw__rt2d.c"
+   "src__rw__rpworld.c"
   ],
   "DAT_0096018c_abs": [
-   "src__rw__rprandom.c",
+   "src__rw__rpworld.c",
    "src__rw__rt2d.c"
   ],
   "DAT_00997038": [
@@ -3492,9 +3306,6 @@
    "src__Battle__btlCamera.c"
   ],
   "D_00694F10": [
-   "src__Battle__btlFormation.c"
-  ],
-  "D_00696490": [
    "src__Battle__btlFormation.c"
   ],
   "D_00696D90": [
@@ -3650,8 +3461,11 @@
   "D_00958440": [
    "src__Event__mt_evtMain.c"
   ],
-  "D_0095D410_abs": [
-   "src__rw__rprandom.c"
+  "D_0095EF84": [
+   "src__rw__rpworld.c"
+  ],
+  "D_0095F478": [
+   "src__rw__rpworld.c"
   ],
   "D_0095fa98": [
    "src__rw__rt2d.c"
@@ -3704,14 +3518,17 @@
   "PTR_LAB_006a1c50": [
    "src__itfMesManager.c"
   ],
-  "PTR_LAB_0077e3f4": [
-   "src__rw__rt2d.c"
-  ],
   "PTR_s_Go_home_006a25c0": [
    "src__frTagTable.c"
   ],
   "PTR_s_N_00646555_0x12_00696dcc": [
    "src__Battle__btlEffect.c"
+  ],
+  "PTR_s_PS2AllMat_csl_0077e1e0": [
+   "src__rw__rpworld.c"
+  ],
+  "PTR_s_PS2All_csl_0077de80": [
+   "src__rw__rpworld.c"
   ],
   "PTR_s_START_0069e100": [
    "src__Event__mt_evtMenu.c"
@@ -3860,29 +3677,129 @@
   ]
  },
  "asm": {
+  "FUN_001729d0": [
+   "src__Event__mt_evtCustomEvent.c"
+  ],
+  "FUN_00173040": [
+   "src__Script__scrComuCommand.c"
+  ],
+  "FUN_0017b660": [
+   "src__Camp__h_camp.c",
+   "src__Main__Social__pb_main.c",
+   "src__Yajima__y_misc.c"
+  ],
   "FUN_001a41b0": [
    "src__Event__mt_evtMenu.c"
   ],
   "FUN_00208860": [
    "src__Main__Battle__Cmd__bcm_main.c"
   ],
+  "FUN_0029ea60": [
+   "src__Battle__btlAction.c",
+   "src__Battle__btlMain.c",
+   "src__Battle__btlVoice.c"
+  ],
+  "FUN_0029ec00": [
+   "src__Battle__btlAction.c",
+   "src__Battle__btlMain.c",
+   "src__Battle__btlVoice.c"
+  ],
+  "FUN_0029ec80": [
+   "src__Battle__btlAction.c",
+   "src__Battle__btlMain.c",
+   "src__Battle__btlVoice.c"
+  ],
+  "FUN_0036e2f0": [
+   "src__Event__mt_evtMain.c"
+  ],
+  "FUN_00389b50": [
+   "src__Event__mt_evtMenu.c"
+  ],
   "FUN_0038a260": [
    "src__Event__mt_misc.c"
   ],
-  "FUN_003af360": [
-   "src__Event__Fcl__fclFacility.c"
-  ],
-  "FUN_003af370": [
-   "src__Event__Fcl__fclFacility.c"
-  ],
-  "FUN_003af380": [
-   "src__Event__Fcl__fclFacility.c"
-  ],
-  "FUN_003af390": [
-   "src__Event__Fcl__fclFacility.c"
+  "FUN_003bb620": [
+   "src__Scene__mt_sceneFunc.c"
   ],
   "FUN_003bcc80": [
    "src__Event__mt_evtMain.c"
+  ],
+  "FUN_003c9570": [
+   "src__Event__Fcl__fclFacility.c",
+   "src__itfMesManager.c"
+  ],
+  "FUN_003d5510": [
+   "src__Event__Fcl__fclFacility.c"
+  ],
+  "FUN_003d6f80": [
+   "src__Event__Fcl__fclFacility.c"
+  ],
+  "FUN_003f33d0": [
+   "src__Event__Fcl__fclFacility.c",
+   "src__Main__g_data.c"
+  ],
+  "FUN_003f39a0": [
+   "src__Event__Fcl__fclFacility.c"
+  ],
+  "FUN_003f3fc0": [
+   "src__Event__Fcl__fclFacility.c"
+  ],
+  "FUN_003f4350": [
+   "src__Event__Fcl__fclFacility.c"
+  ],
+  "FUN_003f45e0": [
+   "src__Event__Fcl__fclFacility.c"
+  ],
+  "FUN_00401a00": [
+   "src__Event__Fcl__fclFacility.c"
+  ],
+  "FUN_00401de0": [
+   "src__Event__Fcl__fclFacility.c"
+  ],
+  "FUN_00403970": [
+   "src__Event__Fcl__fclFacility.c"
+  ],
+  "FUN_004044c0": [
+   "src__Event__Fcl__fclFacility.c"
+  ],
+  "FUN_00405f70": [
+   "src__Event__Fcl__fclFacility.c"
+  ],
+  "FUN_004064e0": [
+   "src__Event__Fcl__fclFacility.c"
+  ],
+  "FUN_0040d640": [
+   "src__Event__Fcl__fclFacility.c"
+  ],
+  "FUN_00422ce0": [
+   "src__Yajima__y_lmap.c"
+  ],
+  "FUN_00423790": [
+   "src__Yajima__y_lmap.c"
+  ],
+  "FUN_0046b8e0_u64": [
+   "src__rw__rtanim.c"
+  ],
+  "FUN_0046bd00": [
+   "src__rw__rpworld.c"
+  ],
+  "FUN_0046c5b0_u64": [
+   "src__rw__rtanim.c"
+  ],
+  "FUN_0046cd90_u64": [
+   "src__rw__rtanim.c"
+  ],
+  "FUN_0046d6f0_u64": [
+   "src__rw__rtanim.c"
+  ],
+  "FUN_0046e170_u64": [
+   "src__rw__rtanim.c"
+  ],
+  "FUN_00472270_u64": [
+   "src__rw__rtanim.c"
+  ],
+  "FUN_00472970_u64": [
+   "src__rw__rtanim.c"
   ],
   "FUN_00474820": [
    "src__Graphics__Model__mdlEffect.c"
@@ -3896,8 +3813,11 @@
   "FUN_00488d40_abs": [
    "src__rw__rprandom.c"
   ],
-  "FUN_0048a2c0_noarg": [
-   "src__rw__rprandom.c"
+  "FUN_0048cf00": [
+   "src__rw__rtanim.c"
+  ],
+  "FUN_0048cfa0": [
+   "src__rw__rtanim.c"
   ],
   "FUN_0048d270": [
    "src__Kosaka__Field__k_fldCamera.c"
@@ -3918,46 +3838,33 @@
   ],
   "FUN_0048dab0": [
    "src__Battle__btlCamera.c",
-   "src__Kosaka__Field__k_fldFrame.c",
-   "src__rw__rprandom.c"
-  ],
-  "FUN_0048dd70_rpusrdat": [
-   "src__rw__rpusrdat.c"
-  ],
-  "FUN_0048de50_rpusrdat": [
-   "src__rw__rpusrdat.c"
-  ],
-  "FUN_0048e020_rpusrdat": [
-   "src__rw__rpusrdat.c"
-  ],
-  "FUN_0048e2d0_rpusrdat": [
-   "src__rw__rpusrdat.c"
-  ],
-  "FUN_0048e4f0_rpusrdat": [
-   "src__rw__rpusrdat.c"
-  ],
-  "FUN_0048e610_rpusrdat": [
-   "src__rw__rpusrdat.c"
+   "src__Kosaka__Field__k_fldFrame.c"
   ],
   "FUN_0048e750_offset": [
    "src__rw__rpusrdat.c"
   ],
+  "FUN_0048eed0": [
+   "src__Kosaka__Field__k_fldrc.c"
+  ],
   "FUN_00491cc0": [
    "src__Graphics__Model__mdlManager.c"
   ],
-  "FUN_00492c90": [
-   "src__rw__rprandom.c"
-  ],
-  "FUN_00492ce0": [
-   "src__rw__rprandom.c"
+  "FUN_00492060_typed": [
+   "src__rw__rpworld.c"
   ],
   "FUN_004932c0": [
    "src__Graphics__Model__mdlManager.c",
    "src__Kosaka__Field__k_fldrc.c",
    "src__Kosaka__k_clump.c"
   ],
-  "FUN_00493c80": [
-   "src__rw__rprandom.c"
+  "FUN_00495fb0_u32": [
+   "src__rw__rpworld.c"
+  ],
+  "FUN_00498720_wide": [
+   "src__rw__rpworld.c"
+  ],
+  "FUN_00499320": [
+   "src__rw__rpworld.c"
   ],
   "FUN_0049a290": [
    "src__Kosaka__Field__k_fldrc.c"
@@ -3965,52 +3872,46 @@
   "FUN_0049a7c0": [
    "src__Kosaka__Field__k_fldrc.c"
   ],
-  "FUN_0049a870": [
-   "src__rw__rt2d.c"
+  "FUN_0049c160_wide": [
+   "src__rw__rpworld.c"
   ],
-  "FUN_004aa540": [
-   "src__rw__rt2d.c"
+  "FUN_0049c1e0_wide": [
+   "src__rw__rpworld.c"
   ],
-  "FUN_004adfd0": [
-   "src__rw__rt2d.c"
+  "FUN_0049c330_typed": [
+   "src__rw__rpworld.c"
   ],
-  "FUN_004ae010": [
-   "src__rw__rt2d.c"
+  "FUN_0049c3d0_wide": [
+   "src__rw__rpworld.c"
   ],
-  "FUN_004ae020": [
-   "src__rw__rt2d.c"
+  "FUN_0049c560": [
+   "src__rw__rpworld.c"
   ],
-  "FUN_004ae150": [
-   "src__rw__rt2d.c"
+  "FUN_0049c5c0": [
+   "src__rw__rpworld.c"
   ],
-  "FUN_004ae1d0": [
-   "src__rw__rt2d.c"
+  "FUN_0049c620": [
+   "src__rw__rpworld.c"
   ],
-  "FUN_004ae1f0": [
-   "src__rw__rt2d.c"
+  "FUN_0049e830": [
+   "src__rw__rpworld.c"
   ],
-  "FUN_004ae5a0": [
-   "src__rw__rt2d.c"
+  "FUN_0049ecd0": [
+   "src__rw__rpworld.c"
   ],
-  "FUN_004ae8f0": [
-   "src__rw__rt2d.c"
+  "FUN_0049ee70": [
+   "src__rw__rpworld.c"
   ],
-  "FUN_004ae900": [
-   "src__rw__rt2d.c"
+  "FUN_0049f340": [
+   "src__rw__rpworld.c"
   ],
-  "FUN_004ae940": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004aeb60": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004aeea0": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004aef50": [
-   "src__rw__rt2d.c"
+  "FUN_004a0e00_u64": [
+   "src__rw__rtanim.c"
   ],
   "FUN_004b1620_ptr": [
+   "src__rw__rt2d.c"
+  ],
+  "FUN_004b42e0": [
    "src__rw__rt2d.c"
   ],
   "FUN_004b65a0_abs": [
@@ -4019,11 +3920,11 @@
   "FUN_004b6600_abs": [
    "src__rw__rt2d.c"
   ],
-  "FUN_004b91b0_arg": [
-   "src__rw__rt2d.c"
+  "FUN_004b6680": [
+   "src__Graphics__primitive.c"
   ],
-  "FUN_004b9350_wide": [
-   "src__rw__rt2d.c"
+  "FUN_004b7630": [
+   "src__h_sfdply.c"
   ],
   "FUN_004bca00_void": [
    "src__rw__rt2d.c"
@@ -4049,57 +3950,25 @@
    "src__h_cdvd.c"
   ],
   "FUN_004c1750": [
-   "src__Graphics__primitive.c",
-   "src__rw__rprandom.c",
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004c1750_rpusrdat": [
-   "src__rw__rpusrdat.c"
+   "src__Graphics__primitive.c"
   ],
   "FUN_004c17f0": [
-   "src__Graphics__primitive.c",
-   "src__rw__rprandom.c",
-   "src__rw__rt2d.c"
+   "src__Graphics__primitive.c"
   ],
-  "FUN_004c17f0_rpusrdat": [
-   "src__rw__rpusrdat.c"
-  ],
-  "FUN_004c1820": [
-   "src__rw__rt2d.c"
+  "FUN_004c17f0_typed": [
+   "src__rw__rtanim.c"
   ],
   "FUN_004c18b0": [
-   "src__Graphics__primitive.c",
-   "src__rw__rprandom.c",
-   "src__rw__rt2d.c"
+   "src__Graphics__primitive.c"
   ],
-  "FUN_004c18b0_rpusrdat": [
-   "src__rw__rpusrdat.c"
-  ],
-  "FUN_004c1910_rpusrdat": [
-   "src__rw__rpusrdat.c"
-  ],
-  "FUN_004c1970": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004c1c50": [
-   "src__rw__rprandom.c",
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004c1d10": [
-   "src__rw__rprandom.c",
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004c1f70": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004c2080": [
-   "src__rw__rt2d.c"
+  "FUN_004c1e60_typed": [
+   "src__rw__rpworld.c"
   ],
   "FUN_004c21b0": [
    "src__rw__rt2d.c"
   ],
-  "FUN_004c2f10": [
-   "src__rw__rt2d.c"
+  "FUN_004c21b0_typed": [
+   "src__rw__rpworld.c"
   ],
   "FUN_004c2f30": [
    "src__Graphics__Model__mdlEffect.c",
@@ -4108,70 +3977,46 @@
    "src__Yajima__y_misc.c"
   ],
   "FUN_004c31b0": [
-   "src__Event__Fcl__fclFacility.c",
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004c31b0_typed": [
-   "src__rw__rt2d.c"
+   "src__Event__Fcl__fclFacility.c"
   ],
   "FUN_004c33d0": [
    "src__Graphics__primitive.c"
   ],
   "FUN_004c35d0": [
-   "src__Event__Fcl__fclFacility.c",
-   "src__rw__rt2d.c"
+   "src__Event__Fcl__fclFacility.c"
   ],
-  "FUN_004c3760": [
-   "src__rw__rt2d.c"
+  "FUN_004c3c30_typed": [
+   "src__rw__rpworld.c"
   ],
-  "FUN_004c3880": [
-   "src__rw__rt2d.c"
+  "FUN_004c5960_raw": [
+   "src__rw__rpworld.c"
   ],
-  "FUN_004c38c0": [
-   "src__rw__rt2d.c"
+  "FUN_004c59b0_raw": [
+   "src__rw__rpworld.c"
   ],
-  "FUN_004c5250": [
-   "src__rw__rprandom.c",
-   "src__rw__rt2d.c"
+  "FUN_004c5a00_u32": [
+   "src__rw__rpworld.c"
   ],
-  "FUN_004c5250_rpusrdat": [
-   "src__rw__rpusrdat.c"
-  ],
-  "FUN_004c53f0_rpusrdat": [
-   "src__rw__rpusrdat.c"
-  ],
-  "FUN_004c5620": [
-   "src__rw__rprandom.c"
-  ],
-  "FUN_004c5780": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004c58a0": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004c5a50": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004c6ac0": [
-   "src__rw__rt2d.c"
+  "FUN_004c61b0_raw": [
+   "src__rw__rpworld.c"
   ],
   "FUN_004c6af0": [
    "src__Battle__btlTarget.c"
   ],
   "FUN_004c6b20": [
-   "src__Battle__btlCamera.c",
-   "src__rw__rt2d.c"
+   "src__Battle__btlCamera.c"
   ],
   "FUN_004c6be0": [
    "src__Battle__btlVoice.c",
    "src__Graphics__Model__mdlEffect.c",
    "src__Graphics__primitive.c"
   ],
-  "FUN_004ca520_typed": [
-   "src__rw__rprandom.c"
+  "FUN_004ca030_typed": [
+   "src__rw__rpworld.c"
   ],
-  "FUN_004ca550": [
-   "src__rw__rprandom.c"
+  "FUN_004ca520_typed": [
+   "src__rw__rprandom.c",
+   "src__rw__rtanim.c"
   ],
   "FUN_004caf80": [
    "src__Graphics__Effect__eff_afpack.c",
@@ -4187,44 +4032,11 @@
    "src__Graphics__Model__mdlManager.c",
    "src__Kosaka__Field__k_fldCamera.c"
   ],
-  "FUN_004cbeb0": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004cd750": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004cdce0": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004ce0f0": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004d0b60": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004d0b80": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004d0ba0": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004d0bc0": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004d0dc0": [
-   "src__rw__rt2d.c"
-  ],
-  "FUN_004d0e40": [
-   "src__rw__rt2d.c"
-  ],
   "FUN_004d59d0": [
    "src__Graphics__Model__mdlEffect.c"
   ],
   "FUN_004d81b0": [
    "src__Graphics__Model__mdlEffect.c"
-  ],
-  "FUN_004d8320": [
-   "src__rw__rt2d.c"
   ],
   "FUN_004e3630": [
    "src__Battle__btlBossElizabeth.c",
@@ -4232,7 +4044,6 @@
   ],
   "FUN_004f1780": [
    "src__Graphics__Model__mdlEffect.c",
-   "src__Kosaka__Field__k_shadow.c",
    "src__Kosaka__k_spipe.c",
    "src__h_sfdply.c"
   ],
@@ -4287,23 +4098,18 @@
   "FUN_00521250": [
    "src__Event__mt_misc.c",
    "src__frFontRaster.c",
-   "src__frTagTable.c",
-   "src__rw__rt2d.c"
+   "src__frTagTable.c"
   ],
-  "FUN_00521250_rpusrdat": [
-   "src__rw__rpusrdat.c"
+  "FUN_00521250_copy": [
+   "src__rw__rpworld.c"
+  ],
+  "FUN_00521250_u32": [
+   "src__rw__rpworld.c"
   ],
   "FUN_00521408": [
    "src__Event__Fcl__fclFacility.c",
    "src__Event__mt_misc.c",
-   "src__Graphics__Model__mdlEffect.c",
-   "src__rw__rt2d.c"
-  ],
-  "FUN_00521408_rpusrdat": [
-   "src__rw__rpusrdat.c"
-  ],
-  "FUN_00521408_typed": [
-   "src__rw__rprandom.c"
+   "src__Graphics__Model__mdlEffect.c"
   ],
   "FUN_005225a8": [
    "src__Event__mt_evtMain.c",
@@ -4330,15 +4136,11 @@
    "src__Event__mt_evtMenu.c"
   ],
   "FUN_00524828": [
-   "src__Yajima__y_timeLimit.c",
-   "src__rw__rt2d.c"
+   "src__Yajima__y_timeLimit.c"
   ],
   "FUN_0052e6d8": [
    "src__Main__Battle__Cmd__bp_rush.c",
    "src__Main__Battle__Panel__bp_tex.c"
-  ],
-  "FUN_0052e788": [
-   "src__rw__rt2d.c"
   ],
   "FUN_0052e878": [
    "src__Graphics__Model__mdlEffect.c",
@@ -4362,11 +4164,7 @@
   "FUN_0052ea18": [
    "src__Battle__btlTarget.c",
    "src__Graphics__Model__mdlEffect.c",
-   "src__Yajima__y_stparts.c",
-   "src__rw__rt2d.c"
-  ],
-  "FUN_0052ea30": [
-   "src__rw__rt2d.c"
+   "src__Yajima__y_stparts.c"
   ],
   "FUN_00530da0": [
    "src__Event__mt_evtMenu.c",
@@ -4375,6 +4173,9 @@
    "src__Scene__mt_scene.c",
    "src__Scene__mt_sceneFunc.c",
    "src__Yajima__y_misc.c"
+  ],
+  "FUN_005316d0_s32": [
+   "src__rw__rpworld.c"
   ],
   "FUN_005318a0": [
    "src__Scene__mt_scene.c"
@@ -4422,8 +4223,7 @@
   ],
   "RpWorldAddCamera": [
    "src__Kernel__Kwln__kwln.c",
-   "src__Kosaka__Field__k_fldrc.c",
-   "src__Kosaka__Field__k_shadow.c"
+   "src__Kosaka__Field__k_fldrc.c"
   ],
   "RpWorldAddLight": [
    "src__Kernel__Kwln__kwln.c",
@@ -4476,8 +4276,7 @@
    "src__uttmx.c"
   ],
   "RwCameraSetProjectionType": [
-   "src__Graphics__Model__mdlEffect.c",
-   "src__Kosaka__Field__k_shadow.c"
+   "src__Graphics__Model__mdlEffect.c"
   ],
   "RwCameraSetViewOffset": [
    "src__Event__Fcl__fclFacility.c"
@@ -4556,8 +4355,7 @@
    "src__Scene__mt_sceneFunc.c",
    "src__Yajima__y_misc.c",
    "src__Yajima__y_stparts.c",
-   "src__datCalendar.c",
-   "src__uttmx.c"
+   "src__datCalendar.c"
   ],
   "RwMatrixTransform": [
    "src__Graphics__Model__mdlManager.c",
@@ -4567,7 +4365,6 @@
   "RwRasterCreate": [
    "src__Graphics__Model__mdlEffect.c",
    "src__Kernel__Kwln__kwlnTask.c",
-   "src__Kosaka__Field__k_shadow.c",
    "src__Main__Battle__Panel__bp_tex.c",
    "src__frFontRaster.c",
    "src__h_dbprt.c",
@@ -4610,8 +4407,7 @@
    "src__Kosaka__Field__k_fldrc.c"
   ],
   "RwTextureCreate": [
-   "src__Graphics__Model__mdlFile.c",
-   "src__Kosaka__Field__k_shadow.c"
+   "src__Graphics__Model__mdlFile.c"
   ],
   "RwTextureDestroy": [
    "src__Camp__h_camp.c",
@@ -4685,9 +4481,11 @@
    "src__Graphics__Model__mdlEffect.c",
    "src__Graphics__Model__mdlManager.c",
    "src__Kosaka__Field__k_fldFrame.c",
-   "src__Kosaka__Field__k_shadow.c",
    "src__Kosaka__k_vpad.c",
    "src__Scene__mt_sceneFunc.c"
+  ],
+  "func_0010c5f0": [
+   "src__Kernel__Kwln__kwlnRoot.c"
   ],
   "func_0010cdd0": [
    "src__Kernel__Kwln__kwln.c"
@@ -4713,6 +4511,18 @@
   "func_0010e630": [
    "src__uttmx.c"
   ],
+  "func_0016ddd0": [
+   "src__Event__mt_evtMain.c"
+  ],
+  "func_001779a0": [
+   "src__Kernel__Kwln__kwln.c"
+  ],
+  "func_0017ac60": [
+   "src__Main__g_data.c"
+  ],
+  "func_0017fe10": [
+   "src__datCalendar.c"
+  ],
   "func_001928d0": [
    "src__Main__OpEd__op_root.c"
   ],
@@ -4725,6 +4535,9 @@
   "func_001a41b0": [
    "src__Event__mt_evtMenu.c"
   ],
+  "func_001cf940": [
+   "src__Kosaka__Field__k_unit.c"
+  ],
   "func_0024f410": [
    "src__Main__Social__sfl_card.c"
   ],
@@ -4736,6 +4549,38 @@
   ],
   "func_00250cf0": [
    "src__Main__Social__sfl_card.c"
+  ],
+  "func_00271230": [
+   "src__Main__OpEd__op_wait.c"
+  ],
+  "func_00272400": [
+   "src__Main__Battle__Result__br_root.c",
+   "src__Main__Battle__Result__brp_root.c"
+  ],
+  "func_00273e90": [
+   "src__Main__OpEd__brp_seq.c"
+  ],
+  "func_002ba3a0": [
+   "src__Battle__btlEffect.c"
+  ],
+  "func_002c0ac0": [
+   "src__Battle__btlAction.c"
+  ],
+  "func_002e58a0": [
+   "src__Battle__btlBoss.c",
+   "src__Battle__btlBossElizabeth.c"
+  ],
+  "func_002eba50": [
+   "src__Battle__btlBossElizabeth.c"
+  ],
+  "func_002ecc60": [
+   "src__Battle__btlVoice.c"
+  ],
+  "func_002f14a0": [
+   "src__Battle__btlBossElizabeth.c"
+  ],
+  "func_002f2b90": [
+   "src__Battle__btlBossElizabeth.c"
   ],
   "func_003b78b0": [
    "src__Kosaka__k_command.c"
@@ -4795,9 +4640,6 @@
   "func_00466710": [
    "src__Graphics__Model__mdlManager.c"
   ],
-  "func_00466720": [
-   "src__Graphics__Model__mdlManager.c"
-  ],
   "func_00466ef0": [
    "src__Graphics__Model__mdlManager.c"
   ],
@@ -4817,8 +4659,7 @@
    "src__Graphics__Model__mdlManager.c"
   ],
   "func_004699b0": [
-   "src__Graphics__Model__mdlManager.c",
-   "src__rw__rt2d.c"
+   "src__Graphics__Model__mdlManager.c"
   ],
   "func_0046a530": [
    "src__Kernel__Kwln__kwln.c"
@@ -4831,8 +4672,8 @@
   ],
   "func_0046a890": [
    "src__Graphics__Model__mdlManager.c",
-   "src__rw__rprandom.c",
-   "src__rw__rt2d.c"
+   "src__rw__rt2d.c",
+   "src__rw__rtanim.c"
   ],
   "func_0046bab0": [
    "src__rw__p4__code1_0039.c"
@@ -4844,21 +4685,31 @@
    "src__Graphics__Model__mdlEffect.c",
    "src__Main__Battle__Cmd__bpe_main.c"
   ],
-  "func_004747f0": [
-   "src__Graphics__Model__mdlEffect.c",
-   "src__Main__Battle__Cmd__bpe_main.c"
-  ],
   "func_00474bb0": [
    "src__rw__p4__code1_003a.c"
   ],
   "func_00474c60": [
    "src__rw__p4__code1_003a.c"
   ],
+  "func_0048a1a0": [
+   "src__Kernel__Kwln__kwln.c"
+  ],
+  "func_0048a3f0": [
+   "src__Graphics__Model__mdlManager.c",
+   "src__Kosaka__k_clump.c"
+  ],
+  "func_0048a480": [
+   "src__Graphics__Model__mdlManager.c",
+   "src__Kosaka__k_clump.c"
+  ],
   "func_0048d960": [
    "src__h_sfdply.c"
   ],
-  "func_0048dcf0": [
-   "src__Kernel__Kwln__kwln.c"
+  "func_0048ede0": [
+   "src__Kosaka__k_clump.c"
+  ],
+  "func_0048ee30": [
+   "src__Kosaka__k_clump.c"
   ],
   "func_0048f030": [
    "src__Kernel__Kwln__kwln.c"
@@ -4901,19 +4752,8 @@
    "src__Kosaka__k_draw.c",
    "src__Kosaka__k_spipe.c",
    "src__Kosaka__k_vpad.c",
-   "src__rw__p4__code1_0039.c"
-  ],
-  "func_00492c30": [
-   "src__rw__p4__code1_003a.c",
-   "src__rw__p4__code1_003d.c",
-   "src__rw__rprandom.c"
-  ],
-  "func_00492cc0": [
-   "src__rw__p4__code1_003d.c",
-   "src__rw__rprandom.c"
-  ],
-  "func_00492d00": [
-   "src__rw__rprandom.c"
+   "src__rw__p4__code1_0039.c",
+   "src__rw__rpworld.c"
   ],
   "func_00492d10": [
    "src__Graphics__Effect__eff_afpack.c",
@@ -4925,12 +4765,6 @@
   "func_00492e20": [
    "src__Kosaka__k_draw.c",
    "src__Kosaka__k_spipe.c"
-  ],
-  "func_00493210": [
-   "src__Graphics__Model__mdlEffect.c",
-   "src__Kosaka__k_draw.c",
-   "src__Kosaka__k_spipe.c",
-   "src__Kosaka__k_vpad.c"
   ],
   "func_00493230": [
    "src__Graphics__Model__mdlEffect.c",
@@ -4950,10 +4784,6 @@
    "src__Kosaka__k_draw.c",
    "src__Kosaka__k_spipe.c",
    "src__Kosaka__k_vpad.c"
-  ],
-  "func_00493c50": [
-   "src__rw__p4__code1_003d.c",
-   "src__rw__rprandom.c"
   ],
   "func_00494760": [
    "src__Kernel__Kwln__kwln.c"
@@ -4978,20 +4808,8 @@
   "func_00494d50": [
    "src__Graphics__Effect__eff_afpack.c"
   ],
-  "func_00494db0": [
-   "src__rw__p4__rpuvanim.c"
-  ],
-  "func_00494de0": [
-   "src__rw__p4__rpuvanim.c"
-  ],
-  "func_00499250": [
-   "src__rw__p4__code1_003d.c"
-  ],
-  "func_004992b0": [
-   "src__rw__p4__code1_003d.c"
-  ],
-  "func_0049a250": [
-   "src__Kosaka__Field__k_fldrc.c"
+  "func_004964f0": [
+   "src__rw__rpworld.c"
   ],
   "func_0049a400": [
    "src__Kernel__Kwln__kwln.c"
@@ -5015,9 +4833,6 @@
    "src__uttmx.c"
   ],
   "func_004a62e0": [
-   "src__uttmx.c"
-  ],
-  "func_004a6600": [
    "src__uttmx.c"
   ],
   "func_004a9bf0": [
@@ -5076,6 +4891,7 @@
    "src__uttmx.c"
   ],
   "func_004ac390": [
+   "src__rw__rpworld.c",
    "src__uttmx.c"
   ],
   "func_004ac570": [
@@ -5087,15 +4903,8 @@
   "func_004ac710": [
    "src__uttmx.c"
   ],
-  "func_004ac860": [
-   "src__Kernel__Kwln__kwln.c"
-  ],
   "func_004accc0": [
    "src__rw__p4__code1_0039.c"
-  ],
-  "func_004ae060": [
-   "src__rw__rt2d.c",
-   "src__uttmx.c"
   ],
   "func_004ae070": [
    "src__uttmx.c"
@@ -5103,12 +4912,99 @@
   "func_004ae0c0": [
    "src__uttmx.c"
   ],
-  "func_004ae110": [
-   "src__rw__rt2d.c",
-   "src__uttmx.c"
-  ],
   "func_004aef60": [
    "src__uttmx.c"
+  ],
+  "func_004b3cc0": [
+   "src__uttmx.c"
+  ],
+  "func_004b45b0": [
+   "src__h_sfdply.c",
+   "src__uttmx.c"
+  ],
+  "func_004b4c70": [
+   "src__uttmx.c"
+  ],
+  "func_004b5000": [
+   "src__uttmx.c"
+  ],
+  "func_004b5330": [
+   "src__uttmx.c"
+  ],
+  "func_004b6350": [
+   "src__Kernel__Kwln__kwln.c",
+   "src__h_sfdply.c"
+  ],
+  "func_004b6500": [
+   "src__h_sfdply.c"
+  ],
+  "func_004b69b0": [
+   "src__h_sfdply.c"
+  ],
+  "func_004b6a40": [
+   "src__Graphics__Model__mdlManager.c"
+  ],
+  "func_004b6dd0": [
+   "src__Graphics__Model__mdlManager.c"
+  ],
+  "func_004b6e10": [
+   "src__Graphics__Model__mdlManager.c"
+  ],
+  "func_004b6ec0": [
+   "src__Graphics__Model__mdlManager.c"
+  ],
+  "func_004b7020": [
+   "src__Graphics__Model__mdlManager.c"
+  ],
+  "func_004b7240": [
+   "src__Graphics__Model__mdlManager.c"
+  ],
+  "func_004b74c0": [
+   "src__Graphics__Model__mdlManager.c"
+  ],
+  "func_004b7510": [
+   "src__Graphics__Model__mdlManager.c"
+  ],
+  "func_004b77f0": [
+   "src__Graphics__Model__mdlManager.c"
+  ],
+  "func_004b78b0": [
+   "src__Graphics__Model__mdlManager.c"
+  ],
+  "func_004b79d0": [
+   "src__Graphics__Model__mdlManager.c",
+   "src__h_sfdply.c"
+  ],
+  "func_004b8920": [
+   "src__rw__p4__rpuvanim.c"
+  ],
+  "func_004b89d0": [
+   "src__rw__p4__rpuvanim.c"
+  ],
+  "func_004b8c30": [
+   "src__rw__p4__rpuvanim.c"
+  ],
+  "func_004b8e70": [
+   "src__rw__p4__rpuvanim.c"
+  ],
+  "func_004b92d0": [
+   "src__Graphics__Model__mdlManager.c"
+  ],
+  "func_004b9370": [
+   "src__Graphics__Model__mdlManager.c"
+  ],
+  "func_004b96f0": [
+   "src__Graphics__Model__mdlManager.c"
+  ],
+  "func_004ba2a0": [
+   "src__Kernel__Kwln__kwln.c"
+  ],
+  "func_004bad50": [
+   "src__Kernel__Kwln__kwln.c",
+   "src__Kosaka__k_vpad.c"
+  ],
+  "func_004bcbf0": [
+   "src__Kosaka__Field__k_fldrc.c"
   ],
   "func_004be310": [
    "src__Graphics__Model__mdlManager.c"
@@ -5126,14 +5022,10 @@
    "src__Event__mt_evtLoadSave.c"
   ],
   "func_004c1600": [
-   "src__rw__rprandom.c",
-   "src__rw__rt2d.c",
    "src__uttmx.c"
   ],
   "func_004c1910": [
-   "src__Graphics__primitive.c",
-   "src__rw__rprandom.c",
-   "src__rw__rt2d.c"
+   "src__Graphics__primitive.c"
   ],
   "func_004c1d50": [
    "src__Graphics__Model__mdlManager.c",
@@ -5152,12 +5044,10 @@
    "src__rw__rt2d.c"
   ],
   "func_004c21d0": [
-   "src__Graphics__Model__mdlManager.c",
-   "src__rw__rt2d.c"
+   "src__Graphics__Model__mdlManager.c"
   ],
   "func_004c21e0": [
-   "src__Graphics__Model__mdlManager.c",
-   "src__rw__rt2d.c"
+   "src__Graphics__Model__mdlManager.c"
   ],
   "func_004c2330": [
    "src__rw__p4__code1_0039.c"
@@ -5172,7 +5062,6 @@
    "src__rw__p4__code1_0039.c"
   ],
   "func_004c3c30": [
-   "src__rw__rprandom.c",
    "src__rw__rt2d.c"
   ],
   "func_004c43b0": [
@@ -5186,13 +5075,6 @@
   "func_004c4d20": [
    "src__Kernel__Kwln__kwlnRoot.c"
   ],
-  "func_004c53f0": [
-   "src__rw__rprandom.c",
-   "src__rw__rt2d.c"
-  ],
-  "func_004c5ea0": [
-   "src__rw__rt2d.c"
-  ],
   "func_004c6be0": [
    "src__Main__Battle__Cmd__bpe_main.c"
   ],
@@ -5204,9 +5086,6 @@
   ],
   "func_004c6ca0": [
    "src__Kosaka__Field__k_fldFrame.c"
-  ],
-  "func_004c78a0": [
-   "src__rw__rt2d.c"
   ],
   "func_004c7cf0": [
    "src__Kernel__Kwln__kwln.c",
@@ -5225,29 +5104,25 @@
   ],
   "func_004ca090": [
    "src__Graphics__Model__mdlEffect.c",
-   "src__Kernel__Kwln__kwlnTask.c",
-   "src__Kosaka__Field__k_shadow.c"
+   "src__Kernel__Kwln__kwlnTask.c"
   ],
   "func_004ca520": [
    "src__rw__p4__code1_0039.c",
    "src__rw__p4__code1_003a.c",
    "src__rw__p4__rpuvanim.c",
-   "src__rw__rprandom.c",
    "src__rw__rt2d.c"
   ],
   "func_004ca560": [
    "src__Kernel__Kwln__kwln.c",
    "src__Kernel__Kwln__kwlnTask.c",
    "src__Kosaka__k_vpad.c",
-   "src__Main__Social__gc_model.c",
-   "src__rw__rt2d.c"
+   "src__Main__Social__gc_model.c"
   ],
   "func_004ca5b0": [
    "src__Kernel__Kwln__kwln.c",
    "src__Kernel__Kwln__kwlnTask.c",
    "src__Kosaka__k_vpad.c",
-   "src__Main__Social__gc_model.c",
-   "src__rw__rt2d.c"
+   "src__Main__Social__gc_model.c"
   ],
   "func_004ca600": [
    "src__Kernel__Kwln__kwln.c"
@@ -5264,7 +5139,6 @@
    "src__Kernel__Kwln__kwln.c",
    "src__Kernel__Kwln__kwlnTask.c",
    "src__Kosaka__Field__k_fldCamera.c",
-   "src__Kosaka__Field__k_shadow.c",
    "src__Kosaka__k_draw.c",
    "src__Kosaka__k_spipe.c",
    "src__Main__Battle__Cmd__bpe_main.c"
@@ -5288,7 +5162,6 @@
    "src__Kernel__Kwln__kwln.c",
    "src__Kosaka__Field__k_field.c",
    "src__Kosaka__Field__k_fldCamera.c",
-   "src__Kosaka__Field__k_shadow.c",
    "src__Kosaka__k_draw.c",
    "src__Kosaka__k_spipe.c",
    "src__Kosaka__k_vpad.c",
@@ -5306,20 +5179,13 @@
   "func_004ccd50": [
    "src__Kernel__Kwln__kwln.c"
   ],
-  "func_004cd940": [
-   "src__rw__rt2d.c"
-  ],
   "func_004cdc70": [
    "src__Kernel__Kwln__kwlnRoot.c"
-  ],
-  "func_004cdd50": [
-   "src__rw__rt2d.c"
   ],
   "func_004cde00": [
    "src__Kernel__Kwln__kwlnRoot.c",
    "src__Main__Battle__Panel__bp_tex.c",
    "src__frFontRaster.c",
-   "src__rw__rt2d.c",
    "src__uttmx.c"
   ],
   "func_004cde40": [
@@ -5337,7 +5203,6 @@
    "src__Main__Social__gc_res.c",
    "src__Main__Social__sfl_res.c",
    "src__h_sfdply.c",
-   "src__rw__rt2d.c",
    "src__uttmx.c"
   ],
   "func_004cdf30": [
@@ -5345,52 +5210,31 @@
    "src__frFontRaster.c",
    "src__uttmx.c"
   ],
-  "func_004cdf80": [
-   "src__rw__rt2d.c"
-  ],
   "func_004ce200": [
    "src__Kernel__Kwln__kwlnRoot.c",
    "src__Main__Battle__Panel__bp_tex.c",
    "src__frFontRaster.c",
-   "src__rw__rt2d.c",
    "src__uttmx.c"
-  ],
-  "func_004cee30": [
-   "src__rw__rt2d.c"
   ],
   "func_004cf4c0": [
    "src__Graphics__Model__mdlManager.c"
   ],
   "func_004d0be0": [
-   "src__Kosaka__Field__k_shadow.c",
-   "src__Kosaka__k_spipe.c",
-   "src__rw__rt2d.c"
-  ],
-  "func_004d0c30": [
-   "src__rw__rt2d.c"
-  ],
-  "func_004d0fd0": [
-   "src__rw__rt2d.c"
-  ],
-  "func_004d1070": [
-   "src__rw__rt2d.c"
+   "src__Kosaka__k_spipe.c"
   ],
   "func_004d1110": [
-   "src__Kosaka__Field__k_sceneDraw.c",
-   "src__rw__rt2d.c"
+   "src__Kosaka__Field__k_sceneDraw.c"
   ],
   "func_004d1170": [
    "src__Kosaka__Field__k_sceneDraw.c"
   ],
   "func_004d11f0": [
-   "src__Kosaka__Field__k_sceneDraw.c",
-   "src__rw__rt2d.c"
+   "src__Kosaka__Field__k_sceneDraw.c"
   ],
   "func_004d1840": [
    "src__Graphics__Model__mdlEffect.c",
    "src__Kernel__Kwln__kwln.c",
    "src__Kernel__Kwln__kwlnTask.c",
-   "src__Kosaka__Field__k_shadow.c",
    "src__Kosaka__k_spipe.c"
   ],
   "func_004d5000": [
@@ -5507,6 +5351,9 @@
    "src__Main__Battle__Panel__bp_tex.c",
    "src__Main__Social__sfl_ground.c"
   ],
+  "func_005316d0": [
+   "src__rw__rpworld.c"
+  ],
   "func_00532f60": [
    "src__cri__p4__gcc_ee_004460f0.c"
   ],
@@ -5599,16 +5446,10 @@
   "func_0054d030": [
    "src__h_snd.c"
   ],
-  "func_0054d060": [
-   "src__h_snd.c"
-  ],
   "func_0054d080": [
    "src__h_snd.c"
   ],
   "func_0054d148": [
-   "src__h_snd.c"
-  ],
-  "func_0054d1a8": [
    "src__h_snd.c"
   ],
   "func_0054d220": [
@@ -5624,9 +5465,6 @@
    "src__h_snd.c"
   ],
   "func_0054d2e0": [
-   "src__h_snd.c"
-  ],
-  "func_0054d328": [
    "src__h_snd.c"
   ],
   "func_0054d3a8": [
@@ -5941,9 +5779,55 @@
    "src__Graphics__Model__mdlManager.c",
    "src__h_sfdply.c"
   ],
+  "RpMaterialGetUserDataArray": [
+   "src__Graphics__Model__mdlFile.c",
+   "src__Graphics__Model__mdlManager.c",
+   "src__Kosaka__Field__k_fldrc.c",
+   "src__Kosaka__k_clump.c",
+   "src__Kosaka__k_misc.c"
+  ],
+  "RpMaterialGetUserDataArrayCount": [
+   "src__Graphics__Model__mdlFile.c",
+   "src__Graphics__Model__mdlManager.c",
+   "src__Kosaka__k_clump.c",
+   "src__Kosaka__k_misc.c"
+  ],
   "RpPTankAtomicCreate": [
    "src__Graphics__Model__mdlEffect.c",
    "src__Main__Battle__Cmd__bpe_main.c"
+  ],
+  "RpRandom": [
+   "src__Event__Fcl__fclFacility.c",
+   "src__Kernel__Kwln__kwlnRoot.c",
+   "src__Kosaka__Field__k_dungeon.c",
+   "src__Kosaka__Field__k_encount.c",
+   "src__Kosaka__Field__k_fldCamera.c",
+   "src__Kosaka__Field__k_unit.c",
+   "src__Kosaka__k_support.c",
+   "src__Main__Battle__Cmd__bcm_main.c",
+   "src__Main__Battle__Cmd__bpe_main.c",
+   "src__Main__Battle__Cmd__gc_pose.c",
+   "src__Main__Battle__Panel__bpp_panel.c",
+   "src__Main__Battle__Panel__op_title.c",
+   "src__Main__Battle__Result__br_data.c",
+   "src__Main__Battle__Result__br_root.c",
+   "src__Main__Battle__Result__sfl_root.c",
+   "src__Main__OpEd__brp_seq.c",
+   "src__Main__OpEd__op_wait.c",
+   "src__Main__Social__sfl_card.c",
+   "src__Main__Social__sfl_cursor.c",
+   "src__Main__Social__sfl_ground.c",
+   "src__Main__Social__sfl_result.c",
+   "src__Main__g_data.c",
+   "src__Script__scrCommonCommand.c",
+   "src__Yajima__y_misc.c",
+   "src__Yajima__y_stparts.c",
+   "src__datCalendar.c",
+   "src__h_permixefc.c",
+   "src__rw__rprandom.c"
+  ],
+  "RpRandomSeedMT": [
+   "src__Kernel__Kwln__kwln.c"
   ],
   "RpSkyRenderStateSet": [
    "src__Battle__btlBossElizabeth.c",
@@ -6008,6 +5892,16 @@
   ],
   "RpSkyTexGetTex0": [
    "src__Kernel__h_malloc.c"
+  ],
+  "RpSplineStreamRead": [
+   "src__Kosaka__Field__k_fldrc.c"
+  ],
+  "Rt2dAnimGotoKeyFrameListByIndex": [
+   "src__uttmx.c"
+  ],
+  "RtPITexDictionaryStreamRead": [
+   "src__Graphics__Model__mdlManager.c",
+   "src__Kosaka__Field__k_fldrc.c"
   ],
   "RwCameraBeginUpdate": [
    "src__Battle__battle.c",
@@ -6118,8 +6012,7 @@
    "src__Scene__mt_sceneFunc.c",
    "src__Yajima__y_misc.c",
    "src__Yajima__y_stparts.c",
-   "src__datCalendar.c",
-   "src__uttmx.c"
+   "src__datCalendar.c"
   ],
   "RwMatrixInvert": [
    "src__Graphics__Model__mdlManager.c",
@@ -6172,9 +6065,6 @@
    "src__Yajima__y_misc.c",
    "src__Yajima__y_stparts.c"
   ],
-  "RwMatrixRotateOneMinusCosineSine": [
-   "src__uttmx.c"
-  ],
   "RwMatrixScale": [
    "src__Graphics__Model__mdlEffect.c",
    "src__Graphics__Model__mdlManager.c",
@@ -6222,7 +6112,6 @@
   ],
   "RwV2dLength": [
    "src__Battle__btlCamera.c",
-   "src__Battle__btlFormation.c",
    "src__Battle__btlTarget.c",
    "src__Battle__btlUnit.c"
   ],
@@ -6234,9 +6123,7 @@
    "src__Battle__btlVoice.c"
   ],
   "RwV3dLength": [
-   "src__Battle__btlAction.c",
    "src__Battle__btlCamera.c",
-   "src__Battle__btlFormation.c",
    "src__Battle__btlTarget.c",
    "src__Battle__btlUnit.c",
    "src__Kosaka__Field__k_event.c",
@@ -6303,9 +6190,6 @@
    "src__Yajima__y_misc.c",
    "src__Yajima__y_stparts.c"
   ],
-  "RwV3dTransformPoints": [
-   "src__uttmx.c"
-  ],
   "RwV3dTransformVector": [
    "src__Battle__btlAction.c",
    "src__Battle__btlCamera.c",
@@ -6315,6 +6199,9 @@
    "src__Main__Social__gc_model.c",
    "src__Scene__mt_sceneFunc.c",
    "src__Yajima__y_misc.c"
+  ],
+  "_rpUserDataArrayAdd": [
+   "src__rw__rpusrdat.c"
   ],
   "_rwSListGetArray": [
    "src__rw__rt2d.c",
@@ -6477,7 +6364,6 @@
    "src__Kosaka__k_support.c"
   ],
   "atan2f": [
-   "src__Battle__btlFormation.c",
    "src__Graphics__Model__mdlManager.c",
    "src__Kosaka__k_support.c",
    "src__Kosaka__k_vpad.c",
@@ -6542,7 +6428,6 @@
    "src__itfMesManager.c",
    "src__mc.c",
    "src__nmSequence.c",
-   "src__rw__rprandom.c",
    "src__uttmx.c"
   ],
   "memset": [
@@ -6609,8 +6494,7 @@
    "src__h_sfdply.c",
    "src__h_snd.c",
    "src__itfMesManager.c",
-   "src__mc.c",
-   "src__rw__rprandom.c"
+   "src__mc.c"
   ],
   "printf": [
    "src__Camp__h_camp.c",
@@ -6748,7 +6632,6 @@
    "src__Main__Social__sfl_psel2.c",
    "src__Script__scrCommonCommand.c",
    "src__Yajima__y_stparts.c",
-   "src__rw__rt2d.c",
    "src__rw__rtquat.c"
   ],
   "strcat": [

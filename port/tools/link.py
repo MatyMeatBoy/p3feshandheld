@@ -24,6 +24,9 @@ PORT = Path(__file__).resolve().parent.parent
 GP = 0x007D2CF0
 CLANG = "G:/Otros ordenadores/Mi PC/P4GA36-TRASLADO/P4GA36-TRASLADO/Laboratorio/LLVM/bin/clang.exe"
 NM = "C:/Program Files/LLVM/bin/llvm-nm.exe"
+DYNA = Path("D:/01Claude/Dynabrothers1+2")
+SDL_INCLUDE = DYNA / "build/r36s/sdl2/include"
+SDL_LIB = DYNA / "local/goodluckos/a33/usr/lib/libSDL2-2.0.so.0.3200.10"
 ARM = ["--target=arm-linux-gnueabihf", "-mcpu=cortex-a7", "-mfpu=neon-vfpv4", "-mfloat-abi=hard", "-marm",
        f"--sysroot={SYSROOT}"]
 
@@ -67,7 +70,7 @@ def main():
     runtime = []
     for src in sorted(list((PORT / "runtime").glob("*.c")) + list((PORT / "runtime").glob("*.S"))):
         obj = work / (src.stem + ".rt.o")
-        subprocess.run([CLANG, *ARM, "-O2", "-std=gnu17", "-Wall", "-D_FILE_OFFSET_BITS=64", "-c", str(src), "-o", str(obj)], check=True)
+        subprocess.run([CLANG, *ARM, "-O2", "-std=gnu17", "-Wall", "-D_FILE_OFFSET_BITS=64", "-I", str(SDL_INCLUDE), "-c", str(src), "-o", str(obj)], check=True)
         runtime.append(obj)
     # Port-only game code (Spanish movie subtitles, ...), built against the game's headers.
     tree = args.decomp / "build/port"
@@ -80,9 +83,11 @@ def main():
 
     defined, undefined = nm(objs + runtime)
     libc = set()
-    for lib in ("libc.a", "libm.a"):
+    for lib in ("libc.a", "libm.a", "libpthread.a"):
         libc |= set(nm([Path(SYSROOT) / "usr/lib/arm-linux-gnueabihf" / lib], "TDBRCVWiSG")[0])
     libc |= {"__clear_cache", "__aeabi_unwind_cpp_pr0"}
+    sdl = subprocess.run([NM, "-D", "--defined-only", str(SDL_LIB)], capture_output=True, text=True).stdout
+    libc |= {line.split()[-1] for line in sdl.splitlines() if line.split()}
     addr_of = load_addresses(args.decomp)
     missing = sorted(n for n in undefined if n not in defined and n not in libc and not n.startswith("__aeabi"))
 
@@ -150,9 +155,10 @@ def main():
         subprocess.run([CLANG, *ARM, "-O1", "-w", "-fno-builtin", "-I", str(PORT / "runtime"), "-c", str(work / src), "-o", str(obj)],
                        check=True)
         extra.append(obj)
-    r = subprocess.run([CLANG, *ARM, "-fuse-ld=lld", "-static", "-Wl,--image-base=0x48000000",
-                        "-Wl,--allow-multiple-definition", f"-Wl,-Map={out}.map", "-o", str(out), *map(str, objs + runtime + extra),
-                        str(work / "symbols.ld"), "-lm"], capture_output=True, text=True)
+    r = subprocess.run([CLANG, *ARM, "-fuse-ld=lld", "-pthread", "-no-pie", "-Wl,--image-base=0x48000000", "-Wl,--allow-shlib-undefined",
+                        f"--gcc-install-dir={Path(SYSROOT) / 'usr/lib/gcc/arm-linux-gnueabihf/10'}", "-static-libgcc",
+                        "-Wl,--allow-multiple-definition", f"-Wl,-Map={out}.map", "-o", str(out), *map(str, runtime + objs + extra), str(SDL_LIB),
+                        str(work / "symbols.ld"), "-lm", "-lpthread"], capture_output=True, text=True)
     print(f"aliases={len(aliases)} absolute={len(lines) - len(aliases) - redirected} redirected_data={redirected} "
           f"trampolines={len(fn)} interpreted={len(interp)} stub_functions={len(stubs_fn) - len(interp)} "
           f"stub_data={len(stubs_data)}")

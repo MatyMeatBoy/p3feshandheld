@@ -82,10 +82,50 @@ static void load_elf(const uint8_t *elf, size_t size)
     }
 }
 
-/* ARM (A32) trampoline at each EE function entry: ldr pc, [pc, #-4]; .word target. */
+/* Pristine copy of the retail code: the interpreter fetches from it, so the live EE text can
+ * hold ARM trampolines. */
+const uint8_t *p3_code_copy;
+
+#define GATE 0x000F0000u  /* ARM gate within branch range of the EE text */
+extern void p3_interp_entry(void);
+
+/* Every EE function entry gets an 8-byte A32 trampoline:
+ *   C implementation:  ldr pc, [pc, #-4] ; .word fn
+ *   retail only:       mov ip, pc        ; b GATE       (GATE: ip -= 8, enter the interpreter)
+ * so a function pointer holding a retail address works from C and from retail data alike.
+ * Entries: every C function with an address, and every jal target in the retail code. */
 static void install_trampolines(void)
 {
-    unsigned installed = 0;
+    unsigned native = 0, interp = 0;
+    uint8_t *copy = malloc(EE_TEXT_END - EE_RAM_BASE);
+    memcpy(copy, (void *)(uintptr_t)EE_RAM_BASE, EE_TEXT_END - EE_RAM_BASE);
+    p3_code_copy = copy;
+
+    void *gate = mmap((void *)(uintptr_t)GATE, 0x1000, PROT_READ | PROT_WRITE | PROT_EXEC,
+                      MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    if (gate != (void *)(uintptr_t)GATE)
+        p3_fatal("cannot map the interpreter gate");
+    uint32_t *g = gate;
+    g[0] = 0xE24CC008u;              /* sub ip, ip, #8 */
+    g[1] = 0xE51FF004u;              /* ldr pc, [pc, #-4] */
+    g[2] = (uint32_t)(uintptr_t)p3_interp_entry;
+
+    /* jal targets -> interpreter trampolines (C entries overwrite them below). */
+    for (uint32_t a = EE_RAM_BASE; a < EE_TEXT_END; a += 4) {
+        uint32_t w;
+        memcpy(&w, copy + (a - EE_RAM_BASE), 4);
+        if ((w >> 26) != 3)
+            continue;
+        uint32_t t = (a & 0xF0000000u) | ((w & 0x03FFFFFFu) << 2);
+        if (t < EE_RAM_BASE || t + 8 > EE_TEXT_END)
+            continue;
+        uint32_t *slot = (uint32_t *)(uintptr_t)t;
+        if (slot[0] == 0xE1A0C00Fu)
+            continue;
+        slot[0] = 0xE1A0C00Fu;                                        /* mov ip, pc */
+        slot[1] = 0xEA000000u | (((GATE - (t + 4 + 8)) >> 2) & 0x00FFFFFFu); /* b GATE */
+        ++interp;
+    }
     for (unsigned i = 0; i < p3_fntable_count; ++i) {
         uint32_t ee = p3_fntable[i].ee;
         if (ee < EE_RAM_BASE || ee + 8 > EE_TEXT_END)
@@ -93,10 +133,11 @@ static void install_trampolines(void)
         uint32_t *slot = (uint32_t *)(uintptr_t)ee;
         slot[0] = 0xE51FF004u;
         slot[1] = (uint32_t)(uintptr_t)p3_fntable[i].fn;
-        ++installed;
+        ++native;
     }
     __builtin___clear_cache((char *)EE_RAM_BASE, (char *)EE_TEXT_END);
-    p3_log("trampolines=%u", installed);
+    __builtin___clear_cache((char *)gate, (char *)gate + 16);
+    p3_log("trampolines: %u to C, %u to the interpreter", native, interp);
 }
 
 static void map_fixed(uintptr_t addr, size_t size, int fd, const char *what)
@@ -200,6 +241,8 @@ int main(int argc, char **argv)
     load_elf(elf, elf_size);
     free(elf);
     install_trampolines();
+    extern void p3_hw_start(void);
+    p3_hw_start();
 
     static char *game_argv[] = {"cdrom0:\\SLUS_216.21;1", NULL};
     p3_log("starting game main (lang=%s)", p3_opt.lang);
