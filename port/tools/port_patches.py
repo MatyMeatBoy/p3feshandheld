@@ -4,6 +4,8 @@ Each entry is (path, old, new); every occurrence of `old` is replaced and a miss
 moves the code fails loudly instead of silently skipping the fix. Applied to the mirror only.
 """
 PATCHES = [
+    # The host program owns main(); the runtime calls the game's after loading the image.
+    ("src/Main/main.c", "int main(int argc, char* argv[])", "int p3_game_main(int argc, char* argv[])"),
     # Prototype in the header is global, the definition static: one function, external linkage.
     ("src/Battle/btlOrder.c",
      "static u32 btlOrderRemoveAction(BtlAction** actions, u32 arrSize, BtlAction* action)",

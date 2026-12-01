@@ -1,0 +1,150 @@
+/* P3FES Handheld runtime: loads the retail executable image at its EE addresses, installs
+ * entry trampolines so EE function pointers in retail data call the ARM build, and starts the
+ * game's own main.
+ *
+ * Memory model (32-bit ARM, like the EE): the game's data lives at the retail addresses
+ * 0x00100000-0x02000000 with the retail bytes of the chosen language's executable; the ARM
+ * program itself is linked above 0x10000000. */
+#define _GNU_SOURCE
+#include <errno.h>
+#include <fcntl.h>
+#include <stdarg.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/mman.h>
+#include <unistd.h>
+
+#include "p3_runtime.h"
+
+#define EE_RAM_BASE 0x00100000u
+#define EE_RAM_END 0x02000000u
+#define EE_TEXT_END 0x005A2000u
+#define EE_BSS_START 0x007CDE80u
+#define EE_BSS_END 0x009ACC80u
+
+struct p3_options p3_opt = {.lang = "en"};
+
+extern const struct p3_fn_entry p3_fntable[];
+extern const unsigned p3_fntable_count;
+extern int p3_game_main(int argc, char **argv);
+
+void p3_log(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    vfprintf(stderr, fmt, ap);
+    va_end(ap);
+    fputc('\n', stderr);
+}
+
+void p3_fatal(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    fputs("P3FES fatal: ", stderr);
+    vfprintf(stderr, fmt, ap);
+    va_end(ap);
+    fputc('\n', stderr);
+    exit(1);
+}
+
+void p3_stub_hit(const char *name, unsigned *count)
+{
+    if ((*count)++ < 3)
+        p3_log("stub: %s", name);
+}
+
+/* ELF32 little-endian program headers of the retail executable. */
+static void load_elf(const uint8_t *elf, size_t size)
+{
+    uint32_t phoff, entry;
+    uint16_t phentsize, phnum;
+    memcpy(&entry, elf + 0x18, 4);
+    memcpy(&phoff, elf + 0x1C, 4);
+    memcpy(&phentsize, elf + 0x2A, 2);
+    memcpy(&phnum, elf + 0x2C, 2);
+    if (memcmp(elf, "\177ELF", 4) != 0 || entry != 0x00100008u)
+        p3_fatal("not the P3FES executable");
+    for (unsigned i = 0; i < phnum; ++i) {
+        uint32_t ph[8];
+        memcpy(ph, elf + phoff + i * phentsize, sizeof ph);
+        uint32_t type = ph[0], off = ph[1], vaddr = ph[2], filesz = ph[4], memsz = ph[5];
+        if (type != 1 || memsz == 0)
+            continue;
+        if (vaddr < EE_RAM_BASE || vaddr + memsz > EE_RAM_END || off + filesz > size)
+            p3_fatal("segment %u out of range", i);
+        memcpy((void *)(uintptr_t)vaddr, elf + off, filesz);
+        memset((void *)(uintptr_t)(vaddr + filesz), 0, memsz - filesz);
+        p3_log("segment 0x%08x bytes=%u", vaddr, memsz);
+    }
+}
+
+/* ARM (A32) trampoline at each EE function entry: ldr pc, [pc, #-4]; .word target. */
+static void install_trampolines(void)
+{
+    unsigned installed = 0;
+    for (unsigned i = 0; i < p3_fntable_count; ++i) {
+        uint32_t ee = p3_fntable[i].ee;
+        if (ee < EE_RAM_BASE || ee + 8 > EE_TEXT_END)
+            continue;
+        uint32_t *slot = (uint32_t *)(uintptr_t)ee;
+        slot[0] = 0xE51FF004u;
+        slot[1] = (uint32_t)(uintptr_t)p3_fntable[i].fn;
+        ++installed;
+    }
+    __builtin___clear_cache((char *)EE_RAM_BASE, (char *)EE_TEXT_END);
+    p3_log("trampolines=%u", installed);
+}
+
+static uint8_t *read_file(const char *path, size_t *size)
+{
+    FILE *f = fopen(path, "rb");
+    if (!f)
+        return NULL;
+    fseek(f, 0, SEEK_END);
+    long n = ftell(f);
+    fseek(f, 0, SEEK_SET);
+    uint8_t *buf = malloc((size_t)n);
+    if (!buf || fread(buf, 1, (size_t)n, f) != (size_t)n)
+        p3_fatal("reading %s", path);
+    fclose(f);
+    *size = (size_t)n;
+    return buf;
+}
+
+int main(int argc, char **argv)
+{
+    for (int i = 1; i < argc; ++i) {
+        if (!strcmp(argv[i], "--iso") && i + 1 < argc)
+            p3_opt.iso = argv[++i];
+        else if (!strcmp(argv[i], "--lang") && i + 1 < argc)
+            p3_opt.lang = argv[++i];
+        else if (!strcmp(argv[i], "--elf") && i + 1 < argc)
+            p3_opt.elf = argv[++i];
+    }
+    if (!p3_opt.iso && !p3_opt.elf)
+        p3_fatal("usage: p3fes --iso disc.iso [--lang en|es] [--elf SLUS_216.21]");
+
+    void *ram = mmap((void *)(uintptr_t)EE_RAM_BASE, EE_RAM_END - EE_RAM_BASE, PROT_READ | PROT_WRITE | PROT_EXEC,
+                     MAP_PRIVATE | MAP_ANONYMOUS | MAP_FIXED_NOREPLACE, -1, 0);
+    if (ram != (void *)(uintptr_t)EE_RAM_BASE)
+        p3_fatal("cannot map EE RAM at 0x%08x: %s", EE_RAM_BASE, strerror(errno));
+
+    size_t elf_size = 0;
+    uint8_t *elf = NULL;
+    if (p3_opt.elf)
+        elf = read_file(p3_opt.elf, &elf_size);
+    else
+        elf = p3_iso_read_file(p3_opt.iso, "SLUS_216.21", &elf_size);
+    if (!elf)
+        p3_fatal("cannot read the executable");
+    load_elf(elf, elf_size);
+    free(elf);
+    install_trampolines();
+
+    static char *game_argv[] = {"cdrom0:\\SLUS_216.21;1", NULL};
+    p3_log("starting game main (lang=%s)", p3_opt.lang);
+    return p3_game_main(1, game_argv);
+}

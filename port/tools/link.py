@@ -1,0 +1,143 @@
+"""Link the ARMv7 port executable from the census objects (build/port-obj) and the runtime.
+
+Usage: python link.py <decomp> [--out build/p3fes]
+
+Generates in build/port-link/:
+  symbols.ld  absolute symbols: retail data by name or address (D_/DAT_/gp-relative), and every
+              C-defined data object that has a retail address (the game's data lives in the
+              mapped retail image, so C definitions are redirected there)
+  aliases     FUN_/func_ names resolved to the C function at the same retail address
+  fntable.c   retail entry address -> ARM function, for the entry trampolines
+  stubs.c     everything still missing, logged on first use (the port's to-do list)
+"""
+import argparse
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from census import SYSROOT  # noqa: E402
+from symbols import load_addresses  # noqa: E402
+
+PORT = Path(__file__).resolve().parent.parent
+GP = 0x007D2CF0
+CLANG = "G:/Otros ordenadores/Mi PC/P4GA36-TRASLADO/P4GA36-TRASLADO/Laboratorio/LLVM/bin/clang.exe"
+NM = "C:/Program Files/LLVM/bin/llvm-nm.exe"
+ARM = ["--target=arm-linux-gnueabihf", "-mcpu=cortex-a7", "-mfpu=neon-vfpv4", "-mfloat-abi=hard", "-marm",
+       f"--sysroot={SYSROOT}"]
+
+
+def nm(objs, types="TDBRCV"):
+    defined, undefined = {}, set()
+    for obj in objs:
+        out = subprocess.run([NM, str(obj)], capture_output=True, text=True).stdout
+        for line in out.splitlines():
+            parts = line.split()
+            if len(parts) == 3 and parts[1] in types:
+                defined.setdefault(parts[2], parts[1])
+            elif len(parts) == 2 and parts[0] == "U":
+                undefined.add(parts[1])
+    return defined, undefined
+
+
+def address_in_name(name):
+    m = re.match(r"^(?:[A-Za-z]*Gp|gp0x)(ffff[0-9a-fA-F]{4})$", name)
+    if m:
+        off = int(m.group(1), 16) - 0x100000000
+        return GP + off
+    m = re.match(r"^(?:D|DAT|PTR|lbl|LAB|FUN|func|jtbl)_([0-9a-fA-F]{8})(?:_\w+)?$", name)
+    return int(m.group(1), 16) if m else None
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("decomp", type=Path)
+    ap.add_argument("--out", type=Path)
+    args = ap.parse_args()
+    out = args.out or args.decomp / "build/p3fes"
+    work = args.decomp / "build/port-link"
+    work.mkdir(parents=True, exist_ok=True)
+    objs = sorted((args.decomp / "build/port-obj").glob("*.o"))
+
+    # Runtime objects.
+    runtime = []
+    for src in sorted((PORT / "runtime").glob("*.c")):
+        obj = work / (src.stem + ".rt.o")
+        subprocess.run([CLANG, *ARM, "-O2", "-std=gnu17", "-Wall", "-D_FILE_OFFSET_BITS=64", "-c", str(src), "-o", str(obj)], check=True)
+        runtime.append(obj)
+
+    defined, undefined = nm(objs + runtime)
+    libc = set()
+    for lib in ("libc.a", "libm.a"):
+        libc |= set(nm([Path(SYSROOT) / "usr/lib/arm-linux-gnueabihf" / lib], "TDBRCVWiSG")[0])
+    libc |= {"__clear_cache", "__aeabi_unwind_cpp_pr0"}
+    addr_of = load_addresses(args.decomp)
+    missing = sorted(n for n in undefined if n not in defined and n not in libc and not n.startswith("__aeabi"))
+
+    by_addr = {}
+    for name, kind in defined.items():
+        if kind == "T" and name in addr_of:
+            by_addr.setdefault(addr_of[name], name)
+
+    lines, aliases, stubs_fn, stubs_data = [], [], [], []
+    for name in missing:
+        a = addr_of.get(name, address_in_name(name))
+        if a is not None and a in by_addr:
+            aliases.append((name, by_addr[a]))
+        elif a is not None and (a >= 0x5A2000 or re.match(r"^(D|DAT|PTR|gp0x|[a-z]*Gp)", name)
+                                or not re.match(r"^(FUN|func|LAB)_", name) and not name[0].isupper() and a > 0x5A2000):
+            lines.append(f"{name} = 0x{a:08x};")
+        elif a is not None and a >= 0x77F710 and a < 0x781000:
+            stubs_fn.append(name)
+        elif name.startswith(("D_", "DAT_", "g", "s", "k", "u", "b", "c", "i")) and a is None and not name.startswith(("sce", "sif")):
+            stubs_data.append(name)
+        else:
+            stubs_fn.append(name)
+
+    # C-defined data with a retail address: point the symbol at the retail copy.
+    redirected = 0
+    for name, kind in defined.items():
+        if kind in "DBRC" and name in addr_of and addr_of[name] >= 0x5A2000:
+            lines.append(f"{name} = 0x{addr_of[name]:08x};")
+            redirected += 1
+    for alias, target in aliases:
+        lines.append(f"{alias} = {target};")
+    (work / "symbols.ld").write_text("\n".join(lines) + "\n")
+
+    fn = [(addr_of[n], n) for n, k in defined.items() if k == "T" and n in addr_of and addr_of[n] < 0x5A2000]
+    with (work / "fntable.c").open("w") as f:
+        f.write('#include "p3_runtime.h"\n')
+        for _, n in fn:
+            f.write(f"extern void {n}(void);\n")
+        f.write("const struct p3_fn_entry p3_fntable[] = {\n")
+        for a, n in sorted(fn):
+            f.write(f"    {{0x{a:08x}u, {n}}},\n")
+        f.write("};\nconst unsigned p3_fntable_count = sizeof p3_fntable / sizeof p3_fntable[0];\n")
+
+    with (work / "stubs.c").open("w") as f:
+        f.write('#include "p3_runtime.h"\n')
+        for n in stubs_fn:
+            f.write(f"unsigned long {n}(void) {{ static unsigned c; p3_stub_hit(\"{n}\", &c); return 0; }}\n")
+        for n in stubs_data:
+            f.write(f"__attribute__((aligned(16))) unsigned char {n}[4096];\n")
+
+    extra = []
+    for src in ("fntable.c", "stubs.c"):
+        obj = work / (src + ".o")
+        subprocess.run([CLANG, *ARM, "-O1", "-w", "-fno-builtin", "-I", str(PORT / "runtime"), "-c", str(work / src), "-o", str(obj)],
+                       check=True)
+        extra.append(obj)
+    r = subprocess.run([CLANG, *ARM, "-fuse-ld=lld", "-static", "-Wl,--image-base=0x10000000",
+                        "-Wl,--allow-multiple-definition", "-o", str(out), *map(str, objs + runtime + extra),
+                        str(work / "symbols.ld"), "-lm"], capture_output=True, text=True)
+    print(f"aliases={len(aliases)} absolute={len(lines) - len(aliases) - redirected} redirected_data={redirected} "
+          f"trampolines={len(fn)} stub_functions={len(stubs_fn)} stub_data={len(stubs_data)}")
+    if r.returncode:
+        print(r.stderr[-3000:])
+        raise SystemExit(1)
+    print(f"linked {out} ({out.stat().st_size} bytes)")
+
+
+if __name__ == "__main__":
+    main()
