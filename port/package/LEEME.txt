@@ -1,0 +1,8 @@
+P3FES Handheld - RC1 tentativa (GA36, ARMv7)
+
+Estado: arranca el codigo del juego, inicializa RenderWare con su dispositivo GLES2 propio y
+abre la ventana. Todavia NO es jugable: falta la lectura de archivos CVM, texturas nativas,
+3D, audio y video. El registro queda en p3fes.log.
+
+Uso: copiar esta carpeta a ports/p3fes, poner la ISO (USA o espanol v1.1b) junto a run.sh.
+El idioma se detecta solo por el ejecutable de la ISO.
