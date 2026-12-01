@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "rw/rwcore.h"
 #include "mw_harvest_compat.h"
 #include "include_asm.h"

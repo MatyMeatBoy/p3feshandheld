@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "rw/rwcore.h"
 #include "Main/datAuxData.h"
 #include "nmMesWindow.h"
@@ -925,7 +926,7 @@ void FUN_0016c2f0(void)
         entry = (const DatCalendarEventName*)(p + 0x10);
         i = 0;
         output = gDatCalendarEventNames;
-        for (; i < 0x23; i++) {
+        for (; i < P3_ES(0x23, 0x46); i++) {
             output[i] = entry;
             entry++;
         }

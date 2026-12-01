@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "Main/Game/game_support.h"
 #include "Kernel/h_memcard.h"
 #include "Kernel/Kwln/kwlnTask.h"

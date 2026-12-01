@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "include_asm.h"
 #include "Main/Battle/Panel/bp_tex.h"
 #include "h_perefect2.h"
@@ -2077,7 +2078,7 @@ void FUN_00169B90(MaestroBlobNode** resources, CampPair position, CampEquipmentW
     FUN_0016af90(resources, panel, RwIm2DGetNearScreenZ() - func_0021ea00(40), list, fade);
     func_001159f0(inheritedParent, resources[1], 0x31, 240.0f + position.x, 18.0f + y, fade,
                   RwIm2DGetNearScreenZ() - func_0021ea00(40));
-    func_001159f0(inheritedParent, resources[1], 0x32, 416.0f + position.x, 18.0f + y, fade,
+    func_001159f0(inheritedParent, resources[1], 0x32, P3_ES(416.0f, 424.0f) + position.x, 18.0f + y, fade,
                   RwIm2DGetNearScreenZ() - func_0021ea00(40));
     func_001159f0(inheritedParent, resources[1], 0x38, 468.0f + position.x, 408.0f + y, fade,
                   RwIm2DGetNearScreenZ() - func_0021ea00(40));

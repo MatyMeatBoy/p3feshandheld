@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 
 
 
@@ -2185,17 +2186,17 @@ void FUN_00416d20(FclShopTitleWork* title, FclShopTitleRow* row, s32 x, s32 y, s
 
     month = date->month;
     if (month < 10) {
-        FUN_0040e3c0(x + 0x1d, y + 0x9c, depth, alpha, 6, month);
+        FUN_0040e3c0(x + P3_ES(0x1d, 0x6e), y + P3_ES(0x9c, 0xa1), depth, alpha, 6, month);
     } else {
-        FUN_0040e3c0(x + 0xc, y + 0x9c, depth, alpha, 6, month / 10);
-        FUN_0040e3c0(x + 0x21, y + 0x9c, depth, alpha, 6, date->month % 10);
+        FUN_0040e3c0(x + P3_ES(0xc, 0x5f), y + P3_ES(0x9c, 0xa1), depth, alpha, 6, month / 10);
+        FUN_0040e3c0(x + P3_ES(0x21, 0x79), y + P3_ES(0x9c, 0xa1), depth, alpha, 6, date->month % 10);
     }
     day = date->day;
     if (day < 10) {
-        FUN_0040e3c0(x + 0x5f, y + 0x9f, depth, alpha, 7, day);
+        FUN_0040e3c0(x + 0x5f, y + P3_ES(0x9f, 0x9a), depth, alpha, 7, day);
     } else {
-        FUN_0040e3c0(x + 0x50, y + 0x9f, depth, alpha, 7, day / 10);
-        FUN_0040e3c0(x + 0x6a, y + 0x9f, depth, alpha, 7, date->day % 10);
+        FUN_0040e3c0(x + P3_ES(0x50, 0x1b), y + P3_ES(0x9f, 0x9a), depth, alpha, 7, day / 10);
+        FUN_0040e3c0(x + P3_ES(0x6a, 0x30), y + P3_ES(0x9f, 0x9a), depth, alpha, 7, date->day % 10);
     }
     weekdayDepth = depth;
     FUN_0040e3c0(x + 0x6b, y + 0xb9, weekdayDepth, alpha, 8, (clndGetWeekDay(clndGetDaysSinceStartFromDate(date->month, date->day)) + 6) % 7);

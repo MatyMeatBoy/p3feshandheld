@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 /*
  * _h_camp_persona.c: part of the h_camp.c translation unit, included by it (docs/tu_split.md).
  * One compile unit with one pooled-literal set: retail's pool holds one `__FILE__` literal per part,
@@ -348,9 +349,9 @@ void func_00133e10(CampMainDrawItem* item, MaestroBlobNode* const* atlas, s32 mo
     case 28:
         func_001159f0(parent, atlas[2], 0, item->position.x, item->position.y, item->alpha, item->spriteScale);
         func_001159f0(parent, atlas[2], 1, (50.0f + item->position.x) - 34.0f, item->position.y, item->alpha, item->spriteScale);
-        func_001159f0(parent, gCampResources[13], 1, (f32)431 + item->position.x, item->position.y, item->alpha, item->spriteScale);
-        func_001159f0(parent, gCampResources[13], 3, (f32)527 + item->position.x, item->position.y, item->alpha, item->spriteScale);
-        func_001159f0(parent, gCampResources[13], 4, 336.0f + item->position.x, item->position.y, item->alpha, item->spriteScale);
+        func_001159f0(parent, gCampResources[13], 1, (f32)P3_ES(431, 419) + item->position.x, item->position.y, item->alpha, item->spriteScale);
+        func_001159f0(parent, gCampResources[13], 3, (f32)P3_ES(527, 514) + item->position.x, item->position.y, item->alpha, item->spriteScale);
+        func_001159f0(parent, gCampResources[13], 4, P3_ES(336.0f, 316.0f) + item->position.x, item->position.y, item->alpha, item->spriteScale);
         break;
     case 29:
         break;
@@ -465,7 +466,7 @@ void FUN_001345b0(CampMainDrawItem* item, MaestroBlobNode* const* resources, s32
         func_001159f0(inheritedParent, resources[2], 0, item->position.x, item->position.y, item->alpha, item->spriteScale);
         func_001159f0(inheritedParent, resources[2], 2, (50.0f + item->position.x) - 34.0f, item->position.y, item->alpha,
                       item->spriteScale);
-        func_001159f0(inheritedParent, gCampResources[13], 2, (f32)433 + item->position.x, item->position.y, item->alpha,
+        func_001159f0(inheritedParent, gCampResources[13], 2, (f32)P3_ES(433, 422) + item->position.x, item->position.y, item->alpha,
                       item->spriteScale);
         func_001159f0(inheritedParent, gCampResources[13], 3, ((f32)561 + item->position.x) - 34.0f, item->position.y, item->alpha,
                       item->spriteScale);

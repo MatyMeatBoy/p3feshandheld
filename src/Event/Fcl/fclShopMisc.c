@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 
 
 
@@ -3916,7 +3917,7 @@ void FUN_003f3fc0(s32 x, s32 y, s32 alpha, NmContext *owner)
         (*setState)(rwRENDERSTATEZWRITEENABLE, (void *)1);
         (*setState)(rwRENDERSTATEZTESTENABLE, (void *)0);
         RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void *)0x3200d);
-        FUN_0040d610(work->panelX + 0x89, 0x1e, 0.0f, 0x70, 0x22, 0, 1);
+        FUN_0040d610(work->panelX + P3_ES(0x89, 0x115), 0x1e, 0.0f, P3_ES(0x70, 0xeb), 0x22, 0, 1);
         (*setState)(rwRENDERSTATEZWRITEENABLE, (void *)0);
         (*setState)(rwRENDERSTATEZTESTENABLE, (void *)1);
         RpSkyRenderStateSet(rpSKYRENDERSTATEATEST_1, (void *)0x7000d);
@@ -4775,7 +4776,7 @@ void FUN_003f6f20(s32 x, s32 y, s32 alpha, NmContext *unused, NmNode *node)
     FUN_0040e3c0(x, y, 0.0f, (u8)panelAlpha, 0x76, 0);
     FUN_0040e3c0(x, y, 0.0f, alpha, 0x77, 0);
     FUN_0040e3c0(x, y, 0.0f, alpha, 0x78, 0);
-    FUN_0040e3c0(x + 137, y + 8, 0.0f, alpha, 5, (u8)entry->item.attrs + 22);
+    FUN_0040e3c0(x + P3_ES(137, 112), y + 8, 0.0f, alpha, 5, (u8)entry->item.attrs + 22);
     FUN_0040e3c0(x, y, 0.0f, alpha, 0x79, 0);
     FUN_0040e3c0(x, y, 0.0f, alpha, 0x7a, 0);
     detailAlpha = alpha;
@@ -4867,7 +4868,7 @@ void FUN_003f7730(int x,int y,u32 alpha,FclShopListOwner *owner,FclShopListLink 
   FUN_0040e3c0(x, y, 0.0f, alpha, sprites[work->unk_04 * 3 + 1], 0);
   FUN_0040e3c0(x, y, 0.0f, alpha, sprites[work->unk_04 * 3 + 2], 0);
   sprintf((char *)text,"%2d",(short)node->item.count);
-  FUN_0040eb50(x + 0x8b, y + 0xc, 0.0f, alpha, 1, text, 1);
+  FUN_0040eb50(x + 0x8b, y + P3_ES(0xc, 0xb), 0.0f, alpha, 1, text, 1);
 }
 
 // FUN_003F7890
@@ -5752,7 +5753,7 @@ void FUN_003fa210(FclShopListOwner* owner)
         } else {
             step = frame - 6;
             if (step < 5) {
-                work->panelX = (s16)(s32)((f32)(step * 0x8c) / 4.0f + -140.0f);
+                work->panelX = (s16)(s32)((f32)(step * 0x8c) / 4.0f + P3_ES(-140.0f, -237.0f));
                 work->panelY = 0;
                 work->panelAlpha = 0xff;
             }
@@ -10115,10 +10116,10 @@ void FUN_00405f70(s32 x, s32 y, s32 alpha, FclAnimationNode *node, FclShopListOw
     default:
         month = gFclShopSlots[data->slot].availability.end.month;
         sprintf(text, "%02d", (s16)month);
-        FUN_0040ebc0(x + 0x1f7, y + 0x6e, 0.0f, alpha | iconColors[textIndex], 3, text, 1);
+        FUN_0040ebc0(x + P3_ES(0x1f7, 0x220), y + 0x6e, 0.0f, alpha | iconColors[textIndex], 3, text, 1);
         FUN_0040e3c0(x, y, 0.0f, alpha, iconIndex + 0x3c, 0);
         sprintf(text, "%02d", gFclShopSlots[data->slot].availability.end.day);
-        FUN_0040ebc0(x + 0x202, y + 0x6e, 0.0f, alpha | iconColors[textIndex], 3, text, 0);
+        FUN_0040ebc0(x + P3_ES(0x202, 0x1d9), y + 0x6e, 0.0f, alpha | iconColors[textIndex], 3, text, 0);
         break;
     }
     FUN_0040e3c0(x, y, 0.0f, alpha, iconIndex + 0x44, 0);
@@ -10178,9 +10179,9 @@ void FUN_004064e0(s32 x, s32 y, s32 alpha, FclShopListOwner *owner, FclShopListL
             FUN_0040e3c0(x + 0x77, y + 0x178, 0.0f, alpha, 0, ((u8)item.attrs << 1) + 1);
             fclShopFormatSlotName(text, reward->kind, &reward->value);
             width = x + frFontDrawTextEffect(x + 0x9a, y + 0x182, 0.0f, alpha | 0xffffff00, 6, 1, text, 0x11, 0x78);
-            FUN_0040e3c0(width + 0xa4, y, 0.0f, alpha, 0x54, 0);
+            FUN_0040e3c0(width + P3_ES(0xa4, 0xa0), y, 0.0f, alpha, 0x54, 0);
             sprintf(text, sFclStockCountFormat, reward->count);
-            FUN_0040ebc0(width + 0xc7, y + 0x184, 0.0f, alpha | 0xffffff00, 3, text, 2);
+            FUN_0040ebc0(width + P3_ES(0xc7, 0xc1), y + 0x184, 0.0f, alpha | 0xffffff00, 3, text, 2);
             break;
         case 3:
             fclShopFormatSlotName(text, reward->kind, &reward->value);

@@ -25,6 +25,7 @@
 #define EE_BSS_END 0x009ACC80u
 
 struct p3_options p3_opt = {.lang = "en"};
+int p3_lang_es;
 
 extern const struct p3_fn_entry p3_fntable[];
 extern const unsigned p3_fntable_count;
@@ -167,6 +168,13 @@ int main(int argc, char **argv)
         elf = p3_iso_read_file(p3_opt.iso, "SLUS_216.21", &elf_size);
     if (!elf)
         p3_fatal("cannot read the executable");
+    /* The Spanish executable (TraduSquare v1.1b) is 9,097,020 bytes; retail USA is 9,096,860.
+     * Its data (text, tables) comes with the image; its code changes are the P3_ES sites. */
+    int elf_es = elf_size == 9097020u;
+    if (!strcmp(p3_opt.lang, "es") && !elf_es)
+        p3_fatal("--lang es needs the Spanish-patched disc (P3FES-ES v1.1b)");
+    p3_lang_es = elf_es;
+    p3_opt.lang = elf_es ? "es" : "en";
     load_elf(elf, elf_size);
     free(elf);
     install_trampolines();

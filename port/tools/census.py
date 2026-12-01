@@ -16,7 +16,7 @@ SYSROOT = 'G:/Otros ordenadores/Mi PC/P4GA36-TRASLADO/P4GA36-TRASLADO/Laboratori
 
 
 # Replaced by the port (librw, host audio/video, host libc and platform layer), not compiled.
-REPLACED = ("src/sce/", "src/lib/", "src/crt0.c", "src/libc_core.c", "src/libcdvd.c", "src/_divdi3.c", "src/_moddi3.c", "src/h_sndcom.c")
+REPLACED = ("src/sce/", "src/lib/", "src/cri/libadxe/", "src/cri/re4/", "src/crt0.c", "src/libc_core.c", "src/libcdvd.c", "src/_divdi3.c", "src/_moddi3.c", "src/h_sndcom.c")
 
 
 def units(src):

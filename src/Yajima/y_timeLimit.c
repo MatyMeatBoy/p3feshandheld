@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "h_pad.h"
 #include "Kernel/Kwln/kwln.h"
 #include "nmMesWindowRecord.h"
@@ -1955,7 +1956,7 @@ void FUN_0045ace0(void)
             if (work->enabled == 0 && work->seconds != 0) {
                 work->pulsePhase = gFrameCount - work->stopTime;
             }
-            for (i = 0; i < 9; i++) {
+            for (i = 0; i < P3_ES(9, 7); i++) {
                 if (work->pulseIndex == i) {
                     cell = &gYTimerPulseCells[i];
                     sprite = campD8MakeSprite(NULL, work->handle, cell->frame);
@@ -1970,7 +1971,7 @@ void FUN_0045ace0(void)
             if (work->enabled == 0 && work->seconds != 0 && work->pulsePhase >= 30) {
                 work->stopTime = gFrameCount;
                 work->pulseIndex++;
-                if (work->pulseIndex >= 9) {
+                if (work->pulseIndex >= P3_ES(9, 7)) {
                     work->pulseIndex = 0;
                 }
                 work->seconds--;

@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "Main/Social/sfl_res.h"
 #include "include_asm.h"
 #include "Kernel/Kwln/kwln.h"
@@ -290,11 +291,11 @@ void func_0023dac0(void)
         switch (panel->mode) {
         case 1:
             glowW = (f32)0x1CF;
-            glowH = 89.0f;
+            glowH = P3_ES(89.0f, 93.0f);
             break;
         case 2:
             glowW = 510.0f;
-            glowH = 89.0f;
+            glowH = P3_ES(89.0f, 93.0f);
             break;
         }
         dir[0] = sinf(gSflPanelGlowAngle);
@@ -552,7 +553,7 @@ void func_0023f010(void)
         u0 = 1.0f / width;
         v0 = 1.0f / height;
         u1 = 463.0f / width;
-        v1 = 89.0f / height;
+        v1 = P3_ES(89.0f, 93.0f) / height;
         while (i < 3) {
             uv[0] = u0;
             uv[1] = v0;
@@ -610,7 +611,7 @@ void func_0023f1d0(void)
     u0 = 1.0f / width;
     v0 = 1.0f / height;
     u1 = 510.0f / width;
-    v1 = 89.0f / height;
+    v1 = P3_ES(89.0f, 93.0f) / height;
     while (i < 3) {
         uv[0] = u0;
         uv[1] = v0;

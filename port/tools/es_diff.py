@@ -19,13 +19,28 @@ BASE, FILE_OFF = 0x100000, 0x80
 CODE_RANGES = ((0x100000, 0x5A2000), (0x77F710, 0x781000))  # code1, code2 (splat yaml + 0x100000)
 
 
-def functions(decomp):
+def functions(decomp, elf=None):
+    """Sorted function starts and their names. Besides the symbol files and the source markers,
+    every `jal` target in the retail code is a start, so a change is never attributed to the
+    function before an unnamed one."""
     starts = {}
     for fname in ("symbol_addrs.txt", "symbols_recovered.txt"):
         for line in (decomp / "config" / fname).read_text(encoding="utf-8").splitlines():
             m = re.match(r"\s*(\w+)\s*=\s*0x([0-9a-fA-F]+)\s*;.*type:func", line)
             if m:
                 starts.setdefault(int(m.group(2), 16), m.group(1))
+    for f in (decomp / "src").rglob("*.c"):
+        for m in re.finditer(r"^//\s*(?:FUN|func)_([0-9a-fA-F]{8})\b", f.read_text(encoding="utf-8", errors="replace"), re.M):
+            a = int(m.group(1), 16)
+            starts.setdefault(a, f"FUN_{a:08x}")
+    if elf is not None:
+        for lo, hi in CODE_RANGES:
+            for addr in range(lo, hi, 4):
+                w = struct.unpack_from("<I", elf, FILE_OFF + addr - BASE)[0]
+                if w >> 26 == 3:  # jal
+                    t = (addr & 0xF0000000) | ((w & 0x03FFFFFF) << 2)
+                    if lo <= t < hi:
+                        starts.setdefault(t, f"sub_{t:08x}")
     addrs = sorted(starts)
     return addrs, starts
 
@@ -43,7 +58,7 @@ def main():
     ap.add_argument("--md", type=Path)
     args = ap.parse_args()
     a, b = args.usa.read_bytes(), args.es.read_bytes()
-    addrs, starts = functions(args.decomp)
+    addrs, starts = functions(args.decomp, a)
     md = capstone.Cs(capstone.CS_ARCH_MIPS, capstone.CS_MODE_MIPS32 + capstone.CS_MODE_LITTLE_ENDIAN)
 
     def dis(data, addr):

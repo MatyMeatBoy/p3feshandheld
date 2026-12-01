@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "Main/Battle/Cmd/bp_res.h"
 #include "rw/std/stdlib.h"
 #include "Main/Battle/Panel/bp_tex.h"
@@ -4104,7 +4105,7 @@ void func_0022a2b0(void)
     rect[0] = 47.0f + origin->x + (f32)frame->width;
     rect[1] = 19.0f + origin->y +
               (f32)((work->unk_6068 - work->unk_606c) * 26);
-    rect[2] = 312.0f;
+    rect[2] = P3_ES(312.0f, 344.0f);
     rect[3] = (f32)frame->height;
     func_0021d8e0(&work->slotD, rect);
 
@@ -4135,7 +4136,7 @@ void func_0022a2b0(void)
         thunk_FUN_003b0e54(label, textColor);
 
         frame = func_0021cca0(panelAtlas, 0x28);
-        rect[0] = 294.0f + origin->x;
+        rect[0] = P3_ES(294.0f, 326.0f) + origin->x;
         iconY = rowIndex;
         iconY *= 26;
         rect[1] = 31.0f + origin->y + (f32)iconY;
@@ -4149,7 +4150,7 @@ void func_0022a2b0(void)
         color[3] = (u8)scaledAlpha;
         func_0021d950(&record->icon, color);
 
-        rect[0] = (f32)315 + origin->x;
+        rect[0] = (f32)P3_ES(315, 347) + origin->x;
         rect[1] = 29.0f + origin->y + (f32)iconY;
         bpIFont00238bf0(&record->text, 2, record->itemCount, 1, rect);
 
@@ -4208,7 +4209,7 @@ void func_0022a2b0(void)
         thunk_FUN_003b0e54(label, textColor);
 
         frame = func_0021cca0(panelAtlas, 0x28);
-        rect[0] = 294.0f + origin->x;
+        rect[0] = P3_ES(294.0f, 326.0f) + origin->x;
         baseY = 33.0f + origin->y;
         baseY += 77.0f;
         rect[1] = baseY;
@@ -4222,7 +4223,7 @@ void func_0022a2b0(void)
         color[3] = (u8)detailAlpha;
         func_0021d950(&detail->icon, color);
 
-        rect[0] = (f32)315 + origin->x;
+        rect[0] = (f32)P3_ES(315, 347) + origin->x;
         baseY = 31.0f + origin->y;
         baseY += 77.0f;
         rect[1] = baseY;

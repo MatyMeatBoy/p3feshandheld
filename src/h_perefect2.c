@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "h_pad.h"
 #include "include_asm.h"
 #include "datCalendar.h"

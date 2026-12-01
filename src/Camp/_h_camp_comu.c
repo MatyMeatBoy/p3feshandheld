@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "nmMesWindow.h"
 #include "temporary.h"
 #include "include_asm.h"
@@ -3093,7 +3094,7 @@ void FUN_0013e710(CampPair position, f32 depth, CampEquipmentWork* work, s32 alp
     if (work->entryCount != 0) {
         func_001159f0(inheritedParent, gCampScreenSprites[0], 0x19, 2.0f + position.x,
                       position.y + 6.0f + (f32)(work->selectedEntry * 26), alpha, depth);
-        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x18, 496.0f + position.x,
+        func_001159f0(inheritedParent, gCampScreenSprites[0], 0x18, P3_ES(496.0f, 490.0f) + position.x,
                       position.y + 6.0f + (f32)(work->selectedEntry * 26), alpha, depth);
     }
     func_001159f0(inheritedParent, gCampScreenSprites[0], 0x1a, 511.0f + position.x, 6.0f + position.y, alpha, depth);
@@ -3107,10 +3108,10 @@ void FUN_0013e710(CampPair position, f32 depth, CampEquipmentWork* work, s32 alp
     func_001159f0(inheritedParent, gCampScreenSprites[0], 0x20, 511.0f + position.x, 4.0f + ((6.0f + position.y) + (f32)thumb), alpha, depth);
     row = 0;
     frameY = 2.0f + originY;
-    frameX = 15.0f + position.x;
+    frameX = P3_ES(15.0f, 5.0f) + position.x;
     color = inverseAlpha | 0xffffff00u;
     textY = 11.0f + (f32)(s32)originY;
-    textX = 55.0f + (f32)(s32)position.x;
+    textX = P3_ES(55.0f, 45.0f) + (f32)(s32)position.x;
     iconY = 9.0f + originY;
     iconX = 288.0f + position.x;
     digitsY = 16.0f + originY;
@@ -3122,7 +3123,7 @@ void FUN_0013e710(CampPair position, f32 depth, CampEquipmentWork* work, s32 alp
     secondTensX = 457.0f + position.x;
     secondOnesX = 473.0f + position.x;
     helpY = (200.0f + originY) - 40.0f;
-    helpX = 14.0f + (10.0f + position.x);
+    helpX = 14.0f + (P3_ES(10.0f, 0.0f) + position.x);
 
     for (; row < 5; row++) {
         s32 entry = row + work->firstVisibleEntry;
@@ -3999,7 +4000,7 @@ void FUN_00141660(CampEquipmentPanelWork* work)
   pair68 = pair;
   pair68.x += 50.0f;
   func_0018bc10((void*)(work->drawBuffer + 0x44), 0, 2, 1, pair68, pair, 0, 0, 100.0f, 6, 13);
-  pair.x = 318.0f;
+  pair.x = P3_ES(318.0f, 330.0f);
   pair.y = 27.0f;
   pair70 = pair;
   pair70.x += 50.0f;
@@ -4011,7 +4012,7 @@ void FUN_00141660(CampEquipmentPanelWork* work)
   pair78.x += 50.0f;
   func_0018bc10((void*)(work->drawBuffer + 0x110), 0, 2, 1, pair78, pair, 0, 0, 100.0f, 6, 13);
 
-  pair.x = 484.0f;
+  pair.x = P3_ES(484.0f, 474.0f);
   pair.y = 27.0f;
   pair80 = pair;
   pair80.x += 50.0f;
@@ -4145,13 +4146,13 @@ void FUN_00141fb0(CampEquipmentPanelWork* work)
     menuStart = position;
     position.x = 531.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[2], 0, 2, 1, menuStart, position, 0, 0, 100.0f, 0, 10);
-    position.x = 318.0f;
+    position.x = P3_ES(318.0f, 330.0f);
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[3], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
     position.x = 341.0f;
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
-    position.x = 484.0f;
+    position.x = P3_ES(484.0f, 474.0f);
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[5], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
     position.x = 507.0f;
@@ -4283,13 +4284,13 @@ void FUN_00142930(CampEquipmentPanelWork* work)
     position.x = 531.0f;
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[2], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
-    position.x = 318.0f;
+    position.x = P3_ES(318.0f, 330.0f);
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[3], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 5);
     position.x = 341.0f;
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 5);
-    position.x = 484.0f;
+    position.x = P3_ES(484.0f, 474.0f);
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[5], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 5);
     position.x = 507.0f;
@@ -4405,13 +4406,13 @@ void FUN_001432f0(CampEquipmentPanelWork* work)
     position.x = 219.0f;
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[1], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
-    position.x = 318.0f;
+    position.x = P3_ES(318.0f, 330.0f);
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[3], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
     position.x = 341.0f;
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
-    position.x = 484.0f;
+    position.x = P3_ES(484.0f, 474.0f);
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[5], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 5);
     position.x = 507.0f;
@@ -4643,13 +4644,13 @@ void FUN_00143ee0(CampEquipmentPanelWork* work)
     menuStart = position;
     position.x = 531.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[2], 0, 2, 1, menuStart, position, 0, 0, 100.0f, 0, 10);
-    position.x = 318.0f;
+    position.x = P3_ES(318.0f, 330.0f);
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[3], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
     position.x = 341.0f;
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
-    position.x = 484.0f;
+    position.x = P3_ES(484.0f, 474.0f);
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[5], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
     position.x = 507.0f;
@@ -4791,13 +4792,13 @@ void FUN_00144910(CampEquipmentPanelWork* work)
     position.x = 531.0f;
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[2], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
-    position.x = 318.0f;
+    position.x = P3_ES(318.0f, 330.0f);
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[3], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
     position.x = 341.0f;
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
-    position.x = 484.0f;
+    position.x = P3_ES(484.0f, 474.0f);
     position.y = 27.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[5], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
     position.x = 507.0f;
@@ -5227,13 +5228,13 @@ void func_00145520(CampMenuDrawItem* entry, s32 row, CampEquipmentPanelWork* wor
         func_001159f0(inheritedParent, gCampScreenSprites[2], 3, 16.0f + entry->x, entry->y, (u8)entry->alpha, entry->scale);
         break;
     case 73:
-        func_001159f0(inheritedParent, gCampResources[13], 0, 246.0f + entry->x, entry->y, (u8)entry->alpha, entry->scale);
-        func_001159f0(inheritedParent, gCampResources[13], 3, 322.0f + entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        func_001159f0(inheritedParent, gCampResources[13], 0, P3_ES(246.0f, 221.0f) + entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        func_001159f0(inheritedParent, gCampResources[13], 3, P3_ES(322.0f, 310.0f) + entry->x, entry->y, (u8)entry->alpha, entry->scale);
         func_001159f0(inheritedParent, gCampResources[13], 5, entry->x, entry->y, (u8)entry->alpha, entry->scale);
         break;
     case 74:
         func_001159f0(inheritedParent, gCampResources[13], 0, 32.0f + entry->x, entry->y, (u8)entry->alpha, entry->scale);
-        func_001159f0(inheritedParent, gCampResources[13], 3, 108.0f + entry->x, entry->y, (u8)entry->alpha, entry->scale);
+        func_001159f0(inheritedParent, gCampResources[13], 3, P3_ES(108.0f, 96.0f) + entry->x, entry->y, (u8)entry->alpha, entry->scale);
         break;
     }
 }
@@ -5290,7 +5291,7 @@ void FUN_00146710(CampEquipmentPanelWork* work)
     stripSlide1 = position;
     position.x += -100.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[1], 0, 2, 2, stripSlide1, position, 0, 0, 100.0f, 0, 10);
-    position.x = 318.0f;
+    position.x = P3_ES(318.0f, 330.0f);
     position.y = 27.0f;
     stripSlide2 = position;
     position.x += -100.0f;
@@ -5300,7 +5301,7 @@ void FUN_00146710(CampEquipmentPanelWork* work)
     stripSlide3 = position;
     position.x += -100.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 2, stripSlide3, position, 0, 0, 100.0f, 0, 10);
-    position.x = 484.0f;
+    position.x = P3_ES(484.0f, 474.0f);
     position.y = 27.0f;
     stripSlide4 = position;
     position.x += -100.0f;
@@ -5386,17 +5387,17 @@ void FUN_00146710(CampEquipmentPanelWork* work)
     listSlide17 = position;
     listSlide17.x += 100.0f;
     func_0018bc10(&work->statusBuffer[1], 0, 2, 1, listSlide17, position, 0, 0, 100.0f, 0, 10);
-    position.x = 112.0f;
+    position.x = P3_ES(112.0f, 124.0f);
     position.y = 27.0f;
     listSlide18 = position;
     listSlide18.x += 100.0f;
     func_0018bc10(&work->statusBuffer[2], 0, 2, 1, listSlide18, position, 0, 0, 100.0f, 0, 10);
-    position.x = 135.0f;
+    position.x = P3_ES(135.0f, 146.0f);
     position.y = 27.0f;
     listSlide19 = position;
     listSlide19.x += 100.0f;
     func_0018bc10(&work->statusBuffer[3], 0, 2, 1, listSlide19, position, 0, 0, 100.0f, 0, 10);
-    position.x = 278.0f;
+    position.x = P3_ES(278.0f, 268.0f);
     position.y = 27.0f;
     listSlide20 = position;
     listSlide20.x += 100.0f;
@@ -5425,7 +5426,7 @@ void FUN_00146710(CampEquipmentPanelWork* work)
     listSlide23 = position;
     listSlide23.x += 100.0f;
     func_0018bc10(&work->statusBuffer[21], 0, 2, 1, listSlide23, position, 0, 0, 100.0f, 0, 10);
-    position.x = 226.0f;
+    position.x = P3_ES(226.0f, 231.0f);
     position.y = 415.0f;
     listSlide24 = position;
     listSlide24.x += 100.0f;
@@ -5489,7 +5490,7 @@ void FUN_001474f0(CampEquipmentPanelWork* work)
     stripSlide1 = position;
     stripSlide1.x += -100.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[1], 0, 2, 1, stripSlide1, position, 0, 0, 100.0f, 0, 10);
-    position.x = 318.0f;
+    position.x = P3_ES(318.0f, 330.0f);
     position.y = 27.0f;
     stripSlide2 = position;
     stripSlide2.x += -100.0f;
@@ -5499,7 +5500,7 @@ void FUN_001474f0(CampEquipmentPanelWork* work)
     stripSlide3 = position;
     stripSlide3.x += -100.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 1, stripSlide3, position, 0, 0, 100.0f, 0, 10);
-    position.x = 484.0f;
+    position.x = P3_ES(484.0f, 474.0f);
     position.y = 27.0f;
     stripSlide4 = position;
     stripSlide4.x += -100.0f;
@@ -5585,17 +5586,17 @@ void FUN_001474f0(CampEquipmentPanelWork* work)
     listSlide17 = position;
     position.x += 100.0f;
     func_0018bc10(&work->statusBuffer[1], 0, 2, 2, listSlide17, position, 0, 0, 100.0f, 0, 10);
-    position.x = 112.0f;
+    position.x = P3_ES(112.0f, 124.0f);
     position.y = 27.0f;
     listSlide18 = position;
     position.x += 100.0f;
     func_0018bc10(&work->statusBuffer[2], 0, 2, 2, listSlide18, position, 0, 0, 100.0f, 0, 10);
-    position.x = 135.0f;
+    position.x = P3_ES(135.0f, 146.0f);
     position.y = 27.0f;
     listSlide19 = position;
     position.x += 100.0f;
     func_0018bc10(&work->statusBuffer[3], 0, 2, 2, listSlide19, position, 0, 0, 100.0f, 0, 10);
-    position.x = 278.0f;
+    position.x = P3_ES(278.0f, 268.0f);
     position.y = 27.0f;
     listSlide20 = position;
     position.x += 100.0f;
@@ -5624,7 +5625,7 @@ void FUN_001474f0(CampEquipmentPanelWork* work)
     listSlide23 = position;
     position.x += 100.0f;
     func_0018bc10(&work->statusBuffer[21], 0, 2, 2, listSlide23, position, 0, 0, 100.0f, 0, 10);
-    position.x = 226.0f;
+    position.x = P3_ES(226.0f, 231.0f);
     position.y = 415.0f;
     listSlide24 = position;
     position.x += 100.0f;
@@ -5702,17 +5703,17 @@ void h_campDrawStatusOverview(CampEquipmentPanelWork* work)
     heroStart = position;
     heroStart.x += startOffsetX;
     func_0018bc10(&work->statusBuffer[1], 0, 2, 2, heroStart, position, 0, 0, 100.0f, 0, 10);
-    position.x = 112.0f;
+    position.x = P3_ES(112.0f, 124.0f);
     position.y = 27.0f;
     arcanaStart = position;
     arcanaStart.x += startOffsetX;
     func_0018bc10(&work->statusBuffer[2], 0, 2, 2, arcanaStart, position, 0, 0, 100.0f, 0, 10);
-    position.x = 135.0f;
+    position.x = P3_ES(135.0f, 146.0f);
     position.y = 27.0f;
     levelStart = position;
     levelStart.x += startOffsetX;
     func_0018bc10(&work->statusBuffer[3], 0, 2, 2, levelStart, position, 0, 0, 100.0f, 0, 10);
-    position.x = 278.0f;
+    position.x = P3_ES(278.0f, 268.0f);
     position.y = 27.0f;
     equippedStart = position;
     equippedStart.x += startOffsetX;
@@ -5744,7 +5745,7 @@ void h_campDrawStatusOverview(CampEquipmentPanelWork* work)
     compareStart = position;
     compareStart.x += startOffsetX;
     func_0018bc10(&work->statusBuffer[21], 0, 2, 2, compareStart, position, 0, 0, 100.0f, 0, 10);
-    position.x = 226.0f;
+    position.x = P3_ES(226.0f, 231.0f);
     position.y = 415.0f;
     valueStart = position;
     valueStart.x += startOffsetX;
@@ -5807,12 +5808,12 @@ void h_campDrawListEntry(const CampMenuDrawItem* item, s32 type, CampEquipmentPa
         break;
     case 32:
         func_001159f0(inheritedParent, gCampResources[CAMP_EQUIPMENT_HINT_ATLAS], 5,
-                     20.0f + item->x, item->y, (u8)item->alpha, item->scale);
+                     P3_ES(20.0f, 3.0f) + item->x, item->y, (u8)item->alpha, item->scale);
         func_001159f0(inheritedParent, gCampResources[CAMP_EQUIPMENT_HINT_ATLAS], 9,
-                     97.0f + item->x, (389.0f + item->y) - 415.0f,
+                     P3_ES(97.0f, 89.0f) + item->x, (389.0f + item->y) - 415.0f,
                      (u8)item->alpha, item->scale);
         func_001159f0(inheritedParent, gCampResources[CAMP_EQUIPMENT_HINT_ATLAS], 3,
-                     122.0f + item->x, item->y, (u8)item->alpha, item->scale);
+                     P3_ES(122.0f, 110.0f) + item->x, item->y, (u8)item->alpha, item->scale);
         break;
     default:
         break;
@@ -5865,17 +5866,17 @@ void h_campDrawStatusComparison(CampEquipmentPanelWork* work)
     statusSlide1 = position;
     position.x += -100.0f;
     func_0018bc10(&work->statusBuffer[1], 0, 2, 2, statusSlide1, position, 0, 0, 100.0f, 0, 10);
-    position.x = 112.0f;
+    position.x = P3_ES(112.0f, 124.0f);
     position.y = 27.0f;
     statusSlide2 = position;
     position.x += -100.0f;
     func_0018bc10(&work->statusBuffer[2], 0, 2, 2, statusSlide2, position, 0, 0, 100.0f, 0, 10);
-    position.x = 135.0f;
+    position.x = P3_ES(135.0f, 146.0f);
     position.y = 27.0f;
     statusSlide3 = position;
     position.x += -100.0f;
     func_0018bc10(&work->statusBuffer[3], 0, 2, 2, statusSlide3, position, 0, 0, 100.0f, 0, 10);
-    position.x = 278.0f;
+    position.x = P3_ES(278.0f, 268.0f);
     position.y = 27.0f;
     statusSlide4 = position;
     position.x += -100.0f;
@@ -5906,7 +5907,7 @@ void h_campDrawStatusComparison(CampEquipmentPanelWork* work)
     statusSlide8 = position;
     position.x += -100.0f;
     func_0018bc10(&work->statusBuffer[21], 0, 2, 2, statusSlide8, position, 0, 0, 100.0f, 0, 10);
-    position.x = 226.0f;
+    position.x = P3_ES(226.0f, 231.0f);
     position.y = 415.0f;
     statusSlide9 = position;
     position.x += -100.0f;
@@ -5926,12 +5927,12 @@ void h_campDrawStatusComparison(CampEquipmentPanelWork* work)
     itemSlide12 = position;
     itemSlide12.x += 100.0f;
     func_0018bc10(&work->items[1], 0, 2, 1, itemSlide12, position, 0, 0, 100.0f, 0, 10);
-    position.x = 112.0f;
+    position.x = P3_ES(112.0f, 124.0f);
     position.y = 27.0f;
     itemSlide13 = position;
     itemSlide13.x += 100.0f;
     func_0018bc10(&work->items[2], 0, 2, 1, itemSlide13, position, 0, 0, 100.0f, 0, 10);
-    position.x = 135.0f;
+    position.x = P3_ES(135.0f, 146.0f);
     position.y = 27.0f;
     itemSlide14 = position;
     itemSlide14.x += 100.0f;
@@ -5967,7 +5968,7 @@ void h_campDrawStatusComparison(CampEquipmentPanelWork* work)
     itemSlide19 = position;
     itemSlide19.x += 100.0f;
     func_0018bc10(&work->items[21], 0, 2, 1, itemSlide19, position, 0, 0, 100.0f, 0, 10);
-    position.x = 226.0f;
+    position.x = P3_ES(226.0f, 231.0f);
     position.y = 415.0f;
     itemSlide20 = position;
     itemSlide20.x += 100.0f;
@@ -6049,7 +6050,7 @@ void h_campDrawPersonaOverview(CampEquipmentPanelWork* work)
     stripSlide1 = position;
     stripSlide1.x += 100.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[1], 0, 2, 1, stripSlide1, position, 0, 0, 100.0f, 0, 10);
-    position.x = 318.0f;
+    position.x = P3_ES(318.0f, 330.0f);
     position.y = 27.0f;
     stripSlide2 = position;
     stripSlide2.x += 100.0f;
@@ -6059,7 +6060,7 @@ void h_campDrawPersonaOverview(CampEquipmentPanelWork* work)
     stripSlide3 = position;
     stripSlide3.x += 100.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 1, stripSlide3, position, 0, 0, 100.0f, 0, 10);
-    position.x = 484.0f;
+    position.x = P3_ES(484.0f, 474.0f);
     position.y = 27.0f;
     stripSlide4 = position;
     stripSlide4.x += 100.0f;
@@ -6136,12 +6137,12 @@ void h_campDrawPersonaOverview(CampEquipmentPanelWork* work)
     itemSlide12 = position;
     position.x += -100.0f;
     func_0018bc10(&work->items[1], 0, 2, 2, itemSlide12, position, 0, 0, 100.0f, 0, 10);
-    position.x = 112.0f;
+    position.x = P3_ES(112.0f, 124.0f);
     position.y = 27.0f;
     itemSlide13 = position;
     position.x += -100.0f;
     func_0018bc10(&work->items[2], 0, 2, 2, itemSlide13, position, 0, 0, 100.0f, 0, 10);
-    position.x = 135.0f;
+    position.x = P3_ES(135.0f, 146.0f);
     position.y = 27.0f;
     itemSlide14 = position;
     position.x += -100.0f;
@@ -6178,7 +6179,7 @@ void h_campDrawPersonaOverview(CampEquipmentPanelWork* work)
     itemSlide19 = position;
     position.x += -100.0f;
     func_0018bc10(&work->items[21], 0, 2, 2, itemSlide19, position, 0, 0, 100.0f, 0, 10);
-    position.x = 226.0f;
+    position.x = P3_ES(226.0f, 231.0f);
     position.y = 415.0f;
     itemSlide20 = position;
     position.x += -100.0f;
@@ -6237,7 +6238,7 @@ void h_campDrawPersonaEquipment(CampEquipmentPanelWork* work)
     stripSlide1 = position;
     position.x += 100.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[1], 0, 2, 2, stripSlide1, position, 0, 0, 100.0f, 0, 10);
-    position.x = 318.0f;
+    position.x = P3_ES(318.0f, 330.0f);
     position.y = 27.0f;
     stripSlide2 = position;
     position.x += 100.0f;
@@ -6247,7 +6248,7 @@ void h_campDrawPersonaEquipment(CampEquipmentPanelWork* work)
     stripSlide3 = position;
     position.x += 100.0f;
     func_0018bc10(&campEquipmentDrawItems(work)[4], 0, 2, 2, stripSlide3, position, 0, 0, 100.0f, 0, 10);
-    position.x = 484.0f;
+    position.x = P3_ES(484.0f, 474.0f);
     position.y = 27.0f;
     stripSlide4 = position;
     position.x += 100.0f;
@@ -6323,12 +6324,12 @@ void h_campDrawPersonaEquipment(CampEquipmentPanelWork* work)
     itemSlide12 = position;
     itemSlide12.x += -100.0f;
     func_0018bc10(&work->items[1], 0, 2, 1, itemSlide12, position, 0, 0, 100.0f, 0, 10);
-    position.x = 112.0f;
+    position.x = P3_ES(112.0f, 124.0f);
     position.y = 27.0f;
     itemSlide13 = position;
     itemSlide13.x += -100.0f;
     func_0018bc10(&work->items[2], 0, 2, 1, itemSlide13, position, 0, 0, 100.0f, 0, 10);
-    position.x = 135.0f;
+    position.x = P3_ES(135.0f, 146.0f);
     position.y = 27.0f;
     itemSlide14 = position;
     itemSlide14.x += -100.0f;
@@ -6365,7 +6366,7 @@ void h_campDrawPersonaEquipment(CampEquipmentPanelWork* work)
     itemSlide19 = position;
     itemSlide19.x += -100.0f;
     func_0018bc10(&work->items[21], 0, 2, 1, itemSlide19, position, 0, 0, 100.0f, 0, 10);
-    position.x = 226.0f;
+    position.x = P3_ES(226.0f, 231.0f);
     position.y = 415.0f;
     itemSlide20 = position;
     itemSlide20.x += -100.0f;
@@ -6422,17 +6423,17 @@ void h_campDrawPersonaList(CampEquipmentPanelWork* work)
     statusStart1 = position;
     statusStart1.x += -100.0f;
     func_0018bc10(&work->statusBuffer[1], 0, 2, 1, statusStart1, position, 0, 0, 100.0f, 0, 10);
-    position.x = 112.0f;
+    position.x = P3_ES(112.0f, 124.0f);
     position.y = 27.0f;
     statusStart2 = position;
     statusStart2.x += -100.0f;
     func_0018bc10(&work->statusBuffer[2], 0, 2, 1, statusStart2, position, 0, 0, 100.0f, 0, 10);
-    position.x = 135.0f;
+    position.x = P3_ES(135.0f, 146.0f);
     position.y = 27.0f;
     statusStart3 = position;
     statusStart3.x += -100.0f;
     func_0018bc10(&work->statusBuffer[3], 0, 2, 1, statusStart3, position, 0, 0, 100.0f, 0, 10);
-    position.x = 278.0f;
+    position.x = P3_ES(278.0f, 268.0f);
     position.y = 27.0f;
     statusStart4 = position;
     statusStart4.x += -100.0f;
@@ -6463,7 +6464,7 @@ void h_campDrawPersonaList(CampEquipmentPanelWork* work)
     statusStart21 = position;
     statusStart21.x += -100.0f;
     func_0018bc10(&work->statusBuffer[21], 0, 2, 1, statusStart21, position, 0, 0, 100.0f, 0, 10);
-    position.x = 226.0f;
+    position.x = P3_ES(226.0f, 231.0f);
     position.y = 415.0f;
     statusStart31 = position;
     statusStart31.x += -100.0f;
@@ -6483,12 +6484,12 @@ void h_campDrawPersonaList(CampEquipmentPanelWork* work)
     itemStart1 = position;
     position.x += 100.0f;
     func_0018bc10(&work->items[1], 0, 2, 2, itemStart1, position, 0, 0, 100.0f, 0, 10);
-    position.x = 112.0f;
+    position.x = P3_ES(112.0f, 124.0f);
     position.y = 27.0f;
     itemStart2 = position;
     position.x += 100.0f;
     func_0018bc10(&work->items[2], 0, 2, 2, itemStart2, position, 0, 0, 100.0f, 0, 10);
-    position.x = 135.0f;
+    position.x = P3_ES(135.0f, 146.0f);
     position.y = 27.0f;
     itemStart3 = position;
     position.x += 100.0f;
@@ -6524,7 +6525,7 @@ void h_campDrawPersonaList(CampEquipmentPanelWork* work)
     itemStart21 = position;
     position.x += 100.0f;
     func_0018bc10(&work->items[21], 0, 2, 2, itemStart21, position, 0, 0, 100.0f, 0, 10);
-    position.x = 226.0f;
+    position.x = P3_ES(226.0f, 231.0f);
     position.y = 415.0f;
     itemStart30 = position;
     position.x += 100.0f;
@@ -6566,13 +6567,13 @@ void h_campDrawSocialList(CampEquipmentPanelWork* work)
     entry1Start.x = entry1Start.x + horizontalOffset;
     func_0018bc10(&work->items[1], 0, 2, 2, entry1Start, position, 0, 0, 100.0f, 0, 10);
 
-    position.x = 112.0f;
+    position.x = P3_ES(112.0f, 124.0f);
     position.y = 27.0f;
     entry2Start = position;
     entry2Start.x = entry2Start.x + horizontalOffset;
     func_0018bc10(&work->items[2], 0, 2, 2, entry2Start, position, 0, 0, 100.0f, 0, 10);
 
-    position.x = 135.0f;
+    position.x = P3_ES(135.0f, 146.0f);
     position.y = 27.0f;
     entry3Start = position;
     entry3Start.x = entry3Start.x + horizontalOffset;
@@ -6615,7 +6616,7 @@ void h_campDrawSocialList(CampEquipmentPanelWork* work)
     entry21Start.x = entry21Start.x + horizontalOffset;
     func_0018bc10(&work->items[21], 0, 2, 2, entry21Start, position, 0, 0, 100.0f, 0, 10);
 
-    position.x = 226.0f;
+    position.x = P3_ES(226.0f, 231.0f);
     position.y = 415.0f;
     entry30Start = position;
     entry30Start.x = entry30Start.x + horizontalOffset;

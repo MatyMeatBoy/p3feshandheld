@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "include_asm.h"
 /*
  * _h_camp_system.c: part of the h_camp.c translation unit, included by it (docs/tu_split.md).
@@ -692,7 +693,7 @@ void* h_campUpdateSystemMenuTask_148(KwlnTask* task)
         target.y = 187.0f;
         func_0018bc10(&work->entries[2], 0, 2, 1, target, target,
                       0, 0, 100.0f, 0, 10);
-        target.x = 308.0f;
+        target.x = P3_ES(308.0f, 306.0f);
         target.y = 368.0f;
         startPosition = target;
         startPosition.y -= 600.0f;
@@ -788,7 +789,7 @@ void* h_campUpdateSystemMenuTask_148(KwlnTask* task)
         target.y = 187.0f;
         func_0018bc10(&work->entries[2], 0, 2, 2, target, target,
                       0, 0, 100.0f, 0, 10);
-        target.x = 308.0f;
+        target.x = P3_ES(308.0f, 306.0f);
         target.y = 368.0f;
         startPosition = target;
         target.y += 600.0f;
@@ -1541,7 +1542,7 @@ void FUN_00154970(GsTransition* item, MaestroBlobNode** resources, s32 mode, RwT
                       item->alpha, item->depth);
         func_001159f0(inheritedParent, resources[1], 1, 408.0f + item->position.valueF[0] - 392.0f,
                       (f32)0x181 + item->position.valueF[1] - (f32)0x181, item->alpha, item->depth);
-        func_001159f0(inheritedParent, gCampResources[12], 0, 102.0f + item->position.valueF[0],
+        func_001159f0(inheritedParent, gCampResources[12], 0, P3_ES(102.0f, 62.0f) + item->position.valueF[0],
                       (f32)0x19f + item->position.valueF[1] - (f32)0x181, item->alpha, item->depth);
         func_001159f0(inheritedParent, gCampResources[12], 1, (f32)0x231 + item->position.valueF[0] - 392.0f,
                       (f32)0x19f + item->position.valueF[1] - (f32)0x181, item->alpha, item->depth);
@@ -1818,7 +1819,7 @@ void func_00155830(CampMenuDrawItem* item, MaestroBlobNode** resources, s32 mode
                       item->scale);
         func_001159f0(inheritedParent, resources[1], selected + 0xf, 47.0f + item->x - 392.0f, item->y, item->alpha,
                       item->scale);
-        func_001159f0(inheritedParent, gCampResources[12], 0, 102.0f + item->x, (f32)0x19f + item->y - (f32)0x181,
+        func_001159f0(inheritedParent, gCampResources[12], 0, P3_ES(102.0f, 62.0f) + item->x, (f32)0x19f + item->y - (f32)0x181,
                       item->alpha, item->scale);
         func_001159f0(inheritedParent, gCampResources[12], 1, (f32)0x231 + item->x - 392.0f,
                       (f32)0x19f + item->y - (f32)0x181, item->alpha, item->scale);
@@ -2105,12 +2106,12 @@ void FUN_00156F80(CampMenuDrawItem* item, MaestroBlobNode** resources, s32 mode,
                         if (requiredCount != 0) {
                             if (requiredCount >= 10) {
                                 func_00115bc0(inheritedParent, H_Maestro_001120a0(1),
-                                              requiredCount / 10 + 0xb, 544.0f + item->x - 60.0f,
+                                              requiredCount / 10 + 0xb, P3_ES(544.0f, 584.0f) + item->x - 60.0f,
                                               item->y + (f32)(row * 35), item->alpha, 0xff, 0xbe, 0x5f,
                                               item->scale);
                             }
                             func_00115bc0(inheritedParent, H_Maestro_001120a0(1), requiredCount % 10 + 0xb,
-                                          16.0f + (544.0f + item->x - 60.0f), item->y + (f32)(row * 35),
+                                          16.0f + (P3_ES(544.0f, 584.0f) + item->x - 60.0f), item->y + (f32)(row * 35),
                                           item->alpha, 0xff, 0xbe, 0x5f, item->scale);
                             func_00115bc0(inheritedParent, resources[0], 0x24, (f32)575 + item->x - 60.0f,
                                           item->y + (f32)(row * 35), item->alpha, 0xff, 0xbe, 0x5f,
@@ -2173,12 +2174,12 @@ void FUN_00156F80(CampMenuDrawItem* item, MaestroBlobNode** resources, s32 mode,
                         if (requiredCount != 0) {
                             if (requiredCount >= 10) {
                                 func_001159f0(inheritedParent, H_Maestro_001120a0(2),
-                                              requiredCount / 10 + 0xb, 544.0f + item->x - 60.0f,
+                                              requiredCount / 10 + 0xb, P3_ES(544.0f, 584.0f) + item->x - 60.0f,
                                               item->y + (f32)(row * 35),
                                               (u8)(255.0f - 0.6f * (f32)(s32)(0xffU - item->alpha)), item->scale);
                             }
                             func_001159f0(inheritedParent, H_Maestro_001120a0(2), requiredCount % 10 + 0xb,
-                                          16.0f + (544.0f + item->x - 60.0f), item->y + (f32)(row * 35),
+                                          16.0f + (P3_ES(544.0f, 584.0f) + item->x - 60.0f), item->y + (f32)(row * 35),
                                           (u8)(255.0f - 0.6f * (f32)(s32)(0xffU - item->alpha)), item->scale);
                             func_001159f0(inheritedParent, resources[0], 0x23, (f32)575 + item->x - 60.0f,
                                           item->y + (f32)(row * 35), item->alpha, item->scale);
@@ -2631,25 +2632,25 @@ void func_001599f0(CampMenuDrawItem* item, MaestroBlobNode** resources, s32 mode
         func_001159f0(parent, resources[0], 0x55, item->x, item->y, item->alpha, item->scale);
         break;
     case 8:
-        func_001159f0(parent, resources[0], 0x54, item->x, item->y, item->alpha, item->scale);
+        func_001159f0(parent, resources[0], P3_ES(0x54, 0x4e), item->x, item->y, item->alpha, item->scale);
         break;
     case 9:
         func_001159f0(parent, resources[0], 0x4e, item->x, item->y, item->alpha, item->scale);
         break;
     case 10:
-        func_001159f0(parent, resources[0], 0x4f, item->x, item->y, item->alpha, item->scale);
+        func_001159f0(parent, resources[0], P3_ES(0x4f, 0x50), item->x, item->y, item->alpha, item->scale);
         break;
     case 11:
         func_001159f0(parent, resources[0], 0x50, item->x, item->y, item->alpha, item->scale);
         break;
     case 12:
-        func_001159f0(parent, resources[0], 0x51, item->x, item->y, item->alpha, item->scale);
+        func_001159f0(parent, resources[0], P3_ES(0x51, 0x52), item->x, item->y, item->alpha, item->scale);
         break;
     case 13:
         func_001159f0(parent, resources[0], 0x52, item->x, item->y, item->alpha, item->scale);
         break;
     case 14:
-        func_001159f0(parent, resources[0], 0x53, item->x, item->y, item->alpha, item->scale);
+        func_001159f0(parent, resources[0], P3_ES(0x53, 0x54), item->x, item->y, item->alpha, item->scale);
         break;
     case 15:
         for (i = 0; i < 6; i++) {
@@ -3691,7 +3692,7 @@ void FUN_0015DA70(CampSystemDrawWork* work)
     leftArrowStart.x -= 50.0f;
     func_0018bc10(&work->records[50], 0, 2, 1, leftArrowStart, position, 0, 0, 100.0f, 8, 13);
     work->records[51].active = 0;
-    position.x = 488.0f;
+    position.x = P3_ES(488.0f, 460.0f);
     position.y = (f32)0x19f;
     rightArrowStart = position;
     rightArrowStart.x -= 50.0f;
@@ -3767,7 +3768,7 @@ void FUN_0015E150(CampSystemDrawWork* work)
     position.y = 415.0f;
     func_0018bc10(&work->records[50], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
     work->records[51].active = 0;
-    position.x = 488.0f;
+    position.x = P3_ES(488.0f, 460.0f);
     position.y = 415.0f;
     start = position;
     position.x += 50.0f;
@@ -3879,7 +3880,7 @@ void FUN_0015E6E0(CampSystemDrawWork* work)
     position.x = 17.0f;
     position.y = 415.0f;
     func_0018bc10(&work->records[51], 0, 2, 1, position, position, 0, 0, 100.0f, 0, 10);
-    position.x = 488.0f;
+    position.x = P3_ES(488.0f, 460.0f);
     position.y = 415.0f;
     func_0018bc10(&work->records[52], 0, 2, 0, position, position, 0, 0, 100.0f, 0, 10);
 }
@@ -4115,7 +4116,7 @@ void FUN_0015F320(CampSystemDrawWork* work)
     position.x = 17.0f;
     position.y = 415.0f;
     func_0018bc10(&work->records[51], 0, 2, 2, position, position, 0, 0, 100.0f, 0, 10);
-    position.x = 488.0f;
+    position.x = P3_ES(488.0f, 460.0f);
     position.y = 415.0f;
     func_0018bc10(&work->records[52], 0, 2, 0, position, position, 0, 0, 100.0f, 0, 10);
 }
@@ -4311,7 +4312,7 @@ void FUN_0015FA90(CampDrawRecord* record, s32 index, CampSystemDrawWork* work)
         break;
     case 52:
         func_001159f0(inheritedParent, gCampResources[12], 3, record->position.x, record->position.y, record->alpha, record->depth);
-        func_001159f0(inheritedParent, gCampResources[12], 1, 73.0f + record->position.x, record->position.y, record->alpha,
+        func_001159f0(inheritedParent, gCampResources[12], 1, P3_ES(73.0f, 89.0f) + record->position.x, record->position.y, record->alpha,
                       record->depth);
         break;
     }
@@ -5488,15 +5489,15 @@ void FUN_00161d90(GsTransition* record, s32 index, CampSkillInnerWork* work)
         return;
     case 8:
         if (work->commandFlags != 0) {
-            func_001159f0(inheritedParent, gCampResources[12], 8, 182.0f + record->position.valueF[0],
+            func_001159f0(inheritedParent, gCampResources[12], 8, P3_ES(182.0f, 228.0f) + record->position.valueF[0],
                           record->position.valueF[1], record->alpha, record->depth);
-            func_001159f0(inheritedParent, gCampResources[12], 4, 342.0f + record->position.valueF[0],
+            func_001159f0(inheritedParent, gCampResources[12], 4, P3_ES(342.0f, 356.0f) + record->position.valueF[0],
                           record->position.valueF[1], record->alpha, record->depth);
             func_001159f0(inheritedParent, gCampResources[12], 1, 561.0f + record->position.valueF[0],
                           record->position.valueF[1], record->alpha, record->depth);
             return;
         }
-        func_001159f0(inheritedParent, gCampResources[12], 4, 232.0f + record->position.valueF[0],
+        func_001159f0(inheritedParent, gCampResources[12], 4, P3_ES(232.0f, 260.0f) + record->position.valueF[0],
                       record->position.valueF[1], record->alpha, record->depth);
         func_001159f0(inheritedParent, gCampResources[12], 2, 451.0f + record->position.valueF[0],
                       record->position.valueF[1], record->alpha, record->depth);

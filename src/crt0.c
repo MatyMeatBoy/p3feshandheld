@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "temporary.h"
 
 /* Retail startup stubs at the head of the text segment (0x100008/0x100218).

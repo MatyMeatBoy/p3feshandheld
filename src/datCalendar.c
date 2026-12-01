@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "Kernel/Kwln/kwlnTask.h"
 #include "Kernel/h_memcard.h"
 #include "Main/datAuxData.h"
@@ -3347,10 +3348,10 @@ void func_00183f60(void* resource,
     switch (time)
     {
         case 1:
-            func_001159f0(unused, resource, 0x2f, baseX + 452.0f, baseY + 29.0f, alpha & 0xff, 50.0f);
+            func_001159f0(unused, resource, 0x2f, baseX + P3_ES(452.0f, 498.0f), baseY + 29.0f, alpha & 0xff, 50.0f);
             return;
         case 2:
-            func_001159f0(unused, resource, 0x30, baseX + 524.0f, baseY + 29.0f, alpha & 0xff, 50.0f);
+            func_001159f0(unused, resource, 0x30, baseX + P3_ES(524.0f, 498.0f), baseY + 29.0f, alpha & 0xff, 50.0f);
             return;
         case 3:
             func_001159f0(unused, resource, 0x31, baseX + 495.0f, baseY + 29.0f, alpha & 0xff, 50.0f);
@@ -3362,14 +3363,14 @@ void func_00183f60(void* resource,
             func_001159f0(unused, resource, 0x33, baseX + 467.0f, baseY + 29.0f, alpha & 0xff, 50.0f);
             return;
         case 6:
-            func_001159f0(unused, resource, 0x34, baseX + 528.0f, baseY + 29.0f, alpha & 0xff, 50.0f);
+            func_001159f0(unused, resource, 0x34, baseX + P3_ES(528.0f, 498.0f), baseY + 29.0f, alpha & 0xff, 50.0f);
             return;
         case 0:
         case 7:
             func_001159f0(unused, resource, 0x35, baseX + 491.0f, baseY + 29.0f, alpha & 0xff, 50.0f);
             return;
         case 8:
-            func_001159f0(unused, resource, 0x37, baseX + 500.0f, baseY + 26.0f, alpha & 0xff, 50.0f);
+            func_001159f0(unused, resource, 0x37, baseX + P3_ES(500.0f, 498.0f), baseY + 26.0f, alpha & 0xff, 50.0f);
             return;
         default:
             return;

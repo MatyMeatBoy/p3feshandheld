@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "Kernel/Kwln/kwln.h"
 
 
@@ -3417,7 +3418,7 @@ void FUN_003e6400(FclResultStream *unused, FclParticleDraw *draw)
             FUN_0040e3c0(x, y, 0.0f, (u8)opacity, 0x70, 0);
             FUN_0040e3c0(x, y, 0.0f, (u8)opacity, 0x71, 0);
             sprintf(money, sFclShopBackdropNumber, FUN_003eed50());
-            FUN_0040eb50(x + 0x24f, y + 0x19, 0.0f, (u8)opacity, 3, money, 9);
+            FUN_0040eb50(x + 0x24f, y + P3_ES(0x19, 0x15), 0.0f, (u8)opacity, 3, money, 9);
         }
         break;
     case 3:
@@ -3430,7 +3431,7 @@ void FUN_003e6400(FclResultStream *unused, FclParticleDraw *draw)
             FUN_0040e3c0(x, y - 1, 0.0f, (u8)opacity, 0x70, 0);
             FUN_0040e3c0(x, y - 1, 0.0f, (u8)opacity, 0x71, 0);
             sprintf(money, sFclShopBackdropNumber, FUN_003eed50());
-            FUN_0040eb50(x + 0x24f, y + 0x18, 0.0f, (u8)opacity, 3, money, 9);
+            FUN_0040eb50(x + 0x24f, y + P3_ES(0x18, 0x14), 0.0f, (u8)opacity, 3, money, 9);
         }
         break;
     case 4:
@@ -3439,8 +3440,8 @@ void FUN_003e6400(FclResultStream *unused, FclParticleDraw *draw)
     case 11:
         if ((shop->flags & 0x20) != 0) {
             s32 *sprites = buttons[FUN_003e6dc0()].sprites;
-            FUN_0040e3c0(x + 0x1ef, y + 0x199, 0.0f, (u8)alpha, sprites[0], 0);
-            FUN_0040e3c0(x + 0x233, y + 0x199, 0.0f, (u8)alpha, sprites[1], 0);
+            FUN_0040e3c0(x + 0x1ef, y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[0], 0);
+            FUN_0040e3c0(x + P3_ES(0x233, 0x22e), y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[1], 0);
         }
         break;
     case 5:
@@ -3450,67 +3451,67 @@ void FUN_003e6400(FclResultStream *unused, FclParticleDraw *draw)
             switch (mode) {
             case 0:
             case 1:
-                FUN_0040e3c0(x + 0x156, y + 0x199, 0.0f, (u8)alpha, sprites[2], 0);
-                FUN_0040e3c0(x + 0x1ef, y + 0x199, 0.0f, (u8)alpha, sprites[0], 0);
-                FUN_0040e3c0(x + 0x233, y + 0x199, 0.0f, (u8)alpha, sprites[1], 0);
+                FUN_0040e3c0(x + P3_ES(0x156, 0x155), y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[2], 0);
+                FUN_0040e3c0(x + 0x1ef, y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[0], 0);
+                FUN_0040e3c0(x + P3_ES(0x233, 0x22e), y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[1], 0);
                 break;
             default:
-                FUN_0040e3c0(x + 0x1ef, y + 0x199, 0.0f, (u8)alpha, sprites[0], 0);
-                FUN_0040e3c0(x + 0x233, y + 0x199, 0.0f, (u8)alpha, sprites[1], 0);
+                FUN_0040e3c0(x + 0x1ef, y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[0], 0);
+                FUN_0040e3c0(x + P3_ES(0x233, 0x22e), y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[1], 0);
             }
         }
         break;
     case 8:
         if ((shop->flags & 0x20) != 0) {
             s32 *sprites = buttons[FUN_003e6dc0()].sprites;
-            FUN_0040e3c0(x + 0x192, y + 0x199, 0.0f, (u8)alpha, sprites[2], 0);
-            FUN_0040e3c0(x + 0x233, y + 0x199, 0.0f, (u8)alpha, sprites[1], 0);
+            FUN_0040e3c0(x + P3_ES(0x192, 0x1a5), y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[2], 0);
+            FUN_0040e3c0(x + P3_ES(0x233, 0x22e), y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[1], 0);
         }
         break;
     case 9:
         if ((shop->flags & 0x20) != 0) {
             s32 *sprites = buttons[FUN_003e6dc0()].sprites;
-            FUN_0040e3c0(x + 0x1f2, y + 0x184, 0.0f, (u8)alpha, sprites[2], 0);
-            FUN_0040e3c0(x + 0x1ef, y + 0x199, 0.0f, (u8)alpha, sprites[0], 0);
-            FUN_0040e3c0(x + 0x233, y + 0x199, 0.0f, (u8)alpha, sprites[1], 0);
+            FUN_0040e3c0(x + P3_ES(0x1f2, 0x1db), y + 0x184, 0.0f, (u8)alpha, sprites[2], 0);
+            FUN_0040e3c0(x + 0x1ef, y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[0], 0);
+            FUN_0040e3c0(x + P3_ES(0x233, 0x22e), y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[1], 0);
         }
         break;
     case 10:
         if ((shop->flags & 0x20) != 0) {
-            FUN_0040e3c0(x + 0x233, y + 0x199, 0.0f, (u8)alpha, buttons[FUN_003e6dc0()].sprites[1], 0);
+            FUN_0040e3c0(x + P3_ES(0x233, 0x22e), y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, buttons[FUN_003e6dc0()].sprites[1], 0);
         }
         break;
     case 12:
         if ((shop->flags & 0x20) != 0) {
             s32 *sprites = buttons[FUN_003e6dc0()].sprites;
-            FUN_0040e3c0(x + 0x1ef, y + 0x199, 0.0f, (u8)alpha, sprites[0], 0);
-            FUN_0040e3c0(x + 0x233, y + 0x199, 0.0f, (u8)alpha, sprites[1], 0);
+            FUN_0040e3c0(x + 0x1ef, y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[0], 0);
+            FUN_0040e3c0(x + P3_ES(0x233, 0x22e), y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[1], 0);
         }
         break;
     case 13:
         if ((shop->flags & 0x20) != 0) {
             s32 *sprites = buttons[FUN_003e6dc0()].sprites;
-            FUN_0040e3c0(x + 0x1ef, y + 0x199, 0.0f, (u8)alpha, sprites[4], 0);
-            FUN_0040e3c0(x + 0x233, y + 0x199, 0.0f, (u8)alpha, sprites[1], 0);
+            FUN_0040e3c0(x + 0x1ef, y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[4], 0);
+            FUN_0040e3c0(x + P3_ES(0x233, 0x22e), y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[1], 0);
         }
         break;
     case 14:
         if ((shop->flags & 0x20) != 0) {
-            FUN_0040e3c0(x + 0x233, y + 0x199, 0.0f, (u8)alpha, buttons[FUN_003e6dc0()].sprites[1], 0);
+            FUN_0040e3c0(x + P3_ES(0x233, 0x22e), y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, buttons[FUN_003e6dc0()].sprites[1], 0);
         }
         break;
     case 15:
         if ((shop->flags & 0x20) != 0) {
             s32 *sprites = buttons[FUN_003e6dc0()].sprites;
-            FUN_0040e3c0(x + 0x1ef, y + 0x199, 0.0f, (u8)alpha, sprites[0], 0);
-            FUN_0040e3c0(x + 0x233, y + 0x199, 0.0f, (u8)alpha, sprites[1], 0);
+            FUN_0040e3c0(x + 0x1ef, y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[0], 0);
+            FUN_0040e3c0(x + P3_ES(0x233, 0x22e), y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[1], 0);
         }
         break;
     case 16:
         if ((shop->flags & 0x20) != 0) {
             s32 *sprites = buttons[FUN_003e6dc0()].sprites;
-            FUN_0040e3c0(x + 0x1ef, y + 0x199, 0.0f, (u8)alpha, sprites[5], 0);
-            FUN_0040e3c0(x + 0x233, y + 0x199, 0.0f, (u8)alpha, sprites[1], 0);
+            FUN_0040e3c0(x + 0x1ef, y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[5], 0);
+            FUN_0040e3c0(x + P3_ES(0x233, 0x22e), y + P3_ES(0x199, 0x19c), 0.0f, (u8)alpha, sprites[1], 0);
         }
         break;
     case 17:

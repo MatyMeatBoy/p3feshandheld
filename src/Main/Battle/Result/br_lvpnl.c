@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "Kernel/Kwln/kwlnTask.h"
 #include "include_asm.h"
 #include "rw/rwplcore.h"
@@ -216,7 +217,7 @@ void func_002760f0(void)
         alpha = 0.0f;
     }
     frame = func_0021cca0(resource, 0);
-    rect[0] = 128.0f + slide;
+    rect[0] = P3_ES(128.0f, 95.0f) + slide;
     rect[1] = 0.0f;
     rect[2] = (f32)frame->width;
     rect[3] = (f32)frame->height;
@@ -228,7 +229,7 @@ void func_002760f0(void)
     func_0021d950(work->vertices[0], color);
 
     frame = func_0021cca0(resource, 1);
-    rect[0] = (f32)0x167 + slide;
+    rect[0] = (f32)P3_ES(0x167, 0x129) + slide;
     rect[1] = 0.0f;
     rect[2] = (f32)frame->width;
     rect[3] = (f32)frame->height;
@@ -274,7 +275,7 @@ void func_002760f0(void)
         alpha = 0.0f;
     }
     frame = func_0021cca0(resource, 2);
-    rect[0] = 128.0f;
+    rect[0] = P3_ES(128.0f, 95.0f);
     rect[1] = 0.0f;
     rect[2] = (f32)frame->width;
     rect[3] = (f32)frame->height;
@@ -286,7 +287,7 @@ void func_002760f0(void)
     func_0021d950(work->vertices[1], color);
 
     frame = func_0021cca0(resource, 3);
-    rect[0] = (f32)0x167;
+    rect[0] = (f32)P3_ES(0x167, 0x129);
     rect[1] = 0.0f;
     rect[2] = (f32)frame->width;
     rect[3] = (f32)frame->height;

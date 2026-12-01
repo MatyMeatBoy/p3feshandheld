@@ -601,7 +601,7 @@
 - `0x002793d4` `jal 0x3b0970` → `jal 0x685bf8`
 - `0x002793f0` `nop ` → `sw $zero, -0x46b8($gp)`
 
-## func_003d06d0 (0x003d1fac)
+## FUN_003d1df0 (0x003d1fac)
 
 - `0x003d1fac` `addiu $a0, $s2, 0x1f2` → `addiu $a0, $s2, 0x1db`
 - `0x003d1fcc` `addiu $a0, $s2, 0x237` → `addiu $a0, $s2, 0x22e`
@@ -629,7 +629,7 @@
 - `0x003dfd84` `addiu $t2, $zero, -0x71` → `addiu $t2, $zero, -0x6c`
 - `0x003dfe54` `addiu $t2, $zero, -0x4f` → `addiu $t2, $zero, -0x5b`
 
-## func_003e6130 (0x003e673c)
+## FUN_003e6400 (0x003e673c)
 
 - `0x003e673c` `addiu $a1, $s1, 0x19` → `addiu $a1, $s1, 0x15`
 - `0x003e683c` `addiu $a1, $s1, 0x18` → `addiu $a1, $s1, 0x14`

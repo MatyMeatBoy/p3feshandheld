@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "rw/rwcore.h"
 #include "Kernel/Kwln/kwlnTask.h"
 #include "include_asm.h"
@@ -862,7 +863,7 @@ void brPanel00236390(void)
         color[3] = 0xff;
         func_0021d950(&entry->slots[0], color);
         frame = func_0021cca0(texture, 1);
-        rect[0] = offset + (373 - (f32)row);
+        rect[0] = offset + (P3_ES(373, 416) - (f32)row);
         rect[1] = 221.0f + (f32)row;
         rect[2] = (f32)frame->width;
         rect[3] = (f32)frame->height;
@@ -874,9 +875,9 @@ void brPanel00236390(void)
         color[3] = (u8)(255.0f * alpha);
         func_0021d950(&entry->slots[1], color);
         if (entry->value >= 10) {
-            rect[0] = offset + (393 - (f32)row);
+            rect[0] = offset + (P3_ES(393, 436) - (f32)row);
         } else {
-            rect[0] = offset + (401 - (f32)row);
+            rect[0] = offset + (P3_ES(401, 444) - (f32)row);
         }
         rect[1] = 221.0f + (f32)row;
         brPanel00235ff0(&entry->slots[2], 2, entry->value, 1, rect);

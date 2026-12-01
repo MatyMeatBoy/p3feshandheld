@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "rw/rwplcore.h"
 #include "Main/Social/sfl_panel.h"
 #include "include_asm.h"
@@ -892,7 +893,7 @@ void func_002392d0(void)
         rect[0] = 1659.0f * (1.0f - shift) - 503.0f;
         rect[1] = 0.0f;
         rect[2] = 503.0f;
-        rect[3] = 44.0f;
+        rect[3] = P3_ES(44.0f, 54.0f);
         func_0021d8e0(&work->strip[0], rect);
         if (work->timer < 30) {
             stripFade = (f32)work->timer / 30.0f;
@@ -909,7 +910,7 @@ void func_002392d0(void)
         rect[0] = 1659.0f * (1.0f - shift) - 503.0f;
         rect[1] = 0.0f;
         rect[2] = 503.0f;
-        rect[3] = 44.0f;
+        rect[3] = P3_ES(44.0f, 54.0f);
         func_0021d8e0(&work->strip[1], rect);
         if (work->timer < 30) {
             stripFade = (f32)work->timer / 30.0f;
@@ -926,7 +927,7 @@ void func_002392d0(void)
         rect[0] = 1659.0f * (1.0f - shift) - 503.0f;
         rect[1] = 0.0f;
         rect[2] = 503.0f;
-        rect[3] = 44.0f;
+        rect[3] = P3_ES(44.0f, 54.0f);
         func_0021d8e0(&work->strip[2], rect);
         if (work->timer < 30) {
             stripFade = (f32)work->timer / 30.0f;
@@ -941,9 +942,9 @@ void func_002392d0(void)
 
         shift = (f32)work->stripTimer / 240.0f;
         rect[0] = 1659.0f * shift - 503.0f;
-        rect[1] = 404.0f;
+        rect[1] = P3_ES(404.0f, 392.0f);
         rect[2] = 503.0f;
-        rect[3] = 44.0f;
+        rect[3] = P3_ES(44.0f, 54.0f);
         func_0021d8e0(&work->strip[3], rect);
         if (work->timer < 30) {
             stripFade = (f32)work->timer / 30.0f;
@@ -958,9 +959,9 @@ void func_002392d0(void)
 
         shift = (f32)((work->stripTimer + 160) % 240) / 240.0f;
         rect[0] = 1659.0f * shift - 503.0f;
-        rect[1] = 404.0f;
+        rect[1] = P3_ES(404.0f, 392.0f);
         rect[2] = 503.0f;
-        rect[3] = 44.0f;
+        rect[3] = P3_ES(44.0f, 54.0f);
         func_0021d8e0(&work->strip[4], rect);
         if (work->timer < 30) {
             stripFade = (f32)work->timer / 30.0f;
@@ -975,9 +976,9 @@ void func_002392d0(void)
 
         shift = (f32)((work->stripTimer + 80) % 240) / 240.0f;
         rect[0] = 1659.0f * shift - 503.0f;
-        rect[1] = 404.0f;
+        rect[1] = P3_ES(404.0f, 392.0f);
         rect[2] = 503.0f;
-        rect[3] = 44.0f;
+        rect[3] = P3_ES(44.0f, 54.0f);
         func_0021d8e0(&work->strip[5], rect);
         if (work->timer < 30) {
             stripFade = (f32)work->timer / 30.0f;
@@ -1195,12 +1196,12 @@ void func_0023c3a0(void* destination)
     rect[0] = invWidth;
     rect[1] = 1.0f / height;
     rect[2] = 253.0f / width;
-    rect[3] = 51.0f / height;
+    rect[3] = P3_ES(51.0f, 56.0f) / height;
     func_0021eb80(&banner->quad[0], rect);
     rect[0] = invWidth;
-    rect[1] = 52.0f / height;
+    rect[1] = P3_ES(52.0f, 57.0f) / height;
     rect[2] = 182.0f / width;
-    rect[3] = 75.0f / height;
+    rect[3] = P3_ES(75.0f, 70.0f) / height;
     func_0021eb80(&banner->quad[1], rect);
     for (i = 0; i < 2; i++) {
         j = 0;
@@ -1447,9 +1448,9 @@ void func_0023cda0(void)
     width = (f32)raster->width;
     height = (f32)raster->height;
     rect[0] = 1.0f / width;
-    rect[1] = 47.0f / height;
+    rect[1] = P3_ES(47.0f, 72.0f) / height;
     rect[2] = 511.0f / width;
-    rect[3] = 44.0f / height;
+    rect[3] = P3_ES(44.0f, 54.0f) / height;
     for (stripIndex = 0; stripIndex < 6; stripIndex++) {
         func_0021eb80(&work->strip[stripIndex], rect);
         work->strip[stripIndex].vertex[0].u.els.scrVertex.z = RwIm2DGetNearScreenZ();

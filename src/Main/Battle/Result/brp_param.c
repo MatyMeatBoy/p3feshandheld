@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "rw/rwcore.h"
 #include "Kernel/Kwln/kwlnTask.h"
 #include "include_asm.h"

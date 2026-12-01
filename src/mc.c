@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "include_asm.h"
 #include "Kernel/Kwln/kwlnTask.h"
 #include "nmSequence.h"
@@ -1235,7 +1236,7 @@ void FUN_0041f370(s32 x, s32 y, s32 alpha, NmContext* context, NmNode* node, s32
     FUN_0040e3c0(x - 2, y, 0.0f, shade, selected + 0x1e, 0);
     sprintf(text, "%d", month);
     color = (shade & 0xff) | 0xffffff00;
-    FUN_0040ec20(x + 0x79, y + 0xe, 0.0f, color, selected, text, 2, 0x10, (FclShopFontCallback)FUN_0041c140);
+    FUN_0040ec20(x + P3_ES(0x79, 0xa9), y + 0xe, 0.0f, color, selected, text, 2, 0x10, (FclShopFontCallback)FUN_0041c140);
     sprintf(text, "%d", day);
     FUN_0040ec20(x + 0xa9, y + 0xe, 0.0f, color, selected, text, 2, 0x10, (FclShopFontCallback)FUN_0041c140);
     FUN_0040e3c0(x - 0x25, y, 0.0f, shade, selected + 0x22, 0);
@@ -1256,7 +1257,7 @@ void FUN_0041f370(s32 x, s32 y, s32 alpha, NmContext* context, NmNode* node, s32
     name = rows[0].name;
 located:
     nameColor = shade | 0xffffff00;
-    FUN_003b2cb0(x + 0xf4, y + 4, 0.0f, nameColor, (s8)ids[selected], 1, name, 0, 0);
+    FUN_003b2cb0(x + P3_ES(0xf4, 0xed), y + 4, 0.0f, nameColor, (s8)ids[selected], 1, name, 0, 0);
     FUN_0040e3c0(x, y, 0.0f, shade, 0x2b, 0);
     sprintf(text, "%d", slot->level);
     color = (shade & 0xff) | 0xffffff00;
@@ -1319,7 +1320,7 @@ void FUN_0041f940(s32 x, s32 y, s32 alpha, NmContext* context, NmNode* node, s32
     FUN_0040e3c0(left - 2, y, 0.0f, shade, selected + 0x1e, 0);
     sprintf(text, "%d", month);
     color = (shade & 0xff) | 0xffffff00;
-    FUN_0040ec20(left + 0x79, y + 0xe, 0.0f, color, selected, text, 2, 0x10, (FclShopFontCallback)FUN_0041c140);
+    FUN_0040ec20(left + P3_ES(0x79, 0xa9), y + 0xe, 0.0f, color, selected, text, 2, 0x10, (FclShopFontCallback)FUN_0041c140);
     FUN_0040e3c0(left, y, 0.0f, shade, selected + 0x20, 0);
     sprintf(text, "%d", day);
     FUN_0040ec20(left + 0xa9, y + 0xe, 0.0f, color, selected, text, 2, 0x10, (FclShopFontCallback)FUN_0041c140);
@@ -1590,13 +1591,13 @@ void FUN_00420a20(s32 x, s32 y, s32 alpha, McNodeWork* node)
             if (node->choice == 0)
             {
                 FUN_0040d5e0(x + 0xf0, y + 0xb4 + below2, 0.0f, 0x50, 4, (shade & 0xff) | 0xffffff00);
-                FUN_003b2cb0(x + 0xfc, y + 0xb4 + below, 0.0f, color, (s8)ids[node->choice][0], 0, sMcLabelYes, 0, 0);
+                FUN_003b2cb0(x + P3_ES(0xfc, 0x10b), y + 0xb4 + below, 0.0f, color, (s8)ids[node->choice][0], 0, sMcLabelYes, 0, 0);
                 FUN_003b2cb0(x + 0x192, y + 0xb6 + below, 0.0f, shade | 0xffffff00, (s8)ids[node->choice][1], 1, sMcLabelNo, 0, 0);
             }
             else
             {
                 FUN_0040d5e0(x + 0x17c, y + 0xb4 + below2, 0.0f, 0x50, 4, (shade & 0xff) | 0xffffff00);
-                FUN_003b2cb0(x + 0xfc, y + 0xb6 + below, 0.0f, shade | 0xffffff00, (s8)ids[node->choice][0], 1, sMcLabelYes, 0, 0);
+                FUN_003b2cb0(x + P3_ES(0xfc, 0x10b), y + 0xb6 + below, 0.0f, shade | 0xffffff00, (s8)ids[node->choice][0], 1, sMcLabelYes, 0, 0);
                 FUN_003b2cb0(x + 0x192, y + 0xb4 + below, 0.0f, color, (s8)ids[node->choice][1], 0, sMcLabelNo, 0, 0);
             }
             break;

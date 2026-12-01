@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 
 
 
@@ -490,38 +491,38 @@ void FUN_003d1df0(FclResultStream *stream, FclDrawResult *draw, void *context)
         break;
     case 4:
         if ((work->flags & 2) != 0) {
-            FUN_0040e3c0(x + 498, y + 412, 0.0f, alpha, sprites[0], 0);
-            FUN_0040e3c0(x + 567, y + 412, 0.0f, alpha, sprites[1], 0);
+            FUN_0040e3c0(x + P3_ES(498, 475), y + 412, 0.0f, alpha, sprites[0], 0);
+            FUN_0040e3c0(x + P3_ES(567, 558), y + 412, 0.0f, alpha, sprites[1], 0);
         }
         break;
     case 5:
         if ((work->flags & 2) != 0) {
-            FUN_0040e3c0(x + 357, y + 415, 0.0f, alpha, sprites[2], 0);
-            FUN_0040e3c0(x + 498, y + 412, 0.0f, alpha, sprites[0], 0);
-            FUN_0040e3c0(x + 567, y + 412, 0.0f, alpha, sprites[1], 0);
+            FUN_0040e3c0(x + P3_ES(357, 393), y + P3_ES(415, 412), 0.0f, alpha, sprites[2], 0);
+            FUN_0040e3c0(x + P3_ES(498, 475), y + 412, 0.0f, alpha, sprites[0], 0);
+            FUN_0040e3c0(x + P3_ES(567, 558), y + 412, 0.0f, alpha, sprites[1], 0);
         }
         break;
     case 6:
         if ((work->flags & 2) != 0) {
-            FUN_0040e3c0(x + 498, y + 412, 0.0f, alpha, sprites[0], 0);
-            FUN_0040e3c0(x + 567, y + 412, 0.0f, alpha, sprites[1], 0);
+            FUN_0040e3c0(x + P3_ES(498, 475), y + 412, 0.0f, alpha, sprites[0], 0);
+            FUN_0040e3c0(x + P3_ES(567, 558), y + 412, 0.0f, alpha, sprites[1], 0);
         }
         break;
     case 7:
         if ((work->flags & 2) != 0) {
-            FUN_0040e3c0(x + 495, y + 409, 0.0f, alpha, sprites[0], 0);
-            FUN_0040e3c0(x + 563, y + 409, 0.0f, alpha, sprites[1], 0);
+            FUN_0040e3c0(x + P3_ES(495, 475), y + P3_ES(409, 412), 0.0f, alpha, sprites[0], 0);
+            FUN_0040e3c0(x + P3_ES(563, 558), y + P3_ES(409, 412), 0.0f, alpha, sprites[1], 0);
         }
         break;
     case 8:
         if ((work->flags & 2) != 0) {
-            FUN_0040e3c0(x + 563, y + 409, 0.0f, alpha, sprites[1], 0);
+            FUN_0040e3c0(x + P3_ES(563, 558), y + P3_ES(409, 412), 0.0f, alpha, sprites[1], 0);
         }
         break;
     case 9:
         if ((work->flags & 2) != 0) {
-            FUN_0040e3c0(x + 495, y + 409, 0.0f, alpha, sprites[0], 0);
-            FUN_0040e3c0(x + 563, y + 409, 0.0f, alpha, sprites[1], 0);
+            FUN_0040e3c0(x + P3_ES(495, 475), y + P3_ES(409, 412), 0.0f, alpha, sprites[0], 0);
+            FUN_0040e3c0(x + P3_ES(563, 558), y + P3_ES(409, 412), 0.0f, alpha, sprites[1], 0);
         }
         break;
     }

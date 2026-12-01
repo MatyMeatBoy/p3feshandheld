@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "Kernel/Kwln/kwlnTask.h"
 #include "nmMesWindowRecord.h"
 #include "include_asm.h"
@@ -750,13 +751,13 @@ void func_00217780(void)
     }
     frame = func_0021cca0(sprite, 0x31);
     rect[0] = 240.0f;
-    rect[1] = 18.0f;
+    rect[1] = P3_ES(18.0f, 19.0f);
     rect[2] = (f32)frame->width;
     rect[3] = (f32)frame->height;
     func_0021d8e0(&work->header[0], rect);
     frame = func_0021cca0(sprite, 0x32);
     rect[0] = 448.0f;
-    rect[1] = 18.0f;
+    rect[1] = P3_ES(18.0f, 19.0f);
     rect[2] = (f32)frame->width;
     rect[3] = (f32)frame->height;
     func_0021d8e0(&work->header[1], rect);
@@ -771,7 +772,7 @@ void func_00217780(void)
     rect[3] = (f32)frame->height;
     func_0021d8e0(&work->footer[0], rect);
     frame = func_0021cca0(sprite, 0x39);
-    rect[0] = 82.0f;
+    rect[0] = P3_ES(82.0f, 123.0f);
     rect[1] = 408.0f;
     rect[2] = (f32)frame->width;
     rect[3] = (f32)frame->height;

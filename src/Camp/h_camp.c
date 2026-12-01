@@ -1,3 +1,4 @@
+#include "p3_lang.h"
 #include "h_pad.h"
 #include "h_cutin.h"
 #include "include_asm.h"
@@ -1186,7 +1187,7 @@ void h_campDrawRootUi(CampRootDrawWork* work, f32 alpha)
             break;
         }
         x += 320.0f;
-        x -= 41.0f;
+        x -= P3_ES(41.0f, 81.0f);
         rowY = y;
         rowY += 17.0f;
         rowY -= 11.0f;
@@ -1195,16 +1196,16 @@ void h_campDrawRootUi(CampRootDrawWork* work, f32 alpha)
         rowY += 30.0f;
         rowY -= 11.0f;
         rowY -= 2.0f;
-        if (clndGetCurrentMonth() >= 10) {
-            func_00115ad0(inheritedParent, H_Maestro_001120a0(1), clndGetCurrentMonth() / 10 + 11, x, rowY, 0x78, fade, alpha);
+        if (P3_ES(clndGetCurrentMonth, clndGetCurrentDay)() >= 10) {
+            func_00115ad0(inheritedParent, H_Maestro_001120a0(1), P3_ES(clndGetCurrentMonth, clndGetCurrentDay)() / 10 + 11, x, rowY, 0x78, fade, alpha);
             x += 16.0f;
         }
-        func_00115ad0(inheritedParent, H_Maestro_001120a0(1), clndGetCurrentMonth() % 10 + 11, x, rowY, 0x78, fade, alpha);
+        func_00115ad0(inheritedParent, H_Maestro_001120a0(1), P3_ES(clndGetCurrentMonth, clndGetCurrentDay)() % 10 + 11, x, rowY, 0x78, fade, alpha);
         x += 17.0f;
         func_00115ad0(inheritedParent, gCampResources[5], 0x2d, x, rowY, 0x78, fade, alpha);
         x += 10.0f;
-        if (clndGetCurrentDay() >= 10) {
-            func_00115ad0(inheritedParent, H_Maestro_001120a0(1), clndGetCurrentDay() / 10 + 11, x, rowY, 0x78, fade, alpha);
+        if (P3_ES(clndGetCurrentDay, clndGetCurrentMonth)() >= 10) {
+            func_00115ad0(inheritedParent, H_Maestro_001120a0(1), P3_ES(clndGetCurrentDay, clndGetCurrentMonth)() / 10 + 11, x, rowY, 0x78, fade, alpha);
             x += 15.0f;
         }
         func_00115ad0(inheritedParent, H_Maestro_001120a0(1), clndGetCurrentDay() % 10 + 11, x, rowY, 0x78, fade, alpha);
@@ -1240,8 +1241,8 @@ void h_campDrawRootUi(CampRootDrawWork* work, f32 alpha)
         fade = gCampTransitions[CAMP_MENU_BUTTON_HINT_TRANSITION].alpha;
         func_001159f0(inheritedParent, gCampResources[1], 0, x, y, fade, alpha);
         func_001159f0(inheritedParent, gCampResources[1], work->selectedEntry + 1, 16.0f + x, y, fade, alpha);
-        func_001159f0(inheritedParent, gCampResources[12], 0, 450.0f + x, y, fade, alpha);
-        func_001159f0(inheritedParent, gCampResources[12], 1, ((f32)561 + x) - 44.0f, y, fade, alpha);
+        func_001159f0(inheritedParent, gCampResources[12], 0, P3_ES(450.0f, 410.0f) + x, y, fade, alpha);
+        func_001159f0(inheritedParent, gCampResources[12], 1, ((f32)561 + x) - P3_ES(44.0f, 56.0f), y, fade, alpha);
     }
     if (func_0018b700(&gCampTransitions[CAMP_MENU_MONEY_TRANSITION]) != 0) {
         x = gCampTransitions[CAMP_MENU_MONEY_TRANSITION].position.valueF[0];
@@ -1496,11 +1497,11 @@ void h_campDrawRootMenuEntriesAlternate(CampRootDrawWork* work, f32 depth)
  * The wrapped pass writes `position.y - 448.0f` at each use (measured: a y local drops retail's mov.s copy of the cached y). */
 static inline void campDrawRootRibbon(MaestroRenderNode* parent, CampPair position, u8 alpha)
 {
-    func_001159f0(parent, gCampResources[7], 3, (f32)589 + position.x, position.y - 190.0f, alpha, 100.0f);
-    func_001159f0(parent, gCampResources[7], 4, (f32)589 + position.x, (position.y - 129.0f) - 190.0f, alpha, 100.0f);
+    func_001159f0(parent, gCampResources[7], 3, (f32)589 + position.x, position.y - P3_ES(190.0f, 219.0f), alpha, 100.0f);
+    func_001159f0(parent, gCampResources[7], 4, (f32)589 + position.x, (position.y - P3_ES(129.0f, 174.0f)) - P3_ES(190.0f, 219.0f), alpha, 100.0f);
     if (position.y > 448.0f) {
-        func_001159f0(parent, gCampResources[7], 3, (f32)589 + position.x, (position.y - 448.0f) - 190.0f, alpha, 100.0f);
-        func_001159f0(parent, gCampResources[7], 4, (f32)589 + position.x, ((position.y - 448.0f) - 129.0f) - 190.0f, alpha, 100.0f);
+        func_001159f0(parent, gCampResources[7], 3, (f32)589 + position.x, (position.y - 448.0f) - P3_ES(190.0f, 219.0f), alpha, 100.0f);
+        func_001159f0(parent, gCampResources[7], 4, (f32)589 + position.x, ((position.y - 448.0f) - P3_ES(129.0f, 174.0f)) - P3_ES(190.0f, 219.0f), alpha, 100.0f);
     }
 }
 
@@ -1556,7 +1557,7 @@ void h_campUpdateRootMenuEntryTransition(CampRootDrawWork* work, f32 depth)
     ribbon.x = 200.0f * (f32)(22 - work->frame) / 22.0f;
     ribbon.y = work->ribbonY;
     work->ribbonY += 1.0f;
-    if ((f32)work->ribbonY > 767) {
+    if ((f32)work->ribbonY > P3_ES(767, 812)) {
         work->ribbonY -= 448.0f;
     }
     campDrawRootRibbon(inheritedParent, ribbon, fade);
@@ -1671,7 +1672,7 @@ void h_campUpdateRootMenuEntryFadeOut(CampRootDrawWork* work, f32 depth)
     ribbon.x = 200.0f * (f32)(22 - work->frame) / 22.0f;
     ribbon.y = work->ribbonY;
     work->ribbonY += 1.0f;
-    if ((f32)work->ribbonY > 767) {
+    if ((f32)work->ribbonY > P3_ES(767, 812)) {
         work->ribbonY -= 448.0f;
     }
     campDrawRootRibbon(inheritedParent, ribbon, fade);
@@ -1756,7 +1757,7 @@ void h_campUpdateRootMenuEntryFinish(CampRootDrawWork* work, f32 alpha)
     ribbon.x = 0.0f;
     ribbon.y = work->ribbonY;
     work->ribbonY += 1.0f;
-    if ((f32)work->ribbonY > 767) {
+    if ((f32)work->ribbonY > P3_ES(767, 812)) {
         work->ribbonY -= 448.0f;
     }
     campDrawRootRibbon(inheritedParent, ribbon, 0);
@@ -1813,7 +1814,7 @@ void h_campUpdateRootMenuSelectionEffect(CampRootDrawWork* work, f32 depth)
     ribbon.x = 0.0f;
     ribbon.y = work->ribbonY;
     work->ribbonY += 1.0f;
-    if ((f32)work->ribbonY > 767) {
+    if ((f32)work->ribbonY > P3_ES(767, 812)) {
         work->ribbonY -= 448.0f;
     }
     campDrawRootRibbon(inheritedParent, ribbon, 0);
